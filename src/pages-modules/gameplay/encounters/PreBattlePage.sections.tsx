@@ -338,7 +338,7 @@ export function MapConfigEditor({
           className="text-text-theme-secondary mb-3 text-sm"
           data-testid="map-info-card"
         >
-          {width}x{width} hexes , {mapGroundWords(mapConfig)}. You start in the{' '}
+          {width}x{width} hexes, {mapGroundWords(mapConfig)}. You start in the{' '}
           {mapConfig.playerDeploymentZone}, the opponent in the{' '}
           {mapConfig.opponentDeploymentZone}.
         </p>

@@ -79,7 +79,10 @@ import { canLoadCampaignRecord } from '@/lib/campaign/persistence/serializeCampa
 import { withReadableLogs } from '@/lib/campaign/persistence/waitingLogs';
 import { normalizeRosterPilotDeparture } from '@/lib/campaign/personnel/statusRules';
 import { backfillLegacyRosterUnitRefs } from '@/lib/campaign/wizard/legacyRosterUnitBackfill';
-import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
+import {
+  clientSafeStorage,
+  writeIfRoom,
+} from '@/stores/utils/clientSafeStorage';
 import { APART_FROM_LOG_HEADER } from '@/types/campaign/CampaignBackup';
 import { CAMPAIGN_DAMAGED_HEADER } from '@/types/campaign/CampaignRepair';
 import { Money } from '@/types/campaign/Money';
@@ -514,6 +517,7 @@ export function __resetCampaignPersistenceCoordinationForTests(): void {
   confirmingTrade()?.finish();
   releaseUnsavedTrades();
   noteAskedFor(null);
+  rosterWithoutRow = undefined;
   inFlightLoad = null;
   saveQueue = { tail: Promise.resolve() };
   noteClosingSave({ type: 'reset' });
@@ -939,22 +943,53 @@ function savedRosterOrEmpty(
 
 /**
  * What the page held when it opened a row without a roster. The company can be
- * in this browser alone, so taking later changes back goes back to this.
+ * in this browser alone, so taking later changes back goes back to this. It is
+ * in the browser storage too, because unsaved changes outlive a reload.
  */
 let rosterWithoutRow: SerializedCampaignRosterState | undefined;
+
+const openedRosterKey = (campaignId: string) =>
+  `campaign-opened-roster:${campaignId}`;
+
+function openedRoster(
+  campaignId: string,
+): SerializedCampaignRosterState | undefined {
+  if (rosterWithoutRow?.campaignId === campaignId) return rosterWithoutRow;
+  const stored = clientSafeStorage.getItem(openedRosterKey(campaignId));
+  if (stored) rosterWithoutRow = JSON.parse(stored);
+  return stored ? rosterWithoutRow : undefined;
+}
+
+/**
+ * Notes the page's roster before a row without one replaces anything. A note
+ * stands while the page has changes to take back: a read after a command, or
+ * any read under a host's unsaved edits.
+ */
+function noteOpenedRoster(
+  { campaignId, body }: SerializedCampaign,
+  refresh: boolean,
+): void {
+  const key = openedRosterKey(campaignId);
+  if (body.rosterProjection) {
+    clientSafeStorage.removeItem(key);
+    return;
+  }
+  const hasEdits =
+    refresh || getCampaignStoreForRoster()?.getState().hostEdits === campaignId;
+  if (hasEdits && openedRoster(campaignId)) return;
+  const roster = readLiveRosterSnapshot(campaignId);
+  rosterWithoutRow = roster;
+  clientSafeStorage.removeItem(key);
+  if (roster)
+    writeIfRoom(() => clientSafeStorage.setItem(key, JSON.stringify(roster)));
+}
 
 /** The roster of a row, or for one without any what the page opened it with. */
 function savedRosterOrOpened(
   campaignId: string,
   projection: SerializedCampaignRosterState | undefined,
 ): SerializedCampaignRosterState {
-  return savedRosterOrEmpty(
-    campaignId,
-    projection ??
-      (rosterWithoutRow?.campaignId === campaignId
-        ? rosterWithoutRow
-        : undefined),
-  );
+  return savedRosterOrEmpty(campaignId, projection ?? openedRoster(campaignId));
 }
 
 /**
@@ -996,7 +1031,6 @@ function rosterToSave(
 function restoreRosterProjection(
   campaignId: string,
   rosterProjection: SerializedCampaignRosterState | undefined,
-  units?: IRosterUnitProjection[],
 ): void {
   forgetSentSave();
   if (!rosterProjection) {
@@ -1007,7 +1041,7 @@ function restoreRosterProjection(
     return;
   }
 
-  const roster = rosterOf(campaignId, rosterProjection, units);
+  const roster = rosterOf(campaignId, rosterProjection);
   noteServerRoster();
   writeIfRoom(() => useCampaignRosterStore.setState(roster));
 }
@@ -1016,11 +1050,10 @@ function restoreRosterProjection(
 function rosterOf(
   campaignId: string,
   rosterProjection: SerializedCampaignRosterState,
-  units?: IRosterUnitProjection[],
 ): CampaignRosterState {
   return {
     campaignId,
-    units: units ?? rosterUnitsOf(campaignId, rosterProjection),
+    units: rosterUnitsOf(campaignId, rosterProjection),
     pilots: rosterProjection.pilots.map((entry) =>
       normalizeRosterPilotDeparture(deserializeRosterEntry(entry)),
     ),
@@ -3009,13 +3042,7 @@ async function runLoad(
         reloadedHost ||
         useCampaignRosterStore.getState().campaignId === id) &&
       liveCampaign.coopSession?.mode !== 'guest';
-    // Noted before this row replaces anything. A read after a command finds
-    // later changes on the page, too, so only the first one counts.
-    if (
-      !migrated.body.rosterProjection &&
-      (!refresh || rosterWithoutRow?.campaignId !== id)
-    )
-      rosterWithoutRow = readLiveRosterSnapshot(id);
+    noteOpenedRoster(migrated, refresh);
     // What the row would take from a host's own unsaved copy as it is now. A
     // late save has all of the copy it replaces. A roster never saved counts
     // too, although nothing marks the copy.
@@ -3031,6 +3058,16 @@ async function runLoad(
           : hostRosterOver(migrated, serverCampaign, get(), refresh && !guard),
     });
     let hostCopy = judgeHostCopy();
+    // Changes of the campaign and its roster go together. A day or a trade
+    // that is still being settled answers for its own roster.
+    const rosterToShow = () =>
+      hostCopy.owes &&
+      hostCopy.roster === null &&
+      !isDayRosterOnPage() &&
+      !reopenedHostTrade(id) &&
+      carriedTrades(get().baseVersion).length === 0
+        ? savedRosterOrOpened(id, migrated.body.rosterProjection)
+        : migrated.body.rosterProjection;
     const keptRoster =
       typeof hostCopy.roster === 'object' ? hostCopy.roster : null;
     let replaced: IHostCopyReplaced | null = null;
@@ -3041,7 +3078,7 @@ async function runLoad(
       }
       ensureRosterOwner(id, migrated.body.rosterProjection);
     } else if (guard) {
-      const projection = migrated.body.rosterProjection;
+      const projection = rosterToShow();
       const roster = useCampaignRosterStore.getState();
       const units = projection
         ? rosterUnitsOf(id, projection)
@@ -3053,35 +3090,24 @@ async function runLoad(
         unitMaxStates: await prepareCampaignUnitMaxStates(
           units,
           loadedCampaign.unitMaxStates,
-          projection ? id : undefined,
+          migrated.body.rosterProjection ? id : undefined,
         ),
       };
       if (!canInstall()) return false;
       // The host can have made a change while the limits were read.
       hostCopy = judgeHostCopy();
+      const shown = rosterToShow();
       replaced = replaceLiveCampaign(loadedCampaign, 'server');
       if (!current()) return false;
-      restoreRosterProjection(id, projection, [...units]);
+      restoreRosterProjection(id, shown);
     } else {
       if (keptRoster) {
         writeLiveCampaign(loadedCampaign, 'server', true);
         writeIfRoom(() => useCampaignRosterStore.setState(keptRoster));
       } else {
-        // Changes of the campaign and its roster go together. A day or a trade
-        // that is still being settled answers for its own roster.
-        const isTakenBack =
-          hostCopy.owes &&
-          hostCopy.roster === null &&
-          !isDayRosterOnPage() &&
-          !reopenedHostTrade(id) &&
-          carriedTrades(get().baseVersion).length === 0;
+        const shown = rosterToShow();
         replaced = replaceLiveCampaign(loadedCampaign, 'server');
-        restoreRosterProjection(
-          id,
-          isTakenBack
-            ? savedRosterOrOpened(id, migrated.body.rosterProjection)
-            : migrated.body.rosterProjection,
-        );
+        restoreRosterProjection(id, shown);
       }
     }
     if (!current()) return false;

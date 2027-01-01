@@ -1466,3 +1466,60 @@ describe('a read that keeps the roster of the host', () => {
     expect(told()).toBe(1);
   });
 });
+
+describe('campaign and roster go back together', () => {
+  async function start(hasRoster: boolean): Promise<void> {
+    if (!hasRoster) {
+      const { rosterProjection: _people, ...body } = row.body;
+      row = { ...row, version: row.version + 1, body };
+      await act(async () => {
+        expect(await persistence().loadCampaign(CAMPAIGN_ID)).toBe(true);
+      });
+    }
+    await openPage();
+    act(() => {
+      roster().addUnit({ ...roster().units[0], unitId: 'two' });
+      useCampaignStore().setState({
+        campaign: { ...campaign(), name: 'With a second Atlas' },
+      });
+      persistence().markDirty();
+    });
+    await pass();
+    expect(saves).toEqual([]);
+  }
+  const result = () => ({
+    name: campaign().name,
+    units: roster().units.map(({ unitId }) => unitId),
+    told: told() > 0,
+  });
+  const back = { name: 'GM Campaign', units: ['one'], told: true };
+  describe.each([
+    ['row with a roster', true],
+    ['row without a roster', false],
+  ])('%s', (_name, hasRoster) => {
+    it('refresh after a guest purchase', async () => {
+      await start(hasRoster);
+      await spend();
+      expect(result()).toEqual(back);
+    });
+    it('reload, then a guest purchase', async () => {
+      await start(hasRoster);
+      await reloadPage();
+      expect(result()).toEqual({
+        name: 'With a second Atlas',
+        units: ['one', 'two'],
+        told: false,
+      });
+      await spend();
+      expect(result()).toEqual(back);
+    });
+    it('the row moves, then the page opens it again', async () => {
+      await start(hasRoster);
+      row = { ...row, version: row.version + 1 };
+      await act(async () => {
+        await persistence().loadCampaign(CAMPAIGN_ID);
+      });
+      expect(result()).toEqual(back);
+    });
+  });
+});

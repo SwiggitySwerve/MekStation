@@ -57,7 +57,9 @@ it.each([
   [{ ...MAP, board }, 'MegaMek Board Generated Map 773832'],
 ])('names the board on both pages', (mapConfig, words) => {
   pages(mapConfig);
-  expect(screen.getByTestId('map-info-card')).toHaveTextContent(words);
+  expect(screen.getByTestId('map-info-card')).toHaveTextContent(
+    `hexes, ${words}`,
+  );
   expect(screen.getByTestId('map-terrain')).toHaveTextContent(words);
 });
 
