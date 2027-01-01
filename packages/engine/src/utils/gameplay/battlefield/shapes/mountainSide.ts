@@ -1,8 +1,22 @@
 /** The shape of a mountain along one flank, with the low ground beside it. */
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { OpenNodeHeap } from '@/utils/gameplay/movement/pathfinding';
 
-import { cheapestWay, hexGap, nearestTo, noiseField } from '../board';
-import { type IBattlefieldDraft, between, clamp, parts, range } from '../draft';
+import {
+  cheapestWay,
+  hexGap,
+  nearestTo,
+  noiseField,
+  ROW_HEIGHT,
+} from '../board';
+import {
+  type IBattlefieldDraft,
+  between,
+  clamp,
+  parts,
+  pick,
+  range,
+} from '../draft';
 
 /**
  * Most levels between neighbours. The tilted table view sets the height of every
@@ -14,7 +28,10 @@ const CLIFF = 4;
 const LOW = 0;
 const SPUR = 1;
 const SHELF = 2;
-const WALL = 3;
+/** The lower cliff with the ledge on it. */
+const LEDGE = 3;
+/** The ground behind the upper cliff. */
+const TOP = 4;
 
 /** An arm of the mountain that reaches into the low ground. */
 interface ISpur {
@@ -59,7 +76,7 @@ function spursOf({ board, random }: IBattlefieldDraft, strip: number): ISpur[] {
     r += between(random, 7, 13)
   )
     spurs.push({
-      v: r * 0.8660254,
+      v: r * ROW_HEIGHT,
       long: strip * between(random, 0.3, 0.8),
       wide: between(random, 1.5, 3.4),
       lean: between(random, -0.8, 0.8),
@@ -67,15 +84,20 @@ function spursOf({ board, random }: IBattlefieldDraft, strip: number): ISpur[] {
   return spurs;
 }
 
+/** Most levels a way up rises for each hex. */
+const WHEELS = 1;
+const WALKERS = 2;
+
 /**
- * Cuts a way up from `from` to the nearest hex that `isGoal`, rising at most one
- * level for each hex, so that wheels can drive it. Ways keep off each other and
- * off the edge. Returns whether there is one.
+ * Cuts a way up from `from` to the nearest hex that `isGoal`, rising at most
+ * `steep` levels for each hex. Ways keep off each other and off the edge.
+ * Returns whether there is one.
  */
 function ramp(
-  { board, height }: IBattlefieldDraft,
+  { board, height, limit, ground }: IBattlefieldDraft,
   from: number,
   isGoal: (i: number) => boolean,
+  steep: number,
   taken: Set<number>,
   price: (i: number) => number,
 ): boolean {
@@ -86,14 +108,23 @@ function ramp(
     (i) =>
       isGoal(i) &&
       !taken.has(i) &&
-      hexGap(board, from, i) >= Math.abs(height[i]! - start),
+      hexGap(board, from, i) * steep >= Math.abs(height[i]! - start),
     (_, to) => (taken.has(to) || board.onEdge[to] ? 60 : 1 + price(to)),
   );
   if (!way || way.some((i) => taken.has(i))) return false;
   const rise = height[way.at(-1)!]! - start;
-  way.forEach((i, k) => {
-    height[i] = start + Math.round((rise * k) / (way.length - 1));
-  });
+  const on = new Map(
+    way.map((i, k) => [i, start + Math.round((rise * k) / (way.length - 1))]),
+  );
+  // What stands higher above its surroundings is lowered later, which would
+  // break the way.
+  const isSteep = ([i, at]: readonly [number, number]) =>
+    board.near[i]!.some((n) => at - (on.get(n) ?? height[n]!) > limit[i]!);
+  if (Array.from(on).some(isSteep)) return false;
+  for (const [i, at] of on) {
+    height[i] = at;
+    ground[i] = TerrainType.Clear;
+  }
   for (const i of way) for (const n of [i, ...board.near[i]!]) taken.add(n);
   return true;
 }
@@ -124,8 +155,9 @@ function fillHollows({ board, height }: IBattlefieldDraft, from: number): void {
  * Lays a mountain along the flank the site names, or one drawn: a wall of two
  * cliffs with a ledge between them, a shelf at its foot and spurs into the low
  * ground. The wall is broad and high in one place and thin and low in another;
- * it stands back from both start rows. Ways for wheels lead up to the shelf and
- * from there to the top.
+ * it stands back from both start rows. Ways for wheels lead up to the shelf, and
+ * one from there to the ledge. A way for walkers, two levels to a hex, leads
+ * from the shelf to each large part of the top that has room for one.
  */
 export function mountainSide(draft: IBattlefieldDraft): void {
   const { board, random, height, limit, site } = draft;
@@ -143,7 +175,7 @@ export function mountainSide(draft: IBattlefieldDraft): void {
   const depth = along(draft, 9, 0.75, 1.2);
   const shelfWide = along(draft, 7, 1, 7);
   const ledgeWide = along(draft, 6, 0.8, 2.6);
-  const wallTop = along(draft, 7, 4.5, 6.5 + site.relief * 2);
+  const wallTop = along(draft, 7, 4.5, 7.5);
 
   // Rocks stand in the low ground, off the start rows.
   const rocks = new Set(
@@ -178,10 +210,10 @@ export function mountainSide(draft: IBattlefieldDraft): void {
     const flank = x + halfWide - side * board.u[i]!;
     const inWall = x - Math.min(shelfWide(i), Math.max(1, flank - 2.5));
     if (inWall > 0) {
-      zone[i] = WALL;
+      zone[i] = inWall <= ledgeWide(i) ? LEDGE : TOP;
       height[i] =
         shelfTop +
-        (inWall <= ledgeWide(i)
+        (zone[i] === LEDGE
           ? 3 + (high[i]! > 0.2 ? 1 : 0)
           : Math.round(
               wallTop(i) + high[i]! * 1.4 + Math.min(2, inWall * 0.25),
@@ -191,14 +223,10 @@ export function mountainSide(draft: IBattlefieldDraft): void {
       height[i] = shelfTop + (high[i]! > 0.55 ? 1 : 0);
     } else if (x > -arm) {
       zone[i] = SPUR;
-      // A saddle now and then parts the end of a spur from the mountain.
-      height[i] =
-        broken[i]! < -0.55
-          ? 1
-          : Math.max(
-              2,
-              Math.round(shelfTop + 0.5 + x * 0.25 + broken[i]! * 0.8),
-            );
+      height[i] = Math.max(
+        2,
+        Math.round(shelfTop + 0.5 + x * 0.25 + broken[i]! * 0.8),
+      );
     } else {
       const rock = rocks.has(i);
       height[i] = Math.round(clamp(0.6 + low[i]! * 1.1, 0, 2)) + (rock ? 2 : 0);
@@ -208,21 +236,29 @@ export function mountainSide(draft: IBattlefieldDraft): void {
     limit[i] = CLIFF;
   }
 
-  const far = nearestTo(board, -side * halfWide, 0, (i) => zone[i] === LOW);
-  fillHollows(draft, far);
+  const far = nearestTo(
+    board,
+    -side * halfWide,
+    rows.south * ROW_HEIGHT,
+    (i) => zone[i] === LOW,
+  );
   const open = parts(board, (i) => zone[i] === LOW).find((part) =>
     part.includes(far),
   )!;
 
   const taken = new Set<number>();
   const wander = noiseField(board, random, 3);
-  /** Cuts a way up near a row, from a hex that `mayStart` beside what it climbs. */
+  /**
+   * Cuts a way up near a row, from a hex of `from` next to what it climbs. It
+   * enters the top only where that is its goal, so that it does not split it.
+   */
   const climb = (
     r: number,
     reach: number,
     from: readonly number[],
-    to: number,
     beside: (zone: number) => boolean,
+    isGoal: (i: number) => boolean,
+    steep: number,
   ) =>
     from
       .filter(
@@ -232,28 +268,49 @@ export function mountainSide(draft: IBattlefieldDraft): void {
           board.near[i]!.some((n) => beside(zone[n]!)),
       )
       .toSorted((a, b) => wander[a]! - wander[b]!)
-      .slice(0, 8)
       .some((foot) =>
-        ramp(
-          draft,
-          foot,
-          (i) => zone[i] === to,
-          taken,
-          (i) => 1 + wander[i]!,
+        ramp(draft, foot, isGoal, steep, taken, (i) =>
+          zone[i] === TOP && !isGoal(i) ? Infinity : 1 + wander[i]!,
         ),
       );
   for (let r = -halfLong + 5; r <= halfLong - 5; r += 8)
-    climb(r, 3, open, SHELF, (z) => z === SPUR || z === SHELF);
+    climb(
+      r,
+      3,
+      open,
+      (z) => z === SPUR || z === SHELF,
+      (i) => zone[i] === SHELF,
+      WHEELS,
+    );
   const shelf = range(board.count).filter((i) => zone[i] === SHELF);
-  for (const r of [-halfLong * 0.45, halfLong * 0.45])
-    climb(r, 6, shelf, WALL, (z) => z === WALL);
-  // A way up is laid over low ground too, and may have cut some of it off.
+  const isWall = (z: number) => z >= LEDGE;
+  /** Cuts a way from the shelf near a row, or else from anywhere on it. */
+  const climbWall = (
+    r: number,
+    isGoal: (i: number) => boolean,
+    steep: number,
+  ) =>
+    climb(r, 6, shelf, isWall, isGoal, steep) ||
+    climb(r, 2 * halfLong, shelf, isWall, isGoal, steep);
+  const tops = parts(board, (i) => zone[i] === TOP)
+    .filter(({ length }) => length > 10)
+    .toSorted((a, b) => b.length - a.length);
+  const rowsUp = tops.map((top) => {
+    const r = board.r[pick(random, top)]!;
+    const on = new Set(top);
+    climbWall(r, (i) => on.has(i), WALKERS);
+    return r;
+  });
+  climbWall(
+    halfLong * (rowsUp[0]! > 0 ? -0.45 : 0.45),
+    (i) => zone[i] === LEDGE,
+    WHEELS,
+  );
+  // Last, as a way up is laid over low ground too and may cut some of it off.
   fillHollows(draft, far);
 
   draft.ridge = {
-    crest: new Set(
-      range(board.count).filter((i) => zone[i] === WALL && !taken.has(i)),
-    ),
+    crest: new Set(range(board.count).filter((i) => zone[i]! >= LEDGE)),
     passes: new Set(),
     foot: [],
   };

@@ -7,14 +7,15 @@ import type { ISiteProfile, Landform } from '@/types/battlefield/SiteProfile';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 
-import { type IBattlefieldBoard, boardOf } from '../board';
+import type { IBattlefieldBoard } from '../board';
+
 import { siteOptions, siteProfile } from '../climate';
 import { crossingGround } from '../crossing';
 import { type IBattlefieldDraft, parts, wetHexes } from '../draft';
 import { generateBattlefield } from '../generate';
 import { makeGround } from '../ground';
 import { guaranteeFaults } from '../guarantees';
-import { mainGround } from '../lanes';
+import { joinRows, mainGround, openLanes } from '../lanes';
 import { withLevels, withMountainOn } from '../levels';
 import { readRecipe, recipeText } from '../recipe';
 import { COMING_SITES, TRIAL_SITES } from '../trialSites';
@@ -34,6 +35,8 @@ interface IMade {
   readonly map: IBattlefield;
   readonly board: IBattlefieldBoard;
   readonly height: readonly number[];
+  /** The largest ground a walker can move about on. */
+  readonly walk: ReadonlySet<number>;
 }
 
 /** The map of a site and seed, which must have one. */
@@ -42,10 +45,12 @@ function make(site: ISiteProfile, shape: Shape, seed: number): IMade {
   const result = generateBattlefield({ site, seed, ...size });
   if (!result.ok) throw new Error(`No map: ${result.faults[0]!.text}`);
   const map = result.battlefield;
+  const { board, moves } = crossingGround(map.hexes, size);
   return {
     map,
-    board: boardOf(size),
+    board,
     height: map.hexes.map(({ elevation }) => elevation),
+    walk: mainGround(board, moves.walk.steps),
   };
 }
 
@@ -105,13 +110,39 @@ const woodsOf = ({ map }: IMade): number =>
 
 /**
  * Limits for the averages of 16 maps. Of seeds 1 to 400 the averages are, long
- * and wide: wall .210 and .170 of the map, its breadth differs by 1.62 and 1.57
- * hexes from row to row and its top by 1.07 and .75 levels, 3.8% and 15.1% of
- * the pairs of start hexes see each other, and 1.13 and 1.14 tries are needed.
+ * and wide: wall .213 and .172 of the map, its breadth differs by 1.60 and 1.57
+ * hexes from row to row and its top by 1.06 and .74 levels, 3.7% and 15.2% of
+ * the pairs of start hexes see each other, and 1.14 and 1.12 tries are needed.
  */
 const LIMITS = {
   long: { wall: [0.18, 0.24], breadth: 1.2, top: 0.8, sight: [0.01, 0.07] },
   wide: { wall: [0.14, 0.2], breadth: 1.1, top: 0.5, sight: [0.09, 0.21] },
+} as const;
+
+/** Areas of one level that lie 2 levels or more below all around them. */
+const hollows = ({ board, height }: IMade): number[][] =>
+  Array.from(new Set(height)).flatMap((level) =>
+    parts(board, (i) => height[i] === level).filter((area) => {
+      const inside = new Set(area);
+      return area.every((i) =>
+        board.near[i]!.every((n) => inside.has(n) || height[n]! >= level + 2),
+      );
+    }),
+  );
+
+/** Maps with a hollow in a ring of rocks, if it is not filled from outside. */
+const HOLLOW_SEEDS = {
+  long: [500026, 500135, 500196, 500219, 500327],
+  wide: [500101, 500152, 500454],
+} as const;
+/**
+ * Maps whose top stays closed when a way up is laid without care: one step too
+ * high above its surroundings, one of two tops without a way, a way that splits
+ * the top.
+ */
+const TOP_SEEDS = {
+  long: [1004, 1227, 500051, 500087],
+  wide: [1109, 1596, 500122, 500262],
 } as const;
 
 describe.each(SHAPES)('a mountain side on the %s map', (shape) => {
@@ -187,27 +218,45 @@ describe.each(SHAPES)('a mountain side on the %s map', (shape) => {
     expect(sight).toBeLessThan(limits.sight[1]);
   });
 
-  it('closes no hollow on all sides and joins both start rows', () => {
-    for (const { map, board, height } of maps) {
-      const { moves } = crossingGround(map.hexes, RECTANGLE_SIZES[shape]);
-      const main = mainGround(board, moves.walk.steps);
-      const closed = parts(board, (i) => !main.has(i)).filter((part) =>
-        part.every((i) =>
-          board.near[i]!.every(
-            (n) => part.includes(n) || height[n]! > height[i]!,
-          ),
-        ),
-      );
-      expect(closed).toEqual([]);
+  it('closes no hollow on all sides', () => {
+    const odd = HOLLOW_SEEDS[shape].map((seed) => make(MOUNTAIN, shape, seed));
+    for (const made of [...maps, ...odd]) expect(hollows(made)).toEqual([]);
+  });
+
+  it('joins both start rows', () => {
+    for (const { board, height, walk } of maps)
       for (const row of [-board.rows.south, board.rows.south]) {
         const start = height.flatMap((_, i) => (board.r[i] === row ? [i] : []));
         expect(
-          start.filter((i) => main.has(i)).length / start.length,
+          start.filter((i) => walk.has(i)).length / start.length,
         ).toBeGreaterThan(0.7);
       }
+  });
+
+  // The lower cliff with its ledge ends at 8.
+  it('lets walkers onto the top, and onto every large part of it', () => {
+    const odd = TOP_SEEDS[shape].map((seed) => make(MOUNTAIN, shape, seed));
+    for (const { board, height, walk } of [...maps, ...odd]) {
+      const reached = Math.max(...Array.from(walk, (i) => height[i]!));
+      expect(Math.max(...height) - reached).toBeLessThan(2);
+      const closed = parts(board, (i) => !walk.has(i)).filter(
+        (part) => part.length > 10 && part.some((i) => height[i]! > 8),
+      );
+      expect(closed).toEqual([]);
     }
   });
 
+  // 15 and 14 hexes a map over 40 seeds; 1.5 and .8 without the rocks.
+  it('has hills of rock in the open ground', () => {
+    const rocks = overGrounds(MOUNTAIN, shape, ({ board, level }) => {
+      const high = parts(board, (i) => level[i]! >= 3).map((p) => p.length);
+      return high.reduce((sum, n) => sum + n, 0) - Math.max(...high);
+    });
+    expect(rocks).toBeGreaterThan(8);
+  });
+
+  // Up the wall in 95% and 72% of 1,000 maps; 76% and 47% with trees and rough
+  // on the ways.
   it('lets wheels up to the shelf, and up the wall in most maps', () => {
     const highest = maps.map(({ map, board, height }) => {
       const { moves } = crossingGround(map.hexes, RECTANGLE_SIZES[shape]);
@@ -220,9 +269,20 @@ describe.each(SHAPES)('a mountain side on the %s map', (shape) => {
     });
     expect(Math.min(...highest)).toBeGreaterThanOrEqual(3);
     expect(highest.filter((h) => h >= ON_WALL).length).toBeGreaterThanOrEqual(
-      12,
+      shape === 'long' ? 14 : 11,
     );
   });
+});
+
+// .3 hexes a map over 60 seeds; 2.4 where lanes may cut into the wall.
+it('the wall of a mountain side is left whole by the lanes', () => {
+  const lowered = overGrounds(MOUNTAIN, 'long', (draft) => {
+    const before = Array.from(draft.level);
+    openLanes(draft);
+    joinRows(draft);
+    return before.filter((h, i) => h >= ON_WALL && draft.level[i]! < h).length;
+  });
+  expect(lowered).toBeLessThan(1);
 });
 
 describe('the choices of a mountain side', () => {
@@ -338,6 +398,19 @@ it('a long plain has the groves of two hexagons', () => {
   expect(share).toBeGreaterThan(0.06);
 });
 
+// 11.3 hexes over 40 seeds; 5.9 with rises of half the length.
+it('a rise on a long plain is a dozen hexes long', () => {
+  const rises = seeds(40).flatMap((seed) => {
+    const { limit } = makeGround(
+      TRIAL_SITES.plain!.none!,
+      RECTANGLE_SIZES.long,
+      new SeededRandom(seed),
+    );
+    return limit.filter((n) => n === 2).length || [];
+  });
+  expect(mean(rises)).toBeGreaterThan(9);
+});
+
 it('a long plain has one rise or dry bed at most, so no step of 3', () => {
   for (const seed of seeds(16)) {
     const { board, height } = make(TRIAL_SITES.plain!.none!, 'long', seed);
@@ -348,8 +421,8 @@ it('a long plain has one rise or dry bed at most, so no step of 3', () => {
 
 // The maps of a seed stay what they are: a changed hash is a changed map.
 it.each([
-  ['mountain_side', 'long', '5d687c7771c718ef'],
-  ['mountain_side', 'wide', '1a9b14126f36ace7'],
+  ['mountain_side', 'long', 'f02016670b3274b0'],
+  ['mountain_side', 'wide', '98d105d98d41f5de'],
   ['plain', 'long', 'eb144930d62b708d'],
   ['hills', 'long', 'f43e844d3e1052f4'],
 ] as const)('a %s on the %s map is the same map again', (...pinned) => {
