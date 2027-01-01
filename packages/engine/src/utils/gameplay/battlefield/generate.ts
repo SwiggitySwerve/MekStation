@@ -40,6 +40,11 @@ export interface ITry {
   readonly iced?: boolean;
   /** Finishes the map and says what it lacks. To be called once. */
   faults(): readonly IGuaranteeFault[];
+  /**
+   * Whether the finished map favours one side, asked once it has no fault. Only
+   * a town asks: it can stand in one side's way.
+   */
+  readonly lopsided?: () => boolean;
 }
 
 /** How many tries a map gets with its site. */
@@ -48,7 +53,10 @@ export const TRIES = 8;
 /** The step of `mixSeed` for the stream of a settlement. */
 const SETTLEMENT = 0x5e7;
 
-/** How much a try is to be avoided: ice on a start row before unevenness. */
+/**
+ * How much a try is to be avoided before it is finished: ice on a start row
+ * before unevenness. A lopsided town adds as much as unevenness.
+ */
 const drawbacks = ({ iced, uneven }: ITry): number =>
   (iced ? 2 : 0) + (uneven ? 1 : 0);
 
@@ -63,18 +71,19 @@ export function pickTry(
   // Uneven and iced starts are preferences and no conditions: as a condition 105 of 25,065
   // measured seeds had no map, as a preference 6 had none, all of them coast at
   // radius 5, which is not offered.
-  let kept: ITry | undefined;
+  let kept: { readonly attempt: ITry; readonly toAvoid: number } | undefined;
   let last: readonly IGuaranteeFault[] = [];
   for (let k = 0; k < most; k++) {
     const attempt = makeTry(k);
     // Only a try with less to be avoided can still win over the kept one.
-    if (kept && drawbacks(attempt) >= drawbacks(kept)) continue;
+    if (kept && drawbacks(attempt) >= kept.toAvoid) continue;
     last = attempt.faults();
     if (last.length > 0) continue;
-    if (drawbacks(attempt) === 0) return { found: attempt, tries: k + 1, last };
-    kept = attempt;
+    const toAvoid = drawbacks(attempt) + (attempt.lopsided?.() ? 1 : 0);
+    if (toAvoid === 0) return { found: attempt, tries: k + 1, last };
+    if (!kept || toAvoid < kept.toAvoid) kept = { attempt, toAvoid };
   }
-  return { ...(kept && { found: kept }), tries: most, last };
+  return { ...(kept && { found: kept.attempt }), tries: most, last };
 }
 
 /** Try `k` of a site: the ground now, lanes and guarantees when asked. */
@@ -121,6 +130,12 @@ function tryOf(
         ...road,
       ];
     },
+    ...(site.settlement !== 'none' && {
+      lopsided: () =>
+        figureWarnings(
+          battlefieldFigures(hexesOf(draft), radius, draft.board.rows),
+        ).length > 0,
+    }),
   };
 }
 

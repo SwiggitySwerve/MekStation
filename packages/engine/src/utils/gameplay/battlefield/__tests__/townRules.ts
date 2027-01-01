@@ -64,6 +64,8 @@ export const townsAt = (radius: BattlefieldRadius) =>
     let bridges = 0;
     let rivers = 0;
     let dropped = 0;
+    let twins = 0;
+    let warned = 0;
 
     beforeAll(() => {
       for (const site of SITES)
@@ -71,6 +73,7 @@ export const townsAt = (radius: BattlefieldRadius) =>
           const name = `${site.landform} ${site.water} ${seed}`;
           const made = madeMap({ ...site, settlement: 'town' }, seed, radius);
           maps++;
+          if (made.warnings.length > 0) warned++;
           if (made.settlementDropped) {
             dropped++;
             continue;
@@ -90,10 +93,11 @@ export const townsAt = (radius: BattlefieldRadius) =>
           if (seed > TWINS) continue;
           const bare = madeMap(site, seed, radius);
           const twin = readTown(bare);
-          for (const i of map.shut)
-            if (!twin.shut.includes(i)) shutIn.push(`${name}: ${i}`);
           // Another try is another ground.
           if (bare.tries !== made.tries) continue;
+          twins++;
+          for (const i of map.shut)
+            if (!twin.shut.includes(i)) shutIn.push(`${name}: ${i}`);
           const middle = Array.from(map.buildings.values()).flat();
           const off = all.filter((i) => !isRoad(i));
           const shift = level[off[0]!]! - twin.level[off[0]!]!;
@@ -130,12 +134,18 @@ export const townsAt = (radius: BattlefieldRadius) =>
       expect(found).toEqual([]);
     });
 
+    it('favours neither side', () => {
+      // Without the further tries for a fair town 5 to 13 in 100 do.
+      expect(warned / maps).toBeLessThanOrEqual(0.02);
+    });
+
     it('has a bridge where it stands at a river', () => {
       expect(rivers).toBeGreaterThan(0);
       expect(bridges / rivers).toBeGreaterThanOrEqual(radius === 5 ? 0.9 : 1);
     });
 
     it('shuts in no ground that is open without it', () => {
+      expect(twins).toBeGreaterThan((SITES.length * TWINS) / 2);
       expect(shutIn).toEqual([]);
     });
 
