@@ -24,14 +24,14 @@ import { makeGround } from '../ground';
 import { guaranteeFaults } from '../guarantees';
 import { joinRows, openLanes } from '../lanes';
 import { mixSeed } from '../mixSeed';
-import { canHaveWorks } from '../pairs';
+import { worksRefusal } from '../pairs';
 import { readRecipe, recipeText } from '../recipe';
 import { TRIAL_SITES } from '../trialSites';
 import { layWorks } from '../works';
 import { findLine, frontOf, mayBuild } from '../worksLine';
 
 const SITES = Object.entries(TRIAL_SITES)
-  .filter(([landform]) => canHaveWorks(landform as Landform))
+  .filter(([landform]) => !worksRefusal(landform as Landform, 8))
   .flatMap(([landform, waters]) =>
     Object.entries(waters).map(
       ([water, site]) => [`${landform} ${water}`, site] as const,
@@ -109,6 +109,7 @@ describe.each(SITES)('ramparts on %s', (_, site) => {
   it.each(SUPPORTED_MAP_RADII)(
     'keeps every guarantee and lies before its holder, radius %i',
     (radius) => {
+      if (worksRefusal(site.landform, radius)) return;
       const { ramparts: most, gaps, bunkers } = AMOUNTS[radius];
       const { north, south } = boardOf(radius).rows;
       const seeds = radius > 8 ? 12 : 40;
@@ -605,12 +606,44 @@ describe('the recipe', () => {
       ).toHaveProperty('error');
   });
 
-  it('allows them on the landforms they are laid on', () => {
-    expect(
-      (['plain', 'hills', 'valley', 'canyon', 'mountains'] as const).map(
-        canHaveWorks,
-      ),
-    ).toEqual([true, true, true, false, false]);
+  it.each([
+    ['hills', 'none', 5, 'Ramparts on hills need'],
+    ['hills', 'lake', 5, 'Ramparts on hills need'],
+    ['valley', 'river', 5, 'Ramparts in a valley need'],
+    ['canyon', 'river', 12, 'Ramparts cannot be laid in a canyon yet.'],
+    ['mountains', 'none', 12, 'Ramparts cannot be laid in mountains yet.'],
+  ] as const)(
+    'are refused alike everywhere: %s, %s, radius %i',
+    (landform, water, radius, start) => {
+      const text = start.endsWith('.')
+        ? start
+        : `${start} a map of radius 8 or more.`;
+      const site = {
+        ...(TRIAL_SITES[landform]![water] ?? SITES[0]![1]),
+        landform,
+        water,
+      };
+      const asked = { site, seed: 1, radius, works: ramparts('south') };
+      expect(worksRefusal(landform, radius)).toBe(text);
+      expect(() => generateBattlefield(asked)).toThrow(new RangeError(text));
+      expect(
+        readRecipe(
+          recipeText({ ...asked, generatorVersion: GENERATOR_VERSION }),
+        ),
+      ).toEqual({ error: text });
+      // The same map without them can be made.
+      expect(
+        generateBattlefield({ ...asked, works: undefined }),
+      ).toHaveProperty('ok', true);
+    },
+  );
+
+  it('are laid on plains of every size, on larger hills and valleys', () => {
+    for (const radius of SUPPORTED_MAP_RADII) {
+      expect(worksRefusal('plain', radius)).toBeUndefined();
+      for (const landform of ['hills', 'valley'] as const)
+        expect(worksRefusal(landform, radius) === undefined).toBe(radius >= 8);
+    }
   });
 });
 

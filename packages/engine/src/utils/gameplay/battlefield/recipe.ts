@@ -10,7 +10,7 @@ import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
 import { GENERATOR_VERSION } from './generatorVersion';
-import { canHaveWorks, canMake, sizeRefusal } from './pairs';
+import { canMake, sizeRefusal, worksRefusal } from './pairs';
 import { mapSeedSchema, siteProfileSchema } from './siteSchema';
 import {
   LANDFORM_WORDS,
@@ -55,12 +55,11 @@ export function siteRefusal(
       ? settlement === 'none'
         ? 'no settlement'
         : some(SETTLEMENT_WORDS[settlement])
-      : works && !canHaveWorks(landform)
-        ? `ramparts on ${some(LANDFORM_WORDS[landform])}`
-        : undefined;
+      : undefined;
   return asked
     ? `This map code asks for ${asked}, which cannot be made yet.`
-    : sizeRefusal(landform, radius);
+    : (sizeRefusal(landform, radius) ??
+        (works && worksRefusal(landform, radius)));
 }
 
 /** For JSON: the keys of every object in the recipe by name, lists as they are. */

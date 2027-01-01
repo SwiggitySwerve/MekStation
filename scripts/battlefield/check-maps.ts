@@ -28,7 +28,11 @@ import { CLIMATE_TABLE } from '@/utils/gameplay/battlefield/climateTable';
 import { startRowsOf } from '@/utils/gameplay/battlefield/crossing';
 import { generateBattlefield } from '@/utils/gameplay/battlefield/generate';
 import { guaranteeFaults } from '@/utils/gameplay/battlefield/guarantees';
-import { canMake, sizeRefusal } from '@/utils/gameplay/battlefield/pairs';
+import {
+  canMake,
+  sizeRefusal,
+  worksRefusal,
+} from '@/utils/gameplay/battlefield/pairs';
 import { TRIAL_SITES } from '@/utils/gameplay/battlefield/trialSites';
 import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
@@ -127,6 +131,11 @@ function checkRadius(
   water: SiteWater,
   radius: BattlefieldRadius,
 ): boolean {
+  const refusal = holder && worksRefusal(landform, radius);
+  if (refusal) {
+    console.log(`${landform} ${water} r${radius}: ${refusal}`);
+    return true;
+  }
   const rows = startRowsOf(
     radius,
     kind === 'hidden' ? hiddenDeployRow(radius) : undefined,

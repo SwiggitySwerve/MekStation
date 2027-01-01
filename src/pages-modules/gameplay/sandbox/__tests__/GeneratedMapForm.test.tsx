@@ -396,6 +396,25 @@ describe('Works', () => {
     expect(last()).toStrictEqual(FIRST);
   });
 
+  it('offers none where they find no room, and says why', () => {
+    const reason = 'Ramparts in a valley need a map of radius 8 or more.';
+    render(<Form />);
+    choose('Works', 'ramparts');
+    choose('Size', '5');
+    expect(last()).toStrictEqual({ ...FIRST, radius: 5 });
+    expect(field('Works')).toBeDisabled();
+    expect(field('Works')).toHaveDisplayValue('None');
+    expect(field('Works')).toHaveAccessibleDescription(reason);
+    choose('Landform', 'plain');
+    expect(field('Works')).toBeEnabled();
+    choose('Works', 'ramparts');
+    choose('Landform', 'canyon');
+    expect(last()).not.toHaveProperty('works');
+    expect(field('Works')).toHaveAccessibleDescription(
+      'Ramparts cannot be laid in a canyon yet.',
+    );
+  });
+
   it('keeps the choice when another setting changes, and names it', () => {
     render(<Form />);
     choose('Works', 'ramparts');

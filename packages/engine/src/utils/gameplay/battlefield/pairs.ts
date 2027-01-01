@@ -36,17 +36,28 @@ export const LEAST_RADIUS: Partial<Record<Landform, BattlefieldRadius>> = {
   mountains: 8,
 };
 
+/** That something needs a larger map than one of this radius, or nothing. */
+const tooSmall = (
+  needs: string,
+  least: BattlefieldRadius | undefined,
+  radius: number,
+): string | undefined =>
+  least === undefined || radius >= least
+    ? undefined
+    : `${needs} a map of radius ${least} or more.`;
+
 /** Why a map of this radius is too small for a landform, or nothing. */
 export function sizeRefusal(
   landform: Landform,
   radius: number,
 ): string | undefined {
-  const least = LEAST_RADIUS[landform];
-  if (least === undefined || radius >= least) return undefined;
   const word = LANDFORM_WORDS[landform];
   const named = some(word);
-  const needs = word.endsWith('s') ? 'need' : 'needs';
-  return `${named[0]!.toUpperCase()}${named.slice(1)} ${needs} a map of radius ${least} or more.`;
+  return tooSmall(
+    `${named[0]!.toUpperCase()}${named.slice(1)} ${word.endsWith('s') ? 'need' : 'needs'}`,
+    LEAST_RADIUS[landform],
+    radius,
+  );
 }
 
 /**
@@ -63,9 +74,25 @@ export const canMake = (
     ? PAIRS[landform] !== undefined
     : (PAIRS[landform]?.includes(water) ?? false));
 
-/** The landforms works can be laid on, whatever their water. */
-const WITH_WORKS: ReadonlySet<Landform> = new Set(['plain', 'hills', 'valley']);
+/**
+ * The landforms works can be laid on, and the smallest map for them. Each kind
+ * of hills and valley was over a limit at radius 5 in its worst climate: works
+ * left out on more than 2% of the maps, or uneven starts on more than 2%.
+ */
+const LEAST_WITH_WORKS: Partial<Record<Landform, BattlefieldRadius>> = {
+  plain: 5,
+  hills: 8,
+  valley: 8,
+};
 
-/** Whether field works can be laid on a landform. */
-export const canHaveWorks = (landform: Landform): boolean =>
-  WITH_WORKS.has(landform);
+/** Why works cannot be laid on a map like this, or nothing. */
+export function worksRefusal(
+  landform: Landform,
+  radius: number,
+): string | undefined {
+  const least = LEAST_WITH_WORKS[landform];
+  const place = `${landform === 'plain' || landform === 'hills' ? 'on' : 'in'} ${some(LANDFORM_WORDS[landform])}`;
+  return least === undefined
+    ? `Ramparts cannot be laid ${place} yet.`
+    : tooSmall(`Ramparts ${place} need`, least, radius);
+}

@@ -31,7 +31,7 @@ import { makeGround } from './ground';
 import { guaranteeFaults } from './guarantees';
 import { joinRows, openLanes } from './lanes';
 import { mixSeed } from './mixSeed';
-import { canMake, sizeRefusal } from './pairs';
+import { canMake, sizeRefusal, worksRefusal } from './pairs';
 import { ridgeFaults } from './shapes/mountains';
 import { isLake, waterFaults } from './water';
 import { layWorks } from './works';
@@ -219,7 +219,7 @@ const LEAVE_OUT = [
  * each try that was finished.
  *
  * @throws RangeError for a map below the smallest of a landform that can be
- * made.
+ * made, and for works where none can be laid.
  */
 export function generateBattlefield(
   request: IBattlefieldRequest,
@@ -245,8 +245,10 @@ export function generateBattlefield(
         },
       ],
     };
-  const tooSmall = sizeRefusal(site.landform, radius);
-  if (tooSmall) throw new RangeError(tooSmall);
+  const refusal =
+    sizeRefusal(site.landform, radius) ??
+    (works && worksRefusal(site.landform, radius));
+  if (refusal) throw new RangeError(refusal);
   const triesOf = (of: IBattlefieldRequest) =>
     pickTry(
       (k) => {

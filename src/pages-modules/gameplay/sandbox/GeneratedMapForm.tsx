@@ -32,9 +32,9 @@ import {
   type SiteLevel,
 } from '@/utils/gameplay/battlefield/levels';
 import {
-  canHaveWorks,
   LEAST_RADIUS,
   sizeRefusal,
+  worksRefusal,
 } from '@/utils/gameplay/battlefield/pairs';
 import { readRecipe, recipeText } from '@/utils/gameplay/battlefield/recipe';
 import {
@@ -58,6 +58,12 @@ const COPIED_MS = 2000;
 /** The player starts in the south and holds the works. */
 const RAMPARTS: IWorksRequest = { kind: 'ramparts', holder: 'south' };
 const RAMPARTS_LABEL = 'Ramparts';
+/** Why no works are offered on a map like this, if they are not. */
+const noWorks = ({
+  site,
+  radius,
+}: Pick<IBattlefieldRecipe, 'site' | 'radius'>) =>
+  worksRefusal(site.landform, radius);
 
 interface ILevels {
   readonly woods?: SiteLevel;
@@ -237,7 +243,7 @@ export function GeneratedMapForm({
   const change = (next: Partial<IBattlefieldRecipe>, typing?: boolean) => {
     const { works, ...rest } = { ...recipe, ...next };
     // A recipe without works does not name them.
-    const kept = works && canHaveWorks(rest.site.landform);
+    const kept = works && !noWorks(rest);
     onChange({ ...rest, ...(kept && { works }) }, typing);
   };
   const place = (
@@ -366,12 +372,11 @@ export function GeneratedMapForm({
           <Select
             label="Works"
             value={recipe.works?.kind ?? 'none'}
-            disabled={!canHaveWorks(site.landform)}
+            disabled={!!noWorks(recipe)}
             description={
-              !canHaveWorks(site.landform)
-                ? 'No works can be laid here yet.'
-                : recipe.works &&
-                  "Earth banks that cover 'Mechs, with bunkers for troops."
+              noWorks(recipe) ??
+              (recipe.works &&
+                "Earth banks that cover 'Mechs, with bunkers for troops.")
             }
             onChange={(event) =>
               change({

@@ -21,14 +21,14 @@ import { makeGround } from '../ground';
 import { guaranteeFaults } from '../guarantees';
 import { joinRows, openLanes } from '../lanes';
 import { mixSeed } from '../mixSeed';
-import { canHaveWorks, canMake } from '../pairs';
+import { canMake, worksRefusal } from '../pairs';
 import { layWorks } from '../works';
 
 /** Every climate with the landforms and waters it has and works are laid on. */
 const PLACES = SITE_CLIMATES.flatMap((climate) => {
   const { landforms, waters } = CLIMATE_TABLE[climate];
   return (Object.keys(landforms) as Landform[])
-    .filter((landform) => canHaveWorks(landform))
+    .filter((landform) => !worksRefusal(landform, 8))
     .flatMap((landform) =>
       SITE_WATERS.filter((w) => waters[w] && canMake(landform, w)).map(
         (water): readonly [SiteClimate, Landform, SiteWater] => [
