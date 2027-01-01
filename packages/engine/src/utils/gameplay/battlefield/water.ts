@@ -13,6 +13,7 @@ import {
   cheapestWay,
   hexGap,
   nearestTo,
+  rowBeside,
   noiseField,
   spreadFrom,
   straightest,
@@ -23,6 +24,7 @@ import {
   type IRidge,
   DRY,
   between,
+  isFrozen,
   isStart,
   pick,
   range,
@@ -136,7 +138,7 @@ function windingWay(
 
 /** Whether a hex lies in the middle third of a start row or behind it. */
 export function inFrontOfForces(board: IBattlefieldBoard, i: number): boolean {
-  const row = startRowOf('player', board.radius);
+  const row = rowBeside(board, i);
   return (
     Math.abs(board.r[i]!) >= row &&
     Math.abs(board.u[i]!) <= (board.radius - row / 2) / 3
@@ -150,7 +152,6 @@ export function inFrontOfForces(board: IBattlefieldBoard, i: number): boolean {
  */
 function springRiver(draft: IBattlefieldDraft, ridge: IRidge): void {
   const { board, random, height } = draft;
-  const row = startRowOf('player', board.radius);
   const foot = new Set(ridge.foot);
   const { gap } = spreadFrom(board, Array.from(ridge.crest));
   const slope = range(board.count).filter(
@@ -159,7 +160,7 @@ function springRiver(draft: IBattlefieldDraft, ridge: IRidge): void {
       !ridge.crest.has(i) &&
       !foot.has(i) &&
       !board.onEdge[i] &&
-      Math.abs(board.r[i]!) < row,
+      Math.abs(board.r[i]!) < rowBeside(board, i),
   );
   const hills = slope.filter(
     (i) =>
@@ -183,7 +184,7 @@ function springRiver(draft: IBattlefieldDraft, ridge: IRidge): void {
           : 1 +
             Math.max(0, height[to]!) * 0.6 +
             Math.max(0, 1 + wander[to]!) * 6 +
-            (Math.abs(board.r[to]!) >= row ? 14 : 0),
+            (Math.abs(board.r[to]!) >= rowBeside(board, to) ? 14 : 0),
     );
     if (!way) continue;
     const line = withoutLoops(board, way);
@@ -197,23 +198,32 @@ function springRiver(draft: IBattlefieldDraft, ridge: IRidge): void {
 }
 
 /**
- * The course of a river the shape did not lay: from edge to edge, winding from
+ * The course of a river: from edge to edge, winding from
  * one side to the other on flat ground and keeping low where it is not. The
  * first course without a straight stretch longer than the radius; if each of
- * them has one, the course with the shortest.
+ * them has one, the course with the shortest. A frozen river runs across the
+ * field with small bends and pays for coming near a start row, so that no unit
+ * starts on its ice where the ground allows it. It is laid for a shape that has
+ * none, and by the valley for its frozen river.
  */
-function findRiver(draft: IBattlefieldDraft): void {
+export function findRiver(draft: IBattlefieldDraft): void {
   const { board, random, ridge } = draft;
   if (ridge) return springRiver(draft, ridge);
+  const frozen = isFrozen(draft.site);
   const nearStart =
-    board.radius <= 5 ? startRowOf('player', board.radius) - 2 : Infinity;
+    board.radius <= 5 || frozen
+      ? startRowOf('player', board.radius) - 2
+      : Infinity;
   let best: number[] = [];
   let least = Infinity;
   for (let n = 0; n < COURSES && least > board.radius; n++) {
     const line = course(
       draft,
-      pick(random, [...ACROSS_THE_FIELD, ...SIDE_TO_SIDE]),
-      between(random, 0.35, 0.55),
+      pick(
+        random,
+        frozen ? ACROSS_THE_FIELD : [...ACROSS_THE_FIELD, ...SIDE_TO_SIDE],
+      ),
+      frozen ? between(random, 0.1, 0.25) : between(random, 0.35, 0.55),
       (i) =>
         Math.max(0, draft.height[i]!) * HEIGHT_PRICE +
         (Math.abs(board.r[i]!) >= nearStart ? START_PRICE : 0),
@@ -251,7 +261,8 @@ function fallAlong(
 /**
  * Cuts a river, or a dry bed, into the ground. Its surface only ever steps
  * down, one level at a time. Without `fall` it lies a level under the ground,
- * not below level 0 nor below the water or bed it joins.
+ * not below level 0 nor below the water or bed it joins. A frozen river does
+ * not broaden onto a start row.
  */
 function cutRiver(
   draft: IBattlefieldDraft,
@@ -281,6 +292,7 @@ function cutRiver(
     if (isNew(i)) cells.set(i, surface[at]!);
   });
   const own = new Set(line);
+  const frozen = isFrozen(site);
   line.forEach((i, at) => {
     // Grows broader downstream; the added hexes have the level of this one.
     const grown = broad + (at / line.length) * 0.5 + wide[i]! * 0.7;
@@ -302,7 +314,8 @@ function cutRiver(
         !(
           draft.ridge &&
           (draft.ridge.crest.has(n) || inFrontOfForces(board, n))
-        ),
+        ) &&
+        !(frozen && isStart(board, n)),
     )
       .toSorted((x, y) => wide[y]! - wide[x]!)
       .slice(0, extra)
@@ -414,8 +427,9 @@ function sideStream(draft: IBattlefieldDraft, river: readonly number[]): void {
 
 /**
  * Cuts the river whose course the shape laid, or one found along low ground,
- * maybe with a side stream, and lays fords where there is water. The floor of a
- * course the shape laid falls along the river.
+ * maybe with a side stream (none into a frozen river), and lays fords where
+ * there is water. The floor of a course the shape laid falls along the river,
+ * except on ground with walls.
  */
 export function rivers(draft: IBattlefieldDraft): void {
   const { board, random, site } = draft;
@@ -425,11 +439,19 @@ export function rivers(draft: IBattlefieldDraft): void {
   // A range may leave no spring.
   if (!main) return;
   const broad = board.radius <= 8 ? 0.2 : board.radius <= 12 ? 0.6 : 1;
-  cutRiver(draft, main, broad, flatFloor ? fallAlong(draft, main) : undefined);
+  // A canyon's river lies level: a fall raises the ground beside it hex by hex,
+  // which would break the ravines into steps no unit climbs.
+  const surface = !flatFloor
+    ? undefined
+    : draft.walls
+      ? main.map(() => 0)
+      : fallAlong(draft, main);
+  cutRiver(draft, main, broad, surface);
   if (
     board.radius > 8 &&
-    site.landform !== 'canyon' &&
+    !draft.walls &&
     site.landform !== 'mountains' &&
+    !isFrozen(site) &&
     random.next() < 0.65
   )
     sideStream(draft, main);

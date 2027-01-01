@@ -145,6 +145,8 @@ it('offers plain and hills, each dry, with a river and with a lake', () => {
     'Hills',
     'Valley',
     'Mountains',
+    'Canyon',
+    'Crater Field',
   ]);
   for (const landform of ['plain', 'hills']) {
     choose('Landform', landform);
@@ -356,4 +358,17 @@ it('offers no tiny mountains and says why', () => {
   expect(
     screen.queryByText('Mountains need a map of radius 8 or more.'),
   ).not.toBeInTheDocument();
+});
+
+it('names the dry bed of a canyon a dry river bed, everywhere it shows', () => {
+  render(<Form />);
+  choose('Landform', 'canyon');
+  expect(last().site).toEqual(trialSite('canyon', 'river', usual));
+  choose('Water', 'dry_bed');
+  expect(
+    Array.from(field('Water').querySelectorAll('option'), (o) => o.textContent),
+  ).toEqual(['Dry River Bed', 'River']);
+  expect(
+    screen.getByRole('button', { name: 'Canyon, Dry River Bed, Small' }),
+  ).toBeInTheDocument();
 });

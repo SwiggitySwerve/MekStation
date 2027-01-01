@@ -26,12 +26,13 @@ import {
 } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { titleWords } from '@/utils/formatting/titleWords';
-import { readRecipe, recipeText } from '@/utils/gameplay/battlefield/recipe';
 import {
-  LEAST_RADIUS,
   SITE_LEVELS,
   type SiteLevel,
-  TOO_SMALL,
+} from '@/utils/gameplay/battlefield/levels';
+import { LEAST_RADIUS, sizeRefusal } from '@/utils/gameplay/battlefield/pairs';
+import { readRecipe, recipeText } from '@/utils/gameplay/battlefield/recipe';
+import {
   TRIAL_SITES,
   trialSite,
 } from '@/utils/gameplay/battlefield/trialSites';
@@ -42,6 +43,9 @@ const SIZES: readonly { radius: BattlefieldRadius; label: string }[] = [
   { radius: 17, label: 'Large' },
   { radius: 5, label: 'Tiny' },
 ];
+/** A water as the player reads it. */
+const waterName = (water: SiteWater): string =>
+  water === 'dry_bed' ? 'Dry River Bed' : titleWords(water);
 const LARGEST_SEED = 0xffffffff;
 /** How long the copy icon stays a tick. */
 const COPIED_MS = 2000;
@@ -127,7 +131,7 @@ function summaryOf(
       : ['From Code'];
   return [
     titleWords(site.landform),
-    titleWords(site.water),
+    waterName(site.water),
     SIZES.find((size) => size.radius === radius)?.label,
     ...levels,
   ].join(', ');
@@ -227,20 +231,22 @@ export function GeneratedMapForm({
     landform: Landform,
     water: SiteWater,
     levels: ILevels = { woods, hills },
-  ) =>
+  ) => {
+    const least = LEAST_RADIUS[landform] ?? recipe.radius;
     change({
       site: trialSite(landform, water, {
         woods: levels.woods ?? 'usual',
         hills: levels.hills ?? 'usual',
       }),
-      // A size the landform cannot have gives way to the smallest it can.
-      radius: Math.max(
-        recipe.radius,
-        LEAST_RADIUS[landform] ?? 0,
-      ) as BattlefieldRadius,
+      // A landform that needs a size takes it from a smaller map.
+      radius: recipe.radius < least ? least : recipe.radius,
     });
-  const least = LEAST_RADIUS[site.landform] ?? 0;
+  };
   const waters = Object.keys(TRIAL_SITES[site.landform] ?? {}) as SiteWater[];
+  /** Why a size is greyed out for this landform, if one is. */
+  const tooSmall = SIZES.map((size) =>
+    sizeRefusal(site.landform, size.radius),
+  ).find(Boolean);
   const grows = site.plants !== 'none' || site.vegetation > 0;
 
   const copy = async () => {
@@ -297,14 +303,14 @@ export function GeneratedMapForm({
               }
               options={waters.map((water) => ({
                 value: water,
-                label: titleWords(water),
+                label: waterName(water),
               }))}
             />
           ) : (
             <dl>
               <dt className="text-text-theme-secondary mb-1 text-sm">Water</dt>
               <dd className="text-text-theme-primary flex min-h-8 items-center text-sm pointer-coarse:min-h-11">
-                {titleWords(site.water)}
+                {waterName(site.water)}
               </dd>
             </dl>
           )}
@@ -313,7 +319,7 @@ export function GeneratedMapForm({
           <Select
             label="Size"
             value={String(recipe.radius)}
-            description={TOO_SMALL[site.landform]}
+            description={tooSmall}
             onChange={(event) => {
               const size = SIZES.find(
                 ({ radius }) => String(radius) === event.target.value,
@@ -323,7 +329,7 @@ export function GeneratedMapForm({
             options={SIZES.map(({ radius, label }) => ({
               value: String(radius),
               label: `${label}, Radius ${radius}`,
-              disabled: radius < least,
+              disabled: !!sizeRefusal(site.landform, radius),
             }))}
           />
         </div>

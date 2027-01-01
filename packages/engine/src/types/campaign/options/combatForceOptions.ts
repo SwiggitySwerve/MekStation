@@ -122,6 +122,14 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     type: 'boolean',
     defaultValue: defaults.weatherFitsPlanet ?? false,
   },
+  planetMaps: {
+    key: 'planetMaps',
+    label: 'Planet Maps',
+    description:
+      'Contract battles are fought on ground that fits the planet, with its water, woods and hills.',
+    type: 'boolean',
+    defaultValue: defaults.planetMaps ?? false,
+  },
   useAtBScenarios: {
     key: 'useAtBScenarios',
     label: 'Weekly Contract Battles',

@@ -2,73 +2,24 @@
 import { z } from 'zod';
 
 import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
+import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
-import {
-  type ISiteProfile,
-  type Landform,
-  type Settlement,
-  type SiteWater,
-  BUILDING_STYLES,
-  LANDFORMS,
-  LATITUDES,
-  SETTLEMENTS,
-  SITE_CLIMATES,
-  SITE_WATERS,
-  VALUE_SOURCES,
-} from '@/types/battlefield/SiteProfile';
-import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
-import { GENERATOR_VERSION } from './generate';
-import { LEAST_RADIUS, TOO_SMALL, TRIAL_SITES } from './trialSites';
-
-const share = z.number().min(0).max(1);
-
-/** The terrain a code may ask to be laid on the ground. */
-const COVER_TERRAIN = [
-  TerrainType.Rough,
-  TerrainType.Rubble,
-  TerrainType.Sand,
-  TerrainType.Mud,
-  TerrainType.Snow,
-  TerrainType.Swamp,
-] as const;
-
-const siteValues = {
-  climate: z.enum(SITE_CLIMATES),
-  latitude: z.enum(LATITUDES),
-  celsius: z.number(),
-  landform: z.enum(LANDFORMS),
-  water: z.enum(SITE_WATERS),
-  relief: share,
-  moisture: share,
-  plants: z.enum(['none', 'woods', 'jungle']),
-  vegetation: share,
-  groundCover: z
-    .array(
-      z.strictObject({
-        terrain: z.enum(COVER_TERRAIN),
-        share,
-        level: z.literal([1, 2]).optional(),
-      }),
-    )
-    .max(20),
-  settlement: z.enum(SETTLEMENTS),
-  style: z.enum(BUILDING_STYLES),
-  airless: z.boolean(),
-};
+import { GENERATOR_VERSION } from './generatorVersion';
+import { canMake, sizeRefusal } from './pairs';
+import { mapSeedSchema, siteProfileSchema } from './siteSchema';
+import {
+  LANDFORM_WORDS,
+  SETTLEMENT_WORDS,
+  WATER_WORDS,
+  some,
+} from './siteWords';
 
 export const battlefieldRecipeSchema: z.ZodType<IBattlefieldRecipe> =
   z.strictObject({
-    site: z.strictObject({
-      version: z.literal(1),
-      ...siteValues,
-      sources: z.partialRecord(
-        z.enum(Object.keys(siteValues) as (keyof typeof siteValues)[]),
-        z.enum(VALUE_SOURCES),
-      ),
-    }),
-    seed: z.number().int().min(0).max(0xffffffff),
+    site: siteProfileSchema,
+    seed: mapSeedSchema,
     radius: z.literal([...SUPPORTED_MAP_RADII]),
     generatorVersion: z.literal(GENERATOR_VERSION),
   });
@@ -79,53 +30,25 @@ const NOT_A_CODE =
 const OTHER_VERSION =
   'This map code was made by another version of the map generator. It cannot be drawn here.';
 
-const LANDFORM_WORDS: Record<Landform, string> = {
-  plain: 'a plain',
-  hills: 'hills',
-  mountains: 'mountains',
-  valley: 'a valley',
-  canyon: 'a canyon',
-  coast: 'a coast',
-  islands: 'islands',
-  crater_field: 'a crater field',
-};
-const WATER_WORDS: Record<SiteWater, string> = {
-  none: 'without water',
-  dry_bed: 'with a dry bed',
-  lake: 'with a lake',
-  river: 'with a river',
-  sea: 'with a sea',
-  frozen_lake: 'with a frozen lake',
-  frozen_river: 'with a frozen river',
-  frozen_sea: 'with a frozen sea',
-};
-const SETTLEMENT_WORDS: Record<Settlement, string> = {
-  none: 'no settlement',
-  outpost: 'an outpost',
-  farmland: 'farmland',
-  village: 'a village',
-  town: 'a town',
-  city: 'a city',
-  industrial: 'an industrial area',
-  spaceport: 'a spaceport',
-};
-
 /**
- * Why a site cannot be made, or nothing: its landform with its water, and its
- * settlement, must be a pair that `TRIAL_SITES` offers.
+ * Why a site cannot be made at this radius, or nothing: `canMake` says which
+ * landform, water and settlement go together, `sizeRefusal` how small a map of
+ * the landform may be.
  */
-export function siteRefusal({
-  landform,
-  water,
-  settlement,
-}: ISiteProfile): string | undefined {
-  const offered = TRIAL_SITES[landform]?.[water];
-  const asked = !offered
-    ? `${LANDFORM_WORDS[landform]} ${WATER_WORDS[water]}`
-    : settlement !== offered.settlement
-      ? SETTLEMENT_WORDS[settlement]
+export function siteRefusal(
+  { landform, water, settlement }: ISiteProfile,
+  radius: number,
+): string | undefined {
+  const asked = !canMake(landform, water)
+    ? `${some(LANDFORM_WORDS[landform])} ${water === 'none' ? 'without water' : `with ${some(WATER_WORDS[water])}`}`
+    : !canMake(landform, water, settlement)
+      ? settlement === 'none'
+        ? 'no settlement'
+        : some(SETTLEMENT_WORDS[settlement])
       : undefined;
-  return asked && `This map code asks for ${asked}, which cannot be made yet.`;
+  return asked
+    ? `This map code asks for ${asked}, which cannot be made yet.`
+    : sizeRefusal(landform, radius);
 }
 
 /** For JSON: the keys of every object in the recipe by name, lists as they are. */
@@ -183,10 +106,6 @@ export function readRecipe(
   const parsed = battlefieldRecipeSchema.safeParse(value);
   if (!parsed.success) return { error: NOT_A_CODE };
   const { site, radius } = parsed.data;
-  const refusal =
-    siteRefusal(site) ??
-    (radius < (LEAST_RADIUS[site.landform] ?? 0)
-      ? TOO_SMALL[site.landform]
-      : undefined);
+  const refusal = siteRefusal(site, radius);
   return refusal ? { error: refusal } : { recipe: parsed.data };
 }

@@ -11,6 +11,8 @@ import type { IMiniatureCredit } from '../../miniatureAssets/pack';
 export type VoxelDetail = 1 | 2 | 4;
 export interface IMiniatureMount {
   readonly instanceId: string;
+  /** A visual tie-breaker among compatible points, after disclosure. */
+  readonly preferredPoint?: string;
   readonly equipmentId: string;
   readonly name: string;
   readonly location?: MechLocation;

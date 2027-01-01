@@ -8,12 +8,13 @@ import type { ISiteProfile, SiteWater } from '@/types/battlefield/SiteProfile';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { type IHexTerrain, TerrainType } from '@/types/gameplay/TerrainTypes';
 import { startRowOf } from '@/utils/gameplay/deployRows';
+import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
 import { createGridFromHexTerrain } from '@/utils/gameplay/sessionTerrain';
 
 import { hexGap, spreadFrom } from '../board';
-import { crossingGround, routesAcross, spread } from '../crossing';
+import { crossingGround, routesAcross, spread, startRowsOf } from '../crossing';
 import {
   type IBattlefieldDraft,
   type IRidge,
@@ -25,14 +26,16 @@ import {
   wetHexes,
 } from '../draft';
 import { generateBattlefield } from '../generate';
+import { GENERATOR_VERSION } from '../generatorVersion';
 import { makeGround } from '../ground';
 import { joinRows, openLanes } from '../lanes';
 import { mixSeed } from '../mixSeed';
+import { LEAST_RADIUS } from '../pairs';
 import { readRecipe, recipeText } from '../recipe';
 import { ridgeFaults } from '../shapes/mountains';
 import { bankOf } from '../slopes';
-import { LEAST_RADIUS, TRIAL_SITES } from '../trialSites';
-import { straightRun } from '../water';
+import { TRIAL_SITES } from '../trialSites';
+import { inFrontOfForces, straightRun } from '../water';
 
 const WATERS: readonly SiteWater[] = ['none', 'river', 'lake'];
 const RADII = [8, 12, 17] as const;
@@ -466,6 +469,7 @@ it('refuses a try with such a hole', () => {
   const refused: string[] = [];
   generateBattlefield(
     { site: siteOf('river'), seed: 26, radius: 12 },
+    {},
     (faults) => refused.push(...faults.map(({ guarantee }) => guarantee)),
   );
   expect(refused).toContain('ridge');
@@ -652,12 +656,37 @@ describe('the site', () => {
       site,
       seed: 1,
       radius: 5,
-      generatorVersion: 1,
+      generatorVersion: GENERATOR_VERSION,
     });
     expect(readRecipe(code)).toEqual({
       error: 'Mountains need a map of radius 8 or more.',
     });
   });
+});
+
+// Hidden forces start a hex in from the edges, so the ground behind the usual
+// rows lies between the sides.
+it('places river and pond by the start rows of the battle', () => {
+  const rows = startRowsOf(8, hiddenDeployRow(8));
+  const usual = startRowOf('player', 8);
+  const beyond = (water: SiteWater) =>
+    SEEDS.flatMap((seed) => {
+      const random = new SeededRandom(seed);
+      const draft = makeGround(siteOf(water), 8, random, rows);
+      return wetHexes(draft).filter(
+        (i) =>
+          Math.abs(draft.board.r[i]!) > usual &&
+          Math.abs(draft.board.r[i]!) < rows.south &&
+          Math.abs(draft.board.u[i]!) < 1,
+      );
+    });
+  expect(beyond('river').length).toBeGreaterThan(0);
+  for (const seed of SEEDS) {
+    const draft = makeGround(siteOf('river'), 8, new SeededRandom(seed), rows);
+    expect(
+      wetHexes(draft).filter((i) => inFrontOfForces(draft.board, i)),
+    ).toEqual([]);
+  }
 });
 
 // Until step 28 is merged nobody has stored a generated map, so a step that

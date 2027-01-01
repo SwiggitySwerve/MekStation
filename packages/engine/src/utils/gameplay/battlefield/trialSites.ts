@@ -8,6 +8,8 @@ import type {
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
+import { type SiteLevel, withLevels } from './levels';
+
 /** What every trial site shares: a temperate place without a settlement. */
 const TEMPERATE = {
   version: 1,
@@ -65,14 +67,47 @@ const MOUNTAINS: ISiteProfile = {
   groundCover: [{ terrain: TerrainType.Rough, share: 0.12 }],
 };
 
-/** The smallest map a landform can be made on, where that is not the smallest. */
-export const LEAST_RADIUS: Partial<Record<Landform, BattlefieldRadius>> = {
-  mountains: 8,
+const CANYON: ISiteProfile = {
+  ...TEMPERATE,
+  landform: 'canyon',
+  water: 'river',
+  relief: 0.5,
+  moisture: 0.5,
+  vegetation: 0.25,
+  groundCover: [{ terrain: TerrainType.Rough, share: 0.1 }],
 };
 
-/** What a player is told where a map is too small for its landform. */
-export const TOO_SMALL: Partial<Record<Landform, string>> = {
-  mountains: 'Mountains need a map of radius 8 or more.',
+const DRY_CANYON: ISiteProfile = {
+  ...TEMPERATE,
+  landform: 'canyon',
+  water: 'dry_bed',
+  climate: 'desert',
+  celsius: 35,
+  relief: 0.6,
+  moisture: 0.1,
+  vegetation: 0.04,
+  groundCover: [
+    { terrain: TerrainType.Rough, share: 0.15 },
+    { terrain: TerrainType.Sand, share: 0.45 },
+  ],
+  style: 'dry',
+};
+
+/** A world without air: nothing grows, no water lies, frost-cold. */
+const CRATER_FIELD: ISiteProfile = {
+  ...TEMPERATE,
+  climate: 'airless',
+  latitude: 'polar',
+  celsius: -60,
+  landform: 'crater_field',
+  water: 'none',
+  relief: 0.35,
+  moisture: 0,
+  plants: 'none',
+  vegetation: 0,
+  groundCover: [{ terrain: TerrainType.Rough, share: 0.2 }],
+  style: 'sealed',
+  airless: true,
 };
 
 /** For each landform the waters it is offered with; the first is the usual one. */
@@ -103,36 +138,20 @@ export const TRIAL_SITES: Partial<
     river: { ...MOUNTAINS, water: 'river' },
     lake: { ...MOUNTAINS, water: 'lake' },
   },
+  canyon: { dry_bed: DRY_CANYON, river: CANYON },
+  crater_field: { none: CRATER_FIELD },
 };
-
-/** How much of woods or of hills a player asks for. */
-export const SITE_LEVELS = ['less', 'usual', 'more'] as const;
-export type SiteLevel = (typeof SITE_LEVELS)[number];
-
-const WOODS: Record<SiteLevel, number> = { less: 0.5, usual: 1, more: 1.6 };
-const RELIEF_CHANGE: Record<SiteLevel, number> = {
-  less: -0.2,
-  usual: 0,
-  more: 0.2,
-};
-
-const share = (value: number): number => Math.min(1, Math.max(0, value));
 
 /**
- * The site of a landform and water with fewer or more woods and hills: woods
- * halve or multiply the vegetation by 1.6, hills take 0.2 from the relief or
- * add it, both kept between 0 and 1. Throws for a pair that is not offered.
+ * The site of a landform and water with fewer or more woods and hills
+ * (`withLevels`). Throws for a pair that is not offered.
  */
 export function trialSite(
   landform: Landform,
   water: SiteWater,
-  { woods, hills }: { readonly woods: SiteLevel; readonly hills: SiteLevel },
+  levels: { readonly woods: SiteLevel; readonly hills: SiteLevel },
 ): ISiteProfile {
   const site = TRIAL_SITES[landform]?.[water];
   if (!site) throw new Error(`No ${landform} site with ${water} is offered.`);
-  return {
-    ...site,
-    vegetation: share(site.vegetation * WOODS[woods]),
-    relief: share(site.relief + RELIEF_CHANGE[hills]),
-  };
+  return withLevels(site, levels);
 }

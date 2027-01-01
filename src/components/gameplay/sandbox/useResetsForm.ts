@@ -1,12 +1,16 @@
 /**
- * The automatic resets as the sandbox's menu and the round bar share them:
- * what is chosen, and whether the form is asked for.
+ * The automatic resets as the setup page, the sandbox's menu and the round bar
+ * share them: what is chosen, how it is saved, and whether the battle's form is
+ * shown.
  */
 import { create } from 'zustand';
 
-import type { ISandboxResets } from '@/types/battlefield/SandboxSetup';
+import type {
+  ISandboxResets,
+  ISandboxSetup,
+} from '@/types/battlefield/SandboxSetup';
 
-import { readSandboxSetup, saveSandboxSetup } from '@/lib/sandbox/sandboxSetup';
+import { readSandboxDraft, saveSandboxSetup } from '@/lib/sandbox/sandboxSetup';
 
 const OFF: ISandboxResets = {
   unitLost: 'nothing',
@@ -18,13 +22,14 @@ export const useResetsForm = create<{
   /** Counts the changes, so that both readers of the setup read it again. */
   readonly saved: number;
   readonly setShown: (shown: boolean) => void;
-  readonly save: (resets: ISandboxResets) => void;
+  /** `unsaved` is the setup to keep them in while none is stored yet. */
+  readonly save: (resets: ISandboxResets, unsaved?: ISandboxSetup) => void;
 }>((set) => ({
   shown: false,
   saved: 0,
   setShown: (shown) => set({ shown }),
-  save: (resets) => {
-    const setup = readSandboxSetup();
+  save: (resets, unsaved) => {
+    const setup = readSandboxDraft() ?? unsaved;
     if (setup) saveSandboxSetup({ ...setup, resets });
     set(({ saved }) => ({ saved: saved + 1 }));
   },
@@ -36,7 +41,7 @@ export function useResets(): {
   readonly on: boolean;
 } {
   useResetsForm((state) => state.saved);
-  const resets = readSandboxSetup()?.resets ?? OFF;
+  const resets = readSandboxDraft()?.resets ?? OFF;
   const on =
     resets.unitLost !== 'nothing' ||
     Object.values(resets.eachTurn).some(Boolean);

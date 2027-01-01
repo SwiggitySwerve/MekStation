@@ -1,7 +1,7 @@
 /**
  * Where the units of a new battle start when their start hex is impossible, or
- * shuts a ground vehicle in. Such a unit takes the nearest hex it can start in,
- * and drive away from, on its own side of the board. MegaMek asks of a hex, too,
+ * shuts a unit that walks or drives in. Such a unit takes the nearest hex it can
+ * start in, and get away from, on its own side of the board. MegaMek asks of a hex, too,
  * that the unit may be in it before it may deploy there
  * (48fcb2f64 AllowedDeploymentHelper.java:92,131, `isLocationProhibited`), but
  * lets the player choose. The rules on deep water (only what floats starts on
@@ -12,7 +12,8 @@
  *
  * A battle that asks for open starts (`preferOpenStarts`, MekStation's own
  * wish, for generated ground) also moves a unit out of water and woods, when
- * an open hex lies within `OPEN_REACH`.
+ * an open hex lies within `OPEN_REACH`. A bridge is open ground, so a convoy
+ * stays on its road.
  *
  * The hex is worked out once, when the battle is created, and recorded on the
  * unit. A battle recorded before this has none and keeps its start hexes.
@@ -91,10 +92,14 @@ function starterOf(unit: IGameUnit): IStarter {
   };
 }
 
-/** Neither water, of any depth, nor woods or jungle. */
+/** A bridge, or else neither water, of any depth, nor woods or jungle. */
 function isOpenGround(grid: IHexGrid, hex: IHexCoordinate): boolean {
-  return !terrainFeaturesFromTag(getHex(grid, hex)?.terrain ?? '').some(
-    (feature) => feature.type === TerrainType.Water || isFoliage(feature),
+  const features = terrainFeaturesFromTag(getHex(grid, hex)?.terrain ?? '');
+  return (
+    features.some((feature) => feature.type === TerrainType.Bridge) ||
+    !features.some(
+      (feature) => feature.type === TerrainType.Water || isFoliage(feature),
+    )
   );
 }
 
@@ -128,19 +133,26 @@ function canStartIn(
   return !blocked(hex) && hexNeighbors(hex).some((next) => !blocked(next, hex));
 }
 
-const DRIVES: ReadonlySet<string> = new Set(['tracked', 'wheeled', 'hover']);
+const GROUND_BOUND: ReadonlySet<string> = new Set([
+  'walk',
+  'tracked',
+  'wheeled',
+  'hover',
+]);
 
 /**
- * Whether a ground vehicle in this hex can drive to a good part of the map:
+ * Whether a unit that walks or drives can get from this hex to a good part of
+ * the map:
  * the hexes it can reach are at least half as many as those of the largest
  * connected ground. Of two banks of a river each will do; a clearing in heavy
- * woods will not. Any other unit gets away from everywhere.
+ * woods will not, and nor will a ledge it cannot climb from. Jumping is not
+ * counted. Units that move in any other way are not checked.
  */
 function waysOut(
   grid: IHexGrid,
-  { movementType, context, infantry }: IStarter,
+  { movementType, context }: IStarter,
 ): (hex: IHexCoordinate) => boolean {
-  if (infantry || !DRIVES.has(movementType)) return () => true;
+  if (!GROUND_BOUND.has(movementType)) return () => true;
   const enters = (to: IHexCoordinate, from?: IHexCoordinate) =>
     getHex(grid, to) !== undefined &&
     getMovementStepCostBreakdown(grid, to, movementType, from, context)
@@ -300,7 +312,7 @@ export function withStartHexes(
   const { mapRadius } = payload.config;
   const grid = createGridFromHexTerrain(mapRadius, payload.hexTerrain);
   const { placements } = readBattleDeployment({ ...payload, units });
-  // Vehicles that move alike share one search of the map.
+  // Units that move alike share one search of the map.
   const searched = new Map<string, ReturnType<typeof waysOut>>();
   const getsAwayFrom = (starter: IStarter) => {
     const key = JSON.stringify([
@@ -348,7 +360,7 @@ export function withStartHexes(
     for (const cell of itemAt(facts, index).cells(hex))
       taken.add(coordToKey(cell));
   };
-  // A vehicle that is shut in may have to stay, so its hex is not free either.
+  // A unit that is shut in may have to stay, so its hex is not free either.
   facts.forEach(({ position, possible }, index) => {
     if (possible || !misplaced.includes(index)) hold(index, position);
   });

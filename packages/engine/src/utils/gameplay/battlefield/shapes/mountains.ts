@@ -7,13 +7,12 @@
 import type { SeededRandom } from '@/simulation/core/SeededRandom';
 import type { IGuaranteeFault } from '@/types/battlefield/Battlefield';
 
-import { startRowOf } from '@/utils/gameplay/deployRows';
-
 import {
   type IBattlefieldBoard,
   cheapestWay,
   noiseField,
   spreadFrom,
+  rowBeside,
 } from '../board';
 import {
   type IBattlefieldDraft,
@@ -301,7 +300,6 @@ export function tarns(board: IBattlefieldBoard, ridge: IRidge): number[] {
   const steep = cliffSide(board, ridge);
   const { gap } = spreadFrom(board, Array.from(ridge.crest));
   const small = board.radius <= 8;
-  const row = startRowOf('player', board.radius);
   return range(board.count).filter(
     (i) =>
       gap[i]! >= (small ? 2 : 3) &&
@@ -309,8 +307,8 @@ export function tarns(board: IBattlefieldBoard, ridge: IRidge): number[] {
       !ridge.passes.has(i) &&
       !steep.has(i) &&
       (!small ||
-        Math.abs(board.r[i]!) < row ||
-        (Math.abs(board.r[i]!) === row &&
+        Math.abs(board.r[i]!) < rowBeside(board, i) ||
+        (Math.abs(board.r[i]!) === rowBeside(board, i) &&
           Math.abs(board.u[i]!) > board.radius * 0.45)),
   );
 }

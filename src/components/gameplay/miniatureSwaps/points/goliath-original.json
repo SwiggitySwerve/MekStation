@@ -414,6 +414,25 @@
       "face": "front",
       "origin": [12.3576, -7.0849, 10.4588],
       "fits": [103, 102, 101, 104]
+    },
+    {
+      "id": "rear-left-leg-x3",
+      "location": "Rear Left Leg",
+      "reserve": true,
+      "face": "right",
+      "origin": [-9.8353, -11.1491, 12.0153],
+      "normal": [
+        0.9982780562805078, -0.021955374131924763, -0.05439562386386056
+      ],
+      "fits": [103, 11, 106, 107]
+    },
+    {
+      "id": "rear-right-leg-x4",
+      "location": "Rear Right Leg",
+      "reserve": true,
+      "face": "left",
+      "origin": [9.684, -8.6371, 11.9803],
+      "fits": [11, 106, 107, 60]
     }
   ]
 }

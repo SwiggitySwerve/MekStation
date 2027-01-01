@@ -3,6 +3,7 @@
  * and the hexes it amounts to.
  */
 import type { SeededRandom } from '@/simulation/core/SeededRandom';
+import type { IStartRows } from '@/types/battlefield/Battlefield';
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
 import {
@@ -10,7 +11,6 @@ import {
   type ITerrainFeature,
   TerrainType,
 } from '@/types/gameplay/TerrainTypes';
-import { startRowOf } from '@/utils/gameplay/deployRows';
 
 import { type IBattlefieldBoard, boardOf, coordOf } from './board';
 
@@ -44,10 +44,15 @@ export interface IBattlefieldDraft {
   readonly islands: Set<number>;
   /** Where trees are wanted before anywhere else. */
   readonly grove: Set<number>;
-  /** Ways between the start rows that were opened for wheels. */
+  /**
+   * Ways opened for wheels: those a shape asks for, as the slides of craters,
+   * then those between the start rows.
+   */
   readonly lanes: number[][];
   /** Set by the mountains only. */
   ridge?: IRidge;
+  /** Set by the canyon only: the ground has cliffs that are to stay. */
+  walls?: boolean;
   /** Roads and buildings, laid after the ground is finished. */
   readonly built: Map<number, readonly IBuiltFeature[]>;
 }
@@ -67,13 +72,18 @@ export interface IRidge {
   readonly foot: readonly number[];
 }
 
-/** Flat dry clear ground at level 0, with a step limit of one level. */
+/**
+ * Flat dry clear ground at level 0, with a step limit of one level, on the
+ * usual start rows unless `rows` are given.
+ */
 export function newDraft(
   site: ISiteProfile,
   radius: number,
   random: SeededRandom,
+  rows?: IStartRows,
 ): IBattlefieldDraft {
-  const board = boardOf(radius);
+  const usual = boardOf(radius);
+  const board = rows ? { ...usual, rows } : usual;
   return {
     board,
     random,
@@ -145,14 +155,26 @@ export function parts(
   return out;
 }
 
+/** Whether the site's water lies under ice. */
+export const isFrozen = ({ water }: ISiteProfile): boolean =>
+  water.startsWith('frozen_');
+
+/** Hexes of the two start rows that have water under ice. */
+export const icedStarts = (draft: IBattlefieldDraft): number =>
+  isFrozen(draft.site)
+    ? wetHexes(draft).filter((i) => isStart(draft.board, i)).length
+    : 0;
+
 /** A hex of a start row: of both with `side` 0, else of the row at `side` 1 or -1. */
 export const isStart = (
   board: IBattlefieldBoard,
   i: number,
   side = 0,
 ): boolean => {
-  const row = startRowOf('player', board.radius);
-  return side === 0 ? Math.abs(board.r[i]!) === row : board.r[i] === side * row;
+  const { north, south } = board.rows;
+  const r = board.r[i]!;
+  if (side === 0) return r === north || r === south;
+  return r === (side > 0 ? south : north);
 };
 
 /**

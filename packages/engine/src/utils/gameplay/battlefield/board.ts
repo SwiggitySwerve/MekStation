@@ -3,15 +3,20 @@
  * distance. See RULES.md for the arithmetic this folder keeps to.
  */
 import type { SeededRandom } from '@/simulation/core/SeededRandom';
+import type { IStartRows } from '@/types/battlefield/Battlefield';
 
 import {
   AXIAL_DIRECTION_DELTAS,
   type IHexCoordinate,
 } from '@/types/gameplay/HexGridInterfaces';
+import { startRowOf } from '@/utils/gameplay/deployRows';
 import { hexDistance, hexesInRange } from '@/utils/gameplay/hexMath';
 import { OpenNodeHeap } from '@/utils/gameplay/movement/pathfinding';
 
-/** A hexagon of hexes by index. One object for each radius, shared by all maps. */
+/**
+ * A hexagon of hexes by index. One object for each radius, shared by all maps
+ * on the usual start rows; a map for other rows copies it with its own `rows`.
+ */
 export interface IBattlefieldBoard {
   readonly radius: number;
   readonly count: number;
@@ -28,6 +33,8 @@ export interface IBattlefieldBoard {
   /** Six for each hex in the order of AXIAL_DIRECTION_DELTAS, -1 off the board. */
   readonly beside: Int16Array;
   readonly onEdge: readonly boolean[];
+  /** The start rows of the map. */
+  readonly rows: IStartRows;
   /** The index of the hex at a coordinate, -1 off the board. */
   readonly at: (q: number, r: number) => number;
 }
@@ -61,10 +68,18 @@ export function boardOf(radius: number): IBattlefieldBoard {
     beside,
     onEdge: near.map((n) => n.length < 6),
     at,
+    rows: {
+      north: startRowOf('opponent', radius),
+      south: startRowOf('player', radius),
+    },
   };
   boards.set(radius, board);
   return board;
 }
+
+/** How far from the middle row the start row on a hex's side of the map is. */
+export const rowBeside = (board: IBattlefieldBoard, i: number): number =>
+  Math.abs(board.r[i]! < 0 ? board.rows.north : board.rows.south);
 
 /** Where the hex of an index lies. */
 export const coordOf = (

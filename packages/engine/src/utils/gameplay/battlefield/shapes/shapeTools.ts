@@ -200,18 +200,16 @@ export function oval(
 }
 
 /**
- * A broken rise: a thin line of hexes from flank to flank with gaps in it, two
- * levels above the ground beside it, so that it cuts sight and can be walked
- * through. The dry ground beside it is levelled to the average there, so that
- * the rise does not stack on a hump. It takes no hex on a start row, behind one
- * or just before, nor one `may` refuses. Returns its hexes.
+ * A broken rise: a thin line of hexes from flank to flank with gaps in it, so
+ * that it cuts sight and can be walked through, raised by `raise`. It takes no
+ * hex on a start row, behind one or just before, nor one `may` refuses.
  */
 export function brokenRise(
   draft: IBattlefieldDraft,
   at: readonly [number, number],
   may: (i: number) => boolean = () => true,
-): number[] {
-  const { board, random, height } = draft;
+): void {
+  const { board, random } = draft;
   const row = startRowOf('player', board.radius);
   const open = (i: number) => Math.abs(board.r[i]!) < row - 1 && may(i);
   const count = Math.round(board.radius * 1.4);
@@ -228,6 +226,16 @@ export function brokenRise(
     const along = board.u[i]! * axis[0] + board.v[i]! * axis[1];
     return (((Math.floor(along) + offset) % 4) + 4) % 4 !== 0;
   });
+  raise(draft, line);
+}
+
+/**
+ * Raises these hexes two levels above the ground beside them. The dry ground
+ * beside them is levelled to the average there, so that the rise does not stack
+ * on a hump.
+ */
+export function raise(draft: IBattlefieldDraft, line: readonly number[]): void {
+  const { board, height } = draft;
   const on = new Set(line);
   const beside = line.flatMap((i) => board.near[i]!.filter((n) => !on.has(n)));
   const around = [...line, ...beside];
@@ -240,7 +248,6 @@ export function brokenRise(
     height[i] = foot + 2;
     draft.limit[i] = Math.max(draft.limit[i]!, 2);
   }
-  return line;
 }
 
 /**
