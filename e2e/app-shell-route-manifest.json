@@ -18,6 +18,10 @@
       "label": "quick game"
     },
     {
+      "path": "/gameplay/sandbox",
+      "label": "sandbox"
+    },
+    {
       "path": "/gameplay/pilots",
       "label": "pilot roster"
     },
@@ -319,6 +323,10 @@
         {
           "label": "Quick Game",
           "path": "/gameplay/quick"
+        },
+        {
+          "label": "Sandbox",
+          "path": "/gameplay/sandbox"
         },
         {
           "label": "Guided Battle",

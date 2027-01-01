@@ -34,6 +34,7 @@ import {
   formatScenarioType,
   type IScenarioGeneratedPayload,
 } from '@/lib/campaign/encounter/buildEncounterFromScenario';
+import { isInTransit } from '@/lib/campaign/isInTransit';
 import {
   BASE_BATTLE_CHANCE,
   checkForBattle,
@@ -45,6 +46,7 @@ import {
   generateRandomConditions,
 } from '@/lib/campaign/scenario/scenarioConditions';
 import { selectScenarioType } from '@/lib/campaign/scenario/scenarioTypeSelection';
+import { weatherLimits } from '@/lib/campaign/scenario/weatherRestrictions';
 import { createDailyRandom } from '@/lib/campaign/utils/campaignRng';
 import { ForceRole } from '@/types/campaign/enums';
 import {
@@ -219,7 +221,7 @@ function runScenarioGeneration(
   // Gate 3: no battle finds a company on the road, where it could only be
   // missed. MekHQ asks the same of a contract's force
   // (ContractUtilities.java:159-162 hasArrivedAtContractLocation, e7adc2c).
-  if (campaign.arrivesOn && date < new Date(campaign.arrivesOn)) {
+  if (isInTransit(campaign.arrivesOn, date)) {
     return { events, campaign };
   }
 
@@ -255,6 +257,7 @@ function runScenarioGeneration(
       const conditions = generateRandomConditions(
         random,
         contractPlanetConditions(contract, date),
+        weatherLimits(campaign, contract, date),
       );
 
       // Stamp the scenario with a stable id so the

@@ -36,6 +36,7 @@ import {
   assetPath,
   mountPartPath,
   type IMiniatureAsset,
+  type IMiniatureBody,
   type IMountBodyFiles,
   type IMountManifest,
   type MiniatureFile,
@@ -71,6 +72,7 @@ import { isMechUnit } from '@/types/unit/BaseUnitInterfaces';
 import { hash } from './digest';
 import { encodeMiniature } from './encode';
 import { depictedErrors, stockRoster } from './mounts/checks';
+import { inspectDefault, inspectPrint } from './printIdentity';
 import { readGlbCopyright, readVerifiedAsset } from './readAsset';
 import {
   readRecipes,
@@ -349,6 +351,22 @@ export function galleryOrigins(recipes: readonly IRecipe[]): Origins {
   );
 }
 
+/** Check the selected gallery file against its conversion recipe. */
+export function gallerySource(
+  origins: Origins,
+  body: IMiniatureBody,
+  asset: IMiniatureAsset,
+) {
+  const origin = origins.get(asset.id);
+  assert(
+    origin && origin.row.referenceId === body.referenceId,
+    asset.id + ' source',
+  );
+  inspectDefault(origin.row, body.defaultModel);
+  inspectPrint(asset, origin.entry, origin.row.sourceId);
+  return origin;
+}
+
 export interface IMountCounts {
   readonly mounts: number;
   readonly assembledMounts: number;
@@ -556,24 +574,7 @@ async function main() {
     }
     for (const asset of body.models) {
       assert.equal(stockModel(ref, asset.id), asset, asset.id + ' unavailable');
-      const origin = origins.get(asset.id);
-      assert(origin && origin.row.referenceId === ref, asset.id + ' source');
-      assert.equal(asset.sourceHash, origin.entry.sha256, asset.id + ' input');
-      assert.equal(
-        asset.armorHash,
-        origin.entry.stockArmor,
-        asset.id + ' armor plan',
-      );
-      assert.equal(
-        asset.attachment?.sha256,
-        origin.entry.attachment?.sha256,
-        asset.id + ' attachment',
-      );
-      assert.equal(
-        asset.designId,
-        origin.entry.designId,
-        asset.id + ' model code',
-      );
+      const origin = gallerySource(origins, body, asset);
       await checkFiles(
         asset,
         body.tonnage,

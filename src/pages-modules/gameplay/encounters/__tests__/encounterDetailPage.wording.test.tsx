@@ -107,7 +107,13 @@ it('shows stored map settings as words', () => {
     createdAt: '2026-04-01T00:00:00.000Z',
     updatedAt: '2026-04-01T00:00:00.000Z',
   };
-  render(<EncounterBattleSettingsCard encounter={encounter} template={null} />);
+  render(
+    <EncounterBattleSettingsCard
+      encounter={encounter}
+      template={null}
+      preBattleHref="/pre-battle"
+    />,
+  );
 
   expect(screen.getByTestId('map-terrain')).toHaveTextContent('Light Woods');
   expect(screen.getByTestId('deployment-zones')).toHaveTextContent(

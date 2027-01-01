@@ -9,7 +9,9 @@
 
 import React, { useState } from 'react';
 
+import { PlanetRepairNotice } from '@/components/campaign/bays/PlanetRepairNotice';
 import { RepairBay } from '@/components/campaign/bays/RepairBay';
+import { usePlanetTimeFactor } from '@/components/campaign/bays/usePlanetTimeFactor';
 import { Notice } from '@/components/ui';
 import { ordersAsShown } from '@/lib/campaign/acquisition/heldDeliveries';
 import { unitPartsOrder } from '@/lib/campaign/acquisition/unitPartsOrder';
@@ -37,6 +39,7 @@ export default function RepairBayPage(): React.ReactElement {
   const units = useCampaignRosterStore((state) => state.units);
   const [isOrdering, setIsOrdering] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
+  const timeFactorOf = usePlanetTimeFactor(shell.campaign);
 
   const pendingPage = CampaignShell.renderPendingCampaignPage(
     shell,
@@ -71,11 +74,13 @@ export default function RepairBayPage(): React.ReactElement {
 
   return (
     <CampaignShell.CampaignPageFrameFromShell shell={shell} frame={frame}>
+      <PlanetRepairNotice campaign={campaign} units={units} />
       <Notice className="mb-3">{orderError}</Notice>
       {saveError ?? (
         <RepairBay
           repairBay={repairBay}
           units={units}
+          timeFactorOf={timeFactorOf}
           inStores={ticketsFilledFromStores(
             campaign.repairQueue,
             campaign.partsInventory,

@@ -21,11 +21,19 @@ export function isSkirmishFamily(family: UnitFamily = 'battlemechs'): boolean {
   return SKIRMISH_UNIT_FAMILIES.some((supported) => supported === family);
 }
 
+/**
+ * The fault of one design: its saved copy cannot be used, or it is of a family
+ * or type no battle knows. A library or catalog that cannot be read is not
+ * this, nor is a look-up-only family, which has its own refusal. The name stays
+ * `Error`: the solo campaign route answers by it.
+ */
+export class UnitDesignError extends Error {}
+
 /** Throws for a family no battle can field. */
 export function assertCombatFamily(family?: UnitFamily): void {
   if (isLookUpOnlyFamily(family)) throw new Error(LOOK_UP_ONLY_REFUSAL);
   if (!isSkirmishFamily(family)) {
-    throw new Error(`Unsupported combat unit family: ${family}`);
+    throw new UnitDesignError(`Unsupported combat unit family: ${family}`);
   }
 }
 

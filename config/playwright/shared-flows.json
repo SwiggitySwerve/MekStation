@@ -301,6 +301,18 @@
       "notes": "Exercise the scripted viewer, reversible playback, damage narration and isolation from live matches."
     },
     {
+      "id": "sandbox",
+      "owner": "C4",
+      "paths": [
+        "src/{pages/gameplay/sandbox.tsx,pages-modules/gameplay/sandbox/**,components/gameplay/sandbox/**,lib/sandbox/**,stores/heldMapPins.ts}",
+        "packages/engine/src/engine/sandboxBattle.ts",
+        "e2e/sandbox.spec.ts"
+      ],
+      "specs": ["e2e/sandbox.spec.ts"],
+      "tier": "pr",
+      "notes": "Pick units for the sandbox, fight, reset in place, go back to the setup, and finish a battle that Games must not list."
+    },
+    {
       "id": "shared-brand",
       "owner": "C4",
       "paths": [

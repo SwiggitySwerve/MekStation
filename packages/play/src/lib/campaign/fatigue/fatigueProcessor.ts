@@ -2,6 +2,7 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
+import { isInTransit } from '@/lib/campaign/isInTransit';
 import { ForceRole } from '@/types/campaign/enums';
 
 import type { ICampaignDayStores } from '../campaignDayStores';
@@ -39,9 +40,7 @@ function standDowns(
   company: IFatigueCompany,
 ): IDayEvent[] {
   const { useFatigue, standDownThreshold } = fatigueOptions(campaign);
-  const onTheRoad =
-    campaign.arrivesOn !== undefined &&
-    campaign.currentDate < new Date(campaign.arrivesOn);
+  const onTheRoad = isInTransit(campaign.arrivesOn, campaign.currentDate);
   if (
     !useFatigue ||
     standDownThreshold <= 0 ||

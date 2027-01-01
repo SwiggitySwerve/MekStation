@@ -239,6 +239,7 @@ export class EncounterService {
     }
 
     const linkageError =
+      encounter.mapConfig.boardError ??
       battlePatchError(options) ??
       battlePatchError(encounter) ??
       validateContractLaunchLinkage(options);
@@ -380,6 +381,10 @@ export class EncounterService {
         error: 'Encounter not found',
       };
     }
+
+    // A copy could not carry the unreadable board and would be open ground.
+    const { boardError } = encounter.mapConfig;
+    if (boardError) return { success: false, error: boardError };
 
     // Create new encounter with same settings
     const result = this.repository.createEncounter({

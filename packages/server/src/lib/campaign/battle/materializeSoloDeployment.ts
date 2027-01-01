@@ -4,6 +4,7 @@
  * opponent with its own pilots. The caller holds the write
  * transaction, so a refusal here or in its final preview leaves no rows.
  */
+import type { IBattlefieldOrigin } from '@/types/battlefield/Battlefield';
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 import type { IEnvironmentalConditions } from '@/types/gameplay';
 import type { EncounterMission } from '@/types/scenario/BattleMission';
@@ -43,7 +44,11 @@ import {
   soloBattleSettingsSchema,
   type SoloEncounterSelection,
 } from '@/types/campaign/SoloEncounter';
-import { VictoryConditionType, type TerrainPreset } from '@/types/encounter';
+import {
+  VictoryConditionType,
+  type IImportedBoard,
+  type TerrainPreset,
+} from '@/types/encounter';
 import { ForcePosition } from '@/types/force';
 import { PilotType } from '@/types/pilot';
 import { UnsupportedBattleUnitError } from '@/types/unit/CombatUnitFamily';
@@ -66,6 +71,9 @@ export interface ISoloDeploymentRequest {
   readonly mission?: EncounterMission;
   readonly customObjective?: string;
   readonly conditions?: IEnvironmentalConditions;
+  /** A finished map the battle is fought on; it decides the radius. */
+  readonly board?: IImportedBoard;
+  readonly origin?: IBattlefieldOrigin;
 }
 
 function created(result: { success: boolean; id?: string; error?: string }) {
@@ -215,12 +223,14 @@ export function materializeSoloDeployment(
   rosterUnitIds.forEach((id) => soloRequestIdSchema.parse(id));
   const settings = soloBattleSettingsSchema.parse({
     mapConfig: {
-      radius: input.radius,
+      radius: input.board?.radius ?? input.radius,
       terrain: input.terrain,
       playerDeploymentZone: 'south',
       opponentDeploymentZone: 'north',
       minefields: input.minefields,
       conditions: input.conditions && battleConditions(input.conditions),
+      board: input.board,
+      origin: input.origin,
     },
     victoryConditions: [
       input.mission

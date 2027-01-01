@@ -5,6 +5,7 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
+import { isInTransit } from '@/lib/campaign/isInTransit';
 import { isStarMapLoaded, starMap } from '@/lib/starmap/starMap';
 import { holderRegards } from '@/lib/starmap/systemAccess';
 import { getStandingLevel } from '@/types/campaign/factionStanding/IFactionStanding';
@@ -43,7 +44,7 @@ export function housingStandingMultiplier(
 ): number {
   const { arrivesOn } = campaign;
   if (!standingChangesHousingCost(campaign) || !isStarMapLoaded()) return 1;
-  if (arrivesOn !== undefined && date < new Date(arrivesOn)) return 1;
+  if (isInTransit(arrivesOn, date)) return 1;
   const map = starMap();
   const system = map.findSystem(campaign.currentSystemId ?? 'terra', date);
   if (!system) return 1;

@@ -127,6 +127,13 @@ export const generalGlyphs = {
       <path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
     </>
   ),
+  'thumb-down': (
+    <path d="M17 14V2M9 18.1 10 14H4.2a2 2 0 0 1-1.9-2.6l2.3-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.8a2 2 0 0 0-1.8 1.1L12 22a3.1 3.1 0 0 1-3-3.9Z" />
+  ),
+  'thumb-up': (
+    <path d="M7 10v12M15 5.9 14 10h5.8a2 2 0 0 1 1.9 2.6l-2.3 8a2 2 0 0 1-1.9 1.4H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.8a2 2 0 0 0 1.8-1.1L12 2a3.1 3.1 0 0 1 3 3.9Z" />
+  ),
+  sliders: <path d="M3 6h11M18 6h3M3 18h5M12 18h9M14 3v6M8 15v6" />,
   link: (
     <path d="M10 13a5 5 0 0 0 7 .1l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7-.1l-3 3a5 5 0 0 0 7 7l2-2" />
   ),
@@ -299,6 +306,27 @@ export const generalGlyphs = {
   ),
   power: <path d="M6 6a9 9 0 1 0 12 0M12 2v10" />,
   'sign-out': <path d="M10 3H4v18h6M9 12h12m-5-5 5 5-5 5" />,
+  // A unit, and an arrow back to it.
+  respawn: (
+    <>
+      <path d="M3 18V9a4 4 0 0 1 4-4h2M6.5 2.5 9 5 6.5 7.5" />
+      {/* The figure of `mech`, smaller, with its strokes as heavy. */}
+      <g transform="translate(7 4) scale(0.75)" strokeWidth={2.6}>
+        <rect x="9" y="2" width="6" height="4" rx="1" />
+        <rect x="6" y="7" width="12" height="8" rx="1" />
+        <path d="M6 8H3v8h3M18 8h3v8h-3M8 15v7H5M16 15v7h3M9 10h6" />
+      </g>
+    </>
+  ),
+  'location-plus': (
+    <>
+      <path d="M12 22s-8-7-8-12a8 8 0 0 1 16 0c0 5-8 12-8 12Z" />
+      <path d="M12 7v6M9 10h6" />
+    </>
+  ),
+  flask: (
+    <path d="M9 3h6M10 3v6L4.7 18a2 2 0 0 0 1.7 3h11.2a2 2 0 0 0 1.7-3L14 9V3M7.2 14h9.6" />
+  ),
   'shield-check': (
     <>
       <path d="M12 2 4 5v6c0 5.5 3.5 9 8 11 4.5-2 8-5.5 8-11V5l-8-3Z" />
@@ -311,6 +339,10 @@ export const generalGlyphs = {
       <path d="M12 7.5v5" />
       <circle cx="12" cy="16" r="1" fill="currentColor" stroke="none" />
     </>
+  ),
+  /** A folded map and a turning arrow: another map of the same kind. */
+  'map-renew': (
+    <path d="M9 18l-1-.5L2 20V5l6-2.5 7 3 6-2.5v6M8 2.5v15M15 5.5v4M21 15a4 4 0 1 0 .2 3.500M21.500 12.500v3h-3" />
   ),
   speed: <path d="M4 19a10 10 0 1 1 16 0M12 14l4-5M12 14h.01" />,
   'step-back': <path d="M10 5 3 12l7 7V5ZM10 12h11" />,
@@ -351,6 +383,9 @@ export const generalGlyphs = {
       <path d="M3 8V3h5m8 0h5v5m0 8v5h-5M8 21H3v-5" />
       <polygon points="12,7 16.5,9.5 16.5,14.5 12,17 7.5,14.5 7.5,9.5" />
     </>
+  ),
+  contours: (
+    <path d="M2 20C5 9 8 4 12 4s7 5 10 16H2ZM6 16c2 1.5 4 .5 6 .5s4 1 6-.5M8.5 10.5c1.500 1 2.500.3 3.500.3s2.500.7 3.500-.3" />
   ),
   layers: <path d="m3 8 9-5 9 5-9 5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5" />,
   minimap: (

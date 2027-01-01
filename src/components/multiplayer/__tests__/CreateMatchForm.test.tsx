@@ -311,4 +311,27 @@ describe('CreateMatchForm', () => {
     const { container } = renderForm();
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  it('draws the start rows of hidden information where it is chosen', async () => {
+    renderForm({ mapRadius: 8, hiddenInformation: 'exact' });
+    openMapBoard();
+    await screen.findByTestId('deployment-zone-svg');
+    expect(
+      new Set(
+        screen
+          .getAllByTestId('start-mark-player')
+          .map((mark) => mark.dataset.row),
+      ),
+    ).toEqual(new Set(['7']));
+  });
+
+  it.each([
+    ['1v1', 1],
+    ['ffa-3', 0],
+  ] as const)('marks start rows for a %s match: %s', async (layout, shown) => {
+    renderForm({ layout });
+    openMapBoard();
+    await screen.findByTestId('deployment-zone-svg');
+    expect(screen.queryAllByText('South Start Row')).toHaveLength(shown);
+  });
 });

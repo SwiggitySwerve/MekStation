@@ -153,6 +153,7 @@ export function EncounterDetailBody({
   playerSelectionHref,
   opponentSelectionHref,
   quickSimHref,
+  preBattleHref,
   validation,
   template,
   error,
@@ -175,6 +176,7 @@ export function EncounterDetailBody({
   readonly playerSelectionHref: string;
   readonly opponentSelectionHref: string;
   readonly quickSimHref?: string;
+  readonly preBattleHref: string;
   readonly validation: IEncounterValidationResult | null;
   readonly template: ReturnType<typeof getEncounterTemplate>;
   readonly error: string | null;
@@ -245,6 +247,7 @@ export function EncounterDetailBody({
         <EncounterBattleSettingsCard
           encounter={encounter}
           template={template}
+          preBattleHref={preBattleHref}
         />
       </div>
 
@@ -279,6 +282,7 @@ export function EncounterDetailBody({
         playerBV={encounter.playerForce?.totalBV || 0}
         playerUnitCount={encounter.playerForce?.unitCount || 0}
         onGenerate={preview.accept}
+        storedMap={encounter.mapConfig}
       />
 
       {quickResolve.showQuickResolveModal && quickResolve.battle && (

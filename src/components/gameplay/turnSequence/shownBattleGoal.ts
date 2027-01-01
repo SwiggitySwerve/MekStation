@@ -3,6 +3,7 @@ import type { IGameState } from '@/types/gameplay';
 import { GameSide } from '@/types/gameplay';
 import { missionStanding } from '@/utils/gameplay/objectives/battleMissionStanding';
 import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
+import { isSpare } from '@/utils/gameplay/spareUnits';
 
 import { roundWording } from '../battleLog/roundLabel';
 
@@ -12,17 +13,20 @@ function reinforcementNotice(
   viewer: GameSide | null,
 ): string {
   const due = new Set(
-    Object.values(reinforcements ?? {}).map(({ turn, unit: { side } }) => {
-      const whose = !viewer
-        ? side === GameSide.Player
-          ? 'Player'
-          : 'Opponent'
-        : side === viewer
-          ? 'Allied'
-          : 'Enemy';
-      // The round comes first: a narrow pill cuts the end off.
-      return `Round ${turn}: ${whose} Reinforcements`;
-    }),
+    Object.values(reinforcements ?? {})
+      // A spare of the sandbox has no round to come.
+      .filter((held) => !isSpare(held))
+      .map(({ turn, unit: { side } }) => {
+        const whose = !viewer
+          ? side === GameSide.Player
+            ? 'Player'
+            : 'Opponent'
+          : side === viewer
+            ? 'Allied'
+            : 'Enemy';
+        // The round comes first: a narrow pill cuts the end off.
+        return `Round ${turn}: ${whose} Reinforcements`;
+      }),
   );
   return Array.from(due).join(' · ');
 }

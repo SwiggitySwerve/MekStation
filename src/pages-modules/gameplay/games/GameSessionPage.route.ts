@@ -1,6 +1,7 @@
 import type { NextRouter } from 'next/router';
 
 import { resolveSpectatorRouteMode } from '@/lib/battle-session/tacticalNavigation';
+import { isUnsavedBattle } from '@/utils/gameplay/unsavedBattles';
 
 import { resolveGameSessionRouteId } from './GameSessionPage.lifecycle';
 
@@ -27,7 +28,7 @@ export function gameSessionRouteContext(
     routeId,
     campaignId: stringQueryValue(campaignId),
     missionId: stringQueryValue(missionId),
-    matchId: routeId && routeId !== 'demo' ? routeId : null,
+    matchId: routeId && !isUnsavedBattle(routeId) ? routeId : null,
     isSpectatorMode: resolveSpectatorRouteMode(spectator, routeHref),
   };
 }

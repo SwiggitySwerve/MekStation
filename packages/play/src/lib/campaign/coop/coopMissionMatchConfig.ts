@@ -10,6 +10,7 @@ import {
   type IImportedBoard,
   type IVictoryCondition,
 } from '@/types/encounter';
+import { assertUsableBoard } from '@/utils/gameplay/importedBoard';
 import { DEFAULT_CRIPPLE_THRESHOLD } from '@/utils/gameplay/objectives/crippleCondition';
 
 /** Turn limit a co-op mission match uses when no victory condition names one. */
@@ -60,6 +61,7 @@ export function coopMissionMatchConfig(
   const mission = encounter.victoryConditions.find(
     ({ type }) => type === VictoryConditionType.Mission,
   )?.mission;
+  assertUsableBoard(encounter.mapConfig);
   const { terrain, mapNumber, board } = encounter.mapConfig;
   return {
     mapRadius: encounter.mapConfig.radius,

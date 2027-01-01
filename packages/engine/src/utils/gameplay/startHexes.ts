@@ -10,6 +10,11 @@
  *
  * A force too wide for its row stands in ranks instead (`ranks`).
  *
+ * A battle that asks for open starts (`preferOpenStarts`, MekStation's own
+ * wish, for generated ground) also moves a unit out of water and woods, when
+ * an open hex lies within `OPEN_REACH`. A bridge is open ground, so a convoy
+ * stays on its road.
+ *
  * The hex is worked out once, when the battle is created, and recorded on the
  * unit. A battle recorded before this has none and keeps its start hexes.
  */
@@ -29,8 +34,13 @@ import { itemAt } from '@/utils/indexed';
 import type { IMovementCostContext } from './movement/costContext';
 
 import { isFreeForAll, battleSides } from './battleSides';
-import { type IDeployPlacement, readBattleDeployment } from './deployPlacement';
-import { PLAYER_DEPLOY_ROW } from './deployRows';
+import {
+  type IDeployPlacement,
+  readBattleDeployment,
+  takesPlace,
+} from './deployPlacement';
+import { PLAYER_DEPLOY_ROW, rowWithin } from './deployRows';
+import { isFoliage } from './foliage';
 import { nearestHex } from './freeForAllPlacement';
 import { createInitialUnitState } from './gameState/initialization';
 import { getHex } from './hexGrid';
@@ -81,6 +91,20 @@ function starterOf(unit: IGameUnit): IStarter {
     },
   };
 }
+
+/** A bridge, or else neither water, of any depth, nor woods or jungle. */
+function isOpenGround(grid: IHexGrid, hex: IHexCoordinate): boolean {
+  const features = terrainFeaturesFromTag(getHex(grid, hex)?.terrain ?? '');
+  return (
+    features.some((feature) => feature.type === TerrainType.Bridge) ||
+    !features.some(
+      (feature) => feature.type === TerrainType.Water || isFoliage(feature),
+    )
+  );
+}
+
+/** How far a unit goes from its start to reach open ground. */
+const OPEN_REACH = 3;
 
 /**
  * The unit may be in this hex by its own movement rules, not under water or
@@ -199,8 +223,7 @@ function rankHexes(
   deployRow = PLAYER_DEPLOY_ROW,
 ): ReadonlyMap<number, IHexCoordinate> {
   const board = hexesInRange({ q: 0, r: 0 }, mapRadius);
-  // The usual row, or the edge of a board that ends before it.
-  const row = Math.min(deployRow, mapRadius);
+  const row = rowWithin(deployRow, mapRadius);
   const starts = new Map<number, IHexCoordinate>();
   for (const side of [1, -1]) {
     const force = [...placements.keys()].filter(
@@ -251,18 +274,25 @@ function ranks(
   });
 }
 
-/** The opening's units, each with the hex it starts in where that had to move. */
+/**
+ * The opening's units, each with the hex it starts in where that had to move.
+ * With `preferOpenStarts` a unit in water or woods moves too, to the nearest
+ * open hex within `OPEN_REACH` that it may start in, and stays when there is
+ * none. A unit that had to move anyway looks there first. Underwater motors
+ * mean a unit wants the water; no dry hex takes a ship or a submarine.
+ */
 export function withStartHexes(
   payload: IGameCreatedPayload,
+  preferOpenStarts = false,
 ): readonly IGameUnit[] {
-  // A unit inside another stands nowhere: it takes no hex from anybody.
-  const standing = payload.units.filter(({ aboard }) => !aboard);
+  // A unit inside another stands nowhere, and a spare has not come: neither
+  // takes a hex from anybody.
+  const standing = payload.units.filter(takesPlace);
   if (standing.length < payload.units.length) {
     const placed = new Map(
-      withStartHexes({ ...payload, units: standing }).map((unit) => [
-        unit.id,
-        unit,
-      ]),
+      withStartHexes({ ...payload, units: standing }, preferOpenStarts).map(
+        (unit) => [unit.id, unit],
+      ),
     );
     return payload.units.map((unit) => placed.get(unit.id) ?? unit);
   }
@@ -291,19 +321,27 @@ export function withStartHexes(
     const { position, facing } = itemAt(placements, index);
     const state = createInitialUnitState(unit, position, facing);
     const needs = startNeeds(grid, unit, state);
+    const occupant = isMovementOccupant(state);
+    const starter = starterOf(unit);
+    const possible = needs.allows(position);
+    const getsAway = occupant ? getsAwayFrom(starter) : () => true;
+    const open = (hex: IHexCoordinate) =>
+      needs.cells(hex).every((cell) => isOpenGround(grid, cell));
     return {
       position,
       ...needs,
-      possible: needs.allows(position),
-      getsAway: isMovementOccupant(state)
-        ? getsAwayFrom(starterOf(unit))
-        : () => true,
+      possible,
+      getsAway,
+      open,
+      stuck: !(possible && getsAway(position)),
+      wantsOpen: preferOpenStarts && occupant && starter.movementType !== 'umu',
     };
   });
   const misplaced = [...facts.keys()].filter((index) => {
-    const { position, possible, getsAway } = itemAt(facts, index);
+    const { position, stuck, wantsOpen, open } = itemAt(facts, index);
     return (
-      getHex(grid, position) !== undefined && !(possible && getsAway(position))
+      getHex(grid, position) !== undefined &&
+      (stuck || (wantsOpen && !open(position)))
     );
   });
   if (misplaced.length === 0) return units;
@@ -332,10 +370,8 @@ export function withStartHexes(
     (a, b) => Number(itemAt(facts, b).ship) - Number(itemAt(facts, a).ship),
   );
   for (const index of order) {
-    const { position, cells, allows, possible, getsAway } = itemAt(
-      facts,
-      index,
-    );
+    const fact = itemAt(facts, index);
+    const { position, cells, allows, possible, getsAway } = fact;
     const { side } = itemAt(units, index);
     const [friends, enemies] = [true, false].map((own) =>
       [...facts.keys()].filter(
@@ -371,10 +407,22 @@ export function withStartHexes(
           suits(hex) &&
           allows(hex),
       );
+    const openNear = fact.wantsOpen
+      ? nearest(
+          (hex) =>
+            hexDistance(position, hex) <= OPEN_REACH &&
+            fact.open(hex) &&
+            getsAway(hex) &&
+            keepsApart(hex),
+        )
+      : undefined;
     // To be shut in is better than to start in sight of others.
     const best =
-      nearest((hex) => getsAway(hex) && keepsApart(hex)) ??
-      (possible ? undefined : (nearest(keepsApart) ?? nearest(() => true)));
+      openNear ??
+      (fact.stuck
+        ? (nearest((hex) => getsAway(hex) && keepsApart(hex)) ??
+          (possible ? undefined : (nearest(keepsApart) ?? nearest(() => true))))
+        : undefined);
     // A board with no such hex leaves the unit where it was.
     if (best) {
       startHexes.set(index, best);
@@ -385,5 +433,26 @@ export function withStartHexes(
   return units.map((unit, index) => {
     const startHex = startHexes.get(index);
     return startHex ? { ...unit, startHex } : unit;
+  });
+}
+
+/**
+ * The units of an opening that stand, after placement, where `startNeeds`
+ * refuses them: placement found no hex for them and left them there. Units
+ * aboard another and units that arrive later are not asked about.
+ */
+export function unitsWithoutStart(
+  payload: IGameCreatedPayload,
+): readonly IGameUnit[] {
+  const grid = createGridFromHexTerrain(
+    payload.config.mapRadius,
+    payload.hexTerrain ?? [],
+  );
+  const { placements } = readBattleDeployment(payload);
+  return payload.units.filter((unit, index) => {
+    if (unit.aboard || unit.arrivesOnTurn) return false;
+    const { position, facing } = itemAt(placements, index);
+    const state = createInitialUnitState(unit, position, facing);
+    return !startNeeds(grid, unit, state).allows(position);
   });
 }

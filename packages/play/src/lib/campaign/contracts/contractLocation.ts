@@ -257,7 +257,8 @@ function candidates(
  */
 function weightOf(system: IStarSystem, profile: Profile, date: Date): number {
   if (!['interior', 'valuable', 'invasion'].includes(profile)) return 1;
-  const population = system.population ?? 0;
+  // The whole system's people (:975).
+  const population = starMap().systemPopulationOn(system.id, date) ?? 0;
   let weight = 1 + (population > 0 ? Math.floor(Math.log10(population)) : 0);
   if (profile !== 'interior') {
     const ratings = starMap().planetOn(system.id, date).ratings;

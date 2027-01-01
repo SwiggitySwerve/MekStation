@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React, { useState } from 'react';
 
@@ -117,4 +117,23 @@ it('keeps the old choice after Escape and when nothing is found', async () => {
   await userEvent.keyboard('{Escape}');
   expect(box()).toHaveValue('Terra');
   expect(onSelect).not.toHaveBeenCalled();
+});
+
+it('finds a renamed world by either name, and lists the name of the day', async () => {
+  cleanup();
+  render(
+    <StarSystemSearch
+      label="Destination"
+      systems={[{ ...system('Trip'), otherNames: ['Adhara'] }]}
+      onSelect={onSelect}
+    />,
+  );
+  for (const [typed, listed] of [
+    ['adhar', 'Trip (Also Adhara)'],
+    ['tri', 'Trip'],
+  ] as const) {
+    await userEvent.clear(box());
+    await userEvent.type(box(), typed);
+    expect(options()).toEqual([listed]);
+  }
 });

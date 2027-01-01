@@ -4,6 +4,7 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 
+import { isInTransit } from '@/lib/campaign/isInTransit';
 import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
 import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
 
@@ -13,10 +14,7 @@ import { isInUnfinishedBattle } from '../turnover/modifiers/companyModifiers';
 /** Whether the company is on contract and not on the road. */
 export function onContractPlanetside(campaign: ICampaign): boolean {
   if (selectActiveContracts(campaign).length === 0) return false;
-  return !(
-    campaign.arrivesOn !== undefined &&
-    campaign.currentDate < new Date(campaign.arrivesOn)
-  );
+  return !isInTransit(campaign.arrivesOn, campaign.currentDate);
 }
 
 /**

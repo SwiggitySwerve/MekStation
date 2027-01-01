@@ -22,6 +22,7 @@ import {
   isGroundedDropShipOccupant,
   isMovementOccupant,
 } from './movement/stacking';
+import { isSpare, slotOfUnit } from './spareUnits';
 import { groundedDropShipFootprint, isDropShipUnit } from './unitFootprint';
 
 /** A unit's deploy hex and facing at GameCreated. */
@@ -98,29 +99,33 @@ export function deployOccupancyFor(
  * stand on rows +/-deployRow instead, in the middle of the row.
  * A unit whose opening records a `startHex` stands there instead
  * (`startHexes.ts`). A unit that starts inside another takes no place of its own
- * and has that of its carrier. The engine's GameCreated
+ * and has that of its carrier; a sandbox spare takes none either and has that of
+ * the unit it is a copy of. The engine's GameCreated
  * reducer, the replay hex-map projection and the fog view model (for a
  * contact never observed) all place units with it.
  */
 export function deployPlacementsFor(
   units: readonly (Pick<IGameUnit, 'side' | 'startHex'> &
-    Partial<Pick<IGameUnit, 'id' | 'aboard'>>)[],
+    Partial<Pick<IGameUnit, 'id' | 'aboard' | 'arrivesOnTurn'>>)[],
   fitRadius?: number,
   occupancy?: readonly DeployOccupancy[],
   deployRow?: number,
 ): readonly IDeployPlacement[] {
-  const standing = units.filter(({ aboard }) => !aboard);
+  const standing = units.filter(takesPlace);
   if (standing.length < units.length) {
     const placed = deployPlacementsFor(
       standing,
       fitRadius,
-      occupancy?.filter((_, index) => !itemAt(units, index).aboard),
+      occupancy?.filter((_, index) => takesPlace(itemAt(units, index))),
       deployRow,
     );
     const at = new Map(standing.map(({ id }, index) => [id, index]));
-    return units.map(({ id, aboard }) =>
-      itemAt(placed, at.get(aboard?.carrierId ?? id)!),
-    );
+    return units.map((unit) => {
+      const holder =
+        unit.aboard?.carrierId ??
+        (takesPlace(unit) ? unit.id : slotOfUnit(unit.id!));
+      return itemAt(placed, at.get(holder)!);
+    });
   }
   const usual = usualPlacements(units, fitRadius, occupancy, deployRow);
   if (units.every(({ startHex }) => startHex === undefined)) return usual;
@@ -133,6 +138,14 @@ export function deployPlacementsFor(
       facing: ring ? facingMiddle(startHex) : placement.facing,
     };
   });
+}
+
+/** Whether a unit needs a start hex of its own: not one aboard, nor a spare. */
+export function takesPlace({
+  aboard,
+  arrivesOnTurn,
+}: Partial<Pick<IGameUnit, 'aboard' | 'arrivesOnTurn'>>): boolean {
+  return !aboard && !isSpare({ turn: arrivesOnTurn });
 }
 
 /** The start hexes by side and order alone, whatever the ground is. */

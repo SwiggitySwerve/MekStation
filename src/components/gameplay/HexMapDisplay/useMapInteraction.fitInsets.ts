@@ -156,7 +156,7 @@ function unitInspector(root: Element) {
   return panel?.matches(READ_ONLY_UNIT_RECORD) ? null : panel;
 }
 
-/** Game Master, melee and flight orders must leave the units visible on every screen.
+/** Game Master, sandbox, melee and flight orders must leave the units visible on every screen.
  * Only the phone's calculation drawer replaces the aiming column. */
 function mapOrderPanel(root: Element) {
   const battle = root.closest('[data-battle-root]');
@@ -168,6 +168,12 @@ function mapOrderPanel(root: Element) {
     if (strafe) return strafe;
   }
   switch (battle?.getAttribute('data-panel')) {
+    // The sandbox's list stands beside the field it changes. A phone's covers
+    // only the foot of its map.
+    case 'sandbox':
+      return battle.hasAttribute('data-phone-battle')
+        ? null
+        : battle.querySelector(':scope > [data-battle-panel="sandbox"]');
     case 'log':
       return battle.hasAttribute('data-finished')
         ? battle.querySelector('[data-layout="edge"][data-map-label-inset]')

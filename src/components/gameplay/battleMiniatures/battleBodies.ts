@@ -1,8 +1,9 @@
 /** The three ways the battle map builds a body from its loaded surfaces: with
- * its own connection points, with separate weapon models, or as a print. Each
- * registers those surfaces, so a later section loss needs no other load.
+ * its own connection points, with separate weapon models, or as a print.
+ * Bodies that support damage retain their surfaces for later section loss.
  * @spec docs/miniature-weapon-mounts.md
  */
+import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { logger } from '@/utils/logger';
 
 import type { IMiniatureAsset, IMountBodyFiles } from '../miniatureAssets/pack';
@@ -111,6 +112,7 @@ export async function loadFittedBody(
 export async function loadSegmentedAsset(
   asset: IMiniatureAsset,
   tonnage: number,
+  configuration: MechConfiguration,
   signal: AbortSignal,
   onModelUnavailable?: () => void,
   warning?: string,
@@ -120,14 +122,17 @@ export async function loadSegmentedAsset(
     if (signal.aborted || !rawSurfaces) return;
     const parts = boardScale(partsFromSurfaces(asset.id, rawSurfaces), tonnage);
     const baseId = asset.mountTrial?.baseId ?? asset.id;
+    const sectionCuts =
+      PREPARED_HARDPOINTS.table(baseId)?.sectionCuts ?? unarmedBodyCuts(baseId);
+    // The guessed planes fit only bipeds. Leave a different print intact
+    // unless it has measured cuts of its own.
+    if (configuration !== MechConfiguration.BIPED && !sectionCuts?.length)
+      return parts;
     return registerArtistSurfaces(parts, {
       kind: 'surfaces',
       assetId: asset.id,
       surfaces: rawSurfaces,
-      // A body without weapon points has its cuts written down on their own.
-      sectionCuts:
-        PREPARED_HARDPOINTS.table(baseId)?.sectionCuts ??
-        unarmedBodyCuts(baseId),
+      sectionCuts,
       tonnage,
     });
   } catch {

@@ -23,7 +23,14 @@ import {
   arrivalTurnsSchema,
   startAboardSchema,
 } from '@/utils/gameplay/arrivalTurn';
-import { importedBoardError } from '@/utils/gameplay/importedBoard';
+import {
+  battlefieldOriginSchema,
+  originOf,
+} from '@/utils/gameplay/battlefield/origin';
+import {
+  importedBoardError,
+  UNREADABLE_BOARD,
+} from '@/utils/gameplay/importedBoard';
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
 import { logger } from '@/utils/logger';
 
@@ -46,14 +53,55 @@ export interface EncounterRow {
   updated_at: string;
 }
 
-/** A stored board that fails the check is not used; the preset is. */
+/**
+ * A stored board that fails the check is left out and reported in
+ * `boardError`; its text stays in the row. An origin that cannot be read is
+ * left out alone, as it is only a label.
+ */
 function readMapConfig(row: EncounterRow): IMapConfiguration {
   const stored = JSON.parse(row.map_config_json) as IMapConfiguration;
-  if (!stored.board) return stored;
-  const error = importedBoardError(stored.board);
-  if (!error) return stored;
-  logger.warn(`Encounter ${row.id}: ${error}`);
-  return { ...stored, board: undefined };
+  const reason = stored.board ? importedBoardError(stored.board) : undefined;
+  if (reason) {
+    logger.warn(`Encounter ${row.id}: ${reason}`);
+    return {
+      ...stored,
+      board: undefined,
+      origin: undefined,
+      boardError: UNREADABLE_BOARD,
+    };
+  }
+  const { origin, ...unlabelled } = stored;
+  return origin === undefined ||
+    battlefieldOriginSchema.safeParse(origin).success
+    ? stored
+    : unlabelled;
+}
+
+/**
+ * The board keys of an update's `map_config_json`. `null` or another terrain
+ * takes the board and its origin away. A new board has only the origin sent
+ * with it. A stored board that cannot be read is kept as its text is.
+ */
+function storedGround(
+  existing: IMapConfiguration,
+  input: Partial<IMapConfiguration>,
+  storedText: string,
+): Partial<IMapConfiguration> {
+  const otherTerrain =
+    input.terrain !== undefined && input.terrain !== existing.terrain;
+  if (input.board === null || (input.board === undefined && otherTerrain))
+    return {};
+  const board = input.board ?? existing.board;
+  if (!board) {
+    if (!existing.boardError) return {};
+    const kept = JSON.parse(storedText) as IMapConfiguration;
+    return { board: kept.board, radius: kept.radius, origin: kept.origin };
+  }
+  const sent =
+    input.board || input.origin !== undefined ? input.origin : existing.origin;
+  const origin = originOf(board, sent);
+  // A board is cut to its own radius, so no other radius can apply.
+  return { board, radius: board.radius, ...(origin && { origin }) };
 }
 
 export function rowToEncounter(row: EncounterRow): IEncounter {
@@ -119,6 +167,8 @@ export function buildEncounterUpdateParts(
   existing: IEncounter,
   input: IUpdateEncounterInput,
   now: string,
+  /** The row's `map_config_json` as it is stored. */
+  storedMapConfig: string,
 ): { updates: string[]; params: (string | null)[] } {
   const updates: string[] = ['updated_at = ?'];
   const params: (string | null)[] = [now];
@@ -148,7 +198,9 @@ export function buildEncounterUpdateParts(
     const {
       minefields,
       hiddenInformation,
-      board,
+      board: _board,
+      origin: _origin,
+      boardError: _boardError,
       arrivals,
       onGround,
       aboard,
@@ -180,8 +232,7 @@ export function buildEncounterUpdateParts(
           Object.keys(aboard).length > 0 && {
             aboard: startAboardSchema.parse(aboard),
           }),
-        // A board is cut to its own radius, so no other radius can apply.
-        ...(board && { board, radius: board.radius }),
+        ...storedGround(existing.mapConfig, input.mapConfig, storedMapConfig),
       }),
     );
   }

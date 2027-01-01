@@ -1,0 +1,481 @@
+/**
+ * The sandbox setup: units for both sides and a map, then Fight. It opens with
+ * the last setup and saves every choice as it is made. The map is a ready-made
+ * terrain or a generated one; generated maps are shown one at a time or as a
+ * sheet of many, which is loaded when it is first asked for.
+ */
+import { useRouter } from 'next/router';
+import React, {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+
+import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
+import type {
+  ISandboxSetup,
+  SandboxMap,
+} from '@/types/battlefield/SandboxSetup';
+import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBuilder';
+
+import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
+import {
+  MAP_RADIUS_OPTIONS,
+  MAP_RADIUS_SELECT_OPTIONS,
+  TERRAIN_PRESET_OPTIONS,
+} from '@/components/gameplay/generatedEncounterMap';
+import { UnitPicker } from '@/components/gameplay/UnitPicker';
+import {
+  sideBattleValue,
+  toSelection,
+} from '@/components/gameplay/UnitPicker.catalog';
+import { MatchActionBar } from '@/components/multiplayer/MatchActionBar';
+import {
+  Button,
+  Card,
+  Checkbox,
+  LoadingState,
+  PageLayout,
+  Select,
+  TabPanel,
+  Tabs,
+} from '@/components/ui';
+import {
+  FIRST_PRESET,
+  FIRST_RECIPE,
+  readSandboxDraft,
+  SANDBOX_BATTLE_ROUTE,
+  savedMapWasReplaced,
+  saveSandboxSetup,
+} from '@/lib/sandbox/sandboxSetup';
+import { fetchBattleValues } from '@/pages-modules/gameplay/forces/detail/ForceDetailPage.helpers';
+import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
+import { TerrainPreset } from '@/types/encounter';
+import { newMapNumber } from '@/types/gameplay/BattleLimits';
+import { recipeText } from '@/utils/gameplay/battlefield/recipe';
+import { hasBothSides } from '@/utils/gameplay/sandboxSetup';
+
+import { CHECKING_STARTS, NO_MAP, UNMANNED } from './fightReasons';
+import {
+  GeneratedMapPanel,
+  type IRecipeChoice,
+  useBattlefield,
+} from './GeneratedMapPanel';
+import { type MapView, MapViewSwitch } from './MapViewSwitch';
+import { ResetsLine } from './ResetsLine';
+import { useStartCheck } from './useStartCheck';
+
+const ManyMaps = lazy(() =>
+  import('./ManyMaps').then((sheet) => ({ default: sheet.ManyMaps })),
+);
+
+type PresetMap = Extract<SandboxMap, { kind: 'preset' }>;
+
+const UNITS_PER_SIDE = 4;
+/** How many designs fought with are kept to be offered first. */
+const RECENT_KEPT = 8;
+const MAP_KINDS = [
+  { id: 'preset', label: 'Preset Maps' },
+  { id: 'generated', label: 'Generated Maps' },
+] as const;
+type MapKind = (typeof MAP_KINDS)[number]['id'];
+
+/** A first visit can fight at once: these two, yours and the enemy's. */
+const FIRST_PAIR = ['hunchback-hbk-4g', 'centurion-cn9-a'] as const;
+
+/** A side's chosen units and how they change. */
+function useSide(onChoose: () => void) {
+  const [units, setUnits] = useState<readonly ISkirmishUnitSelection[]>([]);
+  return {
+    units,
+    setUnits,
+    add: (unit: ISkirmishUnitSelection) => {
+      onChoose();
+      setUnits((all) => [...all, unit].slice(0, UNITS_PER_SIDE));
+    },
+    // A side may hold a design more than once: the last of them is meant.
+    remove: (unitId: string) => {
+      onChoose();
+      setUnits((all) => {
+        const last = all.findLastIndex((unit) => unit.unitId === unitId);
+        return all.filter((_, index) => index !== last);
+      });
+    },
+    replace: (unitId: string, next: ISkirmishUnitSelection) => {
+      onChoose();
+      setUnits((all) => {
+        const last = all.findLastIndex((unit) => unit.unitId === unitId);
+        return all.map((unit, index) => (index === last ? next : unit));
+      });
+    },
+  };
+}
+
+export default function SandboxPage(): React.ReactElement {
+  const router = useRouter();
+  // Nothing is stored until there is a choice to keep.
+  const chosen = useRef(false);
+  const choose = () => {
+    chosen.current = true;
+  };
+  const player = useSide(choose);
+  const opponent = useSide(choose);
+  const [battleValues, setBattleValues] =
+    useState<Readonly<Record<string, number>>>();
+  // Each kind keeps its own map while the other is shown.
+  const [kind, setKind] = useState<MapKind>('preset');
+  const [preset, setPreset] = useState<PresetMap>(FIRST_PRESET);
+  const [generated, setGenerated] = useState<IRecipeChoice>({
+    recipe: FIRST_RECIPE,
+  });
+  const [finishCrippled, setFinishCrippled] = useState(true);
+  const [recent, setRecent] = useState<readonly string[]>();
+  /** The stored map could not be drawn and the first one stands in. */
+  const [mapLost, setMapLost] = useState(false);
+  const [view, setView] = useState<MapView>('one');
+  const many = kind === 'generated' && view === 'many';
+  /** The sheet a map was opened from, to show it again. */
+  const [opened, setOpened] = useState<{ code: string; first: number }>();
+  const mapHeading = useRef<HTMLHeadingElement>(null);
+  const battlefield = useBattlefield(
+    kind === 'generated' && !many ? generated : undefined,
+  );
+  const { result, drawing } = battlefield;
+  const map: SandboxMap = useMemo(
+    () =>
+      kind === 'preset'
+        ? preset
+        : { kind: 'generated', recipe: generated.recipe },
+    [kind, preset, generated.recipe],
+  );
+  const { setUnits: setPlayer } = player;
+  const { setUnits: setOpponent } = opponent;
+
+  // Storage is read after the first draw: the server has none.
+  useEffect(() => {
+    const last = readSandboxDraft();
+    if (!last) {
+      let left = false;
+      void getCanonicalUnitService()
+        .getIndex()
+        .then((index) => {
+          const [mine, theirs] = FIRST_PAIR.map((id) =>
+            index.find((entry) => entry.id === id),
+          );
+          if (left || !mine || !theirs) return;
+          chosen.current = true;
+          // Never over a unit chosen while the index was loading.
+          setPlayer((now) => (now.length ? now : [toSelection(mine)]));
+          setOpponent((now) => (now.length ? now : [toSelection(theirs)]));
+        })
+        // The picker reports a catalog that cannot be read.
+        .catch(() => {});
+      return () => {
+        left = true;
+      };
+    }
+    setMapLost(savedMapWasReplaced());
+    setPlayer(last.player);
+    setOpponent(last.opponent);
+    setFinishCrippled(last.finishCrippled !== false);
+    setRecent(last.recent);
+    if (last.map.kind === 'preset') setPreset(last.map);
+    if (last.map.kind === 'generated') {
+      setKind('generated');
+      setGenerated({ recipe: last.map.recipe });
+    }
+  }, [setPlayer, setOpponent]);
+
+  /** The setup as chosen here, on `on`, with what others keep in it. */
+  const setupOn = useCallback(
+    (on: SandboxMap): ISandboxSetup => {
+      const kept = readSandboxDraft();
+      return {
+        version: 1,
+        player: player.units,
+        opponent: opponent.units,
+        map: on,
+        seed: newMapNumber(),
+        finishCrippled,
+        // Kept by the resets form and by Fight.
+        resets: kept?.resets,
+        recent: kept?.recent,
+      };
+    },
+    [player.units, opponent.units, finishCrippled],
+  );
+
+  // As chosen, so that a reload keeps it.
+  useEffect(() => {
+    if (chosen.current) saveSandboxSetup(setupOn(map));
+  }, [setupOn, map]);
+
+  // Without an answer no value is shown.
+  useEffect(() => {
+    fetchBattleValues()
+      .then(setBattleValues)
+      .catch(() => {});
+  }, []);
+
+  const changeMap = (change: Partial<PresetMap>) => {
+    choose();
+    setMapLost(false);
+    setPreset((now) => ({ ...now, ...change }));
+  };
+
+  const mine = sideBattleValue(player.units, battleValues);
+  const theirs = sideBattleValue(opponent.units, battleValues);
+  const manned = hasBothSides({
+    player: player.units,
+    opponent: opponent.units,
+  });
+  const mapReason = many
+    ? 'Open one map to fight on it.'
+    : drawing
+      ? 'Waiting for the map'
+      : kind === 'generated' && !result?.ok
+        ? NO_MAP
+        : undefined;
+  const ready = manned && !mapReason;
+  const starts = useStartCheck(
+    useMemo(
+      () =>
+        ready
+          ? { player: player.units, opponent: opponent.units, map }
+          : undefined,
+      [ready, player.units, opponent.units, map],
+    ),
+  );
+  const reason = !manned
+    ? UNMANNED
+    : (mapReason ?? (starts.checking ? CHECKING_STARTS : starts.reason));
+  const fight = (on: SandboxMap) => {
+    const setup = setupOn(on);
+    const used = [
+      ...new Set([
+        ...[...player.units, ...opponent.units].map((unit) => unit.unitId),
+        ...(setup.recent ?? []),
+      ]),
+    ].slice(0, RECENT_KEPT);
+    saveSandboxSetup({ ...setup, recent: used });
+    setRecent(used);
+    void router.push(SANDBOX_BATTLE_ROUTE);
+  };
+
+  const chooseRecipe = (next: IRecipeChoice) => {
+    choose();
+    setMapLost(false);
+    setGenerated(next);
+  };
+  /** The sheet starts at the map number, or where it was opened from. */
+  const first =
+    many && opened?.code === recipeText(generated.recipe)
+      ? opened.first
+      : generated.recipe.seed;
+  const openMap = (recipe: IBattlefieldRecipe, from: number) => {
+    setOpened({ code: recipeText(recipe), first: from });
+    chooseRecipe({ recipe });
+    setView('one');
+    // The sheet is long: the map is brought back into view.
+    mapHeading.current?.focus();
+  };
+  const fightOn = (recipe: IBattlefieldRecipe) => {
+    chooseRecipe({ recipe });
+    fight({ kind: 'generated', recipe });
+  };
+
+  return (
+    <PageLayout
+      title="Sandbox"
+      subtitle="Choose units for both sides and a map, then fight. The computer plays the enemy. Every pilot has gunnery 4 and piloting 5."
+      backLink={{ href: '/gameplay', label: 'Gameplay' }}
+    >
+      <div className="grid grid-cols-1 items-start gap-x-4 md:grid-cols-2">
+        <UnitPicker
+          side="player"
+          title="Your Units"
+          maxUnits={UNITS_PER_SIDE}
+          sandbox
+          battleValues={battleValues}
+          copies
+          recent={recent}
+          selectedUnits={player.units}
+          onAdd={player.add}
+          onRemove={player.remove}
+          onReplace={player.replace}
+        />
+        <UnitPicker
+          side="opponent"
+          title="Enemy Units"
+          maxUnits={UNITS_PER_SIDE}
+          sandbox
+          battleValues={battleValues}
+          copies
+          recent={recent}
+          selectedUnits={opponent.units}
+          onAdd={opponent.add}
+          onRemove={opponent.remove}
+          onReplace={opponent.replace}
+        />
+      </div>
+
+      <Card className="mb-6">
+        <div className="p-4">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2
+              ref={mapHeading}
+              tabIndex={-1}
+              className="text-text-theme-primary scroll-mt-4 font-semibold outline-none"
+            >
+              Map
+            </h2>
+            {/* No taller than the heading's line, so that nothing moves. */}
+            {kind === 'generated' && (
+              <MapViewSwitch
+                view={view}
+                onChange={setView}
+                className="-my-2 pointer-coarse:-my-3"
+              />
+            )}
+          </div>
+          {mapLost && (
+            <p role="status" className="text-text-theme-secondary mb-3 text-sm">
+              Your saved map cannot be drawn by this version, so the first map
+              is shown. Your units are kept.
+            </p>
+          )}
+          <Tabs
+            idBase="sandbox-map"
+            label="Kind of map"
+            className="mb-4"
+            tabs={MAP_KINDS}
+            active={kind}
+            onChange={(next) => {
+              choose();
+              setMapLost(false);
+              setKind(next);
+            }}
+          />
+          <TabPanel idBase="sandbox-map" active={kind}>
+            {many ? (
+              <Suspense fallback={<LoadingState message="Loading..." />}>
+                <ManyMaps
+                  recipe={{ ...generated.recipe, seed: first }}
+                  typed={generated.typed}
+                  onChange={(recipe, typed) => chooseRecipe({ recipe, typed })}
+                  onOpen={openMap}
+                  forces={{
+                    player: player.units,
+                    opponent: opponent.units,
+                  }}
+                  fightReason={manned ? undefined : UNMANNED}
+                  onFightOn={fightOn}
+                />
+              </Suspense>
+            ) : kind === 'generated' ? (
+              <GeneratedMapPanel
+                recipe={generated.recipe}
+                battlefield={battlefield}
+                opening={starts.opening}
+                onChange={chooseRecipe}
+              />
+            ) : (
+              <>
+                <div className="mb-4 flex max-w-xl flex-wrap items-end gap-4 [&>*:not(button)]:min-w-40 [&>*:not(button)]:flex-1">
+                  <Select
+                    label="Terrain"
+                    id="sandbox-terrain"
+                    value={preset.terrain}
+                    onChange={(event) => {
+                      const terrain = Object.values(TerrainPreset).find(
+                        (preset) => preset === event.target.value,
+                      );
+                      if (terrain) changeMap({ terrain });
+                    }}
+                    options={TERRAIN_PRESET_OPTIONS}
+                  />
+                  <Select
+                    label="Size"
+                    id="sandbox-size"
+                    value={String(preset.radius)}
+                    onChange={(event) => {
+                      const radius = MAP_RADIUS_OPTIONS.find(
+                        (size) => String(size) === event.target.value,
+                      );
+                      if (radius) changeMap({ radius });
+                    }}
+                    options={MAP_RADIUS_SELECT_OPTIONS}
+                  />
+                  {preset.terrain !== TerrainPreset.Clear && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => changeMap({ mapNumber: newMapNumber() })}
+                    >
+                      New Map
+                    </Button>
+                  )}
+                </div>
+                <div className="max-w-4xl">
+                  <DeploymentZonePreview
+                    radius={preset.radius}
+                    preset={preset.terrain}
+                    mapNumber={preset.mapNumber}
+                    sandbox
+                  />
+                </div>
+              </>
+            )}
+          </TabPanel>
+          <Checkbox
+            className="mt-4"
+            label="Computer Finishes Crippled Units"
+            checked={finishCrippled}
+            onChange={(on) => {
+              choose();
+              setFinishCrippled(on);
+            }}
+          />
+        </div>
+      </Card>
+
+      <MatchActionBar docked>
+        {reason && (
+          <p
+            id="sandbox-fight-reason"
+            // On a phone the sheet keeps the bar to the reason and Fight.
+            className={`text-text-theme-muted text-sm ${many ? 'max-md:min-w-0 max-md:flex-1' : ''}`}
+          >
+            {reason}
+          </p>
+        )}
+        {mine !== undefined && theirs !== undefined && (
+          <p
+            className={`text-text-theme-secondary text-sm ${many ? 'max-md:hidden' : ''}`}
+            data-testid="sandbox-battle-values"
+          >
+            Battle Value {mine.toLocaleString()} against{' '}
+            {theirs.toLocaleString()}
+          </p>
+        )}
+        <ResetsLine
+          setup={() => setupOn(map)}
+          className={many ? 'max-md:hidden' : ''}
+        />
+        <Button
+          variant="primary"
+          className="ml-auto"
+          disabled={!!reason}
+          aria-describedby={reason ? 'sandbox-fight-reason' : undefined}
+          onClick={() => fight(map)}
+        >
+          Fight
+        </Button>
+      </MatchActionBar>
+    </PageLayout>
+  );
+}

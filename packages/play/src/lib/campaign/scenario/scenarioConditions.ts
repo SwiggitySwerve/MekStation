@@ -14,6 +14,10 @@ import { type IScenarioConditions } from '@/types/campaign/scenario/scenarioType
 import { itemAt } from '@/utils/indexed';
 
 import { type RandomFn } from './battleChance';
+import {
+  type IWeatherPlanet,
+  withoutImpossibleWeather,
+} from './weatherRestrictions';
 
 // =============================================================================
 // Condition Generation
@@ -79,7 +83,8 @@ export function mayOfferContractBattle(campaign: ICampaign): boolean {
  * Planet.java:641-678): 1 G and standard air where nobody recorded them.
  * Gravity stays within what a battle can be set up with, very high pressure
  * counts as high, and air that only burns is left out because it harms nothing
- * a battle here has. Needs the star map (loadStarMap).
+ * a battle here has. An asteroid belt has no weather and no wind, whatever a
+ * scenario draws. Needs the star map (loadStarMap).
  */
 export function contractPlanetConditions(
   { systemId }: Pick<IContract, 'systemId'>,
@@ -87,9 +92,10 @@ export function contractPlanetConditions(
 ): Pick<
   IScenarioConditions,
   'gravity' | 'atmosphere' | 'taint' | 'taintKind' | 'temperature'
-> {
+> &
+  Partial<Pick<IScenarioConditions, 'weather' | 'wind'>> {
   const id = starMap().resolveId(systemId);
-  const { gravity, pressure, taint, temperature } = id
+  const { gravity, pressure, taint, temperature, kind } = id
     ? starMap().planetOn(id, date)
     : {};
   return {
@@ -104,6 +110,7 @@ export function contractPlanetConditions(
         taintKind: taint.endsWith('_poison') ? 'poison' : 'caustic',
       }),
     ...(temperature !== undefined && { temperature }),
+    ...(kind === 'belt' && { weather: 'clear', wind: 'none' }),
   };
 }
 
@@ -117,6 +124,8 @@ export function contractPlanetConditions(
  *
  * @param random - Random number generator function (0 to 1)
  * @param planet - Gravity, air and temperature of the planet the battle is on
+ * @param fits - Given, the drawn weather and wind this planet cannot have are
+ *   replaced (`withoutImpossibleWeather`); the numbers used stay the same
  * @returns The scenario's conditions
  *
  * @example
@@ -128,14 +137,17 @@ export function contractPlanetConditions(
 export function generateRandomConditions(
   random: RandomFn,
   planet: ReturnType<typeof contractPlanetConditions>,
+  fits?: IWeatherPlanet,
 ): IScenarioConditions {
   const light = drawFrom(LIGHT_ODDS, random);
-  const weather = drawFrom(WEATHER_ODDS, random);
+  const drawn = {
+    weather: drawFrom(WEATHER_ODDS, random),
+    wind: drawFrom(WIND_ODDS, random),
+  };
 
   return {
     light,
-    weather,
-    wind: drawFrom(WIND_ODDS, random),
+    ...(fits ? withoutImpossibleWeather(drawn, fits) : drawn),
     ...planet,
   };
 }

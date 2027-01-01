@@ -1,13 +1,77 @@
 /** What a journey costs and what waits at its end, beside the star map. */
-import React from 'react';
+import React, { useState } from 'react';
 
 import type { IStarmapSystemLens } from '@/lib/starmap/starmapTravelLenses';
 import type { IStarmapTravelPreview } from '@/lib/starmap/starmapTravelTypes';
 
 import { CampaignFactList } from '@/components/campaign/CampaignFactList';
-import { Notice } from '@/components/ui';
+import { Button, Notice } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { plural } from '@/utils/formatting/plural';
+
+/** Stops shown before the last, and the longest route that shows them all. */
+const FIRST_STOPS = 3;
+const SHORT_ROUTE = 5;
+
+/**
+ * The stops of a journey under their total. A long route shows its first three
+ * and its last until the player asks for all of them; a phone shows none until
+ * then.
+ */
+function RouteStops({
+  legs,
+  distanceLy,
+}: {
+  readonly legs: IStarmapTravelPreview['routeLegs'];
+  readonly distanceLy: number;
+}): React.ReactElement {
+  const destination = legs.at(-1)?.toLabel;
+  // Kept by destination, so another journey starts short again.
+  const [openFor, setOpenFor] = useState<string>();
+  const isOpen = openFor === destination;
+  const isLong = legs.length > SHORT_ROUTE;
+  const shown =
+    isLong && !isOpen
+      ? [...legs.slice(0, FIRST_STOPS), ...legs.slice(-1)]
+      : legs;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-3">
+      <h3 className="text-text-theme-secondary text-xs font-semibold uppercase">
+        Route: {formatDistance(distanceLy)} Light-Years
+      </h3>
+      {!isOpen && (
+        <Button
+          variant="secondary"
+          className={isLong ? 'sm:order-last sm:mt-2' : 'sm:hidden'}
+          onClick={() => setOpenFor(destination)}
+        >
+          {legs.length === 1 ? 'Show 1 Jump' : `Show All ${legs.length} Jumps`}
+        </Button>
+      )}
+      <ol
+        className={`text-text-theme-primary mt-1 flex w-full flex-wrap gap-x-4 gap-y-1 tabular-nums ${
+          isOpen ? '' : 'max-sm:hidden'
+        }`}
+        data-testid="starmap-route"
+      >
+        {shown.map((leg) => (
+          <li key={leg.index} data-testid="starmap-route-leg">
+            {leg.index}. {leg.toLabel}{' '}
+            <span className="text-text-theme-secondary text-xs">
+              {formatDistance(leg.distanceLy)} LY
+              {leg.rechargeHours === undefined
+                ? ''
+                : `, ${formatDays(leg.rechargeHours)} days to recharge${
+                    leg.hasRechargeStation ? ' at a station' : ''
+                  }`}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
 
 /** The journey to the selected system: costs, route and what waits on it. */
 export function StarmapPreviewDetails({
@@ -35,29 +99,7 @@ export function StarmapPreviewDetails({
       ) : null}
 
       {preview.routeLegs.length > 0 ? (
-        <div>
-          <h3 className="text-text-theme-secondary text-xs font-semibold uppercase">
-            Route: {formatDistance(preview.distanceLy)} Light-Years
-          </h3>
-          <ol
-            className="text-text-theme-primary mt-1 flex max-h-32 flex-wrap gap-x-4 gap-y-1 overflow-y-auto tabular-nums"
-            data-testid="starmap-route"
-          >
-            {preview.routeLegs.map((leg) => (
-              <li key={leg.index} data-testid="starmap-route-leg">
-                {leg.index}. {leg.toLabel}{' '}
-                <span className="text-text-theme-secondary text-xs">
-                  {formatDistance(leg.distanceLy)} LY
-                  {leg.rechargeHours === undefined
-                    ? ''
-                    : `, ${formatDays(leg.rechargeHours)} days to recharge${
-                        leg.hasRechargeStation ? ' at a station' : ''
-                      }`}
-                </span>
-              </li>
-            ))}
-          </ol>
-        </div>
+        <RouteStops legs={preview.routeLegs} distanceLy={preview.distanceLy} />
       ) : null}
 
       {preview.routeContracts.length > 0 ? (
@@ -108,6 +150,21 @@ export function StarmapPreviewDetails({
   );
 }
 
+/** After a value that no published book gives; read out in words. */
+const DAGGER = (
+  <>
+    <span aria-hidden="true">†</span>
+    <span className="sr-only"> no published source</span>
+  </>
+);
+
+/**
+ * On a phone the four facts of the system, all short, stand two to a row, so
+ * that Approve Travel sits higher.
+ */
+const PHONE_COLUMNS =
+  'max-sm:grid-cols-2 max-sm:[&>div:nth-child(n+5)]:col-span-2';
+
 /** What waits in the selected system, and how far it is. */
 export function StarmapLensDetails({
   lens,
@@ -116,6 +173,7 @@ export function StarmapLensDetails({
   readonly lens: IStarmapSystemLens | undefined;
   readonly isCurrentSystem: boolean;
 }): React.ReactElement {
+  const [isPlanetOpen, setIsPlanetOpen] = useState(false);
   if (!lens) {
     return (
       <p className="text-text-theme-secondary text-sm">
@@ -142,9 +200,11 @@ export function StarmapLensDetails({
         )}
       </p>
       <CampaignFactList
+        className={PHONE_COLUMNS}
         facts={[
           {
-            label: 'Faction',
+            // A journey can end after the owner has changed.
+            label: isCurrentSystem ? 'Faction' : 'Current Faction',
             value: value(lens.faction, 'starmap-lens-faction'),
           },
           { label: 'Risk', value: value(lens.riskLevel, 'starmap-lens-risk') },
@@ -157,11 +217,54 @@ export function StarmapLensDetails({
             value: value(String(lens.contractCount), 'starmap-lens-contracts'),
           },
           {
-            label: 'Planet',
-            value: lens.planet,
+            label: 'People',
+            value: <span data-testid="starmap-lens-people">{lens.people}</span>,
           },
+          ...(lens.abandonedSince === undefined
+            ? []
+            : [{ label: 'Abandoned Since', value: lens.abandonedSince }]),
         ]}
       />
+      <div>
+        <h3 className="text-text-theme-secondary mb-1 text-xs font-semibold uppercase max-sm:hidden">
+          Planet
+        </h3>
+        {/* A phone folds the planet, so that Approve Travel comes sooner. */}
+        <Button
+          variant="secondary"
+          className="sm:hidden"
+          aria-expanded={isPlanetOpen}
+          rightIcon={
+            <AppIcon
+              name={isPlanetOpen ? 'chevron-up' : 'chevron-down'}
+              size="inline"
+            />
+          }
+          onClick={() => setIsPlanetOpen((open) => !open)}
+        >
+          Planet
+        </Button>
+        <div
+          className={`space-y-3 max-sm:mt-2 ${isPlanetOpen ? '' : 'max-sm:hidden'}`}
+        >
+          <CampaignFactList
+            facts={lens.planet.map(({ label, text, unpublished }) => ({
+              label,
+              value: (
+                <>
+                  {text}
+                  {unpublished && DAGGER}
+                </>
+              ),
+            }))}
+          />
+          {lens.planet.some(({ unpublished }) => unpublished) && (
+            <p className="text-text-theme-secondary text-xs">
+              <span aria-hidden="true">†</span> Not from a published book.
+            </p>
+          )}
+        </div>
+      </div>
       <p className="text-text-theme-secondary text-xs">
         {isCurrentSystem
           ? ''

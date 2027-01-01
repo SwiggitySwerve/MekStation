@@ -385,3 +385,21 @@ describe('contracts whose dates stay', () => {
     expect(moved(contract, lastDay).missions.get(ID)).toBe(contract);
   });
 });
+
+describe('a contract saved by a name the world has lost', () => {
+  // Adhara is called Trip from 3040.
+  const later = new Date('3045-03-01T00:00:00.000Z');
+
+  it('is refused a battle and moved under the name of the day', () => {
+    const signed = sign(company({ currentDate: later }), offer('Adhara'));
+    expect(
+      unstartedContractRefusal(contractOf(signed), signed.currentDate),
+    ).toBe(
+      'This contract has not started. Its battles come once the company is at Trip.',
+    );
+    const eve = new Date(startOf(signed));
+    eve.setUTCDate(eve.getUTCDate() - 1);
+    const { events } = moveUnreachedStarts({ ...signed, currentDate: eve });
+    expect(events[0]?.description).toContain('is not at Trip yet');
+  });
+});

@@ -309,6 +309,22 @@ describe('a partial build', () => {
     ).rejects.toThrow(/atlas-original/);
   });
 
+  // @spec docs/miniature-weapon-mounts.md
+  it('refuses a stale automatic armor assignment before writing any files', async () => {
+    const save = jest.fn();
+    await expect(
+      keeping(
+        (pack) =>
+          set(modelOf(pack, 'preta-l4r4-original'), 'automaticFor', [
+            'preta-c-prt-o-invictus',
+          ]),
+        nothing,
+        save,
+      ),
+    ).rejects.toThrow(/preta-l4r4-original/);
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it.each(['title', 'author', 'listing', 'license'])(
     'refuses a kept model whose files name another %s',
     async (field) => {

@@ -144,6 +144,32 @@ function locationValues(
   };
 }
 
+/** A correction for every location of the unit, with armor and structure as built. */
+export function damageAsBuilt(
+  session: IGameSession,
+  unitId: string,
+): readonly Correction<'damage'>[] {
+  const unit = session.currentState.units[unitId];
+  if (!unit) return [];
+  const built = session.units.find((each) => each.id === unitId);
+  return Object.keys(builtDamageValues(unit, built)?.armor ?? {}).flatMap(
+    (location) => {
+      const { maxArmor, maxStructure } = locationValues(unit, built, location);
+      return maxArmor === undefined || maxStructure === undefined
+        ? []
+        : [
+            {
+              family: 'damage',
+              unitId,
+              location,
+              armor: maxArmor,
+              structure: maxStructure,
+            },
+          ];
+    },
+  );
+}
+
 const PROTO_BODY: ReadonlySet<string> = new Set([
   ProtoLocation.HEAD,
   ProtoLocation.TORSO,

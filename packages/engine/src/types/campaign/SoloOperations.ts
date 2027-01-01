@@ -90,6 +90,8 @@ export interface ISoloOffer {
     IEnvironmentalConditions,
     'gravity' | 'atmosphere' | 'taint' | 'taintKind' | 'temperature'
   >;
+  /** Nobody recorded that planet's air. */
+  readonly airAssumed?: true;
   readonly victory: number;
   readonly draw: number;
   readonly defeat: number;

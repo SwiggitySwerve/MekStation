@@ -54,6 +54,8 @@ const start = startGame(
       unit('p3', 'Wasp', GameSide.Player, 3),
       unit('o1', 'Stinger', GameSide.Opponent),
       unit('o2', 'Marauder', GameSide.Opponent, 3),
+      // A spare waits for the sandbox to call it; it is no reinforcement.
+      unit('p2-spare-1', 'Locust', GameSide.Player, 100000),
     ],
   ),
   GameSide.Player,
@@ -66,9 +68,11 @@ const onMapClick = jest.fn();
 function Battle({
   open = true,
   side = GameSide.Player,
+  outside,
 }: {
   readonly open?: boolean;
   readonly side?: GameSide | null;
+  readonly outside?: Parameters<typeof useArrivalPick>[0]['outside'];
 }) {
   const [session, setSession] = useState<IGameSession>(start);
   const { arrival, onHexClick } = useArrivalPick({
@@ -87,6 +91,7 @@ function Battle({
       setSession((now) => chooseArrivalHex(now, GRID, unitId, hex));
     },
     onHexClick: onMapClick,
+    outside,
   });
   return (
     <>
@@ -154,6 +159,41 @@ it('leaves the choice by Escape or Cancel, and the map has its click back', () =
   expect(onMapClick).toHaveBeenCalledWith(FAR);
 });
 
+it('takes a pick from outside, on its own hexes and with its own order', () => {
+  const place = jest.fn();
+  const cancel = jest.fn();
+  render(
+    <Battle
+      open={false}
+      outside={{
+        unitId: 'o1-spare-1',
+        name: 'Stinger',
+        hexes: [OWN],
+        place,
+        cancel,
+      }}
+    />,
+  );
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Choose a hex for Stinger. Outlined hexes can take it.',
+  );
+  expect(marked()).toBe(1);
+  // The ground of a hex stays as it is.
+  expect(screen.getByTestId(/^arrival-hex--?\d/)).toHaveAttribute(
+    'fill',
+    'none',
+  );
+  click('middle');
+  expect(place).not.toHaveBeenCalled();
+  expect(onMapClick).not.toHaveBeenCalled();
+  click('own edge');
+  expect(place).toHaveBeenCalledWith(OWN);
+  expect(cancel).not.toHaveBeenCalled();
+  fireEvent.keyDown(document.body, { key: 'Escape' });
+  click('Cancel');
+  expect(cancel).toHaveBeenCalledTimes(2);
+});
+
 it('waits while orders are closed, and shows a watcher nothing', () => {
   const { rerender } = render(<Battle open={false} />);
   expect(screen.getByRole('button', { name: /^Choose Hex/ })).toBeDisabled();
@@ -190,5 +230,10 @@ it('brings the hexes to choose from into view, once for each unit', () => {
   expect(centerOn).toHaveBeenCalledWith({ q: -2, r: 5 }, expect.anything());
   // Another player's move must not pull the map back.
   rerender(picking(1, -4));
+  expect(centerOn).toHaveBeenCalledTimes(1);
+  // A pick from outside is made on the map as it is seen.
+  rerender({ ...picking(2, 3), unitId: 'spare', outside: true } as ReturnType<
+    typeof picking
+  >);
   expect(centerOn).toHaveBeenCalledTimes(1);
 });
