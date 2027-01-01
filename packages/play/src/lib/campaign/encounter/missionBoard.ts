@@ -85,6 +85,10 @@ export async function onItsSite(
   };
 }
 
+/** Said when a map cannot be made anew for other start rows. */
+export const MAP_STAYS =
+  'No map of this site could be made for those start rows, so the map stays as it was.';
+
 /**
  * The generated map `board` made anew from its own number for other start rows,
  * or why there is none; undefined for a board that is not the map its origin
@@ -102,11 +106,7 @@ export async function movedStartsBoard(
   const recipe = originOf(board, origin)?.recipe;
   if (!recipe) return undefined;
   const made = generatedBoard({ ...recipe, mission, hidden });
-  if (!made)
-    return {
-      failed:
-        'No map of this site could be made for those start rows, so the map stays as it was.',
-    };
+  if (!made) return { failed: MAP_STAYS };
   return {
     ...made,
     ...changedSince(recipe.generatorVersion, GENERATOR_VERSION),

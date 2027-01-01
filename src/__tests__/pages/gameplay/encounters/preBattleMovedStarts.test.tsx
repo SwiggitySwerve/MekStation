@@ -191,3 +191,21 @@ it('keeps the old map and says so when there is none for the new rows', async ()
     duration: 0,
   });
 });
+
+it('keeps the choice and the old map when the generator breaks', async () => {
+  render(<PreBattlePage />);
+  generate.mockImplementation(() => {
+    throw new Error('could not be loaded');
+  });
+  await pick(await screen.findByLabelText('Hidden Information'), 'exact');
+  await saveNext();
+  expect(stored.mapConfig).toMatchObject({
+    hiddenInformation: 'exact',
+    ...usual,
+  });
+  expect(mockShowToast).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message: expect.stringContaining('the map stays as it was'),
+    }),
+  );
+});

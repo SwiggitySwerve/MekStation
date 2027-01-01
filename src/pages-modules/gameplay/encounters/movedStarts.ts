@@ -1,7 +1,11 @@
 import type { IImportedBoard, IMapConfiguration } from '@/types/encounter';
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 
-import { movedStartsBoard } from '@/lib/campaign/encounter/missionBoard';
+import {
+  MAP_STAYS,
+  movedStartsBoard,
+} from '@/lib/campaign/encounter/missionBoard';
+import { logger } from '@/utils/logger';
 
 import type { EncounterEdit } from './useEncounterEdits';
 
@@ -26,7 +30,13 @@ export async function withMovedStarts(
     (hiddenFor.get(mapConfig.board) ?? hidden) === hidden
   )
     return { edit };
-  const made = await movedStartsBoard(mapConfig, { hidden, mission });
+  const made = await movedStartsBoard(mapConfig, { hidden, mission }).catch(
+    (error) => {
+      // The generator is loaded when it is needed. The choice is stored anyway.
+      logger.error('Could not make the map for the new start rows:', error);
+      return { failed: MAP_STAYS };
+    },
+  );
   if (!made) return { edit };
   if ('failed' in made) return { edit, note: made.failed };
   const { board, origin, changed: note } = made;
