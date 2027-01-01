@@ -1,5 +1,8 @@
-/** How much of woods or of hills a player asks for. Not part of the climate. */
-import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
+/** What a player asks of a finished site. Not part of the climate. */
+import type {
+  ISiteProfile,
+  MountainFlank,
+} from '@/types/battlefield/SiteProfile';
 
 export const SITE_LEVELS = ['less', 'usual', 'more'] as const;
 export type SiteLevel = (typeof SITE_LEVELS)[number];
@@ -27,4 +30,12 @@ export function withLevels(
     vegetation: share(site.vegetation * WOODS[woods]),
     relief: share(site.relief + RELIEF_CHANGE[hills]),
   };
+}
+
+/** A mountain side with its mountain on this flank, or on either with the map. */
+export function withMountainOn(
+  { mountainOn: _old, ...site }: ISiteProfile,
+  on: MountainFlank | 'either',
+): ISiteProfile {
+  return { ...site, ...(on !== 'either' && { mountainOn: on }) };
 }

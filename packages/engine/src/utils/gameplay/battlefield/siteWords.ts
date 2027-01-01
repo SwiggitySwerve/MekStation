@@ -14,6 +14,7 @@ export const LANDFORM_WORDS: Record<Landform, string> = {
   coast: 'coast',
   islands: 'islands',
   crater_field: 'crater field',
+  mountain_side: 'mountain side',
 };
 export const WATER_WORDS: Record<SiteWater, string> = {
   none: 'dry ground',

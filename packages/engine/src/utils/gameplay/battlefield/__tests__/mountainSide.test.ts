@@ -1,0 +1,367 @@
+/** The mountain along one flank, and the other landforms on the same boards. */
+import { createHash } from 'node:crypto';
+
+import type { IBattlefield } from '@/types/battlefield/Battlefield';
+import type { ISiteProfile, Landform } from '@/types/battlefield/SiteProfile';
+
+import { SeededRandom } from '@/simulation/core/SeededRandom';
+import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
+
+import { type IBattlefieldBoard, boardOf } from '../board';
+import { siteOptions, siteProfile } from '../climate';
+import { crossingGround } from '../crossing';
+import { type IBattlefieldDraft, parts, wetHexes } from '../draft';
+import { generateBattlefield } from '../generate';
+import { makeGround } from '../ground';
+import { guaranteeFaults } from '../guarantees';
+import { mainGround } from '../lanes';
+import { withLevels, withMountainOn } from '../levels';
+import { readRecipe, recipeText } from '../recipe';
+import { COMING_SITES, TRIAL_SITES } from '../trialSites';
+
+const MOUNTAIN = COMING_SITES.mountain_side!.none!;
+const SHAPES = ['long', 'wide'] as const;
+type Shape = (typeof SHAPES)[number];
+/** Ground this high is on the wall: the shelf ends at 5. */
+const ON_WALL = 6;
+
+const mean = (values: readonly number[]): number =>
+  values.reduce((sum, value) => sum + value, 0) / values.length;
+const spread = (values: readonly number[]): number =>
+  Math.sqrt(mean(values.map((value) => (value - mean(values)) ** 2)));
+
+interface IMade {
+  readonly map: IBattlefield;
+  readonly board: IBattlefieldBoard;
+  readonly height: readonly number[];
+}
+
+/** The map of a site and seed, which must have one. */
+function make(site: ISiteProfile, shape: Shape, seed: number): IMade {
+  const size = RECTANGLE_SIZES[shape];
+  const result = generateBattlefield({ site, seed, ...size });
+  if (!result.ok) throw new Error(`No map: ${result.faults[0]!.text}`);
+  const map = result.battlefield;
+  return {
+    map,
+    board: boardOf(size),
+    height: map.hexes.map(({ elevation }) => elevation),
+  };
+}
+
+const seeds = (count: number) => Array.from({ length: count }, (_, i) => i + 1);
+
+/** The mean over the bare ground of 40 seeds, before woods and roads. */
+const overGrounds = (
+  site: ISiteProfile,
+  shape: Shape,
+  of: (draft: IBattlefieldDraft) => number,
+): number =>
+  mean(
+    seeds(40).map((seed) =>
+      of(makeGround(site, RECTANGLE_SIZES[shape], new SeededRandom(seed))),
+    ),
+  );
+
+/**
+ * How much farther than its average row the farthest row of the mountain comes
+ * into the map, as a share of the width. Ground of 3 levels or more is counted
+ * as far as it joins the mountain.
+ */
+function reachOfSpurs({ board, level }: IBattlefieldDraft): number {
+  const mountain = parts(board, (i) => level[i]! >= 3).toSorted(
+    (a, b) => b.length - a.length,
+  )[0]!;
+  const side = Math.sign(mean(mountain.map((i) => board.u[i]!)));
+  const farthest = new Map<number, number>();
+  for (const i of mountain) {
+    const r = board.r[i]!;
+    const into = board.halfWide - side * board.u[i]!;
+    farthest.set(r, Math.max(farthest.get(r) ?? 0, into));
+  }
+  const rows = Array.from(farthest.values());
+  return (Math.max(...rows) - mean(rows)) / (2 * board.halfWide);
+}
+
+/** The hexes of each row that is at least 2 inside both start rows. */
+const innerRows = ({ board }: IMade): number[][] => {
+  const rows = new Map<number, number[]>();
+  for (let i = 0; i < board.count; i++)
+    if (Math.abs(board.r[i]!) <= board.rows.south - 2)
+      rows.set(board.r[i]!, [...(rows.get(board.r[i]!) ?? []), i]);
+  return Array.from(rows.values());
+};
+
+/** Hexes of the wall on a side of the board: -1 for the left, 1 for the right. */
+const wallOn = ({ board, height }: IMade, side: number): number =>
+  height.filter((h, i) => h >= ON_WALL && board.u[i]! * side > 0).length;
+
+const woodsOf = ({ map }: IMade): number =>
+  mean(
+    map.hexes.map(({ features }) =>
+      features.some(({ type }) => type.endsWith('_woods')) ? 1 : 0,
+    ),
+  );
+
+/**
+ * Limits for the averages of 16 maps. Of seeds 1 to 400 the averages are, long
+ * and wide: wall .210 and .170 of the map, its breadth differs by 1.62 and 1.57
+ * hexes from row to row and its top by 1.07 and .75 levels, 3.8% and 15.1% of
+ * the pairs of start hexes see each other, and 1.13 and 1.14 tries are needed.
+ */
+const LIMITS = {
+  long: { wall: [0.18, 0.24], breadth: 1.2, top: 0.8, sight: [0.01, 0.07] },
+  wide: { wall: [0.14, 0.2], breadth: 1.1, top: 0.5, sight: [0.09, 0.21] },
+} as const;
+
+describe.each(SHAPES)('a mountain side on the %s map', (shape) => {
+  const limits = LIMITS[shape];
+  let maps: readonly IMade[];
+  beforeAll(() => {
+    maps = seeds(16).map((seed) => make(MOUNTAIN, shape, seed));
+  });
+
+  it('is made in few tries, fair and without a fault', () => {
+    expect(mean(maps.map(({ map }) => map.tries))).toBeLessThanOrEqual(1.4);
+    // Every try costs the same time, about 100 ms.
+    expect(Math.max(...maps.map(({ map }) => map.tries))).toBeLessThan(5);
+    for (const { map } of maps) {
+      expect(map.uneven).toBe(false);
+      expect(guaranteeFaults(map.hexes, RECTANGLE_SIZES[shape])).toEqual([]);
+    }
+  });
+
+  it('has cliffs, and none of more than 4 levels', () => {
+    for (const { board, height } of maps)
+      expect(
+        Math.max(
+          ...height.flatMap((h, i) =>
+            board.near[i]!.map((n) => h - height[n]!),
+          ),
+        ),
+      ).toBe(4);
+  });
+
+  it('has a high wall, as broad as it was designed', () => {
+    for (const { height } of maps)
+      expect(Math.max(...height)).toBeGreaterThanOrEqual(8);
+    const share = mean(
+      maps.map(({ height }) => mean(height.map((h) => (h >= ON_WALL ? 1 : 0)))),
+    );
+    expect(share).toBeGreaterThan(limits.wall[0]);
+    expect(share).toBeLessThan(limits.wall[1]);
+  });
+
+  it('has a wall that differs along its length', () => {
+    const overRows = (of: (heights: readonly number[]) => number) =>
+      mean(
+        maps.map((made) =>
+          spread(
+            innerRows(made).map((row) => of(row.map((i) => made.height[i]!))),
+          ),
+        ),
+      );
+    expect(
+      overRows((row) => row.filter((h) => h >= ON_WALL).length),
+    ).toBeGreaterThan(limits.breadth);
+    expect(overRows((row) => Math.max(...row))).toBeGreaterThan(limits.top);
+  });
+
+  // .29 and .17 over 400 seeds; .17 and .09 without the spurs.
+  it('sends spurs into the open ground', () => {
+    expect(overGrounds(MOUNTAIN, shape, reachOfSpurs)).toBeGreaterThan(
+      shape === 'long' ? 0.22 : 0.125,
+    );
+  });
+
+  it('stands on one flank and leaves the other open', () => {
+    for (const made of maps) {
+      const [left, right] = [wallOn(made, -1), wallOn(made, 1)];
+      expect(Math.min(left, right)).toBeLessThan(0.1 * Math.max(left, right));
+    }
+  });
+
+  it('hides most start hexes from each other', () => {
+    const sight = mean(maps.map(({ map }) => map.figures.startsInSight!));
+    expect(sight).toBeGreaterThan(limits.sight[0]);
+    expect(sight).toBeLessThan(limits.sight[1]);
+  });
+
+  it('closes no hollow on all sides and joins both start rows', () => {
+    for (const { map, board, height } of maps) {
+      const { moves } = crossingGround(map.hexes, RECTANGLE_SIZES[shape]);
+      const main = mainGround(board, moves.walk.steps);
+      const closed = parts(board, (i) => !main.has(i)).filter((part) =>
+        part.every((i) =>
+          board.near[i]!.every(
+            (n) => part.includes(n) || height[n]! > height[i]!,
+          ),
+        ),
+      );
+      expect(closed).toEqual([]);
+      for (const row of [-board.rows.south, board.rows.south]) {
+        const start = height.flatMap((_, i) => (board.r[i] === row ? [i] : []));
+        expect(
+          start.filter((i) => main.has(i)).length / start.length,
+        ).toBeGreaterThan(0.7);
+      }
+    }
+  });
+
+  it('lets wheels up to the shelf, and up the wall in most maps', () => {
+    const highest = maps.map(({ map, board, height }) => {
+      const { moves } = crossingGround(map.hexes, RECTANGLE_SIZES[shape]);
+      return Math.max(
+        ...Array.from(
+          mainGround(board, moves.wheeled.steps),
+          (i) => height[i]!,
+        ),
+      );
+    });
+    expect(Math.min(...highest)).toBeGreaterThanOrEqual(3);
+    expect(highest.filter((h) => h >= ON_WALL).length).toBeGreaterThanOrEqual(
+      12,
+    );
+  });
+});
+
+describe('the choices of a mountain side', () => {
+  const six = (site: ISiteProfile, shape: Shape = 'long') =>
+    seeds(6).map((seed) => make(site, shape, seed));
+  const sides = (maps: readonly IMade[]) =>
+    maps.map((made) => (wallOn(made, -1) > wallOn(made, 1) ? 'left' : 'right'));
+
+  it('put the mountain on the left or the right of the player', () => {
+    for (const shape of SHAPES)
+      for (const flank of ['left', 'right'] as const)
+        expect(
+          new Set(sides(six(withMountainOn(MOUNTAIN, flank), shape))),
+        ).toEqual(new Set([flank]));
+  });
+
+  it('draw the side where either will do, and then make the same map', () => {
+    const either = six(withMountainOn(MOUNTAIN, 'either'));
+    const drawn = sides(either);
+    expect(new Set(drawn).size).toBe(2);
+    expect(
+      make(withMountainOn(MOUNTAIN, drawn[0]!), 'long', 1).map.hexes,
+    ).toEqual(either[0]!.map.hexes);
+    expect(
+      withMountainOn(withMountainOn(MOUNTAIN, 'left'), 'either'),
+    ).toStrictEqual(MOUNTAIN);
+  });
+
+  it('grow fewer or more woods', () => {
+    const [less, usual, more] = (['less', 'usual', 'more'] as const).map(
+      (woods) =>
+        mean(six(withLevels(MOUNTAIN, { woods, hills: 'usual' })).map(woodsOf)),
+    );
+    expect(usual).toBeGreaterThan(0.05);
+    expect(less).toBeLessThan(usual! * 0.8);
+    expect(more).toBeGreaterThan(usual! * 1.2);
+  });
+
+  it('are kept in the map code, the side on this landform only', () => {
+    const recipe = {
+      site: withMountainOn(MOUNTAIN, 'right'),
+      seed: 4,
+      ...RECTANGLE_SIZES.wide,
+      generatorVersion: 1,
+    };
+    expect(readRecipe(recipeText(recipe))).toEqual({ recipe });
+    const wrong = [
+      { ...recipe, site: { ...recipe.site, mountainOn: 'north' } },
+      {
+        ...recipe,
+        site: { ...TRIAL_SITES.hills!.none!, mountainOn: 'left' },
+      },
+    ];
+    for (const value of wrong)
+      expect(readRecipe(recipeText(value as typeof recipe))).toHaveProperty(
+        'error',
+      );
+  });
+
+  it('are not offered yet, neither by the sandbox list nor for a planet', () => {
+    expect(TRIAL_SITES).not.toHaveProperty('mountain_side');
+    const offered = siteOptions({}, 17).landform.map(({ value }) => value);
+    expect(offered).toContain('hills');
+    expect(offered).not.toContain('mountain_side');
+    for (const seed of seeds(200))
+      expect(siteProfile(undefined, seed, {}, 17).landform).not.toBe(
+        'mountain_side',
+      );
+  });
+});
+
+describe('the other landforms on a rectangle', () => {
+  it.each([
+    ['plain', 'long'],
+    ['hills', 'long'],
+    ['plain', 'wide'],
+    ['hills', 'wide'],
+    ['valley', 'wide'],
+  ] as const)('a %s on the %s map, with each water', (landform, shape) => {
+    for (const site of Object.values(TRIAL_SITES[landform]!))
+      for (const seed of seeds(4)) {
+        const { map } = make(site, shape, seed);
+        expect(guaranteeFaults(map.hexes, RECTANGLE_SIZES[shape])).toEqual([]);
+      }
+  });
+});
+
+// .53 and .55 over 400 seeds; .42 and .44 with the hills laid for a hexagon.
+it.each(SHAPES)('the hills fill the %s map', (shape) => {
+  const share = overGrounds(TRIAL_SITES.hills!.none!, shape, ({ level }) =>
+    mean(Array.from(level, (h) => (h >= 3 ? 1 : 0))),
+  );
+  expect(share).toBeGreaterThan(0.48);
+});
+
+// .46 and .50 over 400 seeds; .65 and .25 with the lake laid for a hexagon.
+it.each(SHAPES)('a lake lies half way to a side of the %s map', (shape) => {
+  const aside = overGrounds(TRIAL_SITES.plain!.lake!, shape, (draft) => {
+    const middle = mean(wetHexes(draft).map((i) => draft.board.u[i]!));
+    return Math.abs(middle) / draft.board.halfWide;
+  });
+  expect(aside).toBeGreaterThan(0.35);
+  expect(aside).toBeLessThan(0.58);
+});
+
+// .078 over 400 seeds; .043 with the features of a hexagon.
+it('a long plain has the groves of two hexagons', () => {
+  const share = overGrounds(
+    TRIAL_SITES.plain!.none!,
+    'long',
+    ({ board, grove }) => grove.size / board.count,
+  );
+  expect(share).toBeGreaterThan(0.06);
+});
+
+it('a long plain has one rise or dry bed at most, so no step of 3', () => {
+  for (const seed of seeds(16)) {
+    const { board, height } = make(TRIAL_SITES.plain!.none!, 'long', seed);
+    for (const [i, h] of height.entries())
+      for (const n of board.near[i]!) expect(h - height[n]!).toBeLessThan(3);
+  }
+});
+
+// The maps of a seed stay what they are: a changed hash is a changed map.
+it.each([
+  ['mountain_side', 'long', '5d687c7771c718ef'],
+  ['mountain_side', 'wide', '1a9b14126f36ace7'],
+  ['plain', 'long', 'eb144930d62b708d'],
+  ['hills', 'long', 'f43e844d3e1052f4'],
+] as const)('a %s on the %s map is the same map again', (...pinned) => {
+  const [landform, shape, hash] = pinned;
+  const sites: Partial<Record<Landform, { none?: ISiteProfile }>> = {
+    ...TRIAL_SITES,
+    ...COMING_SITES,
+  };
+  expect(
+    createHash('sha256')
+      .update(JSON.stringify(make(sites[landform]!.none!, shape, 1).map))
+      .digest('hex')
+      .slice(0, 16),
+  ).toBe(hash);
+});

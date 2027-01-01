@@ -11,6 +11,7 @@ import { cover } from './cover';
 import { type IBattlefieldDraft, newDraft } from './draft';
 import { lake } from './lake';
 import { hills } from './shapes/hills';
+import { mountainSide } from './shapes/mountainSide';
 import { plain } from './shapes/plain';
 import { valley } from './shapes/valley';
 import { settle } from './slopes';
@@ -21,6 +22,7 @@ const SHAPES: Partial<Record<Landform, (draft: IBattlefieldDraft) => void>> = {
   plain,
   hills,
   valley,
+  mountain_side: mountainSide,
 };
 
 /**

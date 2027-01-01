@@ -13,6 +13,7 @@ import {
   BUILDING_STYLES,
   LANDFORMS,
   LATITUDES,
+  MOUNTAIN_FLANKS,
   SETTLEMENTS,
   SITE_CLIMATES,
   SITE_WATERS,
@@ -63,6 +64,7 @@ const siteValues = {
       }),
     )
     .max(20),
+  mountainOn: z.enum(MOUNTAIN_FLANKS).optional(),
   settlement: z.enum(SETTLEMENTS),
   style: z.enum(BUILDING_STYLES),
   airless: z.boolean(),
@@ -83,7 +85,11 @@ export const battlefieldRecipeSchema: z.ZodType<IBattlefieldRecipe> = z
     halfWidth: z.number().optional(),
     generatorVersion: z.literal(GENERATOR_VERSION),
   })
-  .refine((recipe) => isOfferedSize(sizeOf(recipe)));
+  .refine((recipe) => isOfferedSize(sizeOf(recipe)))
+  .refine(
+    ({ site }) =>
+      site.mountainOn === undefined || site.landform === 'mountain_side',
+  );
 
 const PREFIX = 'mekmap1-';
 const NOT_A_CODE =

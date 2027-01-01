@@ -21,6 +21,7 @@ describe('the pairs that can be made', () => {
     plain: ['none', 'dry_bed', 'river', 'lake', 'frozen_river', 'frozen_lake'],
     hills: ['none', 'dry_bed', 'river', 'lake', 'frozen_river', 'frozen_lake'],
     valley: ['river', 'dry_bed', 'frozen_river'],
+    mountain_side: ['none'],
   };
   it.each(Object.entries(made))('%s', (landform, waters) => {
     for (const water of waters) {

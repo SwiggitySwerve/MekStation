@@ -274,6 +274,7 @@ export const RELIEF: Readonly<Record<Landform, number>> = {
   coast: 25,
   islands: 35,
   crater_field: 35,
+  mountain_side: 50,
 };
 
 /** How often each settlement comes where it may come. */

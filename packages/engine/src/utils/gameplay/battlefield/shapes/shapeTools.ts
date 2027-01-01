@@ -147,11 +147,10 @@ export function addHills(
   size: number,
 ): void {
   const { board, random } = draft;
-  const R = board.radius;
   // In pairs on opposite sides of the middle, so neither side gets them all.
   for (let pair = 0; pair < count / 2; pair++) {
-    const u = between(random, -0.9, 0.9) * R;
-    const v = between(random, 0.05, 0.8) * R;
+    const u = between(random, -0.9, 0.9) * board.halfWide;
+    const v = between(random, 0.05, 0.8) * board.halfLong;
     for (const side of [1, -1]) {
       const hu = side * u + between(random, -2, 2);
       const hv = side * v + between(random, -1.5, 1.5);
@@ -246,7 +245,7 @@ export function brokenRise(
   const { board, random, height } = draft;
   const row = startRowOf('player', board.size);
   const open = (i: number) => Math.abs(board.r[i]!) < row - 1 && may(i);
-  const count = Math.round(board.radius * 1.4);
+  const count = Math.round(board.halfWide * 1.4);
   const axis = pick(random, ACROSS_THE_FIELD);
   const price = oval(board, at, axis, 7, count);
   const offset = random.nextInt(4);

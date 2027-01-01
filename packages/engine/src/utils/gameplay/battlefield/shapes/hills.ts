@@ -11,9 +11,9 @@ export function hills(draft: IBattlefieldDraft): void {
   const { board, site } = draft;
   addHills(
     draft,
-    board.radius <= 8 ? 4 : board.radius <= 12 ? 8 : 14,
+    board.sizeClass <= 8 ? 4 : board.sizeClass <= 12 ? 8 : 14,
     2 + site.relief * 3.5,
-    board.radius <= 8 ? 3.5 : 4.5,
+    board.sizeClass <= 8 ? 3.5 : 4.5,
   );
   addNoise(draft, 5, 0.6);
   steepParts(draft, 2, 0.35);
