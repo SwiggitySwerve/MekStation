@@ -2,11 +2,13 @@
  * The maps marked in this browser: Good and Bad for each landform, and two of
  * them side by side, each to be fought on with the units chosen.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 
 import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
 
 import { BattlefieldPicture } from '@/components/gameplay/BattlefieldPicture';
+import { frameOf } from '@/components/gameplay/battlefieldPicture.geometry';
+import { useLaidOutSize } from '@/components/gameplay/battlefieldPicture.starts';
 import { Button, Disclosure, Select } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { type IMapMark } from '@/lib/sandbox/mapMarks';
@@ -18,7 +20,7 @@ import { readRecipe } from '@/utils/gameplay/battlefield/recipe';
 
 import { CopyMarks } from './CopyMarks';
 import { CHECKING_STARTS, NO_MAP } from './fightReasons';
-import { mapPictureOf } from './mapPictureOf';
+import { mapPictureOf, startZonesOf } from './mapPictureOf';
 import {
   heightWarningOf,
   MapWarning,
@@ -51,10 +53,21 @@ function ComparedMap({
 }): React.ReactElement {
   const { of: recipe } = marked;
   const result = useMemo(() => battlefieldOf(recipe, undefined), [recipe]);
-  const picture = useMemo(
-    () => (result.ok ? mapPictureOf(result.battlefield) : undefined),
+  const drawn = useMemo(
+    () =>
+      result.ok
+        ? {
+            picture: mapPictureOf(result.battlefield),
+            zones: startZonesOf(result.battlefield),
+          }
+        : undefined,
     [result],
   );
+  const frame = useRef<HTMLDivElement>(null);
+  const size = useLaidOutSize(frame);
+  /** Under a pixel for each unit of the picture, the start marks are enlarged. */
+  const small =
+    !!size?.width && !!drawn && size.width < frameOf(drawn.picture.hexes).width;
   const { player, opponent } = forces;
   const starts = useStartCheck(
     useMemo(
@@ -71,10 +84,18 @@ function ComparedMap({
   const reasonId = `${React.useId()}-reason`;
   return (
     <div data-testid="compared-map" className="flex min-w-0 flex-col gap-1">
-      {picture && (
+      {drawn && (
         // No taller than leaves the choice and Fight in the window.
-        <div className="w-full max-w-[max(16rem,calc((100dvh_-_22rem)*0.87))]">
-          <BattlefieldPicture picture={picture} label={nameOf(recipe)} />
+        <div
+          ref={frame}
+          className="w-full max-w-[max(16rem,calc((100dvh_-_22rem)*0.87))]"
+        >
+          <BattlefieldPicture
+            picture={drawn.picture}
+            zones={drawn.zones}
+            smallHexes={small}
+            label={nameOf(recipe)}
+          />
         </div>
       )}
       <p className="text-text-theme-secondary flex items-start gap-1 text-sm">
@@ -119,11 +140,14 @@ export function MarkedMaps({
   forces,
   fightReason,
   onFightOn,
+  options,
 }: {
   readonly marks: readonly IMapMark[];
   readonly forces: Pick<ISandboxSetup, 'player' | 'opponent'>;
   readonly fightReason?: string;
   readonly onFightOn: (recipe: IBattlefieldRecipe) => void;
+  /** The battle options, which a phone has here: Fight starts with them. */
+  readonly options?: React.ReactNode;
 }): React.ReactElement | null {
   const [open, setOpen] = useState(false);
   /** The maps of the two sides, the newest two when the list is opened. */
@@ -163,18 +187,20 @@ export function MarkedMaps({
       }}
       data-testid="marked-maps"
     >
-      <ul className="text-text-theme-primary mb-3 flex flex-wrap gap-x-4 text-sm tabular-nums">
-        {landforms.map((landform) => {
-          const of = marked.filter((one) => one.of.site.landform === landform);
-          const good = of.filter((one) => one.mark === 'good').length;
-          return (
-            <li key={landform}>
-              {`${titleWords(landform)}: ${good} good, ${of.length - good} bad`}
-            </li>
-          );
-        })}
-      </ul>
-      <div className="mb-3">
+      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <ul className="text-text-theme-primary flex flex-wrap gap-x-4 text-sm tabular-nums">
+          {landforms.map((landform) => {
+            const of = marked.filter(
+              (one) => one.of.site.landform === landform,
+            );
+            const good = of.filter((one) => one.mark === 'good').length;
+            return (
+              <li key={landform}>
+                {`${titleWords(landform)}: ${good} good, ${of.length - good} bad`}
+              </li>
+            );
+          })}
+        </ul>
         <CopyMarks marks={marks} />
       </div>
       {open && (
@@ -199,6 +225,7 @@ export function MarkedMaps({
               />
             ))}
           </div>
+          {options && <div className="flex md:hidden">{options}</div>}
           {/* Side by side at every width, on a phone to the card's edges. */}
           <div className="grid grid-cols-2 items-start gap-2 max-md:-mx-6 md:gap-4">
             {two.map((one) => (

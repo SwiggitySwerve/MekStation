@@ -96,13 +96,15 @@ export function FailedMaps({
       onOpenChange={setOpen}
       data-testid="failed-maps"
     >
-      <ul className="text-text-theme-secondary text-sm">
+      {/* The numbers have a column, so that a second line is indented. */}
+      <ul className="text-text-theme-secondary grid grid-cols-[max-content_1fr] gap-x-2 gap-y-1 text-sm">
         {maps.map(({ seed, code, result }) => (
-          <li key={code}>
-            {`Map ${seed}: ${
-              (!result.ok && result.faults[0]?.text) ||
-              'The map could not be generated.'
-            }`}
+          <li key={code} className="col-span-2 grid grid-cols-subgrid">
+            <span className="tabular-nums">{`Map ${seed}`}</span>
+            <span>
+              {(!result.ok && result.faults[0]?.text) ||
+                'The map could not be generated.'}
+            </span>
           </li>
         ))}
       </ul>

@@ -221,7 +221,9 @@ it('puts a failed map in a folded list of one line each, and the others go on', 
   expect(numbers()).toEqual(['Map 1', 'Map 3']);
   const list = screen.getByTestId('failed-maps') as HTMLDetailsElement;
   expect(list).toHaveTextContent('1 without a playable map');
-  expect(failedRows()).toEqual(['Map 2: The north side has no room.']);
+  // The number stands in its own column.
+  expect(failedRows()).toEqual(['Map 2The north side has no room.']);
+  expect(within(list).getByText('Map 2')).toBeInTheDocument();
   expect(list.open).toBe(false);
   expect(within(list).queryByRole('img', { hidden: true })).toBeNull();
   send(...all().slice(3));
@@ -281,6 +283,7 @@ it('keeps the order under a map marked while they were made, and offers the othe
   expect(numbers()[0]).toBe('Map 1');
   fireEvent.click(button('Warnings First'));
   expect(numbers().slice(0, 2)).toEqual(['Map 24', 'Map 1']);
+  expect(button('Open Map 24')).toHaveFocus();
   expect(screen.queryByRole('button', { name: 'Warnings First' })).toBeNull();
 });
 
@@ -399,12 +402,15 @@ it('puts the count, Stop and Next 24 in the bar of a phone', () => {
   send(answer(1), answer(2));
   expect(bar).toHaveTextContent('2 of 24');
   expect(within(bar).getByRole('button', { name: 'Stop' })).toBeInTheDocument();
+  // The progress stands once: the line over the sheet leaves a phone.
+  expect(sum()).toHaveClass('max-md:hidden');
   send(...all().slice(2));
-  expect(bar).toHaveTextContent('24 maps');
-  expect(bar).not.toHaveTextContent('good');
+  // Once finished the line says how many, and the bar only the marks.
+  expect(sum()).not.toHaveClass('max-md:hidden');
+  expect(bar).toHaveTextContent(/^Next 24$/);
   fireEvent.click(button('Good, Map 1'));
   fireEvent.click(button('Bad, Map 2'));
-  expect(bar).toHaveTextContent('24 maps, 1 good, 1 bad');
+  expect(bar).toHaveTextContent(/^1 good, 1 badNext 24$/);
   expect(
     within(bar).getByRole('button', { name: 'Next 24' }),
   ).toBeInTheDocument();
@@ -424,6 +430,31 @@ it('offers Next 24 above the sheet and again under its last row', () => {
   expect(last.compareDocumentPosition(below!)).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING,
   );
+});
+
+it('moves the focus from the lower Next 24 to the button over the sheet', () => {
+  render(<Sheet />);
+  start();
+  send(...all());
+  rest();
+  const below = screen.getAllByRole('button', { name: 'Next 24' })[1]!;
+  below.focus();
+  fireEvent.click(below);
+  expect(button('Stop')).toHaveFocus();
+});
+
+it('keeps the height of the old sheet while the next one is made', () => {
+  render(<Sheet />);
+  start();
+  send(...all());
+  rest();
+  const list = tiles()[0]!.parentElement!;
+  Object.defineProperty(list, 'offsetHeight', { value: 900 });
+  fireEvent.click(next());
+  start();
+  expect(list.style.minHeight).toBe('900px');
+  send(...all());
+  expect(list.style.minHeight).toBe('');
 });
 
 it('asks for the maps checked with the units of both sides, else without', () => {
@@ -649,6 +680,25 @@ it('shows each compared mark with the icon of the sheet', () => {
     compared()[side]!.querySelector(`[data-icon-name="${name}"]`);
   expect(icon(0, 'thumb-down')).not.toBeNull();
   expect(icon(1, 'thumb-up')).not.toBeNull();
+});
+
+it('marks both start rows on the compared pictures, not on the small ones', () => {
+  marked();
+  const [first] = compared();
+  for (const side of ['player', 'opponent'])
+    expect(
+      within(first!).getByTestId(`start-outline-${side}`).children.length,
+    ).toBeGreaterThan(0);
+  expect(screen.queryAllByTestId('start-outline-player')).toHaveLength(2);
+});
+
+it('sets Copy All Marks on the line of the totals', () => {
+  const { list } = marked();
+  const line = within(list)
+    .getByText('Valley: 1 good, 1 bad')
+    .closest('ul')!.parentElement!;
+  expect(line).toHaveClass('flex');
+  expect(line).toContainElement(button('Copy All Marks'));
 });
 
 it('fights on the compared map that was chosen', () => {

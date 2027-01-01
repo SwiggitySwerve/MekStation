@@ -899,13 +899,14 @@ it('offers One Map and Many Maps for generated maps alone', () => {
   expect(screen.queryByTestId('many-maps')).toBeNull();
 });
 
-it('holds Fight while many maps are shown, and says what to do', async () => {
+it('offers no Fight under many maps, only the options', async () => {
   render(<SandboxPage />);
   add('Your Units');
   add('Enemy Units');
   await openMany();
-  expect(fight()).toBeDisabled();
-  expect(screen.getByText('Open one map to fight on it.')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Fight' })).toBeNull();
+  expect(screen.queryByText('Open one map to fight on it.')).toBeNull();
+  expect(resetsButton()).toBeInTheDocument();
 });
 
 it('shows in One Map the mark set in the sheet, and keeps it over a reload', async () => {
@@ -971,9 +972,9 @@ const RESETS = {
   unitLost: 'restart',
   eachTurn: { damage: true, heat: false, ammo: false },
 };
-const LINE = 'Damage Each Round, Restart on Unit Loss';
+const LINE = 'Options: Damage Each Round, Restart on Unit Loss';
 
-const NONE = 'No Resets';
+const NONE = 'Options: No Resets';
 const resetsButton = (name: string = NONE) =>
   screen.getByRole('button', { name });
 const form = () => screen.queryByRole('dialog', { name: 'Battle Options' });
@@ -989,7 +990,11 @@ it('says beside Fight which resets are on, and starts nothing when pressed', () 
   render(<SandboxPage />);
   const line = resetsButton(LINE);
   expect(fight().parentElement).toContainElement(line);
-  expect(line).toHaveTextContent(LINE);
+  // A phone shows short words, each of them in the name.
+  expect(line.querySelector('.md\\:hidden')).toHaveTextContent(
+    'Options: Damage, Restart',
+  );
+  expect(line.querySelector('.max-md\\:hidden')).toHaveTextContent(LINE);
   expect(line).not.toHaveClass('underline');
   expect(signed(line)).toContain('text-accent');
   expect(form()).toBeNull();
@@ -1031,7 +1036,7 @@ it('saves a reset changed on the setup page at once, for the battle', () => {
   expect(readSandboxSetup()?.resets).toEqual(chosen);
   fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
   expect(
-    resetsButton('Heat Each Round, Respawn on Unit Loss'),
+    resetsButton('Options: Heat Each Round, Respawn on Unit Loss'),
   ).toBeInTheDocument();
   // Another choice and Fight keep it.
   fireEvent.change(screen.getByLabelText('Size'), { target: { value: '12' } });
@@ -1049,7 +1054,7 @@ it('takes a reset while Fight is off, before anything else is chosen', () => {
   cleanup();
   forgetHeldSandboxSetup();
   render(<SandboxPage />);
-  expect(resetsButton('Ammo Each Round')).toBeInTheDocument();
+  expect(resetsButton('Options: Ammo Each Round')).toBeInTheDocument();
 });
 
 it('shows on the setup page a reset changed in the battle', () => {
@@ -1058,7 +1063,7 @@ it('shows on the setup page a reset changed in the battle', () => {
   fireEvent.click(screen.getByRole('checkbox', { name: 'Damage' }));
   battle.unmount();
   render(<SandboxPage />);
-  expect(resetsButton('Restart on Unit Loss')).toBeInTheDocument();
+  expect(resetsButton('Options: Restart on Unit Loss')).toBeInTheDocument();
 });
 
 it('takes a reset in Many Maps', async () => {
@@ -1070,3 +1075,22 @@ it('takes a reset in Many Maps', async () => {
   fireEvent.click(box('Heat'));
   expect(readSandboxSetup()?.resets?.eachTurn.heat).toBe(true);
 });
+
+it('has the options once more among the marked maps, for a phone', async () => {
+  render(<SandboxPage />);
+  await openMany();
+  fireEvent.click(
+    await screen.findByRole(
+      'button',
+      { name: 'Good, Map 1' },
+      { timeout: 8000 },
+    ),
+  );
+  const list = screen.getByTestId('marked-maps') as HTMLDetailsElement;
+  act(() => {
+    list.open = true;
+    fireEvent(list, new Event('toggle'));
+  });
+  const options = within(list).getByRole('button', { name: NONE });
+  expect(options.closest('.md\\:hidden')).not.toBeNull();
+}, 20_000);

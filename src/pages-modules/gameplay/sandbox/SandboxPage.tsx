@@ -240,14 +240,13 @@ export default function SandboxPage(): React.ReactElement {
     player: player.units,
     opponent: opponent.units,
   });
-  const mapReason = many
-    ? 'Open one map to fight on it.'
-    : drawing
-      ? 'Waiting for the map'
-      : kind === 'generated' && !result?.ok
-        ? NO_MAP
-        : undefined;
-  const ready = manned && !mapReason;
+  const mapReason = drawing
+    ? 'Waiting for the map'
+    : kind === 'generated' && !result?.ok
+      ? NO_MAP
+      : undefined;
+  // Many maps are fought on from among the marked ones.
+  const ready = manned && !many && !mapReason;
   const starts = useStartCheck(
     useMemo(
       () =>
@@ -283,6 +282,17 @@ export default function SandboxPage(): React.ReactElement {
     many && opened?.code === recipeText(generated.recipe)
       ? opened.first
       : generated.recipe.seed;
+  const options = (className?: string) => (
+    <BattleOptions
+      setup={() => setupOn(map)}
+      finishCrippled={finishCrippled}
+      onFinishCrippled={(on) => {
+        choose();
+        setFinishCrippled(on);
+      }}
+      className={className}
+    />
+  );
   const openMap = (recipe: IBattlefieldRecipe, from: number) => {
     setOpened({ code: recipeText(recipe), first: from });
     chooseRecipe({ recipe });
@@ -390,6 +400,7 @@ export default function SandboxPage(): React.ReactElement {
                   onFightOn={fightOn}
                   bar={sheetBar}
                   kept={keptSheet}
+                  options={options()}
                 />
               </Suspense>
             ) : kind === 'generated' ? (
@@ -464,10 +475,10 @@ export default function SandboxPage(): React.ReactElement {
             className="flex w-full items-center gap-2 md:hidden"
           />
         )}
-        {reason && (
+        {reason && !many && (
           <p
             id="sandbox-fight-reason"
-            className={`text-text-theme-muted text-sm ${many ? 'max-md:hidden' : ''}`}
+            className="text-text-theme-muted text-sm"
           >
             {reason}
           </p>
@@ -482,24 +493,18 @@ export default function SandboxPage(): React.ReactElement {
             {theirs.toLocaleString()}
           </p>
         )}
-        <BattleOptions
-          setup={() => setupOn(map)}
-          finishCrippled={finishCrippled}
-          onFinishCrippled={(on) => {
-            choose();
-            setFinishCrippled(on);
-          }}
-          className={many ? 'max-md:hidden' : ''}
-        />
-        <Button
-          variant="primary"
-          className={`ml-auto ${many ? 'max-md:hidden' : ''}`}
-          disabled={!!reason}
-          aria-describedby={reason ? 'sandbox-fight-reason' : undefined}
-          onClick={() => fight(map)}
-        >
-          Fight
-        </Button>
+        {options(many ? 'max-md:hidden' : '')}
+        {!many && (
+          <Button
+            variant="primary"
+            className="ml-auto"
+            disabled={!!reason}
+            aria-describedby={reason ? 'sandbox-fight-reason' : undefined}
+            onClick={() => fight(map)}
+          >
+            Fight
+          </Button>
+        )}
       </MatchActionBar>
     </PageLayout>
   );

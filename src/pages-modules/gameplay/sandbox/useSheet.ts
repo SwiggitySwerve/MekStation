@@ -20,6 +20,7 @@ import { type IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
 import { hasBothSides } from '@/utils/gameplay/sandboxSetup';
 
+import { excessOf } from './mapOrder';
 import { mapPictureOf } from './mapPictureOf';
 import { heightWarningOf, warningsOf } from './MapReport';
 
@@ -42,6 +43,7 @@ function tileOf(map: IMadeMap) {
     warnings: result.ok
       ? [...warningsOf(result.battlefield), ...heightWarningOf(opening)]
       : [],
+    excess: result.ok ? excessOf(result.battlefield, opening) : 0,
   };
 }
 export type Tile = ReturnType<typeof tileOf>;

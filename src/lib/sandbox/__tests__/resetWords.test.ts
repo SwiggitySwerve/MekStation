@@ -1,6 +1,6 @@
 import type { ISandboxResets } from '@/types/battlefield/SandboxSetup';
 
-import { resetsLine } from '../resetWords';
+import { resetsLine, resetsShort } from '../resetWords';
 
 const resets = (
   unitLost: ISandboxResets['unitLost'],
@@ -25,4 +25,13 @@ it('says the resets that are on in short words', () => {
 it('says that there is none where none is on', () => {
   expect(resetsLine(resets('nothing'))).toBe('No Resets');
   expect(resetsLine(undefined)).toBe('No Resets');
+});
+
+it('says them shorter for a phone, with every one of them', () => {
+  expect(resetsShort(resets('restart', true))).toBe('Damage, Restart');
+  expect(resetsShort(resets('respawn', true, true, true))).toBe(
+    'Damage, Heat, Ammo, Respawn',
+  );
+  expect(resetsShort(resets('nothing'))).toBe('No Resets');
+  expect(resetsShort(undefined)).toBe('No Resets');
 });
