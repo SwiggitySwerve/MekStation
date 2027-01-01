@@ -17,6 +17,7 @@ import { type IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
 import { titleWords } from '@/utils/formatting/titleWords';
 import { battlefieldOf } from '@/utils/gameplay/battlefield/generate';
 import { readRecipe } from '@/utils/gameplay/battlefield/recipe';
+import { shapeOf } from '@/utils/gameplay/mapRadii';
 
 import { CopyMarks } from './CopyMarks';
 import { CHECKING_STARTS, NO_MAP } from './fightReasons';
@@ -42,8 +43,10 @@ const nameOf = ({
   seed,
   radius,
   halfWidth,
-}: IBattlefieldRecipe): string =>
-  `Map ${seed}, ${titleWords(site.landform)}, ${titleWords(site.water)}, ${halfWidth === undefined ? `Radius ${radius}` : 'Long'}`;
+}: IBattlefieldRecipe): string => {
+  const shape = shapeOf({ radius, halfWidth });
+  return `Map ${seed}, ${titleWords(site.landform)}, ${titleWords(site.water)}, ${shape === 'hexagon' ? `Radius ${radius}` : titleWords(shape)}`;
+};
 
 function ComparedMap({
   marked,

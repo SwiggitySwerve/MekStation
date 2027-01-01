@@ -378,7 +378,7 @@ for (const [width, height, hasTouch] of [
 }
 
 /** Hexes of the battle's board, and where its two units stand on the screen. */
-const longBattle = (page: Page) =>
+const boardBattle = (page: Page) =>
   page.evaluate(() => {
     const { session } = window.__ZUSTAND_STORES__!.gameplay.getState();
     const { units, turn } = session!.currentState;
@@ -406,80 +406,116 @@ const longBattle = (page: Page) =>
     };
   });
 
-for (const [width, height, hasTouch] of [
+const WINDOWS = [
   [390, 844, true],
   [1440, 900, false],
-] as const) {
-  test.describe(`a long map at ${width} x ${height}`, () => {
-    test.use({ viewport: { width, height }, hasTouch });
+] as const;
+/** Both rectangles, the long one drawn from left to right. */
+const RECTANGLES = [
+  {
+    shape: 'Long',
+    landform: 'Valley',
+    summary: 'Valley, River, Long',
+    apart: 34,
+    board: { recorded: [19, 11], drawn: 877 },
+  },
+  {
+    shape: 'Wide',
+    landform: 'Mountain Side',
+    summary: 'Mountain Side, None, Wide, Mountain Left',
+    apart: 16,
+    board: { recorded: [10, 20], drawn: 851 },
+  },
+] as const;
+for (const { shape, landform, summary, apart, board } of RECTANGLES)
+  for (const [width, height, hasTouch] of WINDOWS) {
+    test.describe(`a ${shape} ${landform} map at ${width} x ${height}`, () => {
+      test.use({ viewport: { width, height }, hasTouch });
 
-    test('is chosen, fought on for a turn and reset', async ({ page }) => {
-      await page.goto('/gameplay/sandbox');
-      await page.getByRole('tab', { name: 'Generated Maps' }).click();
-      if (hasTouch)
-        await page.getByRole('button', { name: /^Valley, River/ }).click();
-      await page.getByLabel('Map Shape').selectOption('Long');
-      await expect(
-        page.getByText('The forces start 34 hexes apart.'),
-      ).toBeVisible();
-      await page.getByLabel('Map Number').fill('4');
-      await expect(page.getByTestId('map-checks')).toHaveText(/^Playable/);
-      // The report of the map before stays while the new one is drawn.
-      const fight = page.getByRole('button', { name: 'Fight', exact: true });
-      await expect(fight).toBeEnabled();
-      // The picture lies as the battle will: wider than high.
-      const picture = (await page
-        .getByRole('img', { name: 'Map preview' })
-        .boundingBox())!;
-      expect(picture.width).toBeGreaterThan(picture.height * 1.2);
+      test('is chosen, fought on for a turn and reset', async ({ page }) => {
+        await page.goto('/gameplay/sandbox');
+        await page.getByRole('tab', { name: 'Generated Maps' }).click();
+        if (hasTouch)
+          await page.getByRole('button', { name: /^Valley, River/ }).click();
+        await page.getByLabel('Map Shape').selectOption(shape);
+        if (landform === 'Mountain Side') {
+          await page.getByRole('combobox', { name: 'Landform' }).click();
+          await page.getByRole('option', { name: landform }).click();
+          await page.getByLabel('Mountain On').selectOption('Left');
+        }
+        if (hasTouch)
+          await expect(
+            page.getByRole('button', { name: summary }),
+          ).toBeVisible();
+        await expect(
+          page.getByText(`The forces start ${apart} hexes apart.`),
+        ).toBeVisible();
+        await page.getByLabel('Map Number').fill('4');
+        await expect(page.getByTestId('map-checks')).toHaveText(/^Playable/);
+        // The report of the map before stays while the new one is drawn.
+        const fight = page.getByRole('button', { name: 'Fight', exact: true });
+        await expect(fight).toBeEnabled();
+        // The picture lies as the battle will: wider than high. The map before
+        // it may show until the new one is drawn.
+        await expect
+          .poll(async () => {
+            const picture = (await page
+              .getByRole('img', { name: 'Map preview' })
+              .boundingBox())!;
+            return picture.width / picture.height;
+          })
+          .toBeGreaterThan(1.2);
 
-      await fight.click();
-      await expect(page.locator('[data-battle-root]')).toBeVisible({
-        timeout: 30_000,
+        await fight.click();
+        await expect(page.locator('[data-battle-root]')).toBeVisible({
+          timeout: 30_000,
+        });
+        const opened = await boardBattle(page);
+        expect(opened).toMatchObject(board);
+        expect(opened.turn).toBe(1);
+        // The player's force stands left of the enemy on a long map, and below it
+        // on a wide one.
+        const across = opened.enemy.x - opened.player.x;
+        const up = opened.player.y - opened.enemy.y;
+        const [ahead, aside] = shape === 'Long' ? [across, up] : [up, across];
+        expect(ahead).toBeGreaterThan(0);
+        expect(Math.abs(aside)).toBeLessThan(
+          shape === 'Long' ? ahead / 2 : ahead,
+        );
+
+        // A whole turn: take the first move if asked, hold the unit in place and
+        // end each step with the yellow button.
+        const steps = [
+          page.getByRole('button', { name: 'Go first', exact: true }),
+          declineActivation(page),
+          page.getByTestId('sp-advance-phase-button'),
+          // A phone keeps Hold Position behind this button.
+          page.getByTestId('compact-orders'),
+        ];
+        await expect
+          .poll(
+            async () => {
+              for (const step of steps)
+                if ((await step.isVisible()) && (await step.isEnabled())) {
+                  // It may go while the computer plays.
+                  await step.click({ timeout: 2_000 }).catch(() => {});
+                  break;
+                }
+              return (await boardBattle(page)).turn;
+            },
+            { timeout: 60_000 },
+          )
+          .toBe(2);
+
+        await sandboxAction(page, 'Reset Battle');
+        await page.getByTestId('sandbox-reset-confirm').click();
+        await expect.poll(async () => (await boardBattle(page)).turn).toBe(1);
+        const again = await boardBattle(page);
+        expect(again).toMatchObject(board);
+        expect(again.positions).toEqual(opened.positions);
       });
-      const opened = await longBattle(page);
-      expect(opened).toMatchObject({ recorded: [19, 11], drawn: 877 });
-      expect(opened.turn).toBe(1);
-      // The player's force stands left, the enemy right, on level ground.
-      const apart = opened.enemy.x - opened.player.x;
-      expect(apart).toBeGreaterThan(0);
-      expect(Math.abs(opened.enemy.y - opened.player.y)).toBeLessThan(
-        apart / 2,
-      );
-
-      // A whole turn: take the first move if asked, hold the unit in place and
-      // end each step with the yellow button.
-      const steps = [
-        page.getByRole('button', { name: 'Go first', exact: true }),
-        declineActivation(page),
-        page.getByTestId('sp-advance-phase-button'),
-        // A phone keeps Hold Position behind this button.
-        page.getByTestId('compact-orders'),
-      ];
-      await expect
-        .poll(
-          async () => {
-            for (const step of steps)
-              if ((await step.isVisible()) && (await step.isEnabled())) {
-                // It may go while the computer plays.
-                await step.click({ timeout: 2_000 }).catch(() => {});
-                break;
-              }
-            return (await longBattle(page)).turn;
-          },
-          { timeout: 60_000 },
-        )
-        .toBe(2);
-
-      await sandboxAction(page, 'Reset Battle');
-      await page.getByTestId('sandbox-reset-confirm').click();
-      await expect.poll(async () => (await longBattle(page)).turn).toBe(1);
-      const again = await longBattle(page);
-      expect(again).toMatchObject({ recorded: [19, 11], drawn: 877 });
-      expect(again.positions).toEqual(opened.positions);
     });
-  });
-}
+  }
 
 /** A code of a map no try of which can be played: swamp everywhere. */
 const FAILING_CODE = `mekmap1-${Buffer.from(

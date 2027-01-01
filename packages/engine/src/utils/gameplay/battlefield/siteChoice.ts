@@ -68,8 +68,31 @@ const only = (
     ),
   );
 
-/** What the player fixed about the site of a map, on the world of `facts`. */
-export function readSite(
+/**
+ * What the player fixed about the site of a map, on the world of `facts`. The
+ * number of a long map once drew nothing but a valley, where it may now draw
+ * another landform. Such a valley reads as chosen, so that it stays.
+ */
+export function readSite(map: SiteMap, facts?: IClimateFacts): IReadSite {
+  const read = readMade(map, facts);
+  const { recipe } = map;
+  const { site } = recipe;
+  if (
+    read.levels ||
+    recipe.halfWidth === undefined ||
+    site.sources.landform !== 'drawn'
+  )
+    return read;
+  const sources = { ...site.sources, landform: 'choice' } as const;
+  const chosen = readMade(
+    { ...map, recipe: { ...recipe, site: { ...site, sources } } },
+    facts,
+  );
+  return chosen.levels ? chosen : read;
+}
+
+/** The choices of a site and, if these rules make it of them, its levels. */
+function readMade(
   { recipe, levels: kept }: SiteMap,
   facts?: IClimateFacts,
 ): IReadSite {
@@ -83,6 +106,7 @@ export function readSite(
   const fits = (levels: ISiteLevels) =>
     recipeText({ ...recipe, site: made(levels) }) === own;
   if (kept && fits(kept)) return { choices, levels: kept };
+  const { mountainOn } = site;
   const levels = {
     woods: LEVELS_TRIED.find(
       (woods) => made({ ...USUAL, woods }).vegetation === site.vegetation,
@@ -92,9 +116,9 @@ export function readSite(
     ),
   };
   const { woods, hills } = levels;
-  return woods && hills && fits({ woods, hills })
-    ? { choices, levels: { woods, hills } }
-    : { choices };
+  if (!woods || !hills) return { choices };
+  const found = { woods, hills, ...(mountainOn && { mountainOn }) };
+  return fits(found) ? { choices, levels: found } : { choices };
 }
 
 /** All that decides a map but its planet. */
@@ -116,7 +140,9 @@ const mapOf = (
     ...storedSize(size),
     generatorVersion: GENERATOR_VERSION,
   },
-  ...((levels.woods !== 'usual' || levels.hills !== 'usual') && { levels }),
+  ...((levels.woods !== 'usual' ||
+    levels.hills !== 'usual' ||
+    levels.mountainOn) && { levels }),
 });
 
 /** A small map of these choices without a planet. */
@@ -283,7 +309,12 @@ export function changeSite(
       ...mapOf(
         {
           choices: kept,
-          levels: { ...USUAL, ...levels, ...change.levels },
+          levels: {
+            ...USUAL,
+            mountainOn: site.mountainOn,
+            ...levels,
+            ...change.levels,
+          },
           seed,
           size,
         },

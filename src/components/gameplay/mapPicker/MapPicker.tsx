@@ -11,10 +11,21 @@ import { TerrainPreset } from '@/types/encounter';
 import { asImportedBoard } from '@/utils/gameplay/battlefield/asBoard';
 import { previewGround } from '@/utils/gameplay/battlefield/previewGround';
 import { sizeOf } from '@/utils/gameplay/boardShape';
+import { type MapShape, shapeOf } from '@/utils/gameplay/mapRadii';
 
 import type { IDrawnMap } from './useBattlefield';
 
 import { type IMapSiteFormProps, MapSiteForm } from './MapSiteForm';
+
+/**
+ * The widest map and settings together: as broad as the picture of the shape is
+ * at the window's height.
+ */
+const WIDEST: Readonly<Record<MapShape, string>> = {
+  hexagon: 'max-w-[min(64rem,calc((100dvh_-_15rem)*0.87_+_25rem))]',
+  long: 'max-w-[calc((100dvh_-_15rem)*1.45_+_25rem)]',
+  wide: 'max-w-[calc((100dvh_-_15rem)*1.22_+_25rem)]',
+};
 
 export function MapPicker({
   battlefield: { result, drawing, shown, retry },
@@ -78,13 +89,7 @@ export function MapPicker({
     );
   return (
     // No wider than a map that fits the window's height, and its column.
-    <div
-      className={`max-md:max-w-none ${
-        board.halfWidth === undefined
-          ? 'max-w-[min(64rem,calc((100dvh_-_15rem)*0.87_+_25rem))]'
-          : 'max-w-[calc((100dvh_-_15rem)*1.45_+_25rem)]'
-      }`}
-    >
+    <div className={`max-md:max-w-none ${WIDEST[shapeOf(board)]}`}>
       <DeploymentZonePreview
         size={sizeOf(board)}
         preset={TerrainPreset.Clear}

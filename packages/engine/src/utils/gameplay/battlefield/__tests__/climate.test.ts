@@ -93,6 +93,8 @@ describe('which entries are listed', () => {
       'coast',
       'islands',
       'crater_field',
+      // On a hexagon it has its reason.
+      'mountain_side',
     ]);
     expect(values('water')).toEqual([
       'none',

@@ -16,9 +16,10 @@ import {
 import { mapPictureOf, startZonesOf } from '../mapPictureOf';
 
 it.each([
-  [{ radius: 8 }, 217],
-  [{ radius: 19, halfWidth: 11 }, 877],
-] as const)('draws every hex of %j', (size, count) => {
+  [{ radius: 8 }, 217, 5],
+  [{ radius: 19, halfWidth: 11 }, 877, 17],
+  [{ radius: 10, halfWidth: 20 }, 851, 8],
+] as const)('draws every hex of %j', (size, count, start) => {
   const site = TRIAL_SITES.valley!.river!;
   const result = generateBattlefield({ site, seed: 3, ...size });
   if (!result.ok) throw new Error('no map');
@@ -27,7 +28,6 @@ it.each([
   const { player, opponent } = startZonesOf(result.battlefield);
   const row = (zone: typeof player) =>
     new Set(Array.from(zone.hexes, (key) => key.split(',')[1]));
-  const start = size.radius === 19 ? 17 : 5;
   expect([row(player), row(opponent)]).toEqual([
     new Set([`${start}`]),
     new Set([`${-start}`]),

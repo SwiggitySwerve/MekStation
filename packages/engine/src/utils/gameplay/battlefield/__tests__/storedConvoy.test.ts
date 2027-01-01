@@ -17,7 +17,7 @@ import {
 
 import { asImportedBoard } from '../asBoard';
 import { GENERATOR_VERSION } from '../generate';
-import { tooSmallFor } from '../pairs';
+import { sizeRefusal } from '../pairs';
 import { mapOf } from './maps';
 import { savedValley } from './savedValley';
 import { TRIAL_SITES } from './trialSites';
@@ -37,8 +37,8 @@ describe.each([5, 8, 12, 17] as const)(
       (attacker) => {
         const mission: EncounterMission = { kind: 'convoy', attacker };
         const changed: number[] = [];
-        // A landform too large for this size has no map to store.
-        const sites = SITES.filter((s) => !tooSmallFor(s.landform, radius));
+        // A landform no hexagon of this size can have has no map to store.
+        const sites = SITES.filter((s) => !sizeRefusal(hexagonOf(radius), s));
         for (let seed = 1; seed <= 2 * sites.length; seed++) {
           const recipe = {
             site: sites[seed % sites.length]!,

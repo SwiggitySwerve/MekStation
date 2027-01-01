@@ -8,6 +8,7 @@ import type {
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { startRowOf } from '@/utils/gameplay/deployRows';
+import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 
 import { generateBattlefield } from '../generate';
 import { GENERATOR_VERSION } from '../generatorVersion';
@@ -22,6 +23,7 @@ describe('the pairs that can be made', () => {
     plain: ['none', 'dry_bed', 'river', 'lake', 'frozen_river', 'frozen_lake'],
     hills: ['none', 'dry_bed', 'river', 'lake', 'frozen_river', 'frozen_lake'],
     valley: ['river', 'dry_bed', 'frozen_river'],
+    mountain_side: ['none'],
     coast: ['sea'],
     islands: ['sea'],
   };
@@ -29,7 +31,11 @@ describe('the pairs that can be made', () => {
     for (const water of waters) {
       expect(canMake(landform as Landform, water)).toBe(true);
       const site = { ...PLAIN, landform: landform as Landform, water };
-      expect(siteRefusal(site, { radius: 12 })).toBeUndefined();
+      const size =
+        landform === 'mountain_side' ? RECTANGLE_SIZES.long : { radius: 12 };
+      expect(
+        siteRefusal(site, size as Parameters<typeof siteRefusal>[1]),
+      ).toBeUndefined();
       expect(canMake(landform as Landform, water, 'town')).toBe(false);
     }
   });

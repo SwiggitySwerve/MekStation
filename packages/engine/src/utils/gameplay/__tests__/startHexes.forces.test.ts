@@ -12,18 +12,23 @@ import {
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-import { trialSite } from '../battlefield/__tests__/trialSites';
+import { TRIAL_SITES, trialSite } from '../battlefield/__tests__/trialSites';
 import {
   generateBattlefield,
   GENERATOR_VERSION,
 } from '../battlefield/generate';
+import { sizeOf } from '../boardShape';
 import { readBattleDeployment } from '../deployPlacement';
+import { startRowOf } from '../deployRows';
 import { createGameSession } from '../gameSessionCore';
 import { getHex } from '../hexGrid';
 import { coordToKey, hexesInRange, hexNeighbors } from '../hexMath';
-import { SUPPORTED_MAP_RADII } from '../mapRadii';
+import { RECTANGLE_SIZES, SUPPORTED_MAP_RADII } from '../mapRadii';
 import { getMovementStepCostBreakdown } from '../movement/calculations';
-import { createGridFromHexTerrain } from '../sessionTerrain';
+import {
+  createGridFromHexTerrain,
+  createGridWithTerrain,
+} from '../sessionTerrain';
 import { startNeeds, unitsWithoutStart } from '../startHexes';
 
 /** Maps tried for each size. */
@@ -207,4 +212,53 @@ it.each(SUPPORTED_MAP_RADII)(
     expect(faults).toEqual([]);
   },
   600_000,
+);
+
+/** The level of each unit's start hex on a long mountain side, by side. */
+function startLevels(seed: number, count: number) {
+  const made = generateBattlefield({
+    site: TRIAL_SITES.mountain_side!.none!,
+    seed,
+    ...RECTANGLE_SIZES.long,
+  });
+  if (!made.ok) throw new Error(made.faults[0]!.text);
+  const { hexes } = made.battlefield;
+  const size = sizeOf(RECTANGLE_SIZES.long);
+  const grid = createGridWithTerrain(size, hexes);
+  const { currentState, events } = createGameSession(
+    {
+      mapRadius: size.radius,
+      mapHalfWidth: size.halfWidth,
+      deployRow: startRowOf('player', size),
+      turnLimit: 0,
+      victoryConditions: ['elimination'],
+      optionalRules: [],
+    },
+    [GameSide.Player, GameSide.Opponent].flatMap((side) =>
+      Array.from({ length: count }, (_, index) => ({
+        ...FORCES[0]!,
+        id: `${side}${index}`,
+        side,
+      })),
+    ),
+    { hexTerrain: hexes, preferOpenStarts: true },
+  );
+  expect(unitsWithoutStart(events[0]!.payload as IGameCreatedPayload)).toEqual(
+    [],
+  );
+  return Object.values(currentState.units).map(
+    ({ position }) => getHex(grid, position)!.elevation,
+  );
+}
+
+it.each([
+  [4, [20_019, 20_021, 20_045, 20_093, 20_192, 20_326]],
+  [12, [20_026, 20_061, 20_062, 20_093]],
+])(
+  'starts none of %i a side on the top of a mountain side',
+  (count, numbers) => {
+    // The shelf ends at level 5; what is higher is the wall.
+    for (const seed of numbers)
+      expect(Math.max(...startLevels(seed, count))).toBeLessThan(6);
+  },
 );

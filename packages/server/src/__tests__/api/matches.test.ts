@@ -106,7 +106,7 @@ describe('POST /api/matches', () => {
     },
   );
 
-  it('stores a battle on a hexagon, and none on a long map', async () => {
+  it('stores a battle on a hexagon, and none on a long or wide map', async () => {
     const stored = async (id: string, size: Partial<IGameConfig>) => {
       const { events } = createGameSession(
         {
@@ -133,8 +133,16 @@ describe('POST /api/matches', () => {
       status: 201,
       row: { id: 'm-hexagon' },
     });
+    const refused = {
+      status: 400,
+      body: { error: SANDBOX_ONLY },
+      row: undefined,
+    };
     expect(await stored('m-long', { mapRadius: 19, mapHalfWidth: 11 })).toEqual(
-      { status: 400, body: { error: SANDBOX_ONLY }, row: undefined },
+      refused,
+    );
+    expect(await stored('m-wide', { mapRadius: 10, mapHalfWidth: 20 })).toEqual(
+      refused,
     );
   });
 

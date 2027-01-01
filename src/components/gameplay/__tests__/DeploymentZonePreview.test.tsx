@@ -116,7 +116,7 @@ describe('preview of a board with a hill', () => {
     expect(group('steps')).toMatch(/^Height Steps2 Levels: 'Mechs Only/);
     expect(screen.getByTestId('legend-levels')).toHaveTextContent('Low02High');
     expect(group('starts')).toBe(
-      'StartsPlayer Start RowOpponent Start RowUnits start side by side on or near this row.',
+      'StartsPlayer Start RowOpponent Start RowUnits start on or near this row.',
     );
   });
 
@@ -1036,9 +1036,7 @@ describe('the words round the map', () => {
     expect(starts()).toContain(
       'Hidden Information starts both sides near the edge.',
     );
-    expect(starts()).not.toContain(
-      'Units start side by side on or near this row.',
-    );
+    expect(starts()).not.toContain('Units start on or near this row.');
   });
 
   it('says nothing of rows where the start hexes are known', () => {

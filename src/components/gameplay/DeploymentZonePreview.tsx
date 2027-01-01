@@ -357,7 +357,7 @@ export function DeploymentZonePreview({
             {!startsOn && (
               <p className="mt-1">
                 {hiddenRow === undefined
-                  ? 'Units start side by side on or near this row.'
+                  ? 'Units start on or near this row.'
                   : 'Hidden Information starts both sides near the edge.'}
               </p>
             )}
