@@ -1558,8 +1558,8 @@ describe('two windows on a campaign saved without a roster', () => {
     ['opened it and read a purchase', [OTHER, CAMPAIGN_ID, 'purchase']],
   ];
 
-  /** An edit, a reload and a guest's purchase after the other window. */
-  async function takeBackAfter(steps: readonly string[]): Promise<void> {
+  /** The row has the unit in a force, and no roster. */
+  function saveWithoutRoster(): void {
     const { rosterProjection: _people, ...body } = row.body;
     const force: IForce = {
       id: body.rootForceId,
@@ -1573,6 +1573,11 @@ describe('two windows on a campaign saved without a roster', () => {
     };
     const forces = [[force.id, force] as const];
     row = { ...row, version: row.version + 1, body: { ...body, forces } };
+  }
+
+  /** An edit, a reload and a guest's purchase after the other window. */
+  async function takeBackAfter(steps: readonly string[]): Promise<void> {
+    saveWithoutRoster();
     await act(async () => {
       expect(await persistence().loadCampaign(CAMPAIGN_ID)).toBe(true);
     });
@@ -1643,6 +1648,47 @@ describe('two windows on a campaign saved without a roster', () => {
       // Without a note the unpaid unit stays too.
       expect(roster().units.map(({ unitId }) => unitId)).toContain('one');
       expect(roster().pilots).toHaveLength(2);
+    },
+  );
+
+  it.each([
+    ['opened it once', 1, false],
+    ['opened it twice', 2, false],
+    ['opened it twice and reloaded', 2, true],
+  ])(
+    'takes an unpaid unit back where the company never was, which %s',
+    async (_name, loads, reloads) => {
+      const unpaid = { ...roster().units[0], unitId: 'unpaid' };
+      saveWithoutRoster();
+      act(() => roster().initRoster(CAMPAIGN_ID));
+      for (let load = 0; load < loads; load += 1)
+        await act(async () => {
+          expect(await persistence().loadCampaign(CAMPAIGN_ID)).toBe(true);
+        });
+      await openPage();
+      act(() => {
+        roster().addUnit(unpaid);
+        useCampaignStore().setState({
+          campaign: { ...campaign(), name: 'With an unpaid Atlas' },
+        });
+        persistence().markDirty();
+      });
+      await pass();
+      if (reloads) await reloadPage();
+      await spend();
+      expect(campaign().name).toBe('GM Campaign');
+      expect(roster().units).toEqual([]);
+
+      act(() => {
+        useCampaignStore().setState({
+          campaign: { ...campaign(), name: 'Renamed' },
+        });
+        persistence().markDirty();
+      });
+      await save();
+      expect(row.body.name).toBe('Renamed');
+      // An empty roster here would replace the company where it is.
+      expect(row.body.rosterProjection).toBeUndefined();
     },
   );
 });
