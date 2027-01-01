@@ -35,10 +35,12 @@ import {
 export const HEX_REACH = HEX_SIZE * 1.5;
 
 /**
- * A board of radius 8. Up to this size all hexes are drawn: leaving some out
- * made choosing a unit no faster there, and a drag slower on a slow phone.
+ * A board of radius 17. Up to this size all hexes are drawn: with some left
+ * out, choosing a unit was faster, but a pan on a slow phone froze for longer
+ * in the frame that draws the next ones. At 1,527 hexes choosing took half as
+ * long and the pan still froze for somewhat longer.
  */
-const ALWAYS_WHOLE = 217;
+const ALWAYS_WHOLE = 919;
 
 /** Where a hex draws, in the projected units of the viewBox. */
 interface IHexPlace {

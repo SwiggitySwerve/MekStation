@@ -25,7 +25,8 @@ import { hexToPixel } from '../renderHelpers';
 import { createTabletopProjection } from '../tabletopProjection';
 import { stubSizerFromMount } from './mapViewport.test-helpers';
 
-const RADIUS = 17;
+/** Larger than any board that is always drawn whole. */
+const RADIUS = 20;
 const BOARD = boardHexes(hexagonOf(RADIUS));
 const SIZE = { width: 390, height: 700 };
 
@@ -57,10 +58,15 @@ function openMap(props: Partial<MapProps> = {}) {
 
 /** A hill of ten levels round `top`, one level for each hex. */
 function openHill(top: IHexCoordinate) {
+  return openGround((hex) => Math.max(0, 10 - hexDistance(hex, top)));
+}
+
+/** The board with these levels, close up. */
+function openGround(level: (hex: IHexCoordinate) => number) {
   const hexTerrain = BOARD.map(
     (coordinate): IHexTerrain => ({
       coordinate,
-      elevation: Math.max(0, 10 - hexDistance(coordinate, top)),
+      elevation: level(coordinate),
       features: [],
     }),
   );
@@ -101,9 +107,10 @@ function topsInView() {
     new Map(),
     interaction.isometricRotationStep,
   );
+  const flat = interaction.projectionMode === 'topDown';
   const { x, y, width, height } = view();
   return BOARD.filter((hex) => {
-    const at = projection.screen(hex);
+    const at = flat ? hexToPixel(hex) : projection.screen(hex);
     return (
       at.x + 40 > x &&
       at.x - 40 < x + width &&
@@ -140,17 +147,25 @@ describe('the hexes the map draws', () => {
     expect(drawn()).toHaveLength(BOARD.length);
   });
 
-  it('are all there at every step of a drag', () => {
-    openMap();
+  it.each([
+    ['tabletop', -60, 0],
+    ['tabletop', 0, -60],
+    ['topDown', -60, 0],
+    ['topDown', 0, -60],
+  ] as const)('are all there at every step of a %s drag by %i, %i', (...to) => {
+    const [projectionMode, right, down] = to;
+    openMap({ projectionMode });
     zoom(6);
+    // Far from the middle, where the two views place a hex far apart.
+    act(() => interaction.centerOn({ q: 0, r: -12 }, { animate: false }));
     const grid = screen.getByTestId('hex-grid');
     const before = new Set(drawn());
     fireEvent.mouseDown(grid, { button: 0, clientX: 300, clientY: 300 });
     for (let step = 1; step <= 12; step += 1) {
       fireEvent.mouseMove(grid, {
         buttons: 1,
-        clientX: 300 - step * 60,
-        clientY: 300,
+        clientX: 300 + step * right,
+        clientY: 300 + step * down,
       });
       expect(drawn()).toEqual(expect.arrayContaining(topsInView()));
     }
@@ -179,6 +194,20 @@ describe('the hexes the map draws', () => {
     expect(isDrawn(top)).toBe(true);
   });
 
+  it('keep a board edge whose wall goes down to low ground elsewhere', () => {
+    const edge = { q: 0, r: RADIUS };
+    const pit = { q: 0, r: -RADIUS };
+    // A slope of one level for each hex: steeper ground is drawn flatter.
+    const { projection } = openGround((hex) =>
+      Math.min(0, hexDistance(hex, pit) - 10),
+    );
+    const at = projection.screen(edge);
+    const foot = at.y - projection.lift(pit);
+    lookAt(at.x, foot + view().height / 2 - 10);
+    expect(view().y).toBeGreaterThan(at.y + HEX_REACH);
+    expect(isDrawn(edge)).toBe(true);
+  });
+
   it('are the same list while the same hexes are in view', () => {
     openMap();
     zoom(6);
@@ -194,10 +223,10 @@ describe('the hexes the map draws', () => {
     expect(result.current).toHaveLength(first.length + 1);
   });
 
-  it('are all of a small board, and all before the map has a size', () => {
-    const { unmount } = openMap({ size: hexagonOf(8) });
+  it('are all of a board on offer today, and all before the map has a size', () => {
+    const { unmount } = openMap({ size: hexagonOf(17) });
     zoom(6);
-    expect(drawn()).toHaveLength(217);
+    expect(drawn()).toHaveLength(919);
     unmount();
     box = { width: 0, height: 0 };
     openMap();
@@ -237,8 +266,27 @@ describe('a hex the pointer is on', () => {
     for (let x = 320; x > -2000; x -= 60) fireEvent.touchMove(cell, touch(x));
     expect(cell).toBeInTheDocument();
     expect(isDrawn({ q: 1, r: 0 })).toBe(false);
-    fireEvent.touchEnd(cell, { touches: [] });
-    act(() => interaction.panBy(-60, 0));
-    expect(isDrawn(start)).toBe(false);
   });
+
+  it.each(['touchEnd', 'touchCancel'] as const)(
+    'stays under either of two fingers until %s',
+    (end) => {
+      openMap();
+      zoom(6);
+      const second = { q: 1, r: 1 };
+      const cells = ['hex-0-0', 'hex-1-1'].map((id) => screen.getByTestId(id));
+      const touches = cells.map((target, n) => ({
+        clientX: 100 + n * 100,
+        clientY: 300,
+        target,
+      }));
+      fireEvent.touchStart(cells[0]!, { touches: touches.slice(0, 1) });
+      fireEvent.touchStart(cells[1]!, { touches });
+      away();
+      expect([isDrawn(start), isDrawn(second)]).toEqual([true, true]);
+      fireEvent[end](cells[0]!, { touches: [] });
+      act(() => interaction.panBy(-60, 0));
+      expect([isDrawn(start), isDrawn(second)]).toEqual([false, false]);
+    },
+  );
 });

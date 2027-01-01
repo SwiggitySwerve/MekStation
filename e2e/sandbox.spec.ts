@@ -1520,12 +1520,21 @@ for (const [width, height, hasTouch] of [
       } else
         for (let n = 0; n < 2; n++)
           await page.getByRole('button', { name: 'Zoom in' }).click();
-      const drawn = () =>
-        page
-          .locator('g[data-hex][data-elevation]')
-          .evaluateAll((cells) =>
-            cells.map((cell) => cell.getAttribute('data-hex')!),
-          );
+      /** The hexes of which some part is on the screen. */
+      const inView = () =>
+        page.locator('g[data-hex][data-elevation]').evaluateAll((cells) =>
+          cells
+            .filter((cell) => {
+              const box = cell.getBoundingClientRect();
+              return (
+                box.right > 0 &&
+                box.bottom > 0 &&
+                box.left < window.innerWidth &&
+                box.top < window.innerHeight
+              );
+            })
+            .map((cell) => cell.getAttribute('data-hex')!),
+        );
       const enemy = () =>
         page.evaluate(() => {
           const { session } = window.__ZUSTAND_STORES__!.gameplay.getState();
@@ -1587,9 +1596,9 @@ for (const [width, height, hasTouch] of [
         return now;
       };
 
-      // By pointer: drag to a hex the map had not drawn, and press it.
+      // By pointer: drag to a hex that was out of view, and press it.
       let open = await chooseHex();
-      let first = await drawn();
+      let first = await inView();
       expect(first.length).toBeLessThan(919);
       let goal = await middle();
       for (let n = 0; n < 8 && first.includes(goal); n++) {
@@ -1604,7 +1613,7 @@ for (const [width, height, hasTouch] of [
 
       // By keyboard: the cursor walks out of the view, and the map follows.
       open = await chooseHex();
-      first = await drawn();
+      first = await inView();
       await grid.focus();
       const cursor = async () =>
         /Hex (-?\d+,-?\d+)\. Elevation/.exec(
@@ -1621,7 +1630,7 @@ for (const [width, height, hasTouch] of [
       await expect(
         page.getByTestId('tabletop-keyboard-cursor'),
       ).toBeInViewport();
-      expect(await drawn()).toContain(goal);
+      expect(await inView()).toContain(goal);
       await page.keyboard.press('Enter');
       await expect.poll(enemy).toBe(goal);
     });
