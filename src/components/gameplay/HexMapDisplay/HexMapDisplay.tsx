@@ -19,6 +19,7 @@ import { DamagePlayheadContext, useDamageMode } from '../DamageFloater';
 import { isTokenVisibleToViewer } from '../fogVisibility';
 import sightStyles from '../overlays/LineOfSightArea.module.css';
 import { useMapDirections } from './BoardDirections';
+import { useHexesInView } from './hexesInView';
 import { BOARD_SURROUND_BACKDROP } from './HexMapDisplay.boardSurroundLayer';
 import {
   BOARD_FOCUS_RING_CLASS,
@@ -175,11 +176,17 @@ function HexMapBoard(
       tabletopReachPrices(tacticalMapProjectionLookup, props.waypoints?.legs),
     [tacticalMapProjectionLookup, props.waypoints?.legs],
   );
+  const hexesInView = useHexesInView(
+    renderedHexes,
+    interaction,
+    hoveredHex,
+    isIsometricView,
+  );
   // The largest layer by far. The same element for the same cells lets a
   // redraw of the names, the camera or the page pass over all of them at once.
   const hexLayer = React.useMemo(
-    () => !isIsometricView && <g>{renderedHexes.map(renderHexCell)}</g>,
-    [isIsometricView, renderedHexes, renderHexCell],
+    () => !isIsometricView && <g>{hexesInView.map(renderHexCell)}</g>,
+    [isIsometricView, hexesInView, renderHexCell],
   );
   usePausedSvgAnimations(interaction.svgRef, boardOverridden);
   const layerAvailability = useLayerAvailability(

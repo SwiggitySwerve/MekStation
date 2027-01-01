@@ -784,12 +784,20 @@ test('takes a unit away and brings it back on a chosen hex', async ({
 });
 
 /** A battle on a generated map, whose panel has all seven tools. */
-async function fightOnGeneratedMap(page: Page): Promise<void> {
+async function fightOnGeneratedMap(page: Page, size?: string): Promise<void> {
   await page.goto('/gameplay/sandbox');
   await page.getByRole('tab', { name: 'Generated Maps' }).click();
   // A phone folds the field away, at this number already.
   const number = page.getByLabel('Map Number');
   await expect(number).toHaveValue('1');
+  if (size) {
+    const sizes = page.getByLabel('Size', { exact: true });
+    if (!(await sizes.isVisible()))
+      await page
+        .getByRole('button', { name: /, (Tiny|Small|Medium|Large)/ })
+        .click();
+    await sizes.selectOption({ label: size });
+  }
   await page.getByRole('button', { name: 'Fight', exact: true }).click();
   await expect(page.locator('[data-battle-root]')).toBeVisible({
     timeout: 30_000,
@@ -1130,6 +1138,143 @@ for (const [width, height, hasTouch, inARow] of [
           name: 'Damage and heat restored each round. Starts again after a loss.',
         }),
       ).toBeVisible();
+    });
+  });
+}
+
+for (const [width, height, hasTouch] of [
+  [390, 844, true],
+  [1440, 900, false],
+] as const) {
+  test.describe(`a large map at ${width} x ${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch });
+
+    test('takes a click and the keyboard on hexes that were out of view', async ({
+      page,
+    }) => {
+      await fightOnGeneratedMap(page, 'Large, Radius 17');
+      const grid = page.getByTestId('hex-grid');
+      const [x, y] = [width / 2, height / 2];
+      const touch = await page.context().newCDPSession(page);
+      const send = (
+        type: 'touchStart' | 'touchMove' | 'touchEnd',
+        touchPoints: { x: number; y: number; id?: number }[],
+      ) => touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+      // Closer, so that much of the map is out of view.
+      if (hasTouch) {
+        for (let apart = 40; apart <= 120; apart += 10)
+          await send(apart === 40 ? 'touchStart' : 'touchMove', [
+            { x: x - apart, y, id: 1 },
+            { x: x + apart, y, id: 2 },
+          ]);
+        await send('touchEnd', []);
+      } else
+        for (let n = 0; n < 2; n++)
+          await page.getByRole('button', { name: 'Zoom in' }).click();
+      const drawn = () =>
+        page
+          .locator('g[data-hex][data-elevation]')
+          .evaluateAll((cells) =>
+            cells.map((cell) => cell.getAttribute('data-hex')!),
+          );
+      const enemy = () =>
+        page.evaluate(() => {
+          const { session } = window.__ZUSTAND_STORES__!.gameplay.getState();
+          const { q, r } = Object.entries(session!.currentState.units).find(
+            ([id, unit]) => id.startsWith('opponent') && !unit.hasRetreated,
+          )?.[1].position ?? { q: NaN, r: NaN };
+          return `${q},${r}`;
+        });
+      /** Takes the enemy away, and gives the hexes that can have it back. */
+      const chooseHex = async (): Promise<string[]> => {
+        await openSandbox(page);
+        await page
+          .getByRole('button', { name: /^Take Away Centurion/ })
+          .click();
+        await page
+          .getByRole('button', { name: /^Choose Hex for Centurion/ })
+          .click();
+        const marks = page.getByTestId(/^arrival-hex--?\d/);
+        await expect(marks.first()).toBeAttached();
+        return marks.evaluateAll((all) =>
+          all.map((mark) => mark.dataset.testid!.replace('arrival-hex-', '')),
+        );
+      };
+
+      /** One drag of the map to the left, by finger or mouse. */
+      const drag = async (): Promise<void> => {
+        const steps = Array.from({ length: 13 }, (_, step) => ({
+          x: x + 150 - step * 25,
+          y,
+        }));
+        for (const [step, at] of steps.entries()) {
+          if (hasTouch)
+            await send(step === 0 ? 'touchStart' : 'touchMove', [at]);
+          else await page.mouse.move(at.x, at.y);
+          if (!hasTouch && step === 0) await page.mouse.down();
+        }
+        if (hasTouch) await send('touchEnd', []);
+        else await page.mouse.up();
+      };
+      /** The hex in the middle, once the map has stood still. */
+      const middle = async (): Promise<string> => {
+        let now = '';
+        await expect
+          .poll(
+            async () => {
+              const last = now;
+              now = await page.evaluate(
+                ([left, top]) =>
+                  document
+                    .elementFromPoint(left!, top!)
+                    ?.closest<SVGElement>('[data-hex]')?.dataset.hex ?? '',
+                [x, y],
+              );
+              return now !== '' && now === last;
+            },
+            { intervals: [300] },
+          )
+          .toBe(true);
+        return now;
+      };
+
+      // By pointer: drag to a hex the map had not drawn, and press it.
+      let open = await chooseHex();
+      let first = await drawn();
+      expect(first.length).toBeLessThan(919);
+      let goal = await middle();
+      for (let n = 0; n < 8 && first.includes(goal); n++) {
+        await drag();
+        goal = await middle();
+      }
+      expect(first).not.toContain(goal);
+      expect(open).toContain(goal);
+      if (hasTouch) await page.touchscreen.tap(x, y);
+      else await page.mouse.click(x, y);
+      await expect.poll(enemy).toBe(goal);
+
+      // By keyboard: the cursor walks out of the view, and the map follows.
+      open = await chooseHex();
+      first = await drawn();
+      await grid.focus();
+      const cursor = async () =>
+        /Hex (-?\d+,-?\d+)\. Elevation/.exec(
+          (await page.getByText(/^Hex -?\d+,-?\d+\. Elevation/).textContent())!,
+        )![1]!;
+      await page.keyboard.press('ArrowDown');
+      goal = await cursor();
+      for (let n = 0; n < 34; n++) {
+        if (!first.includes(goal) && open.includes(goal)) break;
+        await page.keyboard.press('ArrowDown');
+        goal = await cursor();
+      }
+      expect(first).not.toContain(goal);
+      await expect(
+        page.getByTestId('tabletop-keyboard-cursor'),
+      ).toBeInViewport();
+      expect(await drawn()).toContain(goal);
+      await page.keyboard.press('Enter');
+      await expect.poll(enemy).toBe(goal);
     });
   });
 }
