@@ -29,8 +29,8 @@ import { mixSeed } from '../mixSeed';
 import { hashHexes, originOf } from '../origin';
 import { prepareBattlefield } from '../prepare';
 import { readRecipe, recipeText, withSize } from '../recipe';
-import { TRIAL_SITES } from '../trialSites';
 import { type Ground, hexesOn } from './maps';
+import { TRIAL_SITES } from './trialSites';
 
 const LONG = RECTANGLE_SIZES.long;
 const RIVER = TRIAL_SITES.valley!.river!;

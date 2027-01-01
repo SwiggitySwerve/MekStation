@@ -7,7 +7,7 @@ import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { asImportedBoard } from '../asBoard';
 import { generateBattlefield } from '../generate';
 import { generatedMapName, hashHexes } from '../origin';
-import { TRIAL_SITES } from '../trialSites';
+import { TRIAL_SITES } from './trialSites';
 
 export function savedValley(): {
   readonly board: IImportedBoard;

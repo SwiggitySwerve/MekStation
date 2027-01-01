@@ -485,6 +485,57 @@ function airOf(
   return recorded === 'standard' ? undefined : [recorded];
 }
 
+/** The source's letters of HPG_CLASSES, in its order. */
+const HPG_WORDS = ['X', 'D', 'C', 'B', 'A'];
+
+function hpgRank(word: string): number {
+  const rank = HPG_WORDS.indexOf(word);
+  if (rank === -1) throw new Error(`Unknown HPG station ${word}`);
+  return rank;
+}
+
+/**
+ * The main planet's HPG station by day, as `IStarMapFile.hpg` keeps it;
+ * nothing where it never says more than the default, no station and no book.
+ * MekHQ takes the best station of all planets (PlanetarySystem.java:594-602),
+ * and this list stands for it: the build stops on a day on which another
+ * planet has a better one.
+ */
+function stationsOf(
+  system: ISourceSystem,
+  main: ISourcePlanet | undefined,
+): IStarMapFile['hpg'][number] | undefined {
+  const changesOf = (planet: ISourcePlanet) =>
+    sortedEvents(planet).flatMap((event) => {
+      const word = valueOf(event.hpg);
+      return word === undefined
+        ? []
+        : [
+            {
+              day: dayNumber(event.date),
+              rank: hpgRank(word),
+              published: isPublished(event.hpg) ? 1 : 0,
+            },
+          ];
+    });
+  const own = main ? changesOf(main) : [];
+  const planets = (system.planet ?? []).map(changesOf);
+  const rankOn = (changes: typeof own, day: number): number =>
+    changes.findLast((change) => change.day <= day)?.rank ?? 0;
+  for (const { day } of [own, ...planets].flat()) {
+    if (planets.some((other) => rankOn(other, day) > rankOn(own, day)))
+      throw new Error(
+        `${system.id} has a better HPG station off its main planet on ${day}`,
+      );
+  }
+  const kept = timeline(
+    own.map(({ day, rank, published }) => [day, rank * 2 + published]),
+  );
+  // A start of "none, no book" needs no entry.
+  const changes = kept[1] === 0 ? kept.slice(2) : kept;
+  return changes.length > 0 ? [systemId(system.id), changes] : undefined;
+}
+
 /** The source's words, in the order of PLANET_LIFE and PLANET_KINDS. */
 const LIFE_WORDS = [
   'NONE',
@@ -856,6 +907,10 @@ export function buildStarMap(source: {
     halls: source.worlds.flatMap((system) => {
       const levels = hallChanges(system, tagsOf);
       return levels.length ? [[systemId(system.id), levels] as const] : [];
+    }),
+    hpg: source.worlds.flatMap((system) => {
+      const stations = stationsOf(system, primaryOf(system));
+      return stations ? [stations] : [];
     }),
   };
 }

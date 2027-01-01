@@ -478,7 +478,11 @@ export function DeploymentZonePreview({
                 aria-describedby={reasonId}
                 disabled={!!noNumbers}
                 className={`border-edge-press border disabled:opacity-50 ${pressedTint}`}
-                onClick={() => setShowLevels((shown) => !shown)}
+                onClick={() => {
+                  setShowLevels(!showLevels);
+                  // The numbers are read with the key, which a phone folds.
+                  if (!showLevels) setKeyOpen(true);
+                }}
               />
               {onNewMap && !board && preset !== TerrainPreset.Clear && (
                 <Button

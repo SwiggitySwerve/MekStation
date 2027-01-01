@@ -69,8 +69,9 @@ describe('where it opens', () => {
     bottom: top + height,
     toJSON: () => null,
   });
-  /** A 390 px page, its button at `top`, and one bar the menu must not cover. */
+  /** A page of 390 by 844 px, its button at `top`, and one bar the menu must not cover. */
   const openAt = (top: number, bar: DOMRect): HTMLElement => {
+    jest.replaceProperty(window, 'innerHeight', 844);
     jest
       .spyOn(Element.prototype, 'getBoundingClientRect')
       .mockImplementation(function rect(this: Element) {

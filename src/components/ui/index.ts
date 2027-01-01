@@ -26,6 +26,12 @@ export {
   PageLayout,
   pageTitleClasses,
 } from './PageLayout';
+export {
+  type IListPlace,
+  type IReasonOption,
+  placeOfList,
+  ReasonSelect,
+} from './ReasonSelect';
 export { SearchField } from './SearchField';
 export { StatGrid, StatList, StatRow } from './StatDisplay';
 export { StepIndicator } from './StepIndicator';

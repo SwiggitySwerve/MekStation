@@ -19,6 +19,7 @@ const PLANET_ROWS = [
   'Temperature',
   'Water',
   'Highest Life',
+  'HPG Station',
 ];
 
 beforeAll(loadStarMap);
@@ -59,6 +60,7 @@ it('shows a published world without any mark', () => {
     'Hot, 55 °C at the equator',
     '35%',
     'Mammals',
+    'Class A',
   ]);
   expect(marked()).toEqual([]);
   expect(panel).not.toHaveTextContent(NOTE);
@@ -84,6 +86,7 @@ it('marks every unpublished value with a dagger and explains it once', () => {
     'Warm, 31 °C at the equator',
     '37%',
     'Birds',
+    'None',
   ]);
   expect(marked()).toEqual(PLANET_ROWS);
   expect(panel.textContent!.split(NOTE)).toHaveLength(2);
@@ -107,8 +110,10 @@ it('says how battles play a temperature nobody recorded', () => {
     'Not Recorded, Plays as Extreme Cold',
     'Not Recorded',
     'Not Recorded',
+    'Class A',
   ]);
-  expect(marked()).toEqual(['Gravity', 'Atmosphere']);
+  // The station of 3049 is a bare value in the source.
+  expect(marked()).toEqual(['Gravity', 'Atmosphere', 'HPG Station']);
   expect(panel).not.toHaveTextContent('-100');
 });
 

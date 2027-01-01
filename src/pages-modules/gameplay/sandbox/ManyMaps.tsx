@@ -11,9 +11,12 @@ import React, {
   useState,
 } from 'react';
 
+import type { IPlanets } from '@/components/gameplay/mapPicker/usePlanets';
+import type { IMapChoice } from '@/types/battlefield/MapChoice';
 import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
 
 import { BattlefieldPicture } from '@/components/gameplay/BattlefieldPicture';
+import { MapSiteForm } from '@/components/gameplay/mapPicker/MapSiteForm';
 import { Button, IconButton, Textarea } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { type IMadeMap } from '@/lib/sandbox/makeMap';
@@ -23,8 +26,8 @@ import { rateMap, RATINGS } from '@/lib/sandbox/mapRating';
 import { type IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
 import { plural } from '@/utils/formatting/plural';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
+import { numberedMap } from '@/utils/gameplay/battlefield/siteChoice';
 
-import { GeneratedMapForm } from './GeneratedMapForm';
 import { worstFirst } from './mapOrder';
 import { mapPictureOf } from './mapPictureOf';
 import { NOT_SAVED, PRESSED, warningsOf } from './MapReport';
@@ -50,7 +53,7 @@ type Tile = ReturnType<typeof tileOf>;
 
 /** One map of the sheet. */
 function MapTile({
-  tile: { seed, result, picture, code, recipe },
+  tile: { seed, result, picture, code },
   mark,
   onRate,
   onOpen,
@@ -58,7 +61,7 @@ function MapTile({
   readonly tile: Tile;
   readonly mark?: IMapMark['mark'];
   readonly onRate: (code: string, pressed: IMapMark['mark']) => void;
-  readonly onOpen: (recipe: IBattlefieldRecipe) => void;
+  readonly onOpen: (seed: number) => void;
 }): React.ReactElement {
   const name = `Map ${seed}`;
   return (
@@ -81,7 +84,7 @@ function MapTile({
           type="button"
           aria-label={`Open ${name}`}
           title="Open in One Map"
-          onClick={() => onOpen(recipe)}
+          onClick={() => onOpen(seed)}
           className="rounded-tag focus-visible:ring-accent absolute inset-0 cursor-pointer hover:ring-1 hover:ring-white/60 focus-visible:ring-2 focus-visible:outline-none"
         />
       </div>
@@ -180,7 +183,9 @@ function CopyMarks({
 }
 
 export function ManyMaps({
-  recipe,
+  value,
+  planets,
+  from,
   typed,
   onChange,
   onOpen,
@@ -188,25 +193,31 @@ export function ManyMaps({
   fightReason,
   onFightOn,
 }: {
-  /** The form's choices; its number is the first map of the sheet. */
-  readonly recipe: IBattlefieldRecipe;
+  /** The form's choices; its number is the first map of the first sheet. */
+  readonly value: IMapChoice;
+  readonly planets: IPlanets;
+  /** The first map to open on, where that is a later sheet. */
+  readonly from?: number;
   /** The number is still being typed. */
   readonly typed?: boolean;
-  readonly onChange: (recipe: IBattlefieldRecipe, typed?: boolean) => void;
+  readonly onChange: (value: IMapChoice, typed?: boolean) => void;
   /** A picture was pressed; `first` is the first map of the sheet shown. */
-  readonly onOpen: (recipe: IBattlefieldRecipe, first: number) => void;
+  readonly onOpen: (map: IMapChoice, first: number) => void;
   /** The units of both sides, for a fight on a compared map. */
   readonly forces: Pick<ISandboxSetup, 'player' | 'opponent'>;
   readonly fightReason?: string;
   readonly onFightOn: (recipe: IBattlefieldRecipe) => void;
 }): React.ReactElement {
-  const { site, radius, halfWidth, seed } = recipe;
-  const choice = recipeText(recipe);
-  /** The sheets gone on from the first one of this choice. */
-  const [turned, setTurned] = useState({ of: choice, by: 0 });
-  const by = turned.of === choice ? turned.by : 0;
-  const first = (seed + by * SHEET) >>> 0;
-  const run = `${choice} ${by}`;
+  const { recipe, place, levels } = value;
+  const { seed } = recipe;
+  const { facts } = planets;
+  /** Each number is another place of a planet: its facts come first. */
+  const waiting = !!place && !facts;
+  const choice = JSON.stringify([recipeText(recipe), levels, facts && place]);
+  /** The first map of the sheet gone on to with this choice. */
+  const [turned, setTurned] = useState({ of: choice, first: from ?? seed });
+  const first = turned.of === choice ? turned.first : seed;
+  const run = `${choice} ${first}`;
   const delay = typed ? TYPING_MS : 0;
   const [sheet, setSheet] = useState<{ run: string; maps: readonly Tile[] }>({
     run,
@@ -219,13 +230,15 @@ export function ManyMaps({
   useEffect(() => {
     setSheet({ run, maps: [] });
     setStopped(undefined);
+    if (waiting) return;
     let end: (() => void) | undefined;
     const timer = setTimeout(() => {
-      const seeds = Array.from(
+      const recipes = Array.from(
         { length: SHEET },
-        (_, at) => (first + at) >>> 0,
+        (_, at) =>
+          numberedMap({ recipe, levels }, (first + at) >>> 0, facts).recipe,
       );
-      end = makeMaps(site, { radius, halfWidth }, seeds, (map) => {
+      end = makeMaps(recipes, (map) => {
         const tile = tileOf(map);
         // A transition, so that a press is answered while a picture is drawn.
         // A late answer of an earlier choice is not of this sheet.
@@ -241,7 +254,7 @@ export function ManyMaps({
       end?.();
     };
     return () => stop.current?.();
-  }, [run, site, radius, halfWidth, first, delay]);
+  }, [run, recipe, levels, facts, waiting, first, delay]);
 
   const [marks, setMarks] = useState(readMapMarks);
   const [unsaved, setUnsaved] = useState(false);
@@ -271,9 +284,11 @@ export function ManyMaps({
     <div className="@container flex flex-col gap-3" data-testid="many-maps">
       {/* Narrow, so that the settings fold to one line at every width. */}
       <div className="@container max-w-md">
-        <GeneratedMapForm
-          recipe={recipe}
+        <MapSiteForm
+          value={value}
+          planets={planets}
           onChange={onChange}
+          shapes
           open={open}
           onOpen={setOpen}
         />
@@ -283,7 +298,13 @@ export function ManyMaps({
           className="text-text-theme-primary min-w-0 text-sm tabular-nums"
           data-testid="sheet-sum"
         >
-          {done ? sumOf(made) : `${made.length} of ${SHEET}`}
+          {waiting
+            ? planets.state === 'failed'
+              ? 'No maps without the star map.'
+              : 'Waiting for the star map'
+            : done
+              ? sumOf(made)
+              : `${made.length} of ${SHEET}`}
         </p>
         {good + bad > 0 && (
           <p className="text-text-theme-secondary text-sm tabular-nums">
@@ -292,11 +313,13 @@ export function ManyMaps({
         )}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {marks.length > 0 && <CopyMarks marks={marks} />}
-          {done ? (
+          {waiting ? null : done ? (
             <Button
               type="button"
               variant="secondary"
-              onClick={() => setTurned({ of: choice, by: by + 1 })}
+              onClick={() =>
+                setTurned({ of: choice, first: (first + SHEET) >>> 0 })
+              }
             >
               Next 24
             </Button>
@@ -327,7 +350,9 @@ export function ManyMaps({
             tile={tile}
             mark={markOf.get(tile.code)}
             onRate={rate}
-            onOpen={(opened) => onOpen(opened, first)}
+            onOpen={(number) =>
+              onOpen(numberedMap(value, number, facts), first)
+            }
           />
         ))}
       </ul>

@@ -9,9 +9,8 @@ import type {
 } from '@/types/battlefield/SandboxSetup';
 
 import { TerrainPreset } from '@/types/encounter';
-import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
 import { siteRefusal } from '@/utils/gameplay/battlefield/recipe';
-import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
+import { firstRecipe } from '@/utils/gameplay/battlefield/siteChoice';
 import {
   hasBothSides,
   sandboxDraftSchema,
@@ -23,18 +22,19 @@ export const SANDBOX_BATTLE_ROUTE = `/gameplay/games/${SANDBOX_BATTLE_ID}`;
 
 const STORAGE_KEY = 'mekstation.sandbox.setup';
 
-/** The maps a first visit sees, the same for everybody. */
+/**
+ * The maps a first visit sees, the same for everybody. The number is the lowest
+ * without a warning for the two first units.
+ */
 export const FIRST_PRESET: Extract<SandboxMap, { kind: 'preset' }> = {
   kind: 'preset',
   terrain: TerrainPreset.LightWoods,
   radius: 8,
 };
-export const FIRST_RECIPE: IBattlefieldRecipe = {
-  site: trialSite('valley', 'river', { woods: 'usual', hills: 'usual' }),
-  seed: 1,
-  radius: 8,
-  generatorVersion: GENERATOR_VERSION,
-};
+export const FIRST_RECIPE: IBattlefieldRecipe = firstRecipe(
+  { climate: 'temperate', landform: 'valley', water: 'river' },
+  2,
+);
 
 /** Said where a battle or the setup page meets a stored map it cannot draw. */
 export const UNREAD_MAP = 'Your saved map cannot be drawn by this version.';

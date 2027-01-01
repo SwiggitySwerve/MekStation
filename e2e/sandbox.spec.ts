@@ -193,6 +193,84 @@ test('generates a map, keeps its rating over a reload and fights on it', async (
   expect(levels).toBeGreaterThan(1);
 });
 
+test('fights on a map of a planet, with another climate', async ({ page }) => {
+  await page.goto('/gameplay/sandbox');
+  await page.getByRole('tab', { name: 'Generated Maps' }).click();
+  const fight = page.getByRole('button', { name: 'Fight', exact: true });
+  await expect(fight).toBeEnabled();
+  const planet = page.getByRole('combobox', { name: 'Planet' });
+  await planet.fill('Tharkad');
+  await page.getByRole('option', { name: /^Tharkad/ }).click();
+  await expect(page.getByLabel('Date')).toHaveValue('3025-01-01');
+  await expect(page.getByText('Climate now follows the planet.')).toBeVisible();
+
+  const climate = page.getByRole('combobox', { name: 'Climate' });
+  await climate.click();
+  // An entry that is off says why, and does nothing.
+  const airless = page.getByRole('option', { name: /^Airless/ });
+  await expect(airless).toContainText('This world has no airless climate.');
+  await airless.click({ force: true });
+  await expect(climate).toHaveAttribute('aria-expanded', 'true');
+  await page.getByRole('option', { name: 'Cold' }).click();
+  await expect(climate).toHaveText('Cold');
+  await expect(fight).toBeEnabled();
+
+  // What each hex of the picture is, by its words.
+  const pictured = await page
+    .getByRole('img', { name: 'Map preview' })
+    .locator('[data-testid^="hex-"]')
+    .evaluateAll((hexes) =>
+      hexes.map((hex) => ({
+        at: hex.getAttribute('data-testid')!.replace('hex-', ''),
+        level: Number(/Level (-?\d+)/.exec(hex.textContent!)![1]),
+        woods: /Woods/.test(hex.textContent!),
+      })),
+    );
+  expect(pictured).toHaveLength(217);
+  const stored = () =>
+    page.evaluate(
+      () =>
+        JSON.parse(localStorage.getItem('mekstation.sandbox.setup')!).map as {
+          place: unknown;
+          recipe: { site: { climate: string } };
+        },
+    );
+  const { place, recipe } = await stored();
+  expect(place).toEqual({ system: 'tharkad', date: '3025-01-01' });
+  expect(recipe.site.climate).toBe('cold');
+  await page.reload();
+  await expect(planet).toHaveValue('Tharkad');
+  await expect(climate).toHaveText('Cold');
+  expect((await stored()).recipe).toEqual(recipe);
+  await expect(fight).toBeEnabled();
+
+  await fight.click();
+  await expect(page.locator('[data-battle-root]')).toBeVisible({
+    timeout: 30_000,
+  });
+  const fought = await page.evaluate(() => {
+    const { session } = window.__ZUSTAND_STORES__!.gameplay.getState();
+    const created = session!.events[0]!.payload as {
+      hexTerrain: readonly {
+        coordinate: { q: number; r: number };
+        elevation: number;
+        features: readonly { type: string }[];
+      }[];
+    };
+    return created.hexTerrain.map((hex) => ({
+      at: `${hex.coordinate.q}-${hex.coordinate.r}`,
+      level: hex.elevation,
+      woods: hex.features.some(({ type }) => type.endsWith('_woods')),
+    }));
+  });
+  const battle = new Map(fought.map((hex) => [hex.at, hex]));
+  for (const hex of pictured)
+    // Plain ground at level 0 may be left out of the battle's list.
+    expect(
+      battle.get(hex.at) ?? { at: hex.at, level: 0, woods: false },
+    ).toEqual(hex);
+});
+
 /**
  * The map, the result, Good, Bad and New Map stand wholly between the app's
  * header and the Fight bar.
@@ -267,10 +345,15 @@ for (const [width, height, hasTouch] of [
       const under = async () =>
         (await good.boundingBox())!.y -
         (await page.getByTestId('map-column').boundingBox())!.y;
-      const before = await under();
       await page.getByLabel('Woods').selectOption('more');
       await page.getByLabel('Hills').selectOption('more');
       await page.getByLabel('Map Number').fill('27');
+      await expect(page.getByTestId('map-checks')).toContainText(/^Playable: /);
+      await expect(good).toBeEnabled();
+      const before = await under();
+      await page.getByLabel('Woods').selectOption('usual');
+      await page.getByLabel('Hills').selectOption('usual');
+      await page.getByLabel('Map Number').fill('1');
       await expect(page.getByTestId('map-checks')).toContainText(
         'Playable, 1 Warning',
       );
@@ -898,7 +981,7 @@ async function fightOnGeneratedMap(page: Page): Promise<void> {
   await page.getByRole('tab', { name: 'Generated Maps' }).click();
   // A phone folds the field away, at this number already.
   const number = page.getByLabel('Map Number');
-  await expect(number).toHaveValue('1');
+  await expect(number).toHaveValue('2');
   await page.getByRole('button', { name: 'Fight', exact: true }).click();
   await expect(page.locator('[data-battle-root]')).toBeVisible({
     timeout: 30_000,
@@ -930,7 +1013,7 @@ for (const [width, height] of [
       await fightOnGeneratedMap(page);
       await openSandbox(page);
       const panel = battlePanel(page);
-      await expect(panel.locator('header')).toContainText('SandboxMap 1');
+      await expect(panel.locator('header')).toContainText('SandboxMap 2');
       const boxes = [];
       for (const name of TOOLS) {
         const tool = panel.locator(

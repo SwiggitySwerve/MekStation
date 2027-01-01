@@ -897,6 +897,27 @@ describe('the road of a battle the server does not open', () => {
   });
 });
 
+describe('the folded key', () => {
+  it('opens with the level numbers, and closes on its own button', () => {
+    render(
+      <DeploymentZonePreview
+        size={hexagonOf(8)}
+        preset={TerrainPreset.Rough}
+        foldKey
+      />,
+    );
+    const key = screen.getByRole('button', { name: 'Key' });
+    const levels = screen.getByRole('button', { name: 'Levels' });
+    expect(key).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(levels);
+    expect(key).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(key);
+    expect(key).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(levels);
+    expect(key).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
 describe('the Levels button where it cannot help', () => {
   /** The map is laid out `width` by `height` pixels on the page. */
   const laidOut = (width: number, height: number) => {
