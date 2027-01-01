@@ -1,7 +1,8 @@
 /**
  * On a large board only the hexes the map can show are drawn. These cases
- * hold what must not change for that: no gap while the camera moves, no high
- * ground cut off at the edge, and no hex taken from under a pointer.
+ * hold what must not change for that: no gap while the camera moves, unless it
+ * jumps, no high ground cut off at the edge, and no hex taken from under a
+ * pointer.
  */
 import {
   act,
@@ -24,7 +25,7 @@ import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 
 import type { MapInteractionState } from '../useMapInteraction';
 
-import { HEX_REACH, useHexesInView } from '../hexesInView';
+import { HEX_REACH, HEXES_AT_ONCE, useHexesInView } from '../hexesInView';
 import { HexMapDisplay } from '../HexMapDisplay';
 import { hexToPixel } from '../renderHelpers';
 import { createTabletopProjection } from '../tabletopProjection';
@@ -148,8 +149,81 @@ describe('the hexes the map draws', () => {
     expect(isDrawn({ q: -12, r: 0 })).toBe(false);
     act(() => interaction.rotateIsometricLeft());
     expect(drawn()).toEqual(expect.arrayContaining(topsInView()));
-    act(() => interaction.resetView());
-    expect(drawn()).toHaveLength(BOARD.length);
+  });
+
+  describe('after a jump to far more of the board', () => {
+    let frames: Map<number, FrameRequestCallback>;
+    const nextFrame = () =>
+      act(() => {
+        const due = Array.from(frames.values());
+        frames.clear();
+        due.forEach((run) => run(0));
+      });
+    beforeEach(() => {
+      frames = new Map();
+      let id = 0;
+      jest.spyOn(window, 'requestAnimationFrame').mockImplementation((run) => {
+        frames.set((id += 1), run);
+        return id;
+      });
+      jest
+        .spyOn(window, 'cancelAnimationFrame')
+        .mockImplementation((frame) => void frames.delete(frame));
+    });
+    /** How many hexes each draw has, up to the first that has them all. */
+    function countsUpTo(all: readonly string[]) {
+      const counts = [drawn().length];
+      for (let n = 0; n < 40 && drawn().length < all.length; n += 1) {
+        nextFrame();
+        if (drawn().length !== counts.at(-1)) counts.push(drawn().length);
+      }
+      expect(drawn()).toEqual(all);
+      return counts;
+    }
+
+    it('come in parts, and none in the draw that moves the camera', () => {
+      openMap();
+      const all = drawn();
+      zoom(3);
+      const near = drawn();
+      expect(near.length).toBeGreaterThan(HEXES_AT_ONCE);
+      act(() => interaction.resetView());
+      expect(drawn()).toEqual(near);
+      // The first frame only shows what was drawn.
+      nextFrame();
+      expect(drawn()).toEqual(near);
+      const counts = countsUpTo(all);
+      const steps = counts.slice(1).map((count, n) => count - counts[n]!);
+      expect(Math.max(...steps)).toBeLessThanOrEqual(HEXES_AT_ONCE);
+      expect(steps).toHaveLength(
+        Math.ceil((all.length - near.length) / HEXES_AT_ONCE),
+      );
+    });
+
+    it('start at the middle at once where little else is on the map', () => {
+      openMap();
+      const all = drawn();
+      zoom(9);
+      const near = drawn();
+      expect(near.length).toBeLessThan(HEXES_AT_ONCE);
+      act(() => interaction.resetView());
+      expect(drawn()).toEqual(expect.arrayContaining(near));
+      expect(drawn()).toHaveLength(near.length + HEXES_AT_ONCE);
+      expect(isDrawn({ q: 0, r: RADIUS })).toBe(false);
+      countsUpTo(all);
+    });
+
+    it('keep coming while the camera moves on', () => {
+      openMap();
+      const all = drawn();
+      zoom(3);
+      act(() => interaction.resetView());
+      for (let n = 0; n < 12; n += 1) {
+        act(() => interaction.panBy(n % 2 ? 9 : -9, 0));
+        nextFrame();
+      }
+      expect(drawn()).toEqual(all);
+    });
   });
 
   it.each([

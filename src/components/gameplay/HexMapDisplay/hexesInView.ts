@@ -4,12 +4,15 @@
  * The svg clips at its own box, which already reaches `MAP_OVERSCAN_PX` past
  * the viewport, and every camera commit sets its viewBox. Choosing the hexes
  * from that viewBox, in the same render, leaves no gap: during a gesture only
- * the drawn picture moves, and a move past the overscan commits first.
+ * the drawn picture moves, and a move past the overscan commits first. Only
+ * a camera that jumps to more than `HEXES_AT_ONCE` new ones leaves a gap, for
+ * the few frames in which they follow.
  */
 import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useReducer,
   useRef,
   type RefObject,
 } from 'react';
@@ -41,6 +44,13 @@ export const HEX_REACH = HEX_SIZE * 1.5;
  * long and the pan still froze for somewhat longer.
  */
 const ALWAYS_WHOLE = 919;
+
+/**
+ * How many hexes one draw adds to the map. Only a camera that jumps brings
+ * more into view: from one unit out to the whole board when the shooting
+ * starts. Drawn all at once, they froze a slow phone for seconds.
+ */
+export const HEXES_AT_ONCE = 300;
 
 /** Where a hex draws, in the projected units of the viewBox. */
 interface IHexPlace {
@@ -103,9 +113,35 @@ function useTouchedHexes(
 }
 
 /**
+ * `wanted` without the hexes that have to wait: of those not drawn yet, only
+ * the `HEXES_AT_ONCE` nearest to the middle of the view stay in it. The draw
+ * that moves the camera (`jump`) draws again what stays on the map. Where
+ * that is much, it adds none.
+ */
+function nextPart(
+  wanted: readonly IHexPlace[],
+  drawn: readonly IHexCoordinate[],
+  middle: { readonly x: number; readonly y: number },
+  jump: boolean,
+): readonly IHexPlace[] {
+  const there = new Set(drawn.map(coordToKey));
+  const missing = wanted.filter(({ key }) => !there.has(key));
+  if (missing.length <= HEXES_AT_ONCE) return wanted;
+  const most =
+    jump && wanted.length - missing.length >= HEXES_AT_ONCE ? 0 : HEXES_AT_ONCE;
+  const away = ({ x, top }: IHexPlace) =>
+    Math.hypot(x - middle.x, top - middle.y);
+  const waiting = new Set(
+    missing.sort((a, b) => away(a) - away(b)).slice(most),
+  );
+  return wanted.filter((place) => !waiting.has(place));
+}
+
+/**
  * The part of `hexes` to draw, in the same order, and the same array while it
  * has the same hexes. The hovered hex stays in it: an element that is gone
- * never tells that the pointer left it.
+ * never tells that the pointer left it. After a jump of the camera the rest
+ * follows over the next frames.
  */
 export function useHexesInView(
   hexes: readonly IHexCoordinate[],
@@ -133,27 +169,44 @@ export function useHexesInView(
   );
   const hovered = hoveredHex && coordToKey(hoveredHex);
   const last = useRef(hexes);
-  const next = useMemo(() => {
-    if (!places) return hexes;
+  const [part, drawNextPart] = useReducer((n: number) => n + 1, 0);
+  const lastPart = useRef(part);
+  const { next, more } = useMemo(() => {
+    if (!places) return { next: hexes, more: false };
     const { x, y, width, height } = parseViewBox(renderedViewBox);
-    return places
-      .filter(
-        (at) =>
-          (at.x > x - HEX_REACH &&
-            at.x < x + width + HEX_REACH &&
-            at.foot > y - HEX_REACH &&
-            at.top < y + height + HEX_REACH) ||
-          at.key === hovered ||
-          touched.current.has(at.key),
-      )
-      .map(({ hex }) => hex);
-  }, [places, hexes, renderedViewBox, hovered, touched]);
+    const wanted = places.filter(
+      (at) =>
+        (at.x > x - HEX_REACH &&
+          at.x < x + width + HEX_REACH &&
+          at.foot > y - HEX_REACH &&
+          at.top < y + height + HEX_REACH) ||
+        at.key === hovered ||
+        touched.current.has(at.key),
+    );
+    const middle = { x: x + width / 2, y: y + height / 2 };
+    const jump = part === lastPart.current;
+    const now = nextPart(wanted, last.current, middle, jump);
+    return {
+      next: now.map(({ hex }) => hex),
+      more: now.length < wanted.length,
+    };
+  }, [places, hexes, renderedViewBox, hovered, touched, part]);
+  // The first frame shows what was just drawn; the next one draws more. A
+  // camera that moves on meanwhile does not start the wait again.
+  useEffect(() => {
+    if (!more) return;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(drawNextPart);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [more, part]);
   const same =
     next.length === last.current.length &&
     next.every((hex, i) => hex === last.current[i]);
   const shown = same ? last.current : next;
   useLayoutEffect(() => {
     last.current = shown;
+    lastPart.current = part;
   });
   return shown;
 }
