@@ -9,6 +9,7 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { startRowOf } from '@/utils/gameplay/deployRows';
 
 import { generateBattlefield } from '../generate';
+import { GENERATOR_VERSION } from '../generatorVersion';
 import { canMake } from '../pairs';
 import { readRecipe, recipeText, siteRefusal } from '../recipe';
 import { TRIAL_SITES } from '../trialSites';
@@ -50,7 +51,7 @@ describe('the pairs that can be made', () => {
       },
       seed: 1,
       radius: 8,
-      generatorVersion: 1,
+      generatorVersion: GENERATOR_VERSION,
     } as const;
     expect(readRecipe(recipeText(recipe))).toEqual({ recipe });
   });
