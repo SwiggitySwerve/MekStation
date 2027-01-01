@@ -164,14 +164,14 @@ export function MapWarning({
 /** Of a climb who holds the top and what the way up costs, else nothing. */
 export function climbText({
   recipe: { site },
-  figures: { crossing, startRise },
+  figures: { startRise, wayUp },
 }: IBattlefield): string | undefined {
-  if (startRise === undefined) return undefined;
+  if (startRise === undefined || !wayUp) return undefined;
   const who =
     site.high === 'south'
       ? `You hold the top, ${startRise} levels above the enemy.`
       : `The enemy holds the top, ${startRise} levels above you.`;
-  return `${who} The way up costs a 'Mech ${crossing.walk} and a wheeled vehicle ${crossing.wheeled} movement points.`;
+  return `${who} The way up costs a 'Mech ${wayUp.walk} and a wheeled vehicle ${wayUp.wheeled} movement points.`;
 }
 
 /** How much of the two sides is in sight of the other: told, not warned. */

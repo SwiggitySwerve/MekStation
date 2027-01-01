@@ -842,23 +842,42 @@ describe('a mountain climb', () => {
     ]);
   });
 
-  it('is refused in a code of a hexagon, and its choices elsewhere', () => {
-    const { recipe } = climb(ASKED);
-    const elsewhere = KEYS.map((key) => ({
-      ...recipe,
-      site: {
-        ...climb().recipe.site,
-        landform: 'hills',
-        [key]: ASKED[key as keyof typeof ASKED],
-      },
-    }));
-    for (const value of [
-      withSize({ ...recipe, radius: 12 }, { radius: 12 }),
-      { ...recipe, site: { ...recipe.site, high: 'left' } },
-      ...elsewhere,
-    ])
-      expect(readRecipe(recipeText(value as typeof recipe))).toHaveProperty(
-        'error',
-      );
+  const ONLY_CLIMB =
+    'Only a mountain climb has a top, a height and a road to choose. This map code asks for them on another landform.';
+  const ONLY_RECTANGLE = 'A mountain climb needs a long or wide map.';
+  const ONE_CODE =
+    'This map code names the usual side, height or road of its mountain climb. A code leaves out what is usual.';
+  const INCOMPLETE =
+    'This is not a complete map code. Paste all of it, from mekmap1- on.';
+  const HEXAGON = { radius: 12, halfWidth: undefined };
+  it.each([
+    [
+      'a top of another landform',
+      { landform: 'hills', high: 'south' },
+      LONG,
+      ONLY_CLIMB,
+    ],
+    [
+      'a height of another landform',
+      { landform: 'hills', climbHeight: 'low' },
+      LONG,
+      ONLY_CLIMB,
+    ],
+    [
+      'a road of another landform',
+      { landform: 'hills', climbRoad: 'off' },
+      HEXAGON,
+      ONLY_CLIMB,
+    ],
+    ['a hexagon', {}, HEXAGON, ONLY_RECTANGLE],
+    ['a hexagon with all choices', ASKED, HEXAGON, ONLY_RECTANGLE],
+    ['the usual side', { high: 'north' }, LONG, ONE_CODE],
+    ['the usual height', { climbHeight: 'high' }, LONG, ONE_CODE],
+    ['the usual road', { climbRoad: 'on' }, GREAT_WIDE, ONE_CODE],
+    ['no such side', { high: 'left' }, LONG, INCOMPLETE],
+  ])('is refused in a code of %s, which says why', (_, site, size, error) => {
+    const { recipe } = climb();
+    const value = { ...recipe, site: { ...recipe.site, ...site }, ...size };
+    expect(readRecipe(recipeText(value as typeof recipe))).toEqual({ error });
   });
 });

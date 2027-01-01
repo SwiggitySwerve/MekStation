@@ -170,13 +170,25 @@ const RUNS_NOTES: Readonly<Record<CanyonRuns, string>> = {
   along: 'The canyon runs from one force to the other.',
   across: 'The canyon lies between the two forces.',
 };
-/** What is not usual of a canyon, e.g. "Across" and "Wide Floor". */
-export const canyonNames = ({
+/**
+ * What is not usual of a canyon, e.g. "Across" and "Wide Floor", or of a
+ * mountain climb, e.g. "Your Side Top".
+ */
+export const unusualNames = ({
   canyonRuns,
   canyonFloor,
-}: Pick<ISiteProfile, 'canyonRuns' | 'canyonFloor'>): readonly string[] => [
+  high,
+  climbHeight,
+  climbRoad,
+}: Pick<
+  ISiteProfile,
+  'canyonRuns' | 'canyonFloor' | 'high' | 'climbHeight' | 'climbRoad'
+>): readonly string[] => [
   ...(canyonRuns ? [titleWords(canyonRuns)] : []),
   ...(canyonFloor ? [`${titleWords(canyonFloor)} Floor`] : []),
+  ...(high === 'south' ? ['Your Side Top'] : []),
+  ...(climbHeight === 'low' ? ['Low Height'] : []),
+  ...(climbRoad === 'off' ? ['No Road'] : []),
 ];
 /** The entry that leaves a value to the map number. */
 const ANY = '';
@@ -338,10 +350,7 @@ function summaryOf(
       ? sizes.find((size) => size.radius === radius)?.label
       : rectangleName({ radius, halfWidth }),
     site.mountainOn && `Mountain ${flankName(site.mountainOn, shape)}`,
-    ...canyonNames(site),
-    site.high === 'south' && 'Your Side Top',
-    site.climbHeight === 'low' && 'Low Height',
-    site.climbRoad === 'off' && 'No Road',
+    ...unusualNames(site),
     ...(levels
       ? (['woods', 'hills'] as const).map((key) =>
           levels[key] === 'usual' || (key === 'hills' && mountain)

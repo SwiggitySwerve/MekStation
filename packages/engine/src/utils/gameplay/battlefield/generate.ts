@@ -20,6 +20,7 @@ import { sizeOf, storedSize } from '@/utils/gameplay/boardShape';
 import { boardOf, coordOf } from './board';
 import { hasClimbRoad, layClimbRoad } from './climbRoad';
 import { layConvoyRoad } from './convoyWay';
+import { crossingGround } from './crossing';
 import {
   type IBattlefieldDraft,
   DRY,
@@ -29,16 +30,20 @@ import {
   wetHexes,
 } from './draft';
 import { uneven } from './evenness';
-import { battlefieldFigures, figureWarnings, startRise } from './figures';
+import {
+  battlefieldFigures,
+  climbFigures,
+  figureWarnings,
+  startsInSight,
+} from './figures';
 import { GENERATOR_VERSION } from './generatorVersion';
 import { makeGround } from './ground';
 import { guaranteeFaults } from './guarantees';
 import { joinRows, openLanes } from './lanes';
 import { mixSeed } from './mixSeed';
 import { canMake, isClimb, sizeRefusal, worksRefusal } from './pairs';
-import { clearRocks } from './shapes/mountainClimb';
 import { ridgeFaults } from './shapes/mountains';
-import { clearPillars } from './slopes';
+import { clearRocks } from './slopes';
 import { isLake, waterFaults } from './water';
 import { layWorks } from './works';
 
@@ -53,7 +58,18 @@ export interface ITry {
   readonly iced?: boolean;
   /** Finishes the map and says what it lacks. To be called once. */
   faults(): readonly IGuaranteeFault[];
+  /**
+   * Asked of a try without faults: how much too much the forces see of each
+   * other where they start, 0 where that is fine.
+   */
+  exposed?(): number;
 }
+
+/**
+ * Of a climb a try is to be avoided where this share of the pairs of start hexes
+ * or more see each other, which happens where little grows on the slope.
+ */
+const MOST_IN_SIGHT = 0.4;
 
 /** How many tries a map gets with its site. */
 const TRIES = 8;
@@ -66,7 +82,7 @@ const drawbacks = ({ iced, uneven }: ITry): number =>
 
 /**
  * The first try without a fault or drawback, else the first of those without a
- * fault that have the least to be avoided.
+ * fault that have the least to be avoided, and of these the least exposed.
  */
 export function pickTry(
   makeTry: (k: number) => ITry,
@@ -75,18 +91,21 @@ export function pickTry(
   // Uneven and iced starts are preferences and no conditions: as a condition 105 of 25,065
   // measured seeds had no map, as a preference 6 had none, all of them coast at
   // radius 5, which is not offered.
-  let kept: ITry | undefined;
+  let kept: { readonly found: ITry; readonly exposed: number } | undefined;
   let last: readonly IGuaranteeFault[] = [];
   for (let k = 0; k < most; k++) {
     const attempt = makeTry(k);
     // Only a try with less to be avoided can still win over the kept one.
-    if (kept && drawbacks(attempt) >= drawbacks(kept)) continue;
+    const less = kept ? drawbacks(kept.found) - drawbacks(attempt) : 1;
+    if (less < 0 || (less === 0 && !kept?.exposed)) continue;
     last = attempt.faults();
     if (last.length > 0) continue;
-    if (drawbacks(attempt) === 0) return { found: attempt, tries: k + 1, last };
-    kept = attempt;
+    const exposed = attempt.exposed?.() ?? 0;
+    if (drawbacks(attempt) + exposed === 0)
+      return { found: attempt, tries: k + 1, last };
+    if (less > 0 || exposed < kept!.exposed) kept = { found: attempt, exposed };
   }
-  return { ...(kept && { found: kept }), tries: most, last };
+  return { ...(kept && { found: kept.found }), tries: most, last };
 }
 
 /** The step of a try's seed that makes the random stream of its works. */
@@ -127,11 +146,12 @@ function tryOf(
       openLanes(draft);
       joinRows(draft);
       // A lane through the walls may leave a hex of them standing alone.
-      if (draft.walls && size.halfWidth !== undefined) clearPillars(draft);
+      if (draft.walls && size.halfWidth !== undefined) clearRocks(draft, 3);
       const drivable = convoy
         ? layConvoyRoad(draft, convoy)
         : hasClimbRoad(draft.site) && layClimbRoad(draft);
-      if (isClimb(draft.site)) clearRocks(draft);
+      // And one through a slope, or its road, a smaller rock.
+      if (isClimb(draft.site)) clearRocks(draft, 2);
       const unfit = worksFaults(
         draft,
         works,
@@ -171,6 +191,13 @@ function tryOf(
         ...road,
       ];
     },
+    ...(isClimb(site) && {
+      exposed: () => {
+        const ground = crossingGround(hexesOf(draft), size, draft.board.rows);
+        const share = startsInSight(ground);
+        return share < MOST_IN_SIGHT ? 0 : share;
+      },
+    }),
   };
 }
 
@@ -305,7 +332,7 @@ export function generateBattlefield(
   const hexes = turned(hexesFromZero(draft), site);
   const figures = {
     ...figuresOf(draft, hexes, needs.rows),
-    ...(isClimb(site) && { startRise: startRise(hexes, draft.board.rows) }),
+    ...(isClimb(site) && climbFigures(hexes, size, needs.rows)),
   };
   const at = (hexesOfPart: readonly number[]) =>
     hexesOfPart.map((i) => coordOf(draft.board, i));

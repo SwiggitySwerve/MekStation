@@ -500,10 +500,12 @@ it('names the enemy where its units stand lower', () => {
 });
 
 it('says of a climb who holds the top and its price, and warns of no height', () => {
-  const crossing = { ...moves, walk: 46, wheeled: 58 };
+  // The way down may cost more, which the crossing counts.
+  const crossing = { ...moves, walk: 47, wheeled: 59 };
+  const wayUp = { ...moves, walk: 46, wheeled: 58 };
   const climb = (high?: 'south') =>
     made(
-      { crossing, startRise: 12, walkDifference: 0.6 },
+      { crossing, wayUp, startRise: 12, walkDifference: 0.6 },
       {
         recipe: {
           ...recipe,

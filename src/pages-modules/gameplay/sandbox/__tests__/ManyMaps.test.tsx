@@ -717,33 +717,42 @@ it('names a marked long or wide map by its shape', () => {
   ).toHaveAccessibleName('Map 1, Valley, River, Long');
 });
 
-it('names what is not usual of a marked canyon', () => {
-  const site = trialSite('canyon', 'river', { woods: 'usual', hills: 'usual' });
-  for (const unusual of [
-    {},
+it.each([
+  [
+    'Canyon, River',
+    trialSite('canyon', 'river', { woods: 'usual', hills: 'usual' }),
     { canyonRuns: 'across', canyonFloor: 'wide' },
-  ] as const)
-    saveMapMark({
-      recipe: recipeText({
-        ...recipe,
-        ...RECTANGLE_SIZES.long,
-        site: { ...site, ...unusual },
-      }),
-      mark: 'good',
-    });
-  render(<Sheet />);
-  openMarked();
-  expect(
-    compared().map((map) =>
-      within(map)
-        .getByRole('img', { hidden: false })
-        .getAttribute('aria-label'),
-    ),
-  ).toEqual([
-    'Map 1, Canyon, River, Long, Across, Wide Floor',
-    'Map 1, Canyon, River, Long',
-  ]);
-});
+    'Across, Wide Floor',
+  ],
+  [
+    'Mountain Climb, None',
+    { ...recipe.site, landform: 'mountain_climb', water: 'none' },
+    { high: 'south', climbHeight: 'low', climbRoad: 'off' },
+    'Your Side Top, Low Height, No Road',
+  ],
+] as const)(
+  'names what is not usual of a marked %s',
+  (name, site, asked, told) => {
+    for (const unusual of [{}, asked])
+      saveMapMark({
+        recipe: recipeText({
+          ...recipe,
+          ...RECTANGLE_SIZES.long,
+          site: { ...site, ...unusual },
+        }),
+        mark: 'good',
+      });
+    render(<Sheet />);
+    openMarked();
+    expect(
+      compared().map((map) =>
+        within(map)
+          .getByRole('img', { hidden: false })
+          .getAttribute('aria-label'),
+      ),
+    ).toEqual([`Map 1, ${name}, Long, ${told}`, `Map 1, ${name}, Long`]);
+  },
+);
 
 it('opens two marked maps side by side, the newest two first', () => {
   const { codes } = marked();

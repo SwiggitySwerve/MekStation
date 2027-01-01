@@ -2,8 +2,8 @@
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
 import { nearestTo, noiseField, ROW_HEIGHT } from '../board';
-import { type IBattlefieldDraft, between, clamp, parts, range } from '../draft';
-import { settle } from '../slopes';
+import { type IBattlefieldDraft, between, clamp, range } from '../draft';
+import { clearRocks, settle, smooth } from '../slopes';
 import { CLIFF, fillHollows } from './shapeTools';
 
 /** Levels the top stands over the foot for each row between the start rows. */
@@ -12,8 +12,6 @@ const RISE = 0.36;
 const LOW = 0.6;
 /** Hexes from a spur to the gully beside it. */
 const SPUR_TO_GULLY = 6.5;
-/** A bump or a pit of fewer hexes than this is taken away. */
-const ROCK = 4;
 
 /** The levels from the foot of a climb to its top. */
 const riseOf = ({ board, site }: IBattlefieldDraft): number => {
@@ -223,8 +221,13 @@ export function mountainClimb(draft: IBattlefieldDraft): void {
     height[i] = at;
   }
   settle(draft);
+  // No small bump stays, not even of one level. What was beside one may then be
+  // too steep, and lowering that can leave another.
+  for (let n = 0; n < 3; n++) {
+    clearRocks(draft, 1);
+    smooth(draft);
+  }
   height.set(draft.level);
-  clearBumps(board, height, 1);
   fillHollows(draft, nearestTo(board, 0, rows.south * ROW_HEIGHT));
 
   for (let i = 0; i < board.count; i++) {
@@ -255,29 +258,3 @@ export function mountainClimb(draft: IBattlefieldDraft): void {
     foot: [],
   };
 }
-
-/**
- * Takes away what stands out of its surroundings by `least` levels or more in
- * fewer than ROCK hexes, a level at a time from the highest down.
- */
-function clearBumps(
-  board: IBattlefieldDraft['board'],
-  levels: IBattlefieldDraft['level'] | IBattlefieldDraft['height'],
-  least: number,
-): void {
-  for (let level = Math.max(...levels); level > 0; level--)
-    for (const bump of parts(board, (i) => levels[i]! >= level))
-      if (
-        bump.length < ROCK &&
-        bump.every((i) =>
-          board.near[i]!.every(
-            (n) => bump.includes(n) || levels[n]! <= level - least,
-          ),
-        )
-      )
-        for (const i of bump) levels[i] = level - 1;
-}
-
-/** Takes away the small rocks that lanes cut off from the slope. */
-export const clearRocks = ({ board, level }: IBattlefieldDraft): void =>
-  clearBumps(board, level, 2);

@@ -101,6 +101,9 @@ export const siteProfileSchema: z.ZodType<ISiteProfile> = z
     ({ high, climbHeight, climbRoad, landform }) =>
       (high ?? climbHeight ?? climbRoad) === undefined ||
       landform === 'mountain_climb',
+    toldAs(
+      'Only a mountain climb has a top, a height and a road to choose. This map code asks for them on another landform.',
+    ),
   );
 
 /** The map number: an unsigned 32-bit integer. */

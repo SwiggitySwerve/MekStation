@@ -4,7 +4,11 @@ import type { ISiteLevels } from '@/types/battlefield/MapChoice';
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { SITE_CLIMATES } from '@/types/battlefield/SiteProfile';
+import { FIGURE_WARNINGS } from '@/types/battlefield/Battlefield';
+import {
+  SITE_CLIMATES,
+  type SiteClimate,
+} from '@/types/battlefield/SiteProfile';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import {
   RECTANGLE_SIZES,
@@ -34,12 +38,13 @@ const siteOf = (
   size: Size,
   seed: number,
   levels: Partial<ISiteLevels> = {},
+  climate: SiteClimate = 'temperate',
 ): ISiteProfile =>
   withLevels(
     siteProfile(
       undefined,
       seed,
-      { climate: 'temperate', landform: 'mountain_climb' },
+      { climate, landform: 'mountain_climb' },
       RECTANGLE_SIZES[size],
     ),
     { woods: 'usual', hills: 'usual', ...levels },
@@ -47,8 +52,13 @@ const siteOf = (
   );
 
 /** The map of a seed, which must have one. */
-function make(size: Size, seed: number, levels?: Partial<ISiteLevels>) {
-  const site = siteOf(size, seed, levels);
+function make(
+  size: Size,
+  seed: number,
+  levels?: Partial<ISiteLevels>,
+  climate?: SiteClimate,
+) {
+  const site = siteOf(size, seed, levels, climate);
   const made = generateBattlefield({ site, seed, ...RECTANGLE_SIZES[size] });
   if (!made.ok) throw new Error(made.faults[0]!.text);
   const map: IBattlefield = made.battlefield;
@@ -328,11 +338,38 @@ it('is the same mountain with the player on top, turned half round', () => {
     foot.map.hexes.map(({ features }) => features).toReversed(),
   );
   expect(guaranteeFaults(top.map.hexes, RECTANGLE_SIZES.long)).toEqual([]);
-  const { crossing, startRise, behind } = foot.map.figures;
-  expect(top.map.figures).toMatchObject({ crossing, startRise });
+  const { crossing, startRise, wayUp, behind } = foot.map.figures;
+  expect(top.map.figures).toMatchObject({ crossing, startRise, wayUp });
   expect([behind.heightDifference, top.map.figures.behind.heightDifference])
     // The south starts low, unless the player has the top.
     .toEqual(['south', 'north']);
+});
+
+it.each([
+  ['wide', 1422, 'scorched', 'low'],
+  ['long', 1365, 'dry', 'high'],
+] as const)(
+  'looks for a %s map %i whose starts are out of sight in a %s climate',
+  (size, seed, climate, climbHeight) => {
+    const { figures } = make(size, seed, { climbHeight }, climate).map;
+    // 0.85 and 0.80 in the first try without a fault.
+    expect(figures.startsInSight).toBeLessThan(0.4);
+  },
+);
+
+it('tells the price of the way up where the way down costs more', () => {
+  for (const high of ['north', 'south'] as const) {
+    const { crossing, wayUp } = make('long', 43, { high }).map.figures;
+    expect([wayUp!.walk, crossing.walk]).toEqual([45, 46]);
+  }
+});
+
+it('still warns of a longer walk, and of its height alone does not', () => {
+  const { figures, warnings } = make('greatWide', 40).map;
+  expect(figures.heightDifference).toBeGreaterThan(
+    FIGURE_WARNINGS.heightDifference,
+  );
+  expect(warnings).toEqual(['walkDifference']);
 });
 
 it('leaves no rock where a lane cuts a piece off the slope', () => {
