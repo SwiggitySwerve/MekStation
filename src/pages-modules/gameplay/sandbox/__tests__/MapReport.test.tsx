@@ -9,6 +9,7 @@ import type {
 } from '@/types/battlefield/Battlefield';
 import type { IOpeningFigures } from '@/utils/gameplay/battlefield/opening';
 
+import { ReasonSelect } from '@/components/ui';
 import {
   readMapMark,
   removeMapMark,
@@ -325,6 +326,7 @@ it('rates and draws with G, B and N, named in the tooltips', () => {
 it('leaves the keys alone in a field, with a modifier and when narrow', () => {
   const view = render(<Report result={made()} />);
   fireEvent.keyDown(note(), { key: 'g' });
+  expect(stored()).toBeUndefined();
   // Checked one by one: two ratings in a row would take each other back.
   for (const held of ['ctrlKey', 'metaKey', 'altKey', 'repeat']) {
     fireEvent.keyDown(document.body, { key: 'g', [held]: true });
@@ -336,6 +338,28 @@ it('leaves the keys alone in a field, with a modifier and when narrow', () => {
   expect(stored()).toBeUndefined();
   expect(onNewMap).not.toHaveBeenCalled();
   view.unmount();
+});
+
+it('leaves the keys to a list, open or closed', () => {
+  render(
+    <>
+      <Report result={made()} />
+      <ReasonSelect
+        label="Landform"
+        options={[{ value: 'a', label: 'Anything' }]}
+        value="a"
+        onChange={jest.fn()}
+      />
+    </>,
+  );
+  const list = screen.getByRole('combobox', { name: 'Landform' });
+  for (const open of ['false', 'true']) {
+    expect(list).toHaveAttribute('aria-expanded', open);
+    for (const key of ['g', 'b', 'n']) fireEvent.keyDown(list, { key });
+    expect(stored()).toBeUndefined();
+    expect(onNewMap).not.toHaveBeenCalled();
+    fireEvent.click(list);
+  }
 });
 
 it('shows what was saved with a way back', () => {

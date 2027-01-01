@@ -197,7 +197,8 @@ test('fights on a map of a planet, with another climate', async ({ page }) => {
   const planet = page.getByRole('combobox', { name: 'Planet' });
   await planet.fill('Tharkad');
   await page.getByRole('option', { name: /^Tharkad/ }).click();
-  await expect(page.getByLabel('Date')).toBeVisible();
+  await expect(page.getByLabel('Date')).toHaveValue('3025-01-01');
+  await expect(page.getByText('Climate now follows the planet.')).toBeVisible();
 
   const climate = page.getByRole('combobox', { name: 'Climate' });
   await climate.click();
@@ -231,7 +232,7 @@ test('fights on a map of a planet, with another climate', async ({ page }) => {
         },
     );
   const { place, recipe } = await stored();
-  expect(place).toEqual({ system: 'tharkad', date: '2755-01-01' });
+  expect(place).toEqual({ system: 'tharkad', date: '3025-01-01' });
   expect(recipe.site.climate).toBe('cold');
   await page.reload();
   await expect(planet).toHaveValue('Tharkad');

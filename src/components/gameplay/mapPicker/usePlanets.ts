@@ -9,7 +9,7 @@ import { useStarMap } from '@/components/campaign/useStarMap';
 import { climateFactsOf } from '@/lib/starmap/climateFacts';
 import {
   campaignDateFrom,
-  EARLIEST_CAMPAIGN_START,
+  DEFAULT_CAMPAIGN_START,
 } from '@/types/campaign/campaignStart';
 import { readSite } from '@/utils/gameplay/battlefield/siteChoice';
 
@@ -23,7 +23,7 @@ export interface IPlanets {
   /** Asks for the star map: the planet field was opened. */
   readonly open: () => void;
   readonly retry: () => void;
-  /** The systems of the chosen day, or of the first one. */
+  /** The systems of the chosen day, or of the one a planet is first shown on. */
   readonly systems: readonly IStarSystem[];
   readonly selected?: IStarSystem;
   /** Of the chosen planet; absent without one and while they are not known. */
@@ -56,7 +56,7 @@ export function usePlanets(place: IMapPlace | undefined): IPlanets {
   );
   const { systems, selected } = useMemo(() => {
     if (!ready || !isNeeded) return { systems: NONE, selected: undefined };
-    const day = campaignDateFrom(date ?? EARLIEST_CAMPAIGN_START);
+    const day = campaignDateFrom(date ?? DEFAULT_CAMPAIGN_START);
     return {
       systems: map.systemsOn(day),
       selected: system ? map.findSystem(system, day) : undefined,
@@ -71,6 +71,6 @@ export function usePlanets(place: IMapPlace | undefined): IPlanets {
     facts,
     factsOf,
     placeOf: (recipe) =>
-      place && facts && readSite(recipe, facts).levels ? place : undefined,
+      place && facts && readSite({ recipe }, facts).levels ? place : undefined,
   };
 }

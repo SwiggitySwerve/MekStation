@@ -6,6 +6,7 @@ import { StarSystemSearch } from '@/components/campaign/StarSystemSearch';
 import { Button, IconButton, Input } from '@/components/ui';
 import {
   campaignStartProblem,
+  DEFAULT_CAMPAIGN_START,
   EARLIEST_CAMPAIGN_START,
   LATEST_CAMPAIGN_START,
 } from '@/types/campaign/campaignStart';
@@ -30,7 +31,7 @@ export function PlanetField({
   /** Without a place: No Planet. */
   readonly onChange: (place?: IMapPlace) => void;
 }): React.ReactElement {
-  const { state, open, retry, systems, selected } = planets;
+  const { state, open, systems, selected } = planets;
   /** A day still being typed, or one the star map does not know. */
   const [day, setDay] = useState<{ text: string; of?: string }>();
   const shownDay = day?.of === place?.date ? day?.text : place?.date;
@@ -57,7 +58,7 @@ export function PlanetField({
           placeholder={place ? LOADING : 'No Planet'}
           noMatch={state === 'ready' ? undefined : LOADING}
           onSelect={(system) =>
-            onChange({ system, date: place?.date ?? EARLIEST_CAMPAIGN_START })
+            onChange({ system, date: place?.date ?? DEFAULT_CAMPAIGN_START })
           }
         />
       </div>
@@ -95,24 +96,33 @@ export function PlanetField({
           {LOADING}
         </p>
       )}
-      {state === 'failed' && (
-        <div
-          role="alert"
-          className="flex w-full items-center justify-between gap-2"
-        >
-          <p className="text-sm text-red-400">
-            The star map could not be loaded.
-          </p>
-          <Button
-            type="button"
-            variant="secondary"
-            className="shrink-0 whitespace-nowrap"
-            onClick={retry}
-          >
-            Try Again
-          </Button>
-        </div>
-      )}
+    </div>
+  );
+}
+
+/** That the star map is not to be had, and what it holds up. */
+export function StarMapFailed({
+  held,
+  onRetry,
+}: {
+  /** A planet is chosen, so no other map can be made without it. */
+  readonly held: boolean;
+  readonly onRetry: () => void;
+}): React.ReactElement {
+  return (
+    <div role="alert" className="flex items-center justify-between gap-2">
+      <p className="text-sm text-red-400">
+        The star map could not be loaded.
+        {held && ' Without it this map cannot be changed.'}
+      </p>
+      <Button
+        type="button"
+        variant="secondary"
+        className="shrink-0 whitespace-nowrap"
+        onClick={onRetry}
+      >
+        Try Again
+      </Button>
     </div>
   );
 }

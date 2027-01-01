@@ -63,7 +63,7 @@ import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { TerrainPreset } from '@/types/encounter';
 import { newMapNumber } from '@/types/gameplay/BattleLimits';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
-import { numberedRecipe } from '@/utils/gameplay/battlefield/siteChoice';
+import { choiceOf } from '@/utils/gameplay/battlefield/siteChoice';
 import { hasBothSides } from '@/utils/gameplay/sandboxSetup';
 
 import { CHECKING_STARTS, NO_MAP, UNMANNED } from './fightReasons';
@@ -142,20 +142,24 @@ export default function SandboxPage(): React.ReactElement {
   const [view, setView] = useState<MapView>('one');
   const many = kind === 'generated' && view === 'many';
   /** The sheet a map was opened from, to show it again. */
-  const [opened, setOpened] = useState<{ code: string; sheet: IAskedMap }>();
+  const [opened, setOpened] = useState<{
+    code: string;
+    sheet: IAskedMap;
+    from: number;
+  }>();
   const mapHeading = useRef<HTMLHeadingElement>(null);
   const battlefield = useBattlefield(
     kind === 'generated' && !many ? generated : undefined,
   );
   const { result, drawing } = battlefield;
-  const { recipe, place } = generated;
+  const { recipe, place, levels } = generated;
   const planets = usePlanets(kind === 'generated' ? place : undefined);
   const map: SandboxMap = useMemo(
     () =>
       kind === 'preset'
         ? preset
-        : { kind: 'generated', recipe, ...(place && { place }) },
-    [kind, preset, recipe, place],
+        : { kind: 'generated', ...choiceOf({ recipe, place, levels }) },
+    [kind, preset, recipe, place, levels],
   );
   const { setUnits: setPlayer } = player;
   const { setUnits: setOpponent } = opponent;
@@ -191,8 +195,7 @@ export default function SandboxPage(): React.ReactElement {
     if (last.map.kind === 'preset') setPreset(last.map);
     if (last.map.kind === 'generated') {
       setKind('generated');
-      const { recipe: kept, place: at } = last.map;
-      setGenerated({ recipe: kept, ...(at && { place: at }) });
+      setGenerated(choiceOf(last.map));
     }
   }, [setPlayer, setOpponent]);
 
@@ -277,25 +280,23 @@ export default function SandboxPage(): React.ReactElement {
     setMapLost(false);
     setGenerated(next);
   };
-  /** The sheet starts at the map number, or as it was opened from. */
-  const sheet = opened?.code === recipeText(recipe) ? opened.sheet : generated;
-  const openMap = (chosen: IBattlefieldRecipe, from: number) => {
+  /** The sheet starts at the map number, or stands as a map left it. */
+  const left = opened?.code === recipeText(recipe) ? opened : undefined;
+  const sheet = left?.sheet ?? generated;
+  const openMap = (chosen: IMapChoice, from: number) => {
     setOpened({
-      code: recipeText(chosen),
-      sheet: {
-        ...sheet,
-        recipe: numberedRecipe(sheet.recipe, from, planets.facts),
-        typed: false,
-      },
+      code: recipeText(chosen.recipe),
+      sheet: choiceOf(sheet),
+      from,
     });
-    chooseMap({ recipe: chosen, ...(place && { place }) });
+    chooseMap(chosen);
     setView('one');
     // The sheet is long: the map is brought back into view.
     mapHeading.current?.focus();
   };
   const fightOn = (chosen: IBattlefieldRecipe) => {
     const at = planets.placeOf(chosen);
-    const next: IMapChoice = { recipe: chosen, ...(at && { place: at }) };
+    const next = choiceOf({ recipe: chosen, place: at });
     chooseMap(next);
     fight({ kind: 'generated', ...next });
   };
@@ -378,8 +379,12 @@ export default function SandboxPage(): React.ReactElement {
                 <ManyMaps
                   value={sheet}
                   planets={planets}
+                  from={left?.from}
                   typed={sheet.typed}
-                  onChange={(next, typed) => chooseMap({ ...next, typed })}
+                  onChange={(next, typed) => {
+                    setOpened(undefined);
+                    chooseMap({ ...next, typed });
+                  }}
                   onOpen={openMap}
                   forces={{
                     player: player.units,

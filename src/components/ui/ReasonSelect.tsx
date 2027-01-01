@@ -13,6 +13,7 @@ import {
   useFieldIds,
   variantClasses,
 } from './Input';
+import { roomAround } from './roomAround';
 
 export interface IReasonOption {
   readonly value: string;
@@ -45,34 +46,26 @@ export interface IListPlace {
 
 /**
  * Below the field where the whole list fits, else on the side with more room,
- * in the part of the page that is in view and over no bar marked
- * `data-menu-avoid`.
+ * in the room there is round it.
  */
 export function placeOfList(
   field: HTMLElement,
   wanted: { readonly width: number; readonly height: number },
 ): IListPlace {
   const at = field.getBoundingClientRect();
-  const main = (
-    field.closest('main') ?? document.documentElement
-  ).getBoundingClientRect();
-  let top = Math.max(0, main.top);
-  let bottom = Math.min(window.innerHeight, main.bottom);
-  for (const bar of Array.from(
-    document.querySelectorAll('[data-menu-avoid]'),
-  )) {
-    const box = bar.getBoundingClientRect();
-    if (box.height === 0 || box.right <= at.left || box.left >= at.right)
-      continue;
-    if (box.top >= at.bottom) bottom = Math.min(bottom, box.top);
-    if (box.bottom <= at.top) top = Math.max(top, box.bottom);
+  const { view, bars } = roomAround(field);
+  let { top, bottom } = view;
+  for (const bar of bars) {
+    if (bar.right <= at.left || bar.left >= at.right) continue;
+    if (bar.top >= at.bottom) bottom = Math.min(bottom, bar.top);
+    if (bar.bottom <= at.top) top = Math.max(top, bar.bottom);
   }
   const below = bottom - at.bottom - 2 * GAP;
   const over = at.top - top - 2 * GAP;
   const above = wanted.height > below && over > below;
   return {
     above,
-    toLeft: at.left + wanted.width > Math.min(window.innerWidth, main.right),
+    toLeft: at.left + wanted.width > view.right,
     height: Math.max(0, above ? over : below),
   };
 }

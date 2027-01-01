@@ -2,6 +2,7 @@
 import React, { useEffect, useId, useState } from 'react';
 
 import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
+import type { IMapChoice } from '@/types/battlefield/MapChoice';
 
 import {
   ActionMenu,
@@ -86,23 +87,17 @@ export function MapNumberRow({
   readonly lockedBy?: string;
   /** Whether a pasted code may take the place of the map. */
   readonly takesCodes: boolean;
-  /** The map of another number, from a map with the same choices. */
-  readonly numbered: (
-    from: IBattlefieldRecipe,
-    seed: number,
-  ) => IBattlefieldRecipe;
+  /** The same choices under another number. */
+  readonly numbered: (seed: number) => IMapChoice;
   /** The number is still being typed. */
-  readonly onNumber: (recipe: IBattlefieldRecipe) => void;
+  readonly onNumber: (map: IMapChoice) => void;
   readonly onCode: (recipe: IBattlefieldRecipe) => void;
 }): React.ReactElement {
   // What is in the number field while it is being typed, for the map it made;
   // a map set any other way shows itself.
-  // Each number is made from the map before the typing: a number on the way may
-  // be a place without woods, which says nothing of how many were chosen.
   const [typed, setTyped] = useState<{
     text: string;
     made: IBattlefieldRecipe;
-    from: IBattlefieldRecipe;
   }>();
   const hintId = useId();
   const [using, setUsing] = useState(false);
@@ -147,10 +142,9 @@ export function MapNumberRow({
               onChange={(event) => {
                 const digits = event.target.value.replace(/\D/g, '');
                 if (Number(digits) > LARGEST_SEED) return;
-                const from = typed?.made === recipe ? typed.from : recipe;
-                const made = digits ? numbered(from, Number(digits)) : recipe;
-                setTyped({ text: digits, made, from });
-                if (digits) onNumber(made);
+                const made = digits ? numbered(Number(digits)) : undefined;
+                setTyped({ text: digits, made: made?.recipe ?? recipe });
+                if (made) onNumber(made);
               }}
               onBlur={() => setTyped(undefined)}
             />

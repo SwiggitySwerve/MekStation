@@ -17,7 +17,7 @@ import { Switch } from '@/components/ui';
 import { type IMapMark, removeMapMark } from '@/lib/sandbox/mapMarks';
 import { newMapNumber } from '@/types/gameplay/BattleLimits';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
-import { numberedRecipe } from '@/utils/gameplay/battlefield/siteChoice';
+import { numberedMap } from '@/utils/gameplay/battlefield/siteChoice';
 
 import { MapReport } from './MapReport';
 
@@ -67,14 +67,14 @@ export function GeneratedMapPanel({
     choice: IMapChoice;
     mark: IMapMark['mark'];
   }>();
-  /** Another number is another place of a planet: its facts come first. */
-  const waiting = !!place && planets.state === 'loading';
+  /**
+   * Another number is another place of a planet: its facts come first, and
+   * there is none while the star map is not to be had.
+   */
+  const waiting = !!place && !planets.facts;
   const newMap = () => {
     if (waiting) return;
-    onChange({
-      ...value,
-      recipe: numberedRecipe(recipe, newMapNumber(), planets.facts),
-    });
+    onChange(numberedMap(value, newMapNumber(), planets.facts));
   };
   const goBackTo = (to: IMapChoice) => {
     rewind(to);
@@ -99,7 +99,7 @@ export function GeneratedMapPanel({
             onNewMap={newMap}
             onPrevious={previous && (() => goBackTo(previous))}
             onRated={(mark) => {
-              if (!next) return;
+              if (!next || waiting) return;
               setRated({ choice: value, mark });
               newMap();
             }}

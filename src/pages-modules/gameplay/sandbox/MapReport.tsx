@@ -210,8 +210,8 @@ export const PRESSED = {
 export const NOT_SAVED = 'Not saved: this browser did not store it.';
 
 /**
- * Calls `act` for G, B or N on a wide screen, unless a field, dialog or menu
- * has the focus, the key is held or a modifier is down.
+ * Calls `act` for G, B or N on a wide screen, unless a field, list, dialog or
+ * menu has the focus, the key is held or a modifier is down.
  */
 function useMarkingKeys(act: (key: string) => void): void {
   const latest = useRef(act);
@@ -224,7 +224,7 @@ function useMarkingKeys(act: (key: string) => void): void {
       const at = event.target instanceof Element ? event.target : null;
       if (
         at?.closest(
-          'input, textarea, select, [contenteditable], [role="dialog"], [role="menu"]',
+          'input, textarea, select, [contenteditable], [role="dialog"], [role="menu"], [role="combobox"]',
         )
       )
         return;

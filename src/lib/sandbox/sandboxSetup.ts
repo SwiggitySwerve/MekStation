@@ -22,17 +22,19 @@ export const SANDBOX_BATTLE_ROUTE = `/gameplay/games/${SANDBOX_BATTLE_ID}`;
 
 const STORAGE_KEY = 'mekstation.sandbox.setup';
 
-/** The maps a first visit sees, the same for everybody. */
+/**
+ * The maps a first visit sees, the same for everybody. The number is the lowest
+ * without a warning for the two first units.
+ */
 export const FIRST_PRESET: Extract<SandboxMap, { kind: 'preset' }> = {
   kind: 'preset',
   terrain: TerrainPreset.LightWoods,
   radius: 8,
 };
-export const FIRST_RECIPE: IBattlefieldRecipe = firstRecipe({
-  climate: 'temperate',
-  landform: 'valley',
-  water: 'river',
-});
+export const FIRST_RECIPE: IBattlefieldRecipe = firstRecipe(
+  { climate: 'temperate', landform: 'valley', water: 'river' },
+  2,
+);
 
 // The setup lives in the tab and the browser keeps a copy, so a full storage
 // or another tab's setup never changes the units of this tab's battle.

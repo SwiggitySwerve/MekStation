@@ -17,7 +17,7 @@ import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { campaignDateFrom } from '@/types/campaign/campaignStart';
 import { TerrainPreset } from '@/types/encounter';
 import { newMapNumber } from '@/types/gameplay/BattleLimits';
-import { numberedRecipe } from '@/utils/gameplay/battlefield/siteChoice';
+import { numberedMap } from '@/utils/gameplay/battlefield/siteChoice';
 import { SANDBOX_BATTLE_ID } from '@/utils/gameplay/unsavedBattles';
 import { logger } from '@/utils/logger';
 
@@ -47,7 +47,7 @@ function onNewMap(facts?: IClimateFacts): void {
     ...setup,
     map:
       map.kind === 'generated'
-        ? { ...map, recipe: numberedRecipe(map.recipe, number, facts) }
+        ? { kind: 'generated', ...numberedMap(map, number, facts) }
         : { ...map, mapNumber: number },
     seed: newMapNumber(),
   });

@@ -3,11 +3,16 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import React, { useState } from 'react';
 
 import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
-import type { IMapChoice } from '@/types/battlefield/MapChoice';
+import type {
+  IMapChoice,
+  IMapPlace,
+  ISiteLevels,
+} from '@/types/battlefield/MapChoice';
 import type {
   IClimateFacts,
   SiteChoices,
 } from '@/types/battlefield/SiteOptions';
+import type { IStarSystem } from '@/types/starmap/StarSystem';
 
 import { trialSite } from '@/utils/gameplay/battlefield/__tests__/trialSites';
 import { siteOptions, siteProfile } from '@/utils/gameplay/battlefield/climate';
@@ -16,9 +21,10 @@ import { recipeText } from '@/utils/gameplay/battlefield/recipe';
 import {
   changeSite,
   firstRecipe,
-  type ISiteLevels,
   readSite,
 } from '@/utils/gameplay/battlefield/siteChoice';
+
+import type { IPlanets } from '../usePlanets';
 
 import { type MapLocks, MapSiteForm } from '../MapSiteForm';
 
@@ -39,7 +45,7 @@ const made = (
   choices: SiteChoices,
   levels: Partial<ISiteLevels> = {},
 ): IBattlefieldRecipe =>
-  changeSite(FIRST, undefined, { choices, levels }).recipe;
+  changeSite({ recipe: FIRST }, undefined, { choices, levels }).recipe;
 /** A site of before the climates, which no choice makes. */
 const OLD: IBattlefieldRecipe = {
   ...FIRST,
@@ -49,23 +55,28 @@ const OLD: IBattlefieldRecipe = {
 const onChange = jest.fn();
 function Form({
   first = FIRST,
+  place,
   facts,
+  planets,
   locked,
 }: {
   readonly first?: IBattlefieldRecipe;
+  readonly place?: IMapPlace;
   readonly facts?: IClimateFacts;
+  readonly planets?: IPlanets;
   readonly locked?: MapLocks;
 }) {
-  const [value, setValue] = useState<IMapChoice>({ recipe: first });
+  const [value, setValue] = useState<IMapChoice>({ recipe: first, place });
   const [open, setOpen] = useState(false);
   return (
     <MapSiteForm
       value={value}
       onChange={(next) => {
-        onChange(next.recipe);
+        onChange(next.recipe, next);
         setValue(next);
       }}
       facts={facts}
+      planets={planets}
       locked={locked}
       open={open}
       onOpen={setOpen}
@@ -113,7 +124,7 @@ it('changes the size and keeps the landform and the number', () => {
   choose('Map Number', '77');
   choose('Size', '12');
   expect(last()).toMatchObject({ seed: 77, radius: 12 });
-  expect(readSite(last())).toEqual(readSite(FIRST));
+  expect(readSite({ recipe: last() })).toEqual(readSite({ recipe: FIRST }));
 });
 
 it('builds the site of the woods and hills chosen', () => {
@@ -179,26 +190,26 @@ it('keeps the water where it is offered, else draws it and says why', () => {
   pick('Water', 'Lake');
   pick('Landform', 'Plain');
   expect(last()).toEqual(made({ landform: 'plain', water: 'lake' }));
-  expect(screen.queryByText(/is now drawn/)).toBeNull();
+  expect(screen.queryByText(/is now Any/)).toBeNull();
   pick('Landform', 'Valley');
   expect(
-    screen.getByText('Water is now drawn: a valley cannot have a lake.'),
+    screen.getByText('Water is now Any: a valley cannot have a lake.'),
   ).toBeVisible();
   expect(list('Water')).toHaveTextContent('Drawn');
-  expect(readSite(last()).choices).toEqual({
+  expect(readSite({ recipe: last() }).choices).toEqual({
     climate: 'temperate',
     landform: 'valley',
   });
   // Said of that change, and of no other.
   choose('Woods', 'more');
-  expect(screen.queryByText(/is now drawn/)).toBeNull();
+  expect(screen.queryByText(/is now Any/)).toBeNull();
 });
 
 it('gives up only what the climate forbids', () => {
   render(<Form />);
   pick('Climate', 'Frozen');
   expect(
-    screen.getByText('Water is now drawn: rivers freeze below 0 °C.'),
+    screen.getByText('Water is now Any: rivers freeze below 0 °C.'),
   ).toBeVisible();
   expect(list('Landform')).toHaveTextContent(/^Valley$/);
   expect(list('Climate')).toHaveTextContent(/^Frozen$/);
@@ -224,7 +235,7 @@ it('puts Any first, and leaves the value to the map number with it', () => {
     fireEvent.keyDown(list(name), { key: 'Escape' });
   }
   pick('Landform', 'Any');
-  expect(readSite(last()).choices).toEqual({
+  expect(readSite({ recipe: last() }).choices).toEqual({
     climate: 'temperate',
     water: 'river',
   });
@@ -253,7 +264,9 @@ const MOON: IClimateFacts = {
 };
 
 it('says where a value comes from, and explains the word in the list', () => {
-  const there = changeSite(FIRST, undefined, { world: { facts: MOON } });
+  const there = changeSite({ recipe: FIRST }, undefined, {
+    world: { facts: MOON },
+  });
   render(<Form first={there.recipe} facts={MOON} />);
   expect(list('Climate')).toHaveTextContent('AirlessPlanet, Unpublished');
   expect(list('Landform')).toHaveTextContent('Drawn');
@@ -276,16 +289,32 @@ it('disables Woods where nothing grows, with its reason', () => {
   expect(field('Woods')).toHaveAccessibleDescription('Nothing grows here.');
 });
 
+it('keeps the woods chosen where nothing grows, and gives them back', () => {
+  render(<Form />);
+  choose('Woods', 'more');
+  const before = last();
+  pick('Climate', 'Scorched');
+  expect(field('Woods')).toBeDisabled();
+  expect(field('Woods')).toHaveDisplayValue('More');
+  pick('Climate', 'Temperate');
+  pick('Landform', 'Valley');
+  pick('Water', 'River');
+  expect(field('Woods')).toHaveDisplayValue('More');
+  expect(last()).toEqual(before);
+});
+
 it('keeps the woods chosen while a number is typed through a bare place', () => {
   // Number 1 of any climate may be bare, and 1 comes before 12.
   const start = made({ climate: undefined }, { woods: 'more' });
   const bare = Array.from({ length: 9 }, (_, i) => i + 1).find(
     (seed) =>
-      siteProfile(undefined, seed, readSite(start).choices, 8).vegetation === 0,
+      siteProfile(undefined, seed, readSite({ recipe: start }).choices, 8)
+        .vegetation === 0,
   )!;
   const grown = Array.from({ length: 10 }, (_, i) => bare * 10 + i).find(
     (seed) =>
-      siteProfile(undefined, seed, readSite(start).choices, 8).vegetation > 0,
+      siteProfile(undefined, seed, readSite({ recipe: start }).choices, 8)
+        .vegetation > 0,
   )!;
   render(<Form first={start} />);
   choose('Map Number', String(bare));
@@ -302,6 +331,91 @@ it('does not ask for the lists again while a number is typed', () => {
   expect(asked).not.toHaveBeenCalled();
   pick('Climate', 'Wet');
   expect(asked).toHaveBeenCalled();
+});
+
+const MOON_PLACE: IMapPlace = { system: 'a-moon', date: '3025-01-01' };
+/** A star map whose every planet is the airless moon. */
+const planetsOf = (facts?: IClimateFacts): IPlanets => ({
+  state: 'ready',
+  open: jest.fn(),
+  retry: jest.fn(),
+  systems: [
+    {
+      id: 'a-moon',
+      name: 'A Moon',
+      x: 0,
+      y: 0,
+      factionId: 'none',
+    } as unknown as IStarSystem,
+  ],
+  selected: undefined,
+  facts,
+  factsOf: () => MOON,
+  placeOf: () => undefined,
+});
+const goToMoon = () => {
+  const planet = screen.getByRole('combobox', { name: 'Planet' });
+  fireEvent.focus(planet);
+  fireEvent.change(planet, { target: { value: 'A Moon' } });
+  fireEvent.click(screen.getAllByRole('option')[0]!);
+};
+const FOLLOWS = 'Climate now follows the planet.';
+
+describe('a planet chosen', () => {
+  it('decides the climate, and says so where one was chosen', () => {
+    render(<Form planets={planetsOf()} />);
+    goToMoon();
+    const { recipe, place } = onChange.mock.calls.at(-1)![1] as IMapChoice;
+    expect(place).toEqual(MOON_PLACE);
+    expect(readSite({ recipe }, MOON).choices.climate).toBeUndefined();
+    expect(recipe.site.climate).toBe('airless');
+    expect(screen.getByText(FOLLOWS)).toBeVisible();
+  });
+
+  it('says nothing of the climate where none was chosen', () => {
+    render(<Form first={made({ climate: undefined })} planets={planetsOf()} />);
+    goToMoon();
+    expect(last().site.climate).toBe('airless');
+    expect(screen.queryByText(FOLLOWS)).toBeNull();
+  });
+
+  it('leaves a locked climate as it is', () => {
+    render(<Form planets={planetsOf()} locked={{ climate: 'the host' }} />);
+    goToMoon();
+    expect(screen.queryByText(FOLLOWS)).toBeNull();
+    expect(
+      onChange.mock.calls.every(
+        ([recipe]) => recipe.site.climate === 'temperate',
+      ),
+    ).toBe(true);
+  });
+
+  it('is refused where a locked value has no place on it', () => {
+    render(<Form planets={planetsOf()} locked={{ water: 'the host' }} />);
+    goToMoon();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(
+      screen.getByText('Not changed. There is no water without air.'),
+    ).toBeVisible();
+    expect(screen.queryByText(FOLLOWS)).toBeNull();
+  });
+
+  it('holds every choice while the star map is not to be had', () => {
+    const planets = { ...planetsOf(), state: 'failed' as const };
+    const there = changeSite({ recipe: FIRST }, undefined, {
+      world: { facts: MOON },
+    });
+    render(<Form first={there.recipe} place={MOON_PLACE} planets={planets} />);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The star map could not be loaded. Without it this map cannot be changed.',
+    );
+    for (const name of ['Climate', 'Landform', 'Water'])
+      expect(list(name)).toBeDisabled();
+    for (const name of ['Size', 'Woods', 'Hills', 'Map Number'])
+      expect(field(name)).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    expect(planets.retry).toHaveBeenCalled();
+  });
 });
 
 describe('locked', () => {
@@ -340,6 +454,15 @@ describe('locked', () => {
     for (let number = 2; number < 12; number++) {
       choose('Map Number', String(number));
       expect(last().site.water).toBe('river');
+    }
+  });
+
+  it('keeps a locked value that was drawn when the number changes', () => {
+    const drawn = made({ landform: undefined, water: undefined });
+    render(<Form first={drawn} locked={{ landform: 'the host' }} />);
+    for (let number = 2; number < 12; number++) {
+      choose('Map Number', String(number));
+      expect(last().site.landform).toBe(drawn.site.landform);
     }
   });
 });

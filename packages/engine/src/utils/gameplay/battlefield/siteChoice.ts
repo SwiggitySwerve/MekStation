@@ -1,8 +1,9 @@
 /**
  * The choices behind a map's site, and what becomes of them when one changes.
- * Nothing stores them: the site says in `sources` what was chosen, and its
- * woods and hills are found by making the site anew. The map number is the
- * number of the site too, so another number is another place.
+ * The site says in `sources` what was chosen. Its woods and hills stand beside
+ * the recipe (`IMapChoice.levels`); where they do not, as in a code, they are
+ * found by making the site anew. The map number is the number of the site too,
+ * so another number is another place.
  *
  * Of two choices that clash the stronger stays: climate, landform, water,
  * settlement. So a list has a reason only for what the world, the size and the
@@ -16,6 +17,7 @@ import type {
   BattlefieldRadius,
   IBattlefieldRecipe,
 } from '@/types/battlefield/Battlefield';
+import type { IMapChoice, ISiteLevels } from '@/types/battlefield/MapChoice';
 import type {
   IClimateFacts,
   ISiteOptions,
@@ -37,10 +39,9 @@ export const CHOICE_KEYS = [
 ] as const;
 export type ChoiceKey = (typeof CHOICE_KEYS)[number];
 
-export interface ISiteLevels {
-  readonly woods: SiteLevel;
-  readonly hills: SiteLevel;
-}
+/** A map without its planet. */
+type SiteMap = Pick<IMapChoice, 'recipe' | 'levels'>;
+
 const USUAL: ISiteLevels = { woods: 'usual', hills: 'usual' };
 /** Usual first: where nothing grows every choice of woods makes the same. */
 const LEVELS_TRIED: readonly SiteLevel[] = [
@@ -65,9 +66,9 @@ const only = (
     ),
   );
 
-/** What the player fixed about the site of `recipe`, on the world of `facts`. */
+/** What the player fixed about the site of a map, on the world of `facts`. */
 export function readSite(
-  recipe: IBattlefieldRecipe,
+  { recipe, levels: kept }: SiteMap,
   facts?: IClimateFacts,
 ): IReadSite {
   const { site, seed, radius } = recipe;
@@ -76,6 +77,10 @@ export function readSite(
   if (choicesRefusal(choices, radius, facts)) return { choices };
   const usual = siteProfile(facts, seed, choices, radius);
   const made = (levels: ISiteLevels) => withLevels(usual, levels);
+  const own = recipeText(recipe);
+  const fits = (levels: ISiteLevels) =>
+    recipeText({ ...recipe, site: made(levels) }) === own;
+  if (kept && fits(kept)) return { choices, levels: kept };
   const levels = {
     woods: LEVELS_TRIED.find(
       (woods) => made({ ...USUAL, woods }).vegetation === site.vegetation,
@@ -85,10 +90,7 @@ export function readSite(
     ),
   };
   const { woods, hills } = levels;
-  return woods &&
-    hills &&
-    recipeText({ ...recipe, site: made({ woods, hills }) }) ===
-      recipeText(recipe)
+  return woods && hills && fits({ woods, hills })
     ? { choices, levels: { woods, hills } }
     : { choices };
 }
@@ -101,19 +103,37 @@ interface IAsked {
   readonly radius: BattlefieldRadius;
 }
 
-const recipeOf = (
+/** Usual levels are not told: they are what a site without others reads as. */
+const mapOf = (
   { choices, levels, seed, radius }: IAsked,
   facts?: IClimateFacts,
-): IBattlefieldRecipe => ({
-  site: withLevels(siteProfile(facts, seed, choices, radius), levels),
-  seed,
-  radius,
-  generatorVersion: GENERATOR_VERSION,
+): SiteMap => ({
+  recipe: {
+    site: withLevels(siteProfile(facts, seed, choices, radius), levels),
+    seed,
+    radius,
+    generatorVersion: GENERATOR_VERSION,
+  },
+  ...((levels.woods !== 'usual' || levels.hills !== 'usual') && { levels }),
 });
 
-/** Map number 1 of these choices, small and without a planet. */
-export const firstRecipe = (choices: SiteChoices): IBattlefieldRecipe =>
-  recipeOf({ choices, levels: USUAL, seed: 1, radius: 8 });
+/** A small map of these choices without a planet. */
+export const firstRecipe = (
+  choices: SiteChoices,
+  seed = 1,
+): IBattlefieldRecipe =>
+  mapOf({ choices, levels: USUAL, seed, radius: 8 }).recipe;
+
+/** The choice alone, without what a page adds to it, as it is stored. */
+export const choiceOf = ({
+  recipe,
+  place,
+  levels,
+}: IMapChoice): IMapChoice => ({
+  recipe,
+  ...(place && { place }),
+  ...(levels && { levels }),
+});
 
 /** The choices with the value of every locked key, drawn ones too. */
 const withLocked = (
@@ -126,25 +146,26 @@ const withLocked = (
 });
 
 /** The map of another number: its own site of the same choices. */
-export function numberedRecipe(
-  recipe: IBattlefieldRecipe,
+export function numberedMap(
+  map: IMapChoice,
   seed: number,
   facts?: IClimateFacts,
   locked: readonly ChoiceKey[] = [],
-): IBattlefieldRecipe {
-  if (seed === recipe.seed) return recipe;
-  const { choices, levels } = readSite(recipe, facts);
-  return levels
-    ? recipeOf(
-        {
-          choices: withLocked(choices, recipe.site, locked),
-          levels,
-          seed,
-          radius: recipe.radius,
-        },
-        facts,
-      )
-    : { ...recipe, seed };
+): IMapChoice {
+  const { recipe, place } = map;
+  if (seed === recipe.seed) return choiceOf(map);
+  const { choices, levels } = readSite(map, facts);
+  if (!levels) return choiceOf({ ...map, recipe: { ...recipe, seed } });
+  const made = mapOf(
+    {
+      choices: withLocked(choices, recipe.site, locked),
+      levels,
+      seed,
+      radius: recipe.radius,
+    },
+    facts,
+  );
+  return choiceOf({ ...made, place });
 }
 
 /**
@@ -195,10 +216,9 @@ export interface IDroppedChoice {
   readonly reason: string;
 }
 
-export interface IChangedSite {
-  readonly recipe: IBattlefieldRecipe;
+export interface IChangedSite extends SiteMap {
   readonly dropped: readonly IDroppedChoice[];
-  /** Why the change is not made; the recipe is then the one given. */
+  /** Why the change is not made; the map is then the one given. */
   readonly refused?: string;
 }
 
@@ -216,18 +236,19 @@ function waysToGiveUp(keys: readonly ChoiceKey[]): readonly ChoiceKey[][] {
 }
 
 /**
- * The recipe after one change. Every other choice still allowed is kept; of the
+ * The map after one change. Every other choice still allowed is kept; of the
  * rest as few as possible are given up, never the one just chosen and never a
  * locked one.
  */
 export function changeSite(
-  recipe: IBattlefieldRecipe,
+  map: SiteMap,
   facts: IClimateFacts | undefined,
   change: ISiteChange,
   locked: readonly ChoiceKey[] = [],
 ): IChangedSite {
+  const { recipe } = map;
   const { site, seed } = recipe;
-  const { choices, levels } = readSite(recipe, facts);
+  const { choices, levels } = readSite(map, facts);
   const radius = change.radius ?? recipe.radius;
   const world = change.world ? change.world.facts : facts;
   // Only its size changes: a site that is kept stays.
@@ -257,7 +278,7 @@ export function changeSite(
     const kept = only(wanted, (key) => !gone.includes(key));
     if (choicesRefusal(kept, radius, world)) continue;
     return {
-      recipe: recipeOf(
+      ...mapOf(
         {
           choices: kept,
           levels: { ...USUAL, ...levels, ...change.levels },
@@ -276,6 +297,7 @@ export function changeSite(
   }
   return {
     recipe,
+    ...(map.levels && { levels: map.levels }),
     dropped: [],
     refused: choicesRefusal(
       only(wanted, (key) => !mayGo.includes(key)),

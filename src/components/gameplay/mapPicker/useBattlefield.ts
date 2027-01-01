@@ -10,6 +10,7 @@ import type { IMapChoice } from '@/types/battlefield/MapChoice';
 
 import { battlefieldOf } from '@/utils/gameplay/battlefield/generate';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
+import { choiceOf } from '@/utils/gameplay/battlefield/siteChoice';
 import { logger } from '@/utils/logger';
 
 /** Long enough for "Waiting" to be painted before the map is made. */
@@ -60,6 +61,7 @@ export function useBattlefield(
   const [attempt, setAttempt] = useState(0);
   const recipe = choice?.recipe;
   const place = choice?.place;
+  const levels = choice?.levels;
   const delay = choice?.typed ? TYPING_MS : AT_ONCE_MS;
 
   useEffect(() => {
@@ -75,7 +77,7 @@ export function useBattlefield(
       }
       setMade({ of: recipe, needs, attempt, result });
       if (result.ok) setShown(result.battlefield);
-      const now: IMapChoice = { recipe, ...(place && { place }) };
+      const now = choiceOf({ recipe, place, levels });
       setDrawn((all) => {
         const last = all.at(-1);
         return last && isSameMap(last, now)
@@ -84,7 +86,7 @@ export function useBattlefield(
       });
     }, delay);
     return () => clearTimeout(timer);
-  }, [recipe, place, needs, delay, attempt]);
+  }, [recipe, place, levels, needs, delay, attempt]);
 
   const rewind = useCallback((to: IMapChoice) => {
     setDrawn((all) => {

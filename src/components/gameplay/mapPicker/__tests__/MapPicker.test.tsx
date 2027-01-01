@@ -8,6 +8,7 @@ import type { IMapChoice } from '@/types/battlefield/MapChoice';
 import { climateFactsOf } from '@/lib/starmap/climateFacts';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { TerrainPreset } from '@/types/encounter';
+import { recipeText } from '@/utils/gameplay/battlefield/recipe';
 import { firstRecipe, readSite } from '@/utils/gameplay/battlefield/siteChoice';
 import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
 
@@ -129,13 +130,13 @@ it('asks for the star map only once the planet field is opened', async () => {
 it('goes to a planet and back, keeps what it can and draws the site', async () => {
   render(<Picker />);
   await goTo('Tharkad');
-  expect(value.place).toEqual({ system: 'tharkad', date: '2755-01-01' });
-  const facts = climateFactsOf('tharkad', new Date('2755-01-01'));
-  expect(readSite(value.recipe, facts).choices).toEqual({
-    climate: 'temperate',
+  expect(value.place).toEqual({ system: 'tharkad', date: '3025-01-01' });
+  const facts = climateFactsOf('tharkad', new Date('3025-01-01'));
+  expect(readSite(value, facts).choices).toEqual({
     landform: 'valley',
     water: 'river',
   });
+  expect(screen.getByText('Climate now follows the planet.')).toBeVisible();
   // The picture is of the hexes the battle has.
   const { radius } = value.recipe;
   const terrain = TerrainPreset.Clear;
@@ -150,16 +151,34 @@ it('goes to a planet and back, keeps what it can and draws the site', async () =
 
   fireEvent.click(screen.getByRole('button', { name: 'No Planet' }));
   await drawn();
-  expect(value).toEqual({ recipe: FIRST, typed: undefined });
+  expect(value.place).toBeUndefined();
+  expect(readSite(value).choices).toEqual({
+    landform: 'valley',
+    water: 'river',
+  });
 });
 
-it('says which choices a hot world has no place for', async () => {
+it('lets another planet decide the climate, and says what has no place', async () => {
   render(<Picker />);
+  const climate = () =>
+    readSite(
+      value,
+      climateFactsOf(value.place!.system, new Date(value.place!.date)),
+    ).choices.climate;
+  const follows = () => screen.queryByText('Climate now follows the planet.');
+  await goTo('Tharkad');
+  // Chosen after the planet, it stays, on another day too.
   pick('Climate', /^Frozen/);
+  expect(follows()).toBeNull();
+  fireEvent.change(screen.getByLabelText('Date'), {
+    target: { value: '3050-05-20' },
+  });
+  expect(climate()).toBe('frozen');
+  expect(follows()).toBeNull();
+
   await goTo('Hot Springs');
-  expect(
-    screen.getByText('Climate is now drawn: this world has no frozen climate.'),
-  ).toBeVisible();
+  expect(climate()).toBeUndefined();
+  expect(follows()).toBeVisible();
   expect(value.recipe.site.landform).toBe('valley');
 });
 
@@ -219,6 +238,26 @@ it('draws a stored planet map at once and holds its choices until the facts are 
   expect(planet()).toHaveValue('Tharkad');
   expect(screen.getByLabelText('Woods')).toHaveDisplayValue('Usual');
   expect(value.recipe).toBe(stored.recipe);
+});
+
+it('drops the planet for a code of another place, and keeps it for its own', async () => {
+  render(<Picker />);
+  await goTo('Tharkad');
+  const { place, recipe } = value;
+  const useCode = async (code: string) => {
+    fireEvent.click(screen.getByRole('button', { name: 'More Map Actions' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Use Map Code' }));
+    fireEvent.change(screen.getByLabelText('Map Code'), {
+      target: { value: code },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Use Code' }));
+    await drawn();
+  };
+  await useCode(recipeText(recipe));
+  expect(value.place).toEqual(place);
+  await useCode(recipeText(FIRST));
+  expect(value.place).toBeUndefined();
+  expect(value.recipe).toEqual(FIRST);
 });
 
 it('keeps the last map when one cannot be made, and makes it on Try Again', async () => {

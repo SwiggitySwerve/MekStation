@@ -363,7 +363,7 @@ it('opens a pressed map with its recipe and the first seed of the sheet', () => 
   start();
   send(...all());
   fireEvent.click(button('Open Map 7'));
-  expect(onOpen).toHaveBeenCalledWith({ ...recipe, seed: 7 }, 1);
+  expect(onOpen).toHaveBeenCalledWith({ recipe: { ...recipe, seed: 7 } }, 1);
 });
 
 it('offers no Fight of its own on a tile', () => {
@@ -523,6 +523,20 @@ it('gives every number a site of its own, on a planet once its facts are here', 
   const runs = mockRuns.length;
   start();
   expect(mockRuns).toHaveLength(runs);
+  const sum = screen.getByTestId('sheet-sum');
+  expect(sum).toHaveTextContent('Waiting for the star map');
+  expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
+  view.rerender(
+    <Sheet
+      recipe={there}
+      place={place}
+      planets={{ ...NO_PLANET, state: 'failed' }}
+    />,
+  );
+  start();
+  expect(mockRuns).toHaveLength(runs);
+  expect(sum).toHaveTextContent('No maps without the star map.');
+  expect(screen.queryByRole('button', { name: 'Next 24' })).toBeNull();
   view.rerender(
     <Sheet
       recipe={there}

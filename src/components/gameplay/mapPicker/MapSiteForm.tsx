@@ -7,7 +7,11 @@
 import React, { useMemo, useState } from 'react';
 
 import type { BattlefieldRadius } from '@/types/battlefield/Battlefield';
-import type { IMapChoice, IMapPlace } from '@/types/battlefield/MapChoice';
+import type {
+  IMapChoice,
+  IMapPlace,
+  ISiteLevels,
+} from '@/types/battlefield/MapChoice';
 import type { IClimateFacts } from '@/types/battlefield/SiteOptions';
 import type { ValueSource } from '@/types/battlefield/SiteProfile';
 
@@ -21,13 +25,13 @@ import {
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
 import {
   changeSite,
+  choiceOf,
   type ChoiceKey,
   CHOICE_KEYS,
   choiceOptions,
   type IChangedSite,
   type ISiteChange,
-  type ISiteLevels,
-  numberedRecipe,
+  numberedMap,
   readSite,
 } from '@/utils/gameplay/battlefield/siteChoice';
 
@@ -35,7 +39,7 @@ import type { IPlanets } from './usePlanets';
 
 import { LockedValue } from './LockedValue';
 import { MapNumberRow } from './MapNumberRow';
-import { PlanetField } from './PlanetField';
+import { PlanetField, StarMapFailed } from './PlanetField';
 
 export interface IMapSize {
   readonly radius: BattlefieldRadius;
@@ -156,7 +160,7 @@ function saidOf({ dropped, refused }: IChangedSite): readonly string[] {
   if (refused) return [`Not changed. ${refused}`];
   return dropped.map(
     ({ key, reason }) =>
-      `${titleWords(key)} is now drawn: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`,
+      `${titleWords(key)} is now Any: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`,
   );
 }
 
@@ -190,15 +194,15 @@ export function MapSiteForm({
   onOpen,
   children,
 }: IMapSiteFormProps): React.ReactElement {
-  const { recipe, place } = value;
+  const { recipe, place, levels: kept } = value;
   const { site, radius } = recipe;
   const facts = planets ? planets.facts : given;
   /** The planet's facts are not here, so nothing can be asked of it. */
   const unread = !!place && !facts;
   const fixed = useMemo(() => lockedChoices(locked), [locked]);
   const { choices, levels } = useMemo(
-    () => readSite(recipe, facts),
-    [recipe, facts],
+    () => readSite({ recipe, levels: kept }, facts),
+    [recipe, kept, facts],
   );
   // Asked again only for other choices: a typed number has the same ones.
   const chosen = JSON.stringify(
@@ -222,12 +226,31 @@ export function MapSiteForm({
     readonly of: string;
     readonly lines: readonly string[];
   }>();
-  /** `at` null: no planet any more. */
-  const apply = (change: ISiteChange, at: IMapPlace | null = place ?? null) => {
-    const next = changeSite(recipe, facts, change, fixed);
-    setSaid({ of: recipeText(next.recipe), lines: saidOf(next) });
+  const apply = (
+    change: ISiteChange,
+    at: IMapPlace | undefined,
+    also?: string,
+  ) => {
+    const next = changeSite(value, facts, change, fixed);
+    setSaid({
+      of: recipeText(next.recipe),
+      lines: [...(also && !next.refused ? [also] : []), ...saidOf(next)],
+    });
     if (next.refused) return;
-    onChange({ recipe: next.recipe, ...(at && { place: at }) });
+    onChange(choiceOf({ ...next, place: at }));
+  };
+  const goTo = (at: IMapPlace | undefined) => {
+    const world = at ? { facts: planets?.factsOf(at) } : {};
+    // Another planet decides its climate; another day of it changes none.
+    if (!at || at.system === place?.system || locked?.climate)
+      return apply({ world }, at);
+    apply(
+      { world, choices: { climate: undefined } },
+      at,
+      choices.climate || !levels
+        ? 'Climate now follows the planet.'
+        : undefined,
+    );
   };
   const grows = site.plants !== 'none' || site.vegetation > 0;
   const lines = said?.of === recipeText(recipe) ? said.lines : [];
@@ -259,7 +282,9 @@ export function MapSiteForm({
             reason,
           })),
         ]}
-        onChange={(name) => apply({ choices: { [key]: name || undefined } })}
+        onChange={(name) =>
+          apply({ choices: { [key]: name || undefined } }, place)
+        }
       />
     );
   };
@@ -279,7 +304,7 @@ export function MapSiteForm({
         unknown={unread ? 'Not Known' : 'From Code'}
         disabled={unread || bare}
         description={bare ? 'Nothing grows here.' : undefined}
-        onChange={(to) => apply({ levels: { [key]: to } })}
+        onChange={(to) => apply({ levels: { [key]: to } }, place)}
       />
     );
   };
@@ -297,6 +322,10 @@ export function MapSiteForm({
         {summaryOf(value, sizes, levels, planets?.selected?.name)}
         <AppIcon name={open ? 'chevron-up' : 'chevron-down'} size="inline" />
       </Button>
+      {/* Over the fold: it is why a planet's map cannot be changed. */}
+      {planets?.state === 'failed' && (
+        <StarMapFailed held={unread} onRetry={planets.retry} />
+      )}
       <div
         data-testid="map-settings"
         className={`${open ? 'grid' : 'hidden @2xl:grid'} grid-cols-2 items-start gap-2`}
@@ -307,14 +336,7 @@ export function MapSiteForm({
               place={place}
               planets={planets}
               lockedBy={locked?.planet}
-              onChange={(next) =>
-                apply(
-                  {
-                    world: next ? { facts: planets.factsOf(next) } : {},
-                  },
-                  next ?? null,
-                )
-              }
+              onChange={goTo}
             />
           </div>
         )}
@@ -345,7 +367,7 @@ export function MapSiteForm({
                 const to = sizes.find(
                   (one) => String(one.radius) === event.target.value,
                 );
-                if (to) apply({ radius: to.radius });
+                if (to) apply({ radius: to.radius }, place);
               }}
               options={sizes.map((one) => ({
                 value: String(one.radius),
@@ -358,15 +380,15 @@ export function MapSiteForm({
         {level('hills')}
         <MapNumberRow
           recipe={recipe}
-          disabled={planets?.state === 'loading' && unread}
+          disabled={unread}
           lockedBy={locked?.number}
           // A code would change what is locked.
           takesCodes={!Object.values(locked ?? {}).some(Boolean)}
-          numbered={(from, seed) => numberedRecipe(from, seed, facts, fixed)}
-          onNumber={(next) => onChange({ ...value, recipe: next }, true)}
+          numbered={(seed) => numberedMap(value, seed, facts, fixed)}
+          onNumber={(next) => onChange(next, true)}
           onCode={(used) => {
             const at = planets?.placeOf(used);
-            onChange({ recipe: used, ...(at && { place: at }) });
+            onChange(choiceOf({ recipe: used, place: at }));
           }}
         />
         <div className="col-span-2">{children}</div>

@@ -11,7 +11,7 @@ import {
   changeSite,
   choiceOptions,
   firstRecipe,
-  numberedRecipe,
+  numberedMap,
   readSite,
 } from '../siteChoice';
 
@@ -72,77 +72,133 @@ const reasonOf = (
 
 describe('reading a site', () => {
   it('finds what was chosen in the sources, and usual woods and hills', () => {
-    expect(readSite(made({ water: 'lake' }, 7))).toEqual({
+    expect(readSite({ recipe: made({ water: 'lake' }, 7) })).toEqual({
       choices: { water: 'lake' },
       levels: { woods: 'usual', hills: 'usual' },
     });
   });
 
   it('does not take a drawn value for a choice', () => {
-    expect(readSite(made({}, 7)).choices).toEqual({});
+    expect(readSite({ recipe: made({}, 7) }).choices).toEqual({});
   });
 
   it('finds the woods and hills that make the site, through a code too', () => {
-    const { recipe } = changeSite(FIRST, undefined, {
+    const { recipe } = changeSite({ recipe: FIRST }, undefined, {
       levels: { woods: 'more', hills: 'less' },
     });
     const read = readRecipe(recipeText(recipe));
     if ('error' in read) throw new Error(read.error);
-    expect(readSite(read.recipe).levels).toEqual({
+    expect(readSite({ recipe: read.recipe }).levels).toEqual({
       woods: 'more',
       hills: 'less',
     });
     // The stored setup's keys come in another order.
     const stored = battlefieldRecipeSchema.parse(recipe);
-    expect(readSite(stored).levels).toBeDefined();
+    expect(readSite({ recipe: stored }).levels).toBeDefined();
   });
 
   it('has no levels for a site these rules do not make', () => {
-    expect(readSite(OLD).levels).toBeUndefined();
+    expect(readSite({ recipe: OLD }).levels).toBeUndefined();
     // A planet's site is not made without its facts.
     const there = made({}, 3, THARKAD);
-    expect(readSite(there, THARKAD).levels).toBeDefined();
-    expect(readSite(there).levels).toBeUndefined();
-    expect(readSite(there, HOT_SPRINGS).levels).toBeUndefined();
+    expect(readSite({ recipe: there }, THARKAD).levels).toBeDefined();
+    expect(readSite({ recipe: there }).levels).toBeUndefined();
+    expect(readSite({ recipe: there }, HOT_SPRINGS).levels).toBeUndefined();
   });
 });
 
 describe('another number', () => {
   it('is another site with the same choices, woods and hills', () => {
-    const { recipe } = changeSite(FIRST, undefined, {
+    const start = changeSite({ recipe: FIRST }, undefined, {
       levels: { woods: 'more' },
       choices: { landform: undefined },
     });
     const numbers = Array.from({ length: 12 }, (_, i) => i + 1).map((seed) =>
-      numberedRecipe(recipe, seed),
+      numberedMap(start, seed),
     );
-    for (const { site, seed } of numbers) {
-      expect(site.climate).toBe('temperate');
-      expect(site.water).toBe('river');
-      expect(readSite(numbers[seed - 1]!).levels!.woods).toBe('more');
+    for (const map of numbers) {
+      expect(map.recipe.site.climate).toBe('temperate');
+      expect(map.recipe.site.water).toBe('river');
+      expect(readSite(map).levels!.woods).toBe('more');
     }
-    expect(new Set(numbers.map(({ site }) => site.landform)).size).toBe(3);
+    expect(
+      new Set(numbers.map(({ recipe }) => recipe.site.landform)).size,
+    ).toBe(3);
     // And back: the number is the site.
-    expect(numberedRecipe(numbers[11]!, 1)).toEqual(numbers[0]);
+    expect(numberedMap(numbers[11]!, 1)).toEqual(numbers[0]);
   });
 
   it('is another place of the same planet', () => {
-    const there = made({}, 1, HOT_SPRINGS);
-    expect(numberedRecipe(there, 9, HOT_SPRINGS)).toEqual(
-      made({}, 9, HOT_SPRINGS),
-    );
+    const place = { system: 'hot-springs', date: '3025-01-01' };
+    const recipe = made({}, 1, HOT_SPRINGS);
+    expect(numberedMap({ recipe, place }, 9, HOT_SPRINGS)).toEqual({
+      recipe: made({}, 9, HOT_SPRINGS),
+      place,
+    });
   });
 
   it('changes only the seed of a site that is kept as it is', () => {
-    expect(numberedRecipe(OLD, 9)).toEqual({ ...OLD, seed: 9 });
+    expect(numberedMap({ recipe: OLD }, 9)).toEqual({
+      recipe: { ...OLD, seed: 9 },
+    });
   });
 
   it('keeps a locked value that was drawn', () => {
-    const start = made({}, 1);
+    const recipe = made({}, 1);
     for (let seed = 2; seed < 12; seed++)
       expect(
-        numberedRecipe(start, seed, undefined, ['landform']).site.landform,
-      ).toBe(start.site.landform);
+        numberedMap({ recipe }, seed, undefined, ['landform']).recipe.site
+          .landform,
+      ).toBe(recipe.site.landform);
+  });
+});
+
+describe('the levels chosen', () => {
+  const MORE = { woods: 'more', hills: 'usual' } as const;
+  const more = changeSite({ recipe: FIRST }, undefined, { levels: MORE });
+
+  it('outlast a climate in which nothing grows', () => {
+    const bare = changeSite(more, undefined, {
+      choices: { climate: 'scorched' },
+    });
+    expect(bare.recipe.site.vegetation).toBe(0);
+    expect(readSite(bare).levels).toEqual(MORE);
+    const back = changeSite(bare, undefined, {
+      choices: { climate: 'temperate' },
+    });
+    // The heat took the valley and its river; with them it is the map of before.
+    expect(
+      changeSite(back, undefined, {
+        choices: { landform: 'valley', water: 'river' },
+      }).recipe,
+    ).toEqual(more.recipe);
+  });
+
+  it('outlast a number whose place is bare', () => {
+    const start = changeSite(more, undefined, {
+      choices: { climate: undefined, landform: undefined, water: undefined },
+    });
+    const maps = Array.from({ length: 40 }, (_, i) =>
+      numberedMap(start, i + 2),
+    );
+    const bare = maps.find(({ recipe }) => recipe.site.vegetation === 0)!;
+    for (const { recipe } of maps)
+      expect(numberedMap(bare, recipe.seed).recipe).toEqual(recipe);
+  });
+
+  it('are read from the site where they do not make it, or are not told', () => {
+    const told = { woods: 'less', hills: 'less' } as const;
+    expect(readSite({ recipe: more.recipe, levels: told }).levels).toEqual(
+      MORE,
+    );
+    expect(readSite({ recipe: more.recipe }).levels).toEqual(MORE);
+    expect(readSite({ recipe: OLD, levels: told }).levels).toBeUndefined();
+  });
+
+  it('are not told where both are usual', () => {
+    expect(changeSite(more, undefined, { levels: { woods: 'usual' } })).toEqual(
+      { recipe: FIRST, dropped: [] },
+    );
   });
 });
 
@@ -198,13 +254,15 @@ describe('what can be chosen', () => {
         { climate: 'cold' },
         { landform: 'valley' },
       ] as SiteChoices[]) {
-        const start = changeSite(made({}, 1, facts), facts, { choices });
+        const start = changeSite({ recipe: made({}, 1, facts) }, facts, {
+          choices,
+        });
         if (start.refused) continue;
-        const { choices: fixed } = readSite(start.recipe, facts);
+        const { choices: fixed } = readSite({ recipe: start.recipe }, facts);
         const options = choiceOptions(fixed, 8, facts);
         for (const key of ['climate', 'landform', 'water'] as const)
           for (const { value, reason } of options[key]) {
-            const next = changeSite(start.recipe, facts, {
+            const next = changeSite(start, facts, {
               choices: { [key]: value },
             });
             if (reason === undefined) {
@@ -218,11 +276,11 @@ describe('what can be chosen', () => {
 
 describe('changing one choice', () => {
   it('keeps the others that are still allowed', () => {
-    const { recipe, dropped } = changeSite(FIRST, undefined, {
+    const { recipe, dropped } = changeSite({ recipe: FIRST }, undefined, {
       choices: { climate: 'tropical' },
     });
     expect(dropped).toEqual([]);
-    expect(readSite(recipe).choices).toEqual({
+    expect(readSite({ recipe: recipe }).choices).toEqual({
       climate: 'tropical',
       landform: 'valley',
       water: 'river',
@@ -230,13 +288,13 @@ describe('changing one choice', () => {
   });
 
   it('gives up the one the climate forbids, and says why', () => {
-    const { recipe, dropped } = changeSite(FIRST, undefined, {
+    const { recipe, dropped } = changeSite({ recipe: FIRST }, undefined, {
       choices: { climate: 'frozen' },
     });
     expect(dropped).toEqual([
       { key: 'water', value: 'river', reason: 'Rivers freeze below 0 °C.' },
     ]);
-    expect(readSite(recipe).choices).toEqual({
+    expect(readSite({ recipe: recipe }).choices).toEqual({
       climate: 'frozen',
       landform: 'valley',
     });
@@ -244,22 +302,35 @@ describe('changing one choice', () => {
   });
 
   it('gives up the water before the landform where either would do', () => {
-    const { dropped } = changeSite(
-      made({ landform: 'plain', water: 'lake' }),
-      undefined,
-      { choices: { landform: 'valley' } },
-    );
+    // On a hot world of seas a valley has water, and a dry bed is on a plain.
+    const facts = { ...HOT_SPRINGS, celsius: 80, water: 100 };
+    const dry = made({ landform: 'valley', water: 'dry_bed' });
+    for (const gone of ['landform', 'water'] as const)
+      expect(
+        changeSite({ recipe: dry }, undefined, {
+          world: { facts },
+          choices: { [gone]: undefined },
+        }).dropped,
+      ).toEqual([]);
+    const { dropped } = changeSite({ recipe: dry }, undefined, {
+      world: { facts },
+    });
     expect(dropped.map(({ key }) => key)).toEqual(['water']);
   });
 
   it('never gives up the one just chosen, nor a locked one', () => {
     const start = made({ climate: 'frozen' });
-    const lake = changeSite(start, undefined, { choices: { water: 'lake' } });
+    const lake = changeSite({ recipe: start }, undefined, {
+      choices: { water: 'lake' },
+    });
     expect(lake.dropped.map(({ key }) => key)).toEqual(['climate']);
     expect(lake.recipe.site.water).toBe('lake');
-    const held = changeSite(start, undefined, { choices: { water: 'lake' } }, [
-      'climate',
-    ]);
+    const held = changeSite(
+      { recipe: start },
+      undefined,
+      { choices: { water: 'lake' } },
+      ['climate'],
+    );
     expect(held).toEqual({
       recipe: start,
       dropped: [],
@@ -268,7 +339,7 @@ describe('changing one choice', () => {
   });
 
   it('gives up what the next planet does not have', () => {
-    const { recipe, dropped } = changeSite(FIRST, undefined, {
+    const { recipe, dropped } = changeSite({ recipe: FIRST }, undefined, {
       world: { facts: MOON },
     });
     // A moon has neither the climate nor the river, and no valley.
@@ -279,27 +350,29 @@ describe('changing one choice', () => {
     ]);
     expect(dropped.at(-1)!.reason).toBe('This world has no temperate climate.');
     expect(recipe).toEqual(made({}, 1, MOON));
-    const back = changeSite(recipe, MOON, { world: {} });
+    const back = changeSite({ recipe }, MOON, { world: {} });
     expect(back.recipe).toEqual(made({}, 1));
   });
 
   it('takes Any as no choice', () => {
-    const { recipe } = changeSite(FIRST, undefined, {
+    const { recipe } = changeSite({ recipe: FIRST }, undefined, {
       choices: { water: undefined },
     });
-    expect(readSite(recipe).choices).not.toHaveProperty('water');
+    expect(readSite({ recipe: recipe }).choices).not.toHaveProperty('water');
     expect(recipe.site.sources.water).toBe('drawn');
   });
 
   it('keeps woods and hills with another choice, and the choices with them', () => {
-    const more = changeSite(FIRST, undefined, { levels: { woods: 'more' } });
-    const both = changeSite(more.recipe, undefined, {
+    const more = changeSite({ recipe: FIRST }, undefined, {
+      levels: { woods: 'more' },
+    });
+    const both = changeSite(more, undefined, {
       levels: { hills: 'less' },
     });
-    const { recipe } = changeSite(both.recipe, undefined, {
+    const { recipe } = changeSite(both, undefined, {
       choices: { landform: 'hills' },
     });
-    expect(readSite(recipe)).toEqual({
+    expect(readSite({ recipe: recipe })).toEqual({
       choices: { climate: 'temperate', landform: 'hills', water: 'river' },
       levels: { woods: 'more', hills: 'less' },
     });
@@ -308,21 +381,25 @@ describe('changing one choice', () => {
 
 describe('a site that is kept as it is', () => {
   it('keeps its values as choices once one is changed', () => {
-    const { recipe } = changeSite(OLD, undefined, {
+    const { recipe } = changeSite({ recipe: OLD }, undefined, {
       choices: { landform: 'hills' },
     });
     expect(recipe).toEqual(
       made({ climate: 'temperate', landform: 'hills', water: 'river' }),
     );
-    const woods = changeSite(OLD, undefined, { levels: { woods: 'more' } });
-    expect(readSite(woods.recipe)).toEqual({
+    const woods = changeSite({ recipe: OLD }, undefined, {
+      levels: { woods: 'more' },
+    });
+    expect(readSite({ recipe: woods.recipe })).toEqual({
       choices: { climate: 'temperate', landform: 'valley', water: 'river' },
       levels: { woods: 'more', hills: 'usual' },
     });
   });
 
   it('stays as it is on a map of another size', () => {
-    expect(changeSite(OLD, undefined, { radius: 12 }).recipe).toEqual({
+    expect(
+      changeSite({ recipe: OLD }, undefined, { radius: 12 }).recipe,
+    ).toEqual({
       ...OLD,
       radius: 12,
     });
