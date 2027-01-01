@@ -383,4 +383,22 @@ export const TERRAIN_PROPERTIES: Readonly<
     losBlockHeight: 0,
     specialRules: ['density-dependent'],
   },
+
+  // No cost, height or cover of its own; it only helps infantry in it.
+  [TerrainType.Trench]: {
+    movementCostModifier: {
+      walk: 0,
+      run: 0,
+      jump: 0,
+      tracked: 0,
+      wheeled: 0,
+      hover: 0,
+      vtol: 0,
+    },
+    heatEffect: 0,
+    coverLevel: CoverLevel.None,
+    blocksLOS: false,
+    losBlockHeight: 0,
+    specialRules: [],
+  },
 };

@@ -55,6 +55,7 @@ import {
   roadLinkDirections,
 } from './TerrainCartography.model';
 import { TerrainRoadNetwork } from './TerrainRoadNetwork';
+import { hasTrench, TrenchLine } from './TrenchLine';
 
 export interface TerrainArtLayerProps {
   /** The hex being rendered. */
@@ -185,6 +186,7 @@ export const TerrainArtLayer = React.memo(function TerrainArtLayer({
           bridge={hasBridge(terrain?.features)}
         />
       )}
+      {hasTrench(terrain?.features) && <TrenchLine x={x} y={y} />}
       <TerrainSecondaryLayer hex={hex} x={x} y={y} stack={stack} />
       <TerrainReliefWash
         hex={hex}

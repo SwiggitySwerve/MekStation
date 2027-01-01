@@ -140,6 +140,7 @@ export const shotSymbols = {
     'Hull down',
     'M2 15h20M4 19h16M6 15V9l3-3h5l3 3v6M15 7h7',
   ),
+  trench: terrainAndCover('Trench', 'M2 9l4 6 4-6 4 6 4-6 4 6M2 20h20'),
 
   light_conditions: visibilityAndWeather(
     'Light conditions',

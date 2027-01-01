@@ -192,7 +192,11 @@ export function featureTextureSymbolId(type: TerrainType): string {
 export function needsIllustratedGround(
   features: readonly ITerrainFeature[] | undefined,
 ): boolean {
-  return hasRoadSurface(features) || featureTextureTypes(features).length > 0;
+  return (
+    hasRoadSurface(features) ||
+    featureTextureTypes(features).length > 0 ||
+    (features?.some(({ type }) => type === TerrainType.Trench) ?? false)
+  );
 }
 
 /** Elevation relief wash: raised ground lightens, sunken ground darkens. */
@@ -217,6 +221,7 @@ export function reliefFor(elevation: number): ITerrainRelief | null {
 function featureIsFullyDrawn(feature: ITerrainFeature): boolean {
   if (FEATURE_TEXTURE_TYPE_SET.has(feature.type)) return true;
   if (ROAD_SURFACE_TYPES.has(feature.type)) return true;
+  if (feature.type === TerrainType.Trench) return true;
   if (feature.type === TerrainType.Water) return feature.level <= 2;
   if (feature.type === TerrainType.Building) return feature.level <= 4;
   return visualKeyFor(feature.type, feature.level) !== null;

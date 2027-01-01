@@ -34,7 +34,7 @@ import {
 } from '@/types/gameplay';
 import { battleSeedSchema } from '@/types/gameplay/BattleLimits';
 import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
-import { CURRENT_REPLAY_FIDELITY_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
+import { LIVE_TURN_RELEASE } from '@/types/gameplay/ReplayFidelityVersion';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -429,11 +429,9 @@ describe('skirmish launch opening', () => {
 
   it('records the same producer version and defaults on both openings', async () => {
     const { live, scaffold } = await launch({ seedOverride: 5 });
-    expect(opening(live).replayFidelityVersion).toBe(
-      CURRENT_REPLAY_FIDELITY_VERSION,
-    );
+    expect(opening(live).replayFidelityVersion).toBe(LIVE_TURN_RELEASE.writer);
     expect(opening(scaffold).replayFidelityVersion).toBe(
-      CURRENT_REPLAY_FIDELITY_VERSION,
+      LIVE_TURN_RELEASE.writer,
     );
     expect(live.config.houseRules).toEqual(STANDALONE_HOUSE_RULES);
     expect(scaffold.config.houseRules).toEqual(STANDALONE_HOUSE_RULES);

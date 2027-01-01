@@ -121,6 +121,50 @@ describe('parseMegaMekBoard', () => {
     ]);
   });
 
+  it('keeps fortified hexes as trenches, and only where one can be dug', () => {
+    const board = parse(
+      boardFile(11, 11, {
+        '5,5': [0, 'fortified:1'],
+        '5,4': [1, 'sand:1;fortified:1'],
+        '5,6': [0, 'fortified:1;water:1'],
+        '6,5': [0, 'road:1:9;fortified:1'],
+      }),
+    );
+    const trench = { type: TerrainType.Trench, level: 1 };
+    expect(hexAt(board, 0, 0)?.features).toEqual([trench]);
+    expect(hexAt(board, 0, -1)?.features).toEqual([
+      { type: TerrainType.Sand, level: 1 },
+      trench,
+    ]);
+    expect(hexAt(board, 0, 1)?.features).toEqual([
+      { type: TerrainType.Water, level: 1 },
+    ]);
+    expect(hexAt(board, 1, -1)?.features).toEqual([
+      { type: TerrainType.Road, level: 1 },
+    ]);
+    expect(board.leftOut).toEqual([
+      'trenches in water, roads, pavement or buildings',
+    ]);
+    expect(importedBoardError(JSON.parse(JSON.stringify(board)))).toBe(
+      undefined,
+    );
+
+    const dry = parse(boardFile(11, 11, { '5,5': [0, 'fortified:1'] }));
+    expect(dry.leftOut).toEqual([]);
+    const session = createGameSession(
+      { mapRadius: 5, turnLimit: 10, victoryConditions: [], optionalRules: [] },
+      [],
+      {
+        hexTerrain: seedHexTerrainFromGrid(
+          createEncounterGrid({ radius: 5, terrain: 'clear', board: dry }),
+        ),
+      },
+    );
+    expect(
+      createRecoveredGridFromSession(session).hexes.get('0,0')?.terrain,
+    ).toBe(TerrainType.Trench);
+  });
+
   it('reads buildings, their footprints, bridges and fuel tanks', () => {
     const board = parse(
       boardFile(11, 11, {
@@ -229,6 +273,20 @@ describe('importedBoardError', () => {
     [
       'a level that is no number',
       { hexes: [{ ...hex, features: [{ type: 'rough', level: NaN }] }] },
+    ],
+    [
+      'a trench in water',
+      {
+        hexes: [
+          {
+            ...hex,
+            features: [
+              { type: 'water', level: 1 },
+              { type: 'trench', level: 1 },
+            ],
+          },
+        ],
+      },
     ],
     ['an unreasonable elevation', { hexes: [{ ...hex, elevation: 101 }] }],
     ['more hexes than any map has', { hexes: Array(920).fill(hex) }],

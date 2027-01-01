@@ -3,7 +3,10 @@
  * the dots of a ford and the mark of a start hex.
  * @spec docs/features/playing-a-battle.md
  */
+import { TERRAIN_COLORS } from '@/constants/terrain';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+
+import { TRENCH_STROKES } from './terrain/TrenchLine';
 
 /** White dots round the middle of a ford. */
 const FORD_DOTS = [
@@ -50,11 +53,13 @@ const MARKS: Partial<
   [TerrainType.Smoke]: {
     d: 'M-5 3a3 3 0 011-5.8a3.8 3.8 0 017 .3a2.8 2.8 0 01.5 5.5z',
   },
+  [TerrainType.Trench]: { d: 'M-9 0l3-4 4 8 4-8 4 8 3-4' },
   [TerrainType.Ice]: { d: 'M-8 5l4-3 1-3 4 1 2-4 5-1M1 0l2 4' },
 };
 
 /**
- * The mark of a ground: grey in a white casing; a crack in ice is white.
+ * The mark of a ground: grey in a white casing; a crack in ice is white and a
+ * trench amber in dark brown.
  * Rough and rubble are nearly black from level 1 up and from -2 down.
  */
 export function GroundMark({
@@ -74,7 +79,8 @@ export function GroundMark({
   const quiet = QUIET.has(mark);
   const shaded = level >= 1 || level <= -2;
   const grey = quiet ? (shaded ? DARK_GREY : QUIET_GREY) : MARK_GREY;
-  const ink = crack ? '#fff' : grey;
+  const trench = mark === TerrainType.Trench;
+  const ink = trench ? TERRAIN_COLORS[mark] : crack ? '#fff' : grey;
   return (
     <g
       data-testid={`mark-${mark}`}
@@ -85,8 +91,8 @@ export function GroundMark({
       <path
         d={drawing.d}
         fill="none"
-        stroke={crack ? '#5b7f99' : '#fff'}
-        strokeWidth={crack ? 2.8 : quiet ? 2 : 3}
+        stroke={trench ? TRENCH_STROKES[0].color : crack ? '#5b7f99' : '#fff'}
+        strokeWidth={trench ? 3.6 : crack ? 2.8 : quiet ? 2 : 3}
       />
       <path
         d={drawing.d}

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import type { IGameEvent } from '@/types/gameplay';
 
 import {
+  BATTLEFIELD_RELEASE,
   LIVE_TURN_RELEASE,
   RECORDED_BATTLE_RELEASE,
   REPLAY_FIDELITY_RULES,
@@ -62,12 +63,13 @@ describe('producer-rules version contract', () => {
   });
 
   it('keeps release 2 rule-free and appends release 3 alongside the historical witness', () => {
-    expect(REPLAY_FIDELITY_RULES).toBe(LIVE_TURN_RELEASE.rules);
+    expect(REPLAY_FIDELITY_RULES).toBe(BATTLEFIELD_RELEASE.rules);
     expect(REPLAY_FIDELITY_RELEASES).toEqual([
       { writer: 1, rules: {} },
       R11A_RELEASE,
       RECORDED_BATTLE_RELEASE,
       LIVE_TURN_RELEASE,
+      BATTLEFIELD_RELEASE,
     ]);
     const next = {
       writer: C1C_2B_WITNESS.writer,

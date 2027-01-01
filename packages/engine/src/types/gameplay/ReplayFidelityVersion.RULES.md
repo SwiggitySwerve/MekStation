@@ -1,8 +1,8 @@
 # Replay producer-rules versions
 
-[`ReplayFidelityVersion.ts`](ReplayFidelityVersion.ts) owns the writer version, the reader maximum and the immutable rule registry. The newest producer and current reader maximum are both **4**. Campaign revisions, preset versions, event schemas, projectors and source revisions are independent.
+[`ReplayFidelityVersion.ts`](ReplayFidelityVersion.ts) owns the writer version, the reader maximum and the immutable rule registry. The newest producer and current reader maximum are both **5**. Campaign revisions, preset versions, event schemas, projectors and source revisions are independent.
 
-- New playable battles opt into producer 4. Callers that keep the six-phase rules, including standalone simulations, still write producer 3. Import and recovery retain the original opening. Absent metadata stays absent and reads as 1. Versions 1 and 2 have no named rules.
+- New playable battles opt into producer 4. Callers that keep the six-phase rules, including standalone simulations, still write producer 3. Only a battle with a [battlefield rule](#battles-with-a-battlefield-rule) writes producer 5, in either order of play. Import and recovery retain the original opening. Absent metadata stays absent and reads as 1. Versions 1 and 2 have no named rules.
 - A new semantic release adds named rules at exactly the next writer version. Published names, thresholds and definitions are immutable. Consumers call `isReplayFidelityRuleEnabled` with a registered rule and the retained version. The [release tests](../../utils/gameplay/__tests__/battleOpening.test.ts) exercise the named rules. Static checks do not enforce every caller's use of this helper.
 - Stored-log GETs use `REPLAY_FIDELITY_READER_MAX_QUERY`. Session joins announce their reader maximum too. A missing capability means 1. An older tab receives a reload reason before delivery of a newer opening.
 
@@ -18,6 +18,19 @@ Producer 3 retains the following two rules. Its opening cannot carry a turn sequ
 [Hosted creation](../../../../server/src/lib/multiplayer/server/ServerMatchHostBootstrap.ts) binds the session and every new event's `gameId` to the server match ID. Recovery preserves historical event IDs. Hosted dice stay under server control. [Local recordings](../../engine/RULES.md) carry separate evidence for dice and AI decisions.
 
 Public replay admission requires the standalone selection or an ordinary encounter binding verified by the server. It refuses private starting conditions, reserved development and co-op IDs, incomplete settings and mismatched event sequences.
+
+## Battles with a battlefield rule
+
+Producer 5 is for battles whose battlefield needs more than producers 3 and 4 can record: what its ground holds, or what shape it has. It retains the rules of producer 4 and adds `infantryTrenches`: a hex with the `trench` terrain is MegaMek's fortified hex. Both writers of an opening ask `openingVersion` in [`battleOpening.ts`](../../utils/gameplay/battleOpening.ts). It sees the recorded configuration and ground, and answers 5 when a battlefield rule applies and otherwise the version the battle always had. Every other battle therefore stays byte for byte what producers 3 and 4 wrote. An opening of producer 1 to 4 that has a trench is refused.
+
+Because producer 5 covers both orders of play, `sequencedTurns` follows the recorded `turnSequence` there: alternating with it, six phases without it. The [trench tests](../../utils/gameplay/__tests__/fieldWorks.test.ts) hold all of this.
+
+**Adding a further rule before producer 5 is released.** Producer 5 is published once; until then its list is open. A new rule takes these steps; a new writer number only after a release has shipped 5.
+
+1. Name it in `BATTLEFIELD_RELEASE.rules` in `ReplayFidelityVersion.ts`, with `introducedIn: 5` and its definition.
+2. Let `openingVersion` answer 5 for it. A terrain: add the type to `FIELD_WORKS` in `TerrainTypeDefinitions.ts`, which also makes older producers refuse it. Anything else: add its question to `openingVersion`, and refuse it for producers 1 and 2 beside the trench in `readBattleOpening` (`RecordedBattleOpening.ts`).
+3. A new field of the opening goes into `battlefieldGameCreatedSchema` only, in `CombatLifecycleBaselineSchemaPack.ts`. The schemas of producers 3 and 4 stay as they are and refuse it.
+4. Extend the list of rule names in `fieldWorks.test.ts`.
 
 ## Historical continuation
 

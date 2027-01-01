@@ -100,6 +100,9 @@ export function getTerrainCoverLevel(
 export function getTerrainFill(terrain: IHexTerrain | undefined): string {
   const feature = getPrimaryTerrainFeature(terrain);
   if (!feature) return HEX_COLORS.hexFill;
+  // The amber is the line's alone, so the ground round it stays clear.
+  if (feature.type === TerrainType.Trench)
+    return TERRAIN_COLORS[TerrainType.Clear];
 
   if (feature.type === TerrainType.Water) {
     const depthIndex = Math.min(feature.level, 3);

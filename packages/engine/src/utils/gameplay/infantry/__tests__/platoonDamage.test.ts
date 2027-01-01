@@ -179,6 +179,7 @@ describe('isPlatoonInOpen', () => {
     TerrainType.Rubble,
     TerrainType.Swamp,
     TerrainType.Building,
+    TerrainType.Trench,
   ])('counts %s as shelter', (terrain) => {
     expect(open([TerrainType.Clear, terrain])).toBe(false);
   });

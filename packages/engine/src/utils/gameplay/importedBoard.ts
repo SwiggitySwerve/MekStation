@@ -8,6 +8,8 @@ import { z } from 'zod';
 import type { IImportedBoard } from '@/types/encounter';
 
 import { hexTerrainSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { trenchFits } from '@/utils/gameplay/fieldWorks';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
@@ -60,6 +62,15 @@ export const importedBoardSchema: z.ZodType<IImportedBoard> = z
           hexDistance(coordinate, { q: 0, r: 0 }) <= radius,
       ),
     { message: 'a hex lies outside the map', path: ['hexes'] },
+  )
+  .refine(
+    ({ hexes }) =>
+      hexes.every(
+        ({ features }) =>
+          !features.some(({ type }) => type === TerrainType.Trench) ||
+          trenchFits(features),
+      ),
+    { message: 'a trench lies where none can be dug', path: ['hexes'] },
   );
 
 /** Why `board` cannot be used, or undefined when it can. */

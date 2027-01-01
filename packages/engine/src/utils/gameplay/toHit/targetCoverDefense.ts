@@ -1,11 +1,15 @@
-import type { IToHitModifierDetail } from '@/types/gameplay';
+import type { ITargetState, IToHitModifierDetail } from '@/types/gameplay';
 
 import {
   DEFAULT_HOUSE_RULES,
   HISTORICAL_RANGED_RULES,
   type RangedRules,
 } from '@/types/gameplay/HouseRules';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
+import { artilleryWeapon } from '../artillery/artilleryWeapons';
+import { isFlamer } from '../damage/targetHeat';
+import { infantryKind } from '../infantry/identity';
 import { isMekCoverUnitType } from '../terrainCover';
 import {
   calculateHullDownModifier,
@@ -162,5 +166,38 @@ export function resolveTargetCoverDefenseModifiers({
     totalModifier:
       (partialCoverModifier?.value ?? 0) + (hullDownModifier?.value ?? 0),
     hullDownReplacedPartialCover,
+  };
+}
+
+export const TRENCH_TO_HIT = 2;
+
+/**
+ * A trench makes infantry and battle armor in it `TRENCH_TO_HIT` harder to
+ * hit. Flamers and area-effect weapons fill the whole hex, so it does nothing
+ * against them (common/actions/compute/ComputeTerrainMods.java:211-237,
+ * 421-428), nor for any other unit. Bombs never reach a unit by this roll.
+ */
+export function trenchCoverModifier(
+  target: Pick<
+    ITargetState,
+    'unitType' | 'combatStateKind' | 'terrainFeatures'
+  >,
+  weaponId: string | undefined,
+  weaponName: string | undefined,
+): IToHitModifierDetail | null {
+  const weapon = weaponId ?? weaponName;
+  if (
+    weapon === undefined ||
+    !infantryKind(target) ||
+    !target.terrainFeatures?.some(({ type }) => type === TerrainType.Trench) ||
+    isFlamer(weapon, weaponName) ||
+    artilleryWeapon(weapon, weaponName)
+  )
+    return null;
+  return {
+    name: 'Trench',
+    value: TRENCH_TO_HIT,
+    source: 'terrain',
+    description: `Infantry in a trench: +${TRENCH_TO_HIT}`,
   };
 }

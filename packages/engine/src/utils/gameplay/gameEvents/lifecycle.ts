@@ -21,7 +21,11 @@ import {
   RECORDED_BATTLE_RELEASE,
 } from '@/types/gameplay/ReplayFidelityVersion';
 
-import { readBattleOpening, battleConfigForRecording } from '../battleOpening';
+import {
+  readBattleOpening,
+  battleConfigForRecording,
+  openingVersion,
+} from '../battleOpening';
 import { searchlightOpening } from '../searchlights';
 import { withStartHexes } from '../startHexes';
 import { badAirOpening } from '../thinAir';
@@ -54,14 +58,18 @@ interface ICreateGameCreatedEventInput {
 export function createGameCreatedEvent(
   input: ICreateGameCreatedEventInput,
 ): IGameEvent {
+  const config = battleConfigForRecording(input.config, input.gameId);
   const opening: IGameCreatedPayload = {
-    replayFidelityVersion: input.sequencedTurns
-      ? LIVE_TURN_RELEASE.writer
-      : RECORDED_BATTLE_RELEASE.writer,
+    replayFidelityVersion: openingVersion(
+      input.sequencedTurns
+        ? LIVE_TURN_RELEASE.writer
+        : RECORDED_BATTLE_RELEASE.writer,
+      { config, hexTerrain: input.hexTerrain },
+    ),
     ...(input.sequencedTurns
       ? { turnSequence: 'alternating' as const }
       : { meleeDamageOnce: true as const }),
-    config: battleConfigForRecording(input.config, input.gameId),
+    config,
     units: input.units,
     ...searchlightOpening(input.config),
     ...badAirOpening(input.config),

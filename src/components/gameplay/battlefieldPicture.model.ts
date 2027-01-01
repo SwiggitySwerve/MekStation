@@ -16,6 +16,7 @@ import { getPrimaryTerrainFeatureFromTerrainTag } from '@/utils/gameplay/terrain
 
 import { mixTabletopColor } from './tabletop/tabletopColor';
 import { tabletopDirectionForEdge } from './tabletop/TabletopTile.model';
+import { hasTrench } from './terrain/TrenchLine';
 
 /** A step down: 1 level, 2 (no vehicle climbs it), 3 or more (no 'Mech walks it). */
 export type EdgeStep = 1 | 2 | 3;
@@ -31,6 +32,8 @@ export interface IPictureHex {
   readonly ice: boolean;
   /** Drawn as ice: nothing stands on the ice. Fill, name and key read this. */
   readonly frozen: boolean;
+  /** A trench is dug in the ground `terrain` names. */
+  readonly trench: boolean;
   /** Water of depth 0 with nothing over it. */
   readonly ford: boolean;
   /** The ground a small mark names, where the fill shows the height only. */
@@ -93,6 +96,7 @@ const MARKED_GROUND: ReadonlySet<TerrainType> = new Set([
   TerrainType.Snow,
   TerrainType.Mines,
   TerrainType.Smoke,
+  TerrainType.Trench,
 ]);
 
 const EDGE_LABELS: Readonly<Record<EdgeStep, string>> = {
@@ -147,8 +151,15 @@ function terrainLabel(terrain: TerrainType): string {
   return terrain.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-/** The ground of a hex as words, with the depth of its water. */
+/** The ground of a hex as words, with the depth of its water and its trench. */
 export function hexName(hex: IPictureHex): string {
+  if (!hex.trench) return groundName(hex);
+  return hex.terrain === TerrainType.Clear && !hex.frozen
+    ? terrainLabel(TerrainType.Trench)
+    : `${groundName(hex)}, ${terrainLabel(TerrainType.Trench)}`;
+}
+
+function groundName(hex: IPictureHex): string {
   if (icedWater(hex)) return `Ice over Water, Depth ${hex.depth}`;
   if (hex.frozen) return terrainLabel(TerrainType.Ice);
   if (hex.ford) return 'Ford';
@@ -160,9 +171,11 @@ export function hexName(hex: IPictureHex): string {
 function pictureHexes(grid: IHexGrid, top: number): IPictureHex[] {
   return Array.from(grid.hexes.values(), (hex) => {
     const features = terrainFeaturesFromString(hex.terrain);
-    const terrain =
+    const main =
       getPrimaryTerrainFeatureFromTerrainTag(hex.terrain)?.type ??
       TerrainType.Clear;
+    const trench = hasTrench(features);
+    const terrain = main === TerrainType.Trench ? TerrainType.Clear : main;
     // Depth and ice come from the whole stack: ice lies over its water.
     const depth = features.find((f) => f.type === TerrainType.Water)?.level;
     const ice = features.some((f) => f.type === TerrainType.Ice);
@@ -177,11 +190,15 @@ function pictureHexes(grid: IHexGrid, top: number): IPictureHex[] {
     const water = terrain === TerrainType.Water;
     // Woods and buildings above ice are drawn as themselves.
     const frozen = ice && TERRAIN_LAYER_ORDER[terrain] <= 1;
-    const mark = frozen
-      ? TerrainType.Ice
-      : MARKED_GROUND.has(terrain)
-        ? terrain
-        : undefined;
+    const marked = MARKED_GROUND.has(terrain);
+    // A trench is what a player looks for, so its mark goes before the ground's.
+    const mark = trench
+      ? TerrainType.Trench
+      : frozen
+        ? TerrainType.Ice
+        : marked
+          ? terrain
+          : undefined;
     // Water and ice over it keep the colour the key names; the rest is shaded,
     // marked ground as clear ground.
     const fill = frozen
@@ -191,7 +208,7 @@ function pictureHexes(grid: IHexGrid, top: number): IPictureHex[] {
       : water
         ? WATER_DEPTH_COLORS[Math.max(0, Math.min(depth ?? 1, 3))]!
         : shaded(
-            TERRAIN_COLORS[mark ? TerrainType.Clear : terrain],
+            TERRAIN_COLORS[marked ? TerrainType.Clear : terrain],
             level,
             top,
           );
@@ -202,6 +219,7 @@ function pictureHexes(grid: IHexGrid, top: number): IPictureHex[] {
       depth,
       ice,
       frozen,
+      trench,
       ford: water && depth === 0,
       mark,
       fill,
@@ -225,8 +243,10 @@ function keyEntries(hexes: readonly IPictureHex[]): IKeyEntry[] {
   });
   const entries = Object.values(TerrainType).flatMap((type) => {
     // A frozen hex is keyed as ice, whatever lies in it.
-    const here = hexes.filter(
-      (hex) => (hex.frozen ? TerrainType.Ice : hex.terrain) === type,
+    const here = hexes.filter((hex) =>
+      type === TerrainType.Trench
+        ? hex.trench
+        : (hex.frozen ? TerrainType.Ice : hex.terrain) === type,
     );
     if (type === TerrainType.Water) {
       const depths = Array.from(new Set(here.map((hex) => hex.depth ?? 1)));

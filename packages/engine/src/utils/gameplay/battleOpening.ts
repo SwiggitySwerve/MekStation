@@ -19,7 +19,12 @@ import {
   type RangedRules,
   type RecordedHouseRules,
 } from '@/types/gameplay/HouseRules';
-import { ReplayFidelityVersionError } from '@/types/gameplay/ReplayFidelityVersion';
+import {
+  BATTLEFIELD_RELEASE,
+  ReplayFidelityVersionError,
+  type ReplayFidelityVersion,
+} from '@/types/gameplay/ReplayFidelityVersion';
+import { hasFieldWorks } from '@/types/gameplay/TerrainTypeDefinitions';
 import { toCanonicalJson } from '@/utils/events/hashUtils';
 import { itemAt } from '@/utils/indexed';
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
@@ -60,6 +65,18 @@ export function battleConfigForRecording(
 ): IGameConfig {
   if (Object.hasOwn(config, 'houseRules')) return config;
   return prepareUnlinkedBattle(config, config.seed ?? identitySeed(gameId));
+}
+
+/**
+ * The producer a new battle records: 5 when its battlefield needs it, and
+ * otherwise `usual`, which both writers of an opening keep as it was. A
+ * further rule of `BATTLEFIELD_RELEASE` adds its question here.
+ */
+export function openingVersion(
+  usual: ReplayFidelityVersion,
+  battle: Pick<IGameCreatedPayload, 'config' | 'hexTerrain'>,
+): ReplayFidelityVersion {
+  return hasFieldWorks(battle.hexTerrain) ? BATTLEFIELD_RELEASE.writer : usual;
 }
 
 /** Both public replay partitions share an ID index. Keep new development
