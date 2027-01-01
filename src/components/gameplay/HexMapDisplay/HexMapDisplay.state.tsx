@@ -274,6 +274,19 @@ export function useHexMapDisplayState({
     attackRange,
     enabled: !hasConfiguredWeaponList,
   });
+  // A hex with nothing on it keeps this projection, and is not drawn again.
+  const bareLookup = useMemo(
+    () =>
+      suppliedTacticalProjectionFrame
+        ? undefined
+        : buildTacticalMapHexProjectionLookup({
+            hexes,
+            terrainLookup,
+            movementRangeLookup: new Map(),
+            combatRangeLookup: new Map(),
+          }),
+    [hexes, suppliedTacticalProjectionFrame, terrainLookup],
+  );
   const tacticalMapProjectionFrame = useMemo<ITacticalMapProjectionFrame>(
     () =>
       suppliedTacticalProjectionFrame ?? {
@@ -285,10 +298,12 @@ export function useHexMapDisplayState({
           combatRangeLookup: derivedCombatRangeLookup,
           highlightPathIndexLookup,
           legacyAttackRangeLookup,
+          bareLookup,
         }),
         label: 'HexMapDisplay locally derived projection fallback',
       },
     [
+      bareLookup,
       derivedCombatRangeLookup,
       hexes,
       highlightPathIndexLookup,
@@ -415,9 +430,6 @@ export function useHexMapDisplayState({
     // The battle composer owns the selected mount's roll and cover. All-weapon
     // badges can disagree with it. Retain the projection for labels and input.
     showCombatBadges: !compact,
-    elevationOrigin: selectedUnitPosition
-      ? (terrainLookup.get(coordToKey(selectedUnitPosition))?.elevation ?? 0)
-      : undefined,
     tacticalMapProjectionLookup,
     terrainLookup,
     projectionMode: interaction.projectionMode,
@@ -440,6 +452,9 @@ export function useHexMapDisplayState({
     hexGrid,
     selectedToken,
     selectedUnitPosition,
+    elevationOrigin: selectedUnitPosition
+      ? (terrainLookup.get(coordToKey(selectedUnitPosition))?.elevation ?? 0)
+      : undefined,
     planningMovement,
     movementAnimationsByUnit,
     orderedTokens,

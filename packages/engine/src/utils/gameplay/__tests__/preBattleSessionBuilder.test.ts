@@ -1,4 +1,8 @@
-import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
+import { createHexGrid } from '@/utils/gameplay/hexGrid';
+import {
+  RECTANGLE_SIZES,
+  SUPPORTED_MAP_RADII,
+} from '@/utils/gameplay/mapRadii';
 import {
   buildFromSkirmishConfig,
   computeBvTotals,
@@ -226,6 +230,24 @@ describe('buildFromSkirmishConfig', () => {
   it.each(SUPPORTED_MAP_RADII)('accepts the supported radius %i', (radius) => {
     const session = buildFromSkirmishConfig(makeConfig({ mapRadius: radius }));
     expect(session.config.mapRadius).toBe(radius);
+  });
+
+  // Great Wide has the radius of Medium: recorded by the radius alone it would
+  // be a hexagon of 469 hexes with the ground of another board.
+  it('records the size of its map, and refuses one of another radius', () => {
+    const built = (size: Parameters<typeof createHexGrid>[0]) =>
+      buildFromSkirmishConfig(makeConfig({ mapRadius: 12 }), {
+        seed: 1,
+        grid: createHexGrid(size),
+      });
+    expect(built({ radius: 12 }).config).not.toHaveProperty('mapHalfWidth');
+    expect(built(RECTANGLE_SIZES.greatWide).config).toMatchObject({
+      mapRadius: 12,
+      mapHalfWidth: 30,
+    });
+    expect(() => built({ radius: 8 })).toThrow(
+      'A battle of radius 12 was given a map of radius 8.',
+    );
   });
 });
 

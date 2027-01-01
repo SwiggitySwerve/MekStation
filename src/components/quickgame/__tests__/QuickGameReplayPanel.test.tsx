@@ -237,6 +237,8 @@ describe('QuickGameReplayPanel', () => {
   it.each([
     ['long', { mapRadius: 19, mapHalfWidth: 11 }],
     ['wide', { mapRadius: 10, mapHalfWidth: 20 }],
+    ['great long', { mapRadius: 23, mapHalfWidth: 16 }],
+    ['great wide', { mapRadius: 12, mapHalfWidth: 30 }],
   ])('refuses a battle on a %s map instead of drawing a hexagon', (_, size) => {
     const { config, units } = makeStandardEvents()[0]!
       .payload as IGameCreatedPayload;

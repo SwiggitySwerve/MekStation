@@ -117,6 +117,22 @@ describe('TabletopTile', () => {
   );
 
   it.each(steps)(
+    'draws the only wall of a hex with one lower neighbour at heading %d',
+    (step) => {
+      const edge = (6 - step) % 6;
+      const lower = hexNeighbors(origin)[(edge + 2) % 6];
+      const { getByTestId } = renderTile(
+        origin,
+        lookup(terrain(lower.q, lower.r, -1)),
+        step,
+      );
+      const walls = getByTestId('tabletop-tile-walls');
+      expect(walls.children).toHaveLength(1);
+      expect(walls.children[0]).toHaveAttribute('data-wall-edge', `${edge}`);
+    },
+  );
+
+  it.each(steps)(
     'casts a short directional shadow on the lower surface at heading %d',
     (step) => {
       const caster = hexNeighbors(origin)[(6 - step) % 6];

@@ -527,6 +527,41 @@ for (const { shape, landform, summary, board } of RECTANGLES)
     });
   }
 
+test.describe('a great long map on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('keeps its size over a reload, in the battle and after a reset', async ({
+    page,
+  }) => {
+    const fight = await chooseShapedMap(page, true);
+    const size = page.getByLabel('Size', { exact: true });
+    await size.selectOption('47 × 33');
+    await expect(
+      page.getByText('The forces start 42 hexes apart.'),
+    ).toBeVisible();
+    await expect(fight).toBeEnabled();
+    await page.reload();
+    await page
+      .getByRole('button', { name: /^Valley, River, Long, 47 by 33/ })
+      .click();
+    await expect(size.locator('option:checked')).toHaveText('47 × 33');
+    await expect(fight).toBeEnabled();
+
+    await fight.click();
+    await expect(page.locator('[data-battle-root]')).toBeVisible({
+      timeout: 30_000,
+    });
+    const opened = await boardBattle(page);
+    expect(opened.recorded).toEqual([23, 16]);
+    await sandboxAction(page, 'Reset Battle');
+    await page.getByTestId('sandbox-reset-confirm').click();
+    await expect(battlePanel(page)).toBeHidden();
+    const again = await boardBattle(page);
+    expect(again.recorded).toEqual([23, 16]);
+    expect(again.positions).toEqual(opened.positions);
+  });
+});
+
 for (const [width, height, hasTouch] of WINDOWS) {
   test.describe(`directions of a long map at ${width} x ${height}`, () => {
     test.use({ viewport: { width, height }, hasTouch });

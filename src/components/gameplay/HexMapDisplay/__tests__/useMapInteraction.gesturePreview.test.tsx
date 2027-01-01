@@ -629,6 +629,27 @@ describe('map camera gesture preview', () => {
       fireEvent.mouseUp(grid());
       expect(interaction().pan.x).toBeGreaterThan(0);
     });
+
+    it('keeps the old picture until the draw of a camera beyond the overscan', () => {
+      const { interaction } = renderMap();
+      act(() => interaction().zoomTo(2));
+      const before = grid().getAttribute('viewBox');
+      const during = (move: () => void): string => {
+        let transform = '';
+        act(() => {
+          move();
+          transform = layer().style.transform;
+        });
+        return transform;
+      };
+      // Within the overscan the drawn board moves at once.
+      expect(during(() => interaction().panBy(20, 0))).not.toBe('');
+      // Further out it would leave part of the map empty.
+      expect(during(() => interaction().panBy(300, 0))).toBe('');
+      expect(grid().getAttribute('viewBox')).not.toBe(before);
+      expect(interaction().pan.x).toBeCloseTo(320);
+      expect(layer().style.transform).toBe('');
+    });
   });
 
   describe('wheel', () => {

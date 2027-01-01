@@ -35,7 +35,7 @@ import {
 export const HEX_REACH = HEX_SIZE * 1.5;
 
 /**
- * A board of radius 17. Up to this size all hexes are drawn: with some left
+ * A board of radius 17; only the great rectangles are larger. Up to this size all hexes are drawn: with some left
  * out, choosing a unit was faster, but a pan on a slow phone froze for longer
  * in the frame that draws the next ones. At 1,527 hexes choosing took half as
  * long and the pan still froze for somewhat longer.

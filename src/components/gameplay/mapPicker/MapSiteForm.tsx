@@ -51,8 +51,10 @@ import {
 import { sizeOf } from '@/utils/gameplay/boardShape';
 import { startRowOf } from '@/utils/gameplay/deployRows';
 import {
+  isGreatSize,
   type MapShape,
-  RECTANGLE_SIZES,
+  rectangleOf,
+  rectanglesOf,
   shapeOf,
   SUPPORTED_MAP_RADII,
 } from '@/utils/gameplay/mapRadii';
@@ -104,13 +106,36 @@ function keepHexagon(radius: BattlefieldRadius): void {
   }
 }
 
+interface IRectangle {
+  readonly radius: number;
+  readonly halfWidth: number;
+}
+
+/** The sides of a rectangle in hexes, e.g. "39 × 23", the longer one first. */
+const sidesOf = ({ radius, halfWidth }: IRectangle, between = ' × '): string =>
+  [Math.max(radius, halfWidth), Math.min(radius, halfWidth)]
+    .map((half) => 2 * half + 1)
+    .join(between);
+
+/** The same in words, e.g. "39 by 23 Hexes". */
+const hexesAcross = (size: IRectangle): string =>
+  `${sidesOf(size, ' by ')} Hexes`;
+
+/** Which board a map lies on, e.g. "Long", and of a great one its size too. */
+export const rectangleName = (size: IBattlefieldSize): string => {
+  const shape = titleWords(shapeOf(size));
+  const { radius, halfWidth } = size;
+  return halfWidth !== undefined && isGreatSize(size)
+    ? `${shape}, ${hexesAcross({ radius, halfWidth })}`
+    : shape;
+};
+
 /** A size in words, e.g. "Small, Radius 8" or "39 by 23 Hexes", the longer side first. */
 function sizeName(
   { radius, halfWidth }: IBattlefieldSize,
   sizes: readonly IMapSize[],
 ): string {
-  if (halfWidth !== undefined)
-    return `${2 * Math.max(radius, halfWidth) + 1} by ${2 * Math.min(radius, halfWidth) + 1} Hexes`;
+  if (halfWidth !== undefined) return hexesAcross({ radius, halfWidth });
   const size = sizes.find((one) => one.radius === radius);
   return size ? `${size.label}, Radius ${radius}` : `Radius ${radius}`;
 }
@@ -228,7 +253,7 @@ function summaryOf(
     valueName(site.water),
     shape === 'hexagon'
       ? sizes.find((size) => size.radius === radius)?.label
-      : titleWords(shape),
+      : rectangleName({ radius, halfWidth }),
     site.mountainOn && `Mountain ${flankName(site.mountainOn, shape)}`,
     ...(levels
       ? (['woods', 'hills'] as const).map((key) =>
@@ -472,7 +497,7 @@ export function MapSiteForm({
               const size =
                 to === 'hexagon'
                   ? { radius: hexagonBefore() }
-                  : RECTANGLE_SIZES[to];
+                  : rectangleOf(to, recipe);
               apply({ size }, place);
             }}
             options={SHAPES.map((to) => ({
@@ -487,13 +512,28 @@ export function MapSiteForm({
               {sizeName(recipe, sizes)}
             </LockedValue>
           ) : shape !== 'hexagon' ? (
-            // There is one size of it, so there is nothing to choose.
-            <dl>
-              <dt className="text-text-theme-secondary mb-1 text-sm">Size</dt>
-              <dd className="text-text-theme-primary flex min-h-8 items-center text-sm pointer-coarse:min-h-11">
-                {sizeName(recipe, sizes)}
-              </dd>
-            </dl>
+            <Select
+              label="Size"
+              value={String(radius)}
+              disabled={unread}
+              onChange={(event) => {
+                const size = rectanglesOf(shape).find(
+                  (one) => String(one.radius) === event.target.value,
+                );
+                if (size) apply({ size }, place);
+              }}
+            >
+              {/* The words do not fit beside the shape on a phone. */}
+              {rectanglesOf(shape).map((one) => (
+                <option
+                  key={one.radius}
+                  value={one.radius}
+                  aria-label={hexesAcross(one)}
+                >
+                  {sidesOf(one)}
+                </option>
+              ))}
+            </Select>
           ) : (
             <Select
               label="Size"

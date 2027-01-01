@@ -10,6 +10,7 @@ import {
   MECH_SPRITE_DIAMETER,
 } from '@/constants/hexMap';
 import { type IBoardSize, boardHexes } from '@/utils/gameplay/boardShape';
+import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 
 import { TABLETOP_PLINTH_DEPTH } from '../tabletop/TabletopTile.model';
 import { rotateAxialCamera, TABLETOP_DEPTH } from './projection';
@@ -90,6 +91,15 @@ export function buildMapViewBox(
     height: maxY - minY,
   };
 }
+
+const LONG_VIEW = buildMapViewBox(RECTANGLE_SIZES.long);
+
+/**
+ * How many times further a board zooms in than others. Zoom 1 shows the whole
+ * board, so on one larger than Long the same limit would leave a hex smaller.
+ */
+export const furtherZoom = ({ width, height }: ViewBox): number =>
+  Math.max(1, width / LONG_VIEW.width, height / LONG_VIEW.height);
 
 export function clampPanToViewBox(
   next: CameraPoint,

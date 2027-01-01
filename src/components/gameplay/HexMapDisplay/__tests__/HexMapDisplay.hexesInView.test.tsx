@@ -14,8 +14,13 @@ import React from 'react';
 
 import type { IHexCoordinate, IHexTerrain } from '@/types/gameplay';
 
-import { boardHexes, hexagonOf } from '@/utils/gameplay/boardShape';
+import {
+  boardHexes,
+  type IBoardSize,
+  hexagonOf,
+} from '@/utils/gameplay/boardShape';
 import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
+import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 
 import type { MapInteractionState } from '../useMapInteraction';
 
@@ -223,7 +228,7 @@ describe('the hexes the map draws', () => {
     expect(result.current).toHaveLength(first.length + 1);
   });
 
-  it('are all of a board on offer today, and all before the map has a size', () => {
+  it('are all of a board of up to 919 hexes, and all before the map has a size', () => {
     const { unmount } = openMap({ size: hexagonOf(17) });
     zoom(6);
     expect(drawn()).toHaveLength(919);
@@ -233,6 +238,48 @@ describe('the hexes the map draws', () => {
     zoom(6);
     expect(drawn()).toHaveLength(BOARD.length);
   });
+});
+
+describe.each([
+  ['a phone', { width: 390, height: 700 }],
+  ['a desktop', { width: 1440, height: 800 }],
+])('the zoom of a great map on %s', (_, screenSize) => {
+  const open = (size: IBoardSize) => {
+    box = screenSize;
+    return openMap({ size });
+  };
+  const scale = () =>
+    Math.min(
+      screenSize.width / interaction.viewBox.width,
+      screenSize.height / interaction.viewBox.height,
+    ) * interaction.zoom;
+
+  it.each(['greatLong', 'greatWide'] as const)(
+    'goes as near as on Long, and out to the whole board: %s',
+    (name) => {
+      const long = open(RECTANGLE_SIZES.long);
+      act(() => interaction.zoomTo(100));
+      const nearest = scale();
+      long.unmount();
+
+      open(RECTANGLE_SIZES[name]);
+      act(() => interaction.zoomTo(100));
+      expect(scale()).toBeGreaterThanOrEqual(nearest * 0.999);
+      zoom(1);
+      act(() => interaction.setPan({ x: 0, y: 0 }));
+      const { x, y, width, height } = interaction.viewBox;
+      const projection = createTabletopProjection(
+        boardHexes(RECTANGLE_SIZES[name]),
+        new Map(),
+        interaction.isometricRotationStep,
+      );
+      const outside = boardHexes(RECTANGLE_SIZES[name]).filter((hex) => {
+        const at = projection.screen(hex);
+        return at.x < x || at.x > x + width || at.y < y || at.y > y + height;
+      });
+      expect(outside).toEqual([]);
+    },
+  );
 });
 
 describe('a hex the pointer is on', () => {

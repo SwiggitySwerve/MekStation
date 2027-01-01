@@ -113,7 +113,6 @@ export interface HexCellProps extends HexTacticalProjectionProps {
   isometricOccluderInfo?: IsometricTerrainOccluderInfo;
   showCoordinate: boolean;
   showElevationBadge?: boolean;
-  elevationOrigin?: number;
   projectionMode?: MapProjectionMode;
   /**
    * When the user hovers a reachable hex the destination tile shows the
@@ -176,7 +175,6 @@ export const HexCell = React.memo(function HexCell({
   isometricOccluderInfo,
   showCoordinate,
   showElevationBadge = true,
-  elevationOrigin,
   projectionMode = 'topDown',
   hoverMpCost,
   isUnreachableHover,
@@ -394,7 +392,6 @@ export const HexCell = React.memo(function HexCell({
           hex={hex}
           elevation={elevation}
           elevationLabel={elevationLabel}
-          elevationOrigin={elevationOrigin}
           terrainFeatures={terrainFeatures}
           showElevationBadge={showElevationBadge}
           projectionMode={projectionMode}
