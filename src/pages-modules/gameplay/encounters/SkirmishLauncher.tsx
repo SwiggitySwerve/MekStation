@@ -8,22 +8,20 @@ import type {
   ISkirmishUnitSelection,
 } from '@/utils/gameplay/preBattleSessionBuilder';
 
-import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
+import {
+  DeploymentZonePreview,
+  type StartsOnMap,
+} from '@/components/gameplay/DeploymentZonePreview';
 import { PilotPicker } from '@/components/gameplay/PilotPicker';
 import { UnitPicker } from '@/components/gameplay/UnitPicker';
 import { BV_IMBALANCE_WARNING_THRESHOLD } from '@/utils/gameplay/bvImbalance';
-import {
-  computeBvTotals,
-  getSkirmishConfigError,
-} from '@/utils/gameplay/preBattleSessionBuilder';
-
-import { useSkirmishStarts } from './useSkirmishStarts';
+import { computeBvTotals } from '@/utils/gameplay/preBattleSessionBuilder';
 
 /**
  * Per-side cap on units. Phase 1 spec § 2.1 fixes this at 2 per side
  * for the canonical 2v2 skirmish.
  */
-const SLOTS_PER_SIDE = 2;
+export const SLOTS_PER_SIDE = 2;
 
 interface SkirmishLauncherProps {
   encounterId: string;
@@ -38,21 +36,20 @@ interface SkirmishLauncherProps {
   onAddOpponentUnit: (selection: ISkirmishUnitSelection) => void;
   onRemoveOpponentUnit: (unitId: string) => void;
   onAssignOpponentPilot: (unitId: string, pilot: IPilot | null) => void;
-  onLaunch: (config: ISkirmishLaunchConfig) => void;
   isLaunching?: boolean;
-  /** A setting is still being saved: a battle would start with the old one. */
-  isSaving?: boolean;
+  /** Where the picked units start on the map. */
+  startsOn: StartsOnMap;
+  /** The map is drawn elsewhere on the page. */
+  hasOwnMap?: boolean;
+  /** Stands at the end, for a launch the page's bar is not for. */
+  children?: React.ReactNode;
   /** Fights on another map of the same terrain. */
   onNewMap: (mapNumber: number) => void;
 }
 
 /**
- * Composes the per-side `UnitPicker` + `PilotPicker`, the
- * `DeploymentZonePreview`, and the validated "Launch Skirmish" button.
- *
- * Validation is performed by `getSkirmishConfigError` so the inline
- * message and the button-disabled state share a single source of truth
- * (spec § 8.1, § 8.2).
+ * Composes the per-side `UnitPicker` + `PilotPicker` and the
+ * `DeploymentZonePreview`. The page has the launch (`useSkirmishCheck`).
  */
 export function SkirmishLauncher({
   encounterId,
@@ -67,9 +64,10 @@ export function SkirmishLauncher({
   onAddOpponentUnit,
   onRemoveOpponentUnit,
   onAssignOpponentPilot,
-  onLaunch,
   isLaunching = false,
-  isSaving = false,
+  startsOn,
+  hasOwnMap = false,
+  children,
   onNewMap,
 }: SkirmishLauncherProps): React.ReactElement {
   const config: ISkirmishLaunchConfig = {
@@ -80,13 +78,6 @@ export function SkirmishLauncher({
     opponent: { units: opponentUnits },
   };
 
-  const startsOn = useSkirmishStarts(
-    playerUnits,
-    opponentUnits,
-    SLOTS_PER_SIDE,
-    mapConfig.hiddenInformation,
-  );
-  const validationError = getSkirmishConfigError(config);
   const bv = computeBvTotals(config);
   const showBvWarning =
     bv.imbalanceRatio > BV_IMBALANCE_WARNING_THRESHOLD &&
@@ -146,7 +137,7 @@ export function SkirmishLauncher({
       </div>
 
       {/* No preview of an unreadable board: it would show open ground. */}
-      {!mapConfig.boardError && (
+      {!mapConfig.boardError && !hasOwnMap && (
         <DeploymentZonePreview
           radius={mapConfig.radius}
           preset={mapConfig.terrain}
@@ -172,33 +163,7 @@ export function SkirmishLauncher({
         </p>
       )}
 
-      {validationError && (
-        <p
-          className="rounded-control mb-3 border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300"
-          data-testid="skirmish-validation-error"
-        >
-          {validationError}
-        </p>
-      )}
-
-      <div className="flex justify-end">
-        <button
-          type="button"
-          onClick={() => onLaunch(config)}
-          disabled={validationError !== null || isLaunching || isSaving}
-          title={
-            validationError
-              ? validationError
-              : isLaunching
-                ? 'Launching…'
-                : 'Launch the skirmish'
-          }
-          className="bg-accent text-on-accent hover:bg-accent-hover disabled:bg-surface-raised disabled:text-text-theme-secondary rounded-control px-6 py-3 text-sm font-normal transition-colors disabled:cursor-not-allowed"
-          data-testid="launch-skirmish-btn"
-        >
-          {isLaunching ? 'Launching…' : 'Launch Skirmish'}
-        </button>
-      </div>
+      {children}
     </div>
   );
 }

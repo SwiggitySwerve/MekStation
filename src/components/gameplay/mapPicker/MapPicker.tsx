@@ -5,7 +5,12 @@
  */
 import React, { useMemo } from 'react';
 
-import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
+import type { IBattlefield } from '@/types/battlefield/Battlefield';
+
+import {
+  DeploymentZonePreview,
+  type DeploymentZonePreviewProps,
+} from '@/components/gameplay/DeploymentZonePreview';
 import { Button, LoadingState, Notice } from '@/components/ui';
 import { TerrainPreset } from '@/types/encounter';
 import { asImportedBoard } from '@/utils/gameplay/battlefield/asBoard';
@@ -18,12 +23,20 @@ import { type IMapSiteFormProps, MapSiteForm } from './MapSiteForm';
 export function MapPicker({
   battlefield: { result, drawing, shown, retry },
   beside,
+  battle,
   ...form
 }: IMapSiteFormProps & {
   /** `useBattlefield` of the value: the page has it, as Fight waits for it. */
-  readonly battlefield: IDrawnMap;
+  readonly battlefield: Omit<IDrawnMap, 'shown'> & {
+    readonly shown?: Pick<IBattlefield, 'recipe' | 'hexes'>;
+  };
   /** Stands over the choices. */
   readonly beside?: React.ReactNode;
+  /** An encounter's battle, for its start marks; absent: the sandbox's. */
+  readonly battle?: Pick<
+    DeploymentZonePreviewProps,
+    'startsOn' | 'hiddenInformation' | 'mission'
+  >;
 }): React.ReactElement {
   const board = useMemo(
     () =>
@@ -80,7 +93,8 @@ export function MapPicker({
         board={board}
         beside={column}
         foldKey
-        sandbox
+        sandbox={!battle}
+        {...battle}
         stale={drawing || !!failed}
         // The site of the map drawn, not of the choice still being drawn.
         ground={previewGround(shown!.recipe.site)}
