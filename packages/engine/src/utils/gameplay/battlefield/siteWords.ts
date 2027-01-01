@@ -45,15 +45,23 @@ export const some = (word: string): string =>
     ? word
     : `${/^[aeiou]/.test(word) ? 'an' : 'a'} ${word}`;
 
-/** A site as a title: "Temperate Hills, River"; dry ground is not named. */
+/**
+ * A site as a title: "Temperate Hills, River, Town"; dry ground and open country
+ * are not named.
+ */
 export const siteTitle = ({
   climate,
   landform,
   water,
-}: Pick<ISiteProfile, 'climate' | 'landform' | 'water'>): string =>
+  settlement,
+}: Pick<
+  ISiteProfile,
+  'climate' | 'landform' | 'water' | 'settlement'
+>): string =>
   [
     `${climate} ${LANDFORM_WORDS[landform]}`,
     ...(water === 'none' ? [] : [WATER_WORDS[water]]),
+    ...(settlement === 'none' ? [] : [SETTLEMENT_WORDS[settlement]]),
   ]
     .map(titleWords)
     .join(', ');
