@@ -107,8 +107,11 @@ export function parseArgs(argv: readonly string[]): ICheckArgs {
     water === undefined ? offered : offered.filter((w) => w === water);
   if (waters.length === 0) throw new Error(`Cannot use --water ${water}`);
   // A size the landform cannot be made on is left out.
-  const made = radii.filter((radius) => !sizeRefusal(landform, radius));
-  if (made.length === 0) throw new Error(sizeRefusal(landform, radii[0]!));
+  const made = radii.filter(
+    (radius) => !sizeRefusal(landform, radius, settlement),
+  );
+  if (made.length === 0)
+    throw new Error(sizeRefusal(landform, radii[0]!, settlement));
   return {
     landform,
     ...(climate && { climate }),

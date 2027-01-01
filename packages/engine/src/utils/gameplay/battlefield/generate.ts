@@ -175,8 +175,8 @@ function hexesFromZero(draft: IBattlefieldDraft): IHexTerrain[] {
  * request and needs give the same answer. `onTry` hears the faults of each try
  * that was finished.
  *
- * @throws RangeError for a map below the smallest of a landform that can be
- * made.
+ * @throws RangeError for a map below the smallest of a landform or settlement
+ * that can be made.
  */
 export function generateBattlefield(
   request: IBattlefieldRequest,
@@ -201,7 +201,7 @@ export function generateBattlefield(
         },
       ],
     };
-  const tooSmall = sizeRefusal(site.landform, radius);
+  const tooSmall = sizeRefusal(site.landform, radius, site.settlement);
   if (tooSmall) throw new RangeError(tooSmall);
   const triesOf = (of: ISiteProfile) =>
     pickTry((k) => {

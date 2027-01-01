@@ -32,7 +32,7 @@ import {
   SITE_LEVELS,
   type SiteLevel,
 } from '@/utils/gameplay/battlefield/levels';
-import { LEAST_RADIUS, sizeRefusal } from '@/utils/gameplay/battlefield/pairs';
+import { leastRadius, sizeRefusal } from '@/utils/gameplay/battlefield/pairs';
 import { readRecipe, recipeText } from '@/utils/gameplay/battlefield/recipe';
 import {
   TRIAL_SETTLEMENTS,
@@ -237,7 +237,10 @@ export function GeneratedMapForm({
     levels: ILevels = { woods, hills },
     settlement: Settlement = site.settlement,
   ) => {
-    const least = LEAST_RADIUS[landform] ?? recipe.radius;
+    const settled = TRIAL_SETTLEMENTS[landform]?.includes(settlement)
+      ? settlement
+      : 'none';
+    const least = leastRadius(landform, settled);
     change({
       site: trialSite(
         landform,
@@ -246,17 +249,17 @@ export function GeneratedMapForm({
           woods: levels.woods ?? 'usual',
           hills: levels.hills ?? 'usual',
         },
-        TRIAL_SETTLEMENTS[landform]?.includes(settlement) ? settlement : 'none',
+        settled,
       ),
-      // A landform that needs a size takes it from a smaller map.
+      // A landform or settlement that needs a size takes it from a smaller map.
       radius: recipe.radius < least ? least : recipe.radius,
     });
   };
   const settlements = TRIAL_SETTLEMENTS[site.landform] ?? ['none'];
   const waters = Object.keys(TRIAL_SITES[site.landform] ?? {}) as SiteWater[];
-  /** Why a size is greyed out for this landform, if one is. */
+  /** Why a size is greyed out for this landform and settlement, if one is. */
   const tooSmall = SIZES.map((size) =>
-    sizeRefusal(site.landform, size.radius),
+    sizeRefusal(site.landform, size.radius, site.settlement),
   ).find(Boolean);
   const grows = site.plants !== 'none' || site.vegetation > 0;
 
@@ -333,7 +336,9 @@ export function GeneratedMapForm({
             value={site.settlement}
             disabled={settlements.length < 2}
             description={
-              settlements.length < 2 ? 'Towns need gentler ground.' : undefined
+              settlements.length < 2
+                ? 'Settlements need gentler ground.'
+                : undefined
             }
             onChange={(event) =>
               place(
@@ -363,7 +368,7 @@ export function GeneratedMapForm({
             options={SIZES.map(({ radius, label }) => ({
               value: String(radius),
               label: `${label}, Radius ${radius}`,
-              disabled: !!sizeRefusal(site.landform, radius),
+              disabled: !!sizeRefusal(site.landform, radius, site.settlement),
             }))}
           />
         </div>

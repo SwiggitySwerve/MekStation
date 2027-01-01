@@ -95,7 +95,8 @@ it.each([
 });
 
 it.each([
-  ['valley', 'river', 'village', 'a village with a valley'],
+  ['valley', 'river', 'city', 'a city with a valley'],
+  ['canyon', 'river', 'village', 'a village with a canyon'],
   ['mountains', 'river', 'town', 'a town with mountains'],
   ['canyon', 'river', 'town', 'a town with a canyon'],
   ['crater_field', 'none', 'town', 'a town with a crater field'],
@@ -108,6 +109,16 @@ it.each([
     });
   },
 );
+
+it('refuses farmland on the smallest map and reads it from radius 8', () => {
+  const site = { ...RECIPE.site, settlement: 'farmland' as const };
+  expect(readRecipe(textOf({ ...RECIPE, radius: 5, site }))).toEqual({
+    error: 'Farmland needs a map of radius 8 or more.',
+  });
+  expect(readRecipe(textOf({ ...RECIPE, radius: 8, site }))).toHaveProperty(
+    'recipe',
+  );
+});
 
 it('reads the code of a town', () => {
   const recipe = {

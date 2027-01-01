@@ -12,6 +12,7 @@ import {
 import { hexGap } from '../board';
 import { stepsOn } from '../crossing';
 import { type IBuiltFeature, hexesOf, range } from '../draft';
+import { mainGround } from '../lanes';
 import { type ISettlementWork, Use, isWater, near, strip } from './site';
 
 /** Road level of a paved road (MegaMek 48fcb2f64 Terrains.java:67-78). */
@@ -79,7 +80,11 @@ export const isRoad = ({ use }: ISettlementWork, i: number): boolean =>
  * Whether a road on hex `i` makes three road hexes side by side, with those
  * that are there and one on `from`, where it comes from.
  */
-function inTriangle(work: ISettlementWork, i: number, from = -1): boolean {
+export function inTriangle(
+  work: ISettlementWork,
+  i: number,
+  from = -1,
+): boolean {
   const { near: beside } = work.draft.board;
   const roads = beside[i]!.filter((x) => x === from || isRoad(work, x));
   return roads.some((x) => roads.some((y) => beside[x]!.includes(y)));
@@ -367,6 +372,15 @@ export function grade(work: ISettlementWork): void {
   }
 }
 
+/** Notes for `grade` the road hexes that touch without a road between them. */
+export function linkTouching(work: ISettlementWork): void {
+  const { near: beside, count } = work.draft.board;
+  for (const i of range(count))
+    if (isRoad(work, i))
+      for (const n of beside[i]!)
+        if (n > i && isRoad(work, n)) work.links.push([i, n]);
+}
+
 /**
  * Whether wheels get from the centre of a finished place to each of these rows
  * and back, on road, bridge and paved ground alone.
@@ -390,4 +404,31 @@ export function roadsReach(
   return rows.every((row) =>
     Array.from(reached).some((i) => board.r[i] === row),
   );
+}
+
+/**
+ * What a finished place lacks for who drives or walks there: a road to the edge
+ * behind each side, roads that climb a level at most, and a way out for walkers
+ * of all ground they could reach before it was built, `before`.
+ */
+export function wayFaults(
+  work: ISettlementWork,
+  name: string,
+  before: ReadonlySet<number>,
+): string[] {
+  const { draft, use, links } = work;
+  const { board, level } = draft;
+  const faults: string[] = [];
+  if (!roadsReach(work, [board.radius, -board.radius]))
+    faults.push(`The ${name} has no road to the edge behind each side.`);
+  if (links.some(([x, y]) => Math.abs(level[x]! - level[y]!) > 1))
+    faults.push(`A road of the ${name} is too steep.`);
+  const main = mainGround(board, stepsOn(hexesOf(draft), board.radius, 'walk'));
+  if (
+    Array.from(before).some(
+      (i) => !main.has(i) && use[i] !== Use.Building && use[i] !== Use.Tank,
+    )
+  )
+    faults.push(`The ${name} shuts in some ground.`);
+  return faults;
 }

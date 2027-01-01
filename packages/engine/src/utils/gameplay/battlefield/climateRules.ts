@@ -33,7 +33,7 @@ import {
   USUAL_CELSIUS,
   USUAL_WATER,
 } from './climateTable';
-import { canMake, LEAST_RADIUS, sizeRefusal } from './pairs';
+import { canMake, leastRadius, sizeRefusal } from './pairs';
 import {
   LANDFORM_WORDS,
   SETTLEMENT_WORDS,
@@ -290,8 +290,11 @@ function broken(
   settlement: Settlement,
   radius: number,
 ): IBroken | undefined {
-  if (radius < (LEAST_RADIUS[landform] ?? 0))
-    return { rank: 1, reason: () => sizeRefusal(landform, radius)! };
+  if (radius < leastRadius(landform, settlement))
+    return {
+      rank: 1,
+      reason: () => sizeRefusal(landform, radius, settlement)!,
+    };
   if (isCoastal(landform) !== isSea(water))
     return {
       rank: 2,

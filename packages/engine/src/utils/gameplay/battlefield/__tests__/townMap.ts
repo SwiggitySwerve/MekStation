@@ -14,6 +14,7 @@ import { parts, range } from '../draft';
 import { generateBattlefield } from '../generate';
 import { mainGround } from '../lanes';
 import { canMake } from '../pairs';
+import { ROAD_LEVEL_PAVED } from '../settlement/roads';
 import { TRIAL_SITES } from '../trialSites';
 
 /** The trial sites a town can stand on, without one. */
@@ -40,9 +41,11 @@ export interface ITownMap {
   readonly level: readonly number[];
   readonly is: (i: number, ...types: readonly TerrainType[]) => boolean;
   readonly isRoad: (i: number) => boolean;
-  /** The hexes of each building, by its name. */
+  /** The hexes of each building, by its name; fuel tanks have none. */
   readonly buildings: ReadonlyMap<string, readonly number[]>;
   readonly floors: (i: number) => number;
+  /** The level of the road on a hex: 1 is paved. */
+  readonly roadLevel: (i: number) => number | undefined;
   /** Road hexes that touch in a ring of three. */
   readonly triangles: number;
   /** Open dry hexes and hexes on a bridge that walkers cannot reach. */
@@ -60,8 +63,8 @@ export function readTown({ hexes, recipe }: IBattlefield): ITownMap {
   const buildings = new Map<string, number[]>();
   for (const i of all)
     for (const { type, buildingId } of features[i]!)
-      if (type === TerrainType.Building)
-        buildings.set(buildingId!, [...(buildings.get(buildingId!) ?? []), i]);
+      if (type === TerrainType.Building && buildingId !== undefined)
+        buildings.set(buildingId, [...(buildings.get(buildingId) ?? []), i]);
   const main = mainGround(board, stepsOn(hexes, recipe.radius, 'walk'));
   return {
     board,
@@ -73,6 +76,8 @@ export function readTown({ hexes, recipe }: IBattlefield): ITownMap {
     floors: (i) =>
       features[i]!.find(({ type }) => type === TerrainType.Building)?.level ??
       0,
+    roadLevel: (i) =>
+      features[i]!.find(({ type }) => type === TerrainType.Road)?.level,
     triangles: all.filter((i) =>
       board.near[i]!.some(
         (a) =>
@@ -105,8 +110,25 @@ export function middleOf({ board, buildings }: ITownMap): number {
 const mean = (of: readonly number[]) =>
   of.reduce((sum, x) => sum + x, 0) / of.length;
 
-/** What a town amounts to, each as one number for one map. */
-export function townFigures(map: ITownMap) {
+/**
+ * What a town amounts to, each as one number for one map. Farms at its edge,
+ * which stand on dirt tracks, are left out.
+ */
+export function townFigures(whole: ITownMap) {
+  const map: ITownMap = {
+    ...whole,
+    buildings: new Map(
+      Array.from(whole.buildings).filter(([, cells]) =>
+        cells.some((i) =>
+          whole.board.near[i]!.some(
+            (n) =>
+              whole.roadLevel(n) === ROAD_LEVEL_PAVED ||
+              whole.is(n, TerrainType.Bridge, TerrainType.Pavement),
+          ),
+        ),
+      ),
+    ),
+  };
   const { board, buildings, all, isRoad, is, floors } = map;
   const middle = middleOf(map);
   const houses = Array.from(buildings.values()).flat();

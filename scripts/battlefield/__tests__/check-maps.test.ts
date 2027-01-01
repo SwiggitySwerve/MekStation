@@ -24,7 +24,7 @@ it('reads the settlement, and refuses one that cannot stand there', () => {
     waters: ['none', 'river', 'lake'],
     settlement: 'town',
   });
-  for (const kind of ['village', 'castle'])
+  for (const kind of ['city', 'castle'])
     expect(() => parseArgs(['--settlement', kind])).toThrow(Error);
 });
 

@@ -69,32 +69,32 @@ it('gives the same town for the same seed', () => {
   expect(hashes).toEqual([
     'plain none 8 1 df6100f77a308e80',
     'plain none 8 2 ad6f8b8ae04db339',
-    'plain none 12 1 655296928cebe057',
-    'plain none 12 2 2f79b34f77532c5e',
+    'plain none 12 1 30409438156efee5',
+    'plain none 12 2 79c491424f044f5f',
     'plain river 8 1 351cabe72d108382',
     'plain river 8 2 85c37b11d27f0f01',
-    'plain river 12 1 a716cd466e25d090',
-    'plain river 12 2 0917df31d2182789',
+    'plain river 12 1 0b621852cabf2c02',
+    'plain river 12 2 b769c32db3435c27',
     'plain lake 8 1 c1a23448cf923be4',
     'plain lake 8 2 d5d198232f5ca954',
-    'plain lake 12 1 7c57b79124e4f495',
-    'plain lake 12 2 ff4fd6acfbc0cee9',
+    'plain lake 12 1 97e3bb97a49ad475',
+    'plain lake 12 2 f88e0b50823b5e99',
     'hills none 8 1 8457cb8c8b0db292',
     'hills none 8 2 bb42b377fdb25bbf',
-    'hills none 12 1 cda7f79e8878ef1c',
-    'hills none 12 2 0afae0cd14237ccd',
+    'hills none 12 1 9ec775b5c4f3a412',
+    'hills none 12 2 9f69511b1cb01948',
     'hills river 8 1 390fe05ccfe041a4',
     'hills river 8 2 0155361548b2a7f9',
-    'hills river 12 1 c29f08709b001dd2',
-    'hills river 12 2 ff97a868b94aa1a6',
+    'hills river 12 1 47bd9057076dc457',
+    'hills river 12 2 896dff5603f9bb90',
     'hills lake 8 1 87b79b070e3c7247',
     'hills lake 8 2 e939160b356b6255',
-    'hills lake 12 1 8d007aa979323739',
-    'hills lake 12 2 afa7614dd32257b6',
+    'hills lake 12 1 fc4d5428dd0013e5',
+    'hills lake 12 2 dfe5ae347ad762c3',
     'valley river 8 1 fd166aa42730d70e',
     'valley river 8 2 081ecbd792dc549c',
-    'valley river 12 1 13c2ca7c90170884',
-    'valley river 12 2 41e7900f7c93dbc3',
+    'valley river 12 1 25a3dd02ed3ef98d',
+    'valley river 12 2 c90a4b5269e846f7',
   ]);
 });
 
@@ -244,7 +244,7 @@ describe('laying out a settlement', () => {
 
   it('throws for a kind without a builder and for a place under a seal', () => {
     expect(() =>
-      layOutSettlement(workOn({ ...PLAIN, settlement: 'village' })),
+      layOutSettlement(workOn({ ...PLAIN, settlement: 'city' })),
     ).toThrow(RangeError);
     expect(() =>
       layOutSettlement(workOn({ ...PLAIN, style: 'sealed' })),

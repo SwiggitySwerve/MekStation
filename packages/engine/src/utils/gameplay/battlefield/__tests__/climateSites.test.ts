@@ -30,7 +30,9 @@ describe('the pairs that can be made', () => {
       expect(canMake(landform as Landform, water, 'town')).toBe(
         ['plain', 'hills', 'valley'].includes(landform),
       );
-      expect(canMake(landform as Landform, water, 'village')).toBe(false);
+      expect(canMake(landform as Landform, water, 'village')).toBe(true);
+      expect(canMake(landform as Landform, water, 'farmland')).toBe(true);
+      expect(canMake(landform as Landform, water, 'city')).toBe(false);
     }
   });
   // A pair offered without a line in `ground.ts` would have its codes refused.

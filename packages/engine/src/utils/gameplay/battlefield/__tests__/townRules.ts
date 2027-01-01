@@ -115,9 +115,12 @@ export const townsAt = (radius: BattlefieldRadius) =>
               twinWrongs.push(`${name}: ground moved at ${i}`);
             // Gardens and cleared ground lie beside a house, street or square.
             const outside = middle.every((h) => hexGap(board, i, h) > 3);
-            if (outside && woods(made, i) !== woods(bare, i))
-              if (!board.near[i]!.some((n) => isRoad(n)))
-                twinWrongs.push(`${name}: trees moved at ${i}`);
+            const farmed = [i, ...board.near[i]!].some(
+              (n) => isRoad(n) || is(n, TerrainType.PlantedField),
+            );
+            // Fallow ground and orchards show no crop; only large towns have them.
+            if (outside && radius < 12 && woods(made, i) !== woods(bare, i))
+              if (!farmed) twinWrongs.push(`${name}: trees moved at ${i}`);
           }
         }
     });

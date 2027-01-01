@@ -344,13 +344,13 @@ it('drops the code error once another code is typed', () => {
 });
 
 describe('the settlement', () => {
-  it('is offered as none or a town, and the town goes into the site', () => {
+  it('is offered as what can be built, and the town goes into the site', () => {
     render(<Form />);
     const settlement = screen.getByRole('combobox', { name: 'Settlement' });
     expect(settlement).toHaveValue('none');
     expect(
       Array.from(settlement.querySelectorAll('option'), (o) => o.textContent),
-    ).toEqual(['None', 'Town']);
+    ).toEqual(['None', 'Farmland', 'Village', 'Town']);
     choose('Settlement', 'town');
     expect(last().site).toEqual({ ...FIRST.site, settlement: 'town' });
   });
@@ -367,6 +367,18 @@ describe('the settlement', () => {
     expect(field('Settlement')).toHaveValue('town');
     expect(field('Woods')).toHaveDisplayValue('More');
     expect(field('Hills')).toHaveDisplayValue('Usual');
+  });
+
+  it('takes farmland to the smallest map it fits on, and greys out less', () => {
+    render(<Form first={{ ...FIRST, radius: 5 }} />);
+    choose('Settlement', 'farmland');
+    expect(last()).toMatchObject({ radius: 8 });
+    expect(last().site.settlement).toBe('farmland');
+    expect(field('Size')).toHaveAccessibleDescription(
+      'Farmland needs a map of radius 8 or more.',
+    );
+    choose('Settlement', 'village');
+    expect(field('Size')).toHaveAccessibleDescription('');
   });
 
   it('is named in the line of a narrow screen', () => {
@@ -386,7 +398,7 @@ describe('the settlement', () => {
       expect(last().site).toMatchObject({ landform, settlement: 'none' });
       expect(field('Settlement')).toBeDisabled();
       expect(field('Settlement')).toHaveAccessibleDescription(
-        'Towns need gentler ground.',
+        'Settlements need gentler ground.',
       );
     },
   );

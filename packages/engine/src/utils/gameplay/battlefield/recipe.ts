@@ -33,7 +33,7 @@ const OTHER_VERSION =
 /**
  * Why a site cannot be made at this radius, or nothing: `canMake` says which
  * landform, water and settlement go together, `sizeRefusal` how small a map of
- * the landform may be.
+ * the landform and settlement may be.
  */
 export function siteRefusal(
   { landform, water, settlement }: ISiteProfile,
@@ -48,7 +48,7 @@ export function siteRefusal(
       : undefined;
   return asked
     ? `This map code asks for ${asked}, which cannot be made yet.`
-    : sizeRefusal(landform, radius);
+    : sizeRefusal(landform, radius, settlement);
 }
 
 /** For JSON: the keys of every object in the recipe by name, lists as they are. */

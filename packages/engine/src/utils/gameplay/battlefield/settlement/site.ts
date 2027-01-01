@@ -83,6 +83,16 @@ export const free = (work: ISettlementWork, i: number): boolean =>
 export const lot = (work: ISettlementWork, i: number): boolean =>
   free(work, i) && !isStart(work.draft.board, i);
 
+/** Rows from a hex to the nearer start row. */
+export const rowsOff = (
+  { draft: { board } }: ISettlementWork,
+  i: number,
+): number =>
+  Math.min(
+    Math.abs(board.r[i]! - board.rows.north),
+    Math.abs(board.r[i]! - board.rows.south),
+  );
+
 /** Takes the trees and the ground cover off a hex. */
 export function strip({ draft }: ISettlementWork, i: number): void {
   draft.woods[i] = 0;

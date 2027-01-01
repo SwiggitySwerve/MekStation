@@ -10,7 +10,7 @@ import type {
   SiteWater,
 } from '@/types/battlefield/SiteProfile';
 
-import { LANDFORM_WORDS, some } from './siteWords';
+import { LANDFORM_WORDS, SETTLEMENT_WORDS, some } from './siteWords';
 
 /** The waters the plain and the hills are made with. */
 const OPEN_GROUND: readonly SiteWater[] = [
@@ -30,9 +30,13 @@ const PAIRS: Partial<Record<Landform, readonly SiteWater[]>> = {
   crater_field: ['none'],
   mountains: ['none', 'river', 'lake'],
 };
+/** Ground gentle enough for streets and fields. */
+const GENTLE: readonly Landform[] = ['plain', 'hills', 'valley'];
 /** For each settlement that can be built, the landforms it can stand on. */
 const SETTLED: Partial<Record<Settlement, readonly Landform[]>> = {
-  town: ['plain', 'hills', 'valley'],
+  village: GENTLE,
+  farmland: GENTLE,
+  town: GENTLE,
 };
 
 /** The smallest map radius of a landform; absent means any size. */
@@ -40,14 +44,33 @@ export const LEAST_RADIUS: Partial<Record<Landform, BattlefieldRadius>> = {
   mountains: 8,
 };
 
-/** Why a map of this radius is too small for a landform, or nothing. */
+/** The smallest map radius of a settlement; absent means any size. */
+const LEAST_SETTLED: Partial<Record<Settlement, BattlefieldRadius>> = {
+  farmland: 8,
+};
+
+/** The smallest map radius of a landform with a settlement. */
+export const leastRadius = (
+  landform: Landform,
+  settlement: Settlement = 'none',
+): BattlefieldRadius =>
+  Math.max(
+    LEAST_RADIUS[landform] ?? 5,
+    LEAST_SETTLED[settlement] ?? 5,
+  ) as BattlefieldRadius;
+
+/** Why a map of this radius is too small for a landform and settlement, or nothing. */
 export function sizeRefusal(
   landform: Landform,
   radius: number,
+  settlement: Settlement = 'none',
 ): string | undefined {
-  const least = LEAST_RADIUS[landform];
-  if (least === undefined || radius >= least) return undefined;
-  const word = LANDFORM_WORDS[landform];
+  const least = leastRadius(landform, settlement);
+  if (radius >= least) return undefined;
+  const word =
+    radius < (LEAST_RADIUS[landform] ?? 0)
+      ? LANDFORM_WORDS[landform]
+      : SETTLEMENT_WORDS[settlement];
   const named = some(word);
   const needs = word.endsWith('s') ? 'need' : 'needs';
   return `${named[0]!.toUpperCase()}${named.slice(1)} ${needs} a map of radius ${least} or more.`;
