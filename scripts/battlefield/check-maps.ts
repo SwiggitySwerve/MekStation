@@ -28,13 +28,19 @@ import { startRowsOf } from '@/utils/gameplay/battlefield/crossing';
 import { generateBattlefield } from '@/utils/gameplay/battlefield/generate';
 import { guaranteeFaults } from '@/utils/gameplay/battlefield/guarantees';
 import { canMake, sizeRefusal } from '@/utils/gameplay/battlefield/pairs';
-import { TRIAL_SITES } from '@/utils/gameplay/battlefield/trialSites';
+import {
+  COMING_SITES,
+  TRIAL_SITES,
+} from '@/utils/gameplay/battlefield/trialSites';
 import { sizeOf, storedSize } from '@/utils/gameplay/boardShape';
 import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
 import {
   RECTANGLE_SIZES,
   SUPPORTED_MAP_RADII,
 } from '@/utils/gameplay/mapRadii';
+
+/** The sites the sandbox offers, and those it does not offer yet. */
+const SITES = { ...TRIAL_SITES, ...COMING_SITES };
 
 interface ICheckArgs {
   readonly landform: Landform;
@@ -69,7 +75,7 @@ export function parseArgs(argv: readonly string[]): ICheckArgs {
       return n;
     };
     if (name === '--landform') {
-      if (!(value in TRIAL_SITES)) throw bad();
+      if (!(value in SITES)) throw bad();
       landform = value as Landform;
     } else if (name === '--water') water = value;
     else if (name === '--climate') {
@@ -98,7 +104,7 @@ export function parseArgs(argv: readonly string[]): ICheckArgs {
     ? SITE_WATERS.filter(
         (w) => CLIMATE_TABLE[climate].waters[w] && canMake(landform, w),
       )
-    : (Object.keys(TRIAL_SITES[landform]!) as SiteWater[]);
+    : (Object.keys(SITES[landform]!) as SiteWater[]);
   const waters =
     water === undefined ? offered : offered.filter((w) => w === water);
   if (waters.length === 0) throw new Error(`Cannot use --water ${water}`);
@@ -139,7 +145,7 @@ function checkSize(
   const siteOf = (seed: number) =>
     climate
       ? siteProfile(undefined, seed, { climate, landform, water }, radius)
-      : TRIAL_SITES[landform]![water]!;
+      : SITES[landform]![water]!;
   const times: number[] = [];
   const failedTries = new Map<Guarantee, number>();
   const returned = new Map<Guarantee, number>();

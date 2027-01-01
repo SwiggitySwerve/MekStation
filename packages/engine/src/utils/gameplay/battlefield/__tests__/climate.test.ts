@@ -105,7 +105,10 @@ describe('which entries are listed', () => {
 
   it('lists every entry once everything can be made', () => {
     const options = siteOptions({}, 12);
-    expect(options.landform.map((o) => o.value)).toEqual([...LANDFORMS]);
+    // The climates choose for hexagons, on which there is no mountain side.
+    expect(options.landform.map((o) => o.value)).toEqual(
+      LANDFORMS.filter((landform) => landform !== 'mountain_side'),
+    );
     expect(options.water.map((o) => o.value)).toEqual([...SITE_WATERS]);
     expect(options.settlement.map((o) => o.value)).toEqual([...SETTLEMENTS]);
   });

@@ -31,6 +31,7 @@ export interface IBattlefieldDraft {
   /** DRY, or 0 to 4. */
   readonly depth: Int16Array;
   readonly ice: Uint8Array;
+  /** What lies there. Clear is laid by a shape to keep cover off a hex. */
   readonly ground: (TerrainType | undefined)[];
   /** 2 is deep snow, everything else 1. */
   readonly groundLevel: Uint8Array;
@@ -50,7 +51,7 @@ export interface IBattlefieldDraft {
    * then those between the start rows.
    */
   readonly lanes: number[][];
-  /** Set by the mountains only. */
+  /** Set by shapes with a wall that lanes and roads have to go round. */
   ridge?: IRidge;
   /** Set by the canyon only: the ground has cliffs that are to stay. */
   walls?: boolean;
@@ -61,15 +62,26 @@ export interface IBattlefieldDraft {
 /** What is laid on a hex on top of the ground: road, bridge, building, fuel tank. */
 export type IBuiltFeature = IHexTerrain['features'][number];
 
-/** One range with passes cut through it. */
+/** High ground that lanes and roads keep off, and what the shape says of it. */
 export interface IRidge {
+  /**
+   * Whether it parts the two sides of the field, as a range does; a mountain
+   * side stands on a flank and does not.
+   */
+  readonly across: boolean;
   /** Whether it ends short of one flank; that open end is among the passes. */
   readonly spur?: boolean;
-  /** Hexes no lane may be opened through. */
+  /** Hexes that no lane or road may enter, start or end on. */
   readonly crest: ReadonlySet<number>;
-  /** The only ground on which a walking 'Mech can cross. */
+  /**
+   * The only ground on which a walking 'Mech can cross a range. Empty on a
+   * mountain side: nothing has to cross it.
+   */
   readonly passes: ReadonlySet<number>;
-  /** Under the cliff: at least three levels below the crest. */
+  /**
+   * Under the cliff of a range: at least three levels below the crest. Empty on
+   * a mountain side.
+   */
   readonly foot: readonly number[];
 }
 
@@ -106,6 +118,10 @@ export function newDraft(
     built: new Map(),
   };
 }
+
+/** The ridge where it is a range between the two sides, else nothing. */
+export const rangeOf = ({ ridge }: IBattlefieldDraft): IRidge | undefined =>
+  ridge?.across ? ridge : undefined;
 
 /** Whether trees grow on the site. */
 export const grows = ({ airless, plants, vegetation }: ISiteProfile): boolean =>
@@ -203,7 +219,8 @@ function featuresOf(draft: IBattlefieldDraft, i: number): ITerrainFeature[] {
     if (draft.ice[i]) out.push({ type: TerrainType.Ice, level: 1 });
   } else if (built.length === 0) {
     const ground = draft.ground[i];
-    if (ground) out.push({ type: ground, level: draft.groundLevel[i]! });
+    if (ground && ground !== TerrainType.Clear)
+      out.push({ type: ground, level: draft.groundLevel[i]! });
     const woods = draft.woods[i]!;
     if (woods)
       out.push(

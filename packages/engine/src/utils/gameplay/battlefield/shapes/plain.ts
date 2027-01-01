@@ -42,12 +42,13 @@ function field(
   return patch(board, from, count, (i) => price(i) + ragged[i]! * 0.4, may);
 }
 
-/** Any point of the board at most `reach` of the radius from its middle. */
+/** Any point of the board at most `reach` of the way from its middle to an edge. */
 const spot = (draft: IBattlefieldDraft, reach: number) => {
-  const R = draft.board.radius * reach;
+  const wide = draft.board.halfWide * reach;
+  const long = draft.board.halfLong * reach;
   return [
-    between(draft.random, -R, R),
-    between(draft.random, -R, R) * 0.8,
+    between(draft.random, -wide, wide),
+    between(draft.random, -long, long) * 0.8,
   ] as const;
 };
 
@@ -135,7 +136,7 @@ function rise(
   [u, v]: readonly [number, number],
 ): void {
   const { board, random } = draft;
-  const R = board.radius;
+  const R = board.halfWide;
   const open = (i: number) =>
     Math.abs(board.r[i]!) < startRowOf('player', board.size) - 1;
   const [du, dv] = pick(random, FLANKS);
@@ -198,35 +199,46 @@ const STREAM_BEDS: ReadonlySet<SiteClimate> = new Set([
  * map, and one of a broken rise, the trace of a stream or a field of rough.
  * Where nothing grows, some plains have a broken rise for the grove and some
  * stay open. A stream leaves a bed where the climate is dry and a gully
- * elsewhere; ground without air never had one.
+ * elsewhere; ground without air never had one. With `isBroken` the plain has its
+ * rise or stream: it gets a grove and rough only. Returns whether it has one now.
  */
-function features(draft: IBattlefieldDraft): void {
+function features(draft: IBattlefieldDraft, isBroken: boolean): boolean {
   const { board, random, site } = draft;
-  const R = board.radius;
   const band = Math.min(
-    Math.floor(R / 3),
+    Math.floor(board.halfLong / 3),
     startRowOf('player', board.size) - 1,
   );
   const at = [
-    between(random, -0.95, 0.95) * R,
+    between(random, -0.95, 0.95) * board.halfWide,
     between(random, -0.5, 0.5) * band,
   ] as const;
-  const bare = !grows(site) && random.next() < BARE_RISE;
+  const bare = !grows(site) && !isBroken && random.next() < BARE_RISE;
   if (grows(site)) {
     const inBand = (i: number) => Math.abs(board.r[i]!) <= band;
     for (const i of field(draft, at, [0.03, 0.055], inBand)) draft.grove.add(i);
   } else if (bare) rise(draft, [at[0] * 0.6, at[1]]);
   const stream = STREAM_BEDS.has(site.climate) ? streamBed : gully;
-  pick(random, [
-    // One rise is enough for a plain.
-    ...(bare ? [] : [(of: IBattlefieldDraft) => rise(of, spot(of, 0.4))]),
-    stones,
-    ...(site.airless ? [] : [stream]),
-  ])(draft);
+  const feature = isBroken
+    ? stones
+    : pick(random, [
+        // One rise is enough for a plain.
+        ...(bare ? [] : [(of: IBattlefieldDraft) => rise(of, spot(of, 0.4))]),
+        stones,
+        ...(site.airless ? [] : [stream]),
+      ]);
+  feature(draft);
+  return isBroken || bare || feature !== stones;
 }
 
-/** Lays broad, shallow noise on the flat ground; a dry plain gets features. */
+/**
+ * Lays broad, shallow noise on the flat ground; a dry plain gets features, and
+ * twice as many where it is about twice as long as wide.
+ */
 export function plain(draft: IBattlefieldDraft): void {
   addNoise(draft, 6, 0.5 + draft.site.relief);
-  if (draft.site.water === 'none') features(draft);
+  const { halfLong, halfWide } = draft.board;
+  if (draft.site.water !== 'none') return;
+  const times = Math.max(1, Math.round(halfLong / halfWide));
+  let isBroken = false;
+  for (let n = 0; n < times; n++) isBroken = features(draft, isBroken);
 }

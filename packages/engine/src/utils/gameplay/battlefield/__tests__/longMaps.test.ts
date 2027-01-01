@@ -29,7 +29,7 @@ import { mixSeed } from '../mixSeed';
 import { hashHexes, originOf } from '../origin';
 import { prepareBattlefield } from '../prepare';
 import { readRecipe, recipeText, withSize } from '../recipe';
-import { TRIAL_SITES } from '../trialSites';
+import { COMING_SITES, TRIAL_SITES } from '../trialSites';
 import { type Ground, hexesOn } from './maps';
 
 const LONG = RECTANGLE_SIZES.long;
@@ -273,13 +273,12 @@ describe('the code of a long map', () => {
   });
 
   it('is refused for what cannot be made at that size', () => {
-    const plain = { ...RIVER, landform: 'plain' as const };
-    expect(readRecipe(recipeText({ ...LONG_RECIPE, site: plain }))).toEqual({
-      error: 'A long map can only be a valley so far.',
+    const site = COMING_SITES.mountain_side!.none!;
+    const mountain = { ...LONG_RECIPE, site };
+    expect(readRecipe(recipeText(mountain))).toEqual({ recipe: mountain });
+    expect(readRecipe(recipeText(withSize(mountain, { radius: 12 })))).toEqual({
+      error: 'A mountain side needs a long or wide map.',
     });
-    expect(
-      readRecipe(recipeText(withSize(LONG_RECIPE, RECTANGLE_SIZES.wide))),
-    ).toEqual({ error: 'A wide map cannot be made yet.' });
   });
 
   it('changes both numbers with the size', () => {
@@ -298,24 +297,18 @@ describe('the code of a long map', () => {
 });
 
 describe('a long map is refused', () => {
-  it('for a settlement, a convoy and another landform', () => {
+  it('for a settlement and a convoy', () => {
     expect(
       refusalOf(longMap(1, { site: { ...RIVER, settlement: 'town' } })),
-    ).toBe('A long map cannot have a settlement yet.');
+    ).toBe('A long or wide map cannot have a settlement yet.');
     expect(refusalOf(longMap(1), { convoy: 'player' })).toBe(
-      'A long map cannot have a convoy yet.',
+      'A long or wide map cannot have a convoy yet.',
     );
-    expect(
-      refusalOf(longMap(1, { site: { ...RIVER, landform: 'hills' } })),
-    ).toBe('A long map can only be a valley so far.');
   });
 
-  it('when only one of its numbers arrives, and a wide one always', () => {
+  it('when only one of its numbers arrives', () => {
     expect(refusalOf({ site: RIVER, seed: 1, radius: 19 })).toBe(
       'No map of this size can be made.',
-    );
-    expect(refusalOf(longMap(1, RECTANGLE_SIZES.wide))).toBe(
-      'A wide map cannot be made yet.',
     );
   });
 });

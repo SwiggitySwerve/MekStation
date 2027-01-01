@@ -29,6 +29,7 @@ import {
   isStart,
   pick,
   range,
+  rangeOf,
 } from './draft';
 import { ACROSS_THE_FIELD, SIDE_TO_SIDE, course } from './shapes/shapeTools';
 
@@ -208,7 +209,8 @@ function springRiver(draft: IBattlefieldDraft, ridge: IRidge): void {
  * a shape that has none, and by the valley for its frozen river on a hexagon.
  */
 export function findRiver(draft: IBattlefieldDraft): void {
-  const { board, random, ridge } = draft;
+  const { board, random } = draft;
+  const ridge = rangeOf(draft);
   if (ridge) return springRiver(draft, ridge);
   const frozen = isFrozen(draft.site);
   const nearStart =
@@ -273,6 +275,7 @@ function cutRiver(
   fall?: number[],
 ): void {
   const { board, random, site } = draft;
+  const ridge = rangeOf(draft);
   const wet = site.water !== 'dry_bed';
   const mouth = Math.round(draft.height[line.at(-1)!]!);
   const joins =
@@ -299,7 +302,7 @@ function cutRiver(
     // Grows broader downstream; the added hexes have the level of this one.
     const grown = broad + (at / line.length) * 0.5 + wide[i]! * 0.7;
     // Beside a range it is two hexes wide over its lower half.
-    const extra = draft.ridge
+    const extra = ridge
       ? board.radius > 8 && at >= line.length / 2
         ? 1
         : 0
@@ -313,10 +316,7 @@ function cutRiver(
         !cells.has(n) &&
         isNew(n) &&
         !own.has(n) &&
-        !(
-          draft.ridge &&
-          (draft.ridge.crest.has(n) || inFrontOfForces(board, n))
-        ) &&
+        !(ridge && (ridge.crest.has(n) || inFrontOfForces(board, n))) &&
         !(frozen && isStart(board, n)),
     )
       .toSorted((x, y) => wide[y]! - wide[x]!)

@@ -33,7 +33,23 @@ const PAIRS: Partial<Record<Landform, readonly SiteWater[]>> = {
   canyon: ['dry_bed', 'river'],
   crater_field: ['none'],
   mountains: ['none', 'river', 'lake'],
+  mountain_side: ['none'],
 };
+/** The landforms a rectangle can be. */
+const ON_RECTANGLES: ReadonlySet<Landform> = new Set([
+  'plain',
+  'hills',
+  'valley',
+  'mountain_side',
+]);
+/** Of these the one a hexagon cannot be. */
+const NEEDS_RECTANGLE: ReadonlySet<Landform> = new Set(['mountain_side']);
+
+/** Why a landform cannot be made on any hexagon, or nothing. */
+export const hexagonRefusal = (landform: Landform): string | undefined =>
+  NEEDS_RECTANGLE.has(landform)
+    ? 'A mountain side needs a long or wide map.'
+    : undefined;
 
 /** The smallest map radius of a landform; absent means any size. */
 export const LEAST_RADIUS: Partial<Record<Landform, BattlefieldRadius>> = {
@@ -68,9 +84,8 @@ export const canMake = (
     : (PAIRS[landform]?.includes(water) ?? false));
 
 /**
- * Why a site cannot be made on a board of this size, or nothing. A hexagon on
- * offer takes every site that it is not too small for: `canMake` says what goes
- * together on every board.
+ * Why a site cannot be made on a board of this size, or nothing: `canMake` says
+ * what goes together on every board.
  */
 export function sizeRefusal(
   size: IBoardSize,
@@ -78,11 +93,12 @@ export function sizeRefusal(
   convoy = false,
 ): string | undefined {
   if (!isOfferedSize(size)) return 'No map of this size can be made.';
-  const { radius, halfWidth } = size;
-  if (halfWidth === undefined) return tooSmallFor(landform, radius);
-  if (halfWidth > radius) return 'A wide map cannot be made yet.';
-  if (settlement !== 'none') return 'A long map cannot have a settlement yet.';
-  if (convoy) return 'A long map cannot have a convoy yet.';
-  if (landform !== 'valley') return 'A long map can only be a valley so far.';
+  if (size.halfWidth === undefined)
+    return hexagonRefusal(landform) ?? tooSmallFor(landform, size.radius);
+  if (settlement !== 'none')
+    return 'A long or wide map cannot have a settlement yet.';
+  if (convoy) return 'A long or wide map cannot have a convoy yet.';
+  if (!ON_RECTANGLES.has(landform))
+    return `A long or wide map cannot be ${some(LANDFORM_WORDS[landform])} yet.`;
   return undefined;
 }

@@ -33,7 +33,7 @@ import {
   USUAL_CELSIUS,
   USUAL_WATER,
 } from './climateTable';
-import { canMake, LEAST_RADIUS, tooSmallFor } from './pairs';
+import { canMake, hexagonRefusal, LEAST_RADIUS, tooSmallFor } from './pairs';
 import {
   LANDFORM_WORDS,
   SETTLEMENT_WORDS,
@@ -371,7 +371,7 @@ export function fitting(
   return { sites, nearest };
 }
 
-/** A choice the generator cannot make anywhere, as a sentence. */
+/** A choice the generator cannot make on any hexagon, as a sentence. */
 export function unmade({
   landform,
   water,
@@ -380,6 +380,9 @@ export function unmade({
   const no = (word: string) => `${capital(some(word))} cannot be made yet.`;
   if (landform && !SITE_WATERS.some((w) => canMake(landform, w)))
     return no(LANDFORM_WORDS[landform]);
+  // The climates know no rectangle yet.
+  const refused = landform && hexagonRefusal(landform);
+  if (refused) return refused;
   if (water && !LANDFORMS.some((l) => canMake(l, water)))
     return no(WATER_WORDS[water]);
   if (
