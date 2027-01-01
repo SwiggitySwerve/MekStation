@@ -1,6 +1,14 @@
 import { parseCriticalSlotToken } from '@/services/units/unitLoaderService/criticalSlotToken';
 import { pairedSlotTexts } from '@/utils/construction/superheavyAmmoPairs';
 
+const COST_SLOTS = Symbol('costSlots');
+
+/** The slots last read, and the `criticalSlots` they were read from. */
+interface IReadSlots {
+  from?: IMechCostUnit['criticalSlots'];
+  slots?: readonly IMechCostSlot[];
+}
+
 /** The parts of a canonical BattleMech unit file that its price is made from. */
 export interface IMechCostUnit {
   readonly tonnage: number;
@@ -38,6 +46,8 @@ export interface IMechCostUnit {
   readonly quirks?: readonly string[];
   /** The head ejects whole; written only when true. */
   readonly fullHeadEjection?: boolean;
+  /** Only on a copy made by `withCostSlots`; never in a file. */
+  readonly [COST_SLOTS]?: IReadSlots;
 }
 
 /** One name in one critical slot; a shared superheavy slot holds two. */
@@ -57,6 +67,14 @@ export interface IMechCostSlot {
 
 /** Every filled critical slot of the unit, location by location. */
 export function mechCostSlots(unit: IMechCostUnit): readonly IMechCostSlot[] {
+  const read = unit[COST_SLOTS];
+  if (read?.slots && read.from === unit.criticalSlots) return read.slots;
+  const slots = readSlots(unit);
+  if (read) Object.assign(read, { from: unit.criticalSlots, slots });
+  return slots;
+}
+
+function readSlots(unit: IMechCostUnit): readonly IMechCostSlot[] {
   return Object.entries(unit.criticalSlots ?? {}).flatMap(([location, cells]) =>
     (cells ?? []).flatMap((cell) =>
       (cell ? pairedSlotTexts(cell) : []).map((text) => {
@@ -74,6 +92,17 @@ export function mechCostSlots(unit: IMechCostUnit): readonly IMechCostSlot[] {
       }),
     ),
   );
+}
+
+/**
+ * A copy of the design that keeps its slots once `mechCostSlots` has read them,
+ * for a caller that asks several questions about one design. Copies spread from
+ * it share them, and one given other `criticalSlots` is read again. Do not
+ * store it, or change its slots in place.
+ */
+export function withCostSlots<T extends object>(design: T): T {
+  const read: IReadSlots = {};
+  return { ...design, [COST_SLOTS]: read };
 }
 
 const SYSTEMS =

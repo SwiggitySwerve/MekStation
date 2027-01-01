@@ -88,9 +88,15 @@ it('matches Workshop picker heights and keeps the paint field clear of the previ
     'scroll-mt-48',
     'sm:scroll-mt-0',
   );
-  expect(
-    screen.getByRole('combobox', { name: 'Battle Miniature' }),
-  ).toHaveClass(CONTROL_HEIGHT);
+  const miniature = screen.getByRole('combobox', { name: 'Battle Miniature' });
+  expect(miniature).toHaveClass(CONTROL_HEIGHT);
+  // A matching minimum height alone leaves the browser's native field
+  // padding, fill and border different from the neighbouring paint selector.
+  const fieldStyle = (el: HTMLElement) =>
+    [...el.classList]
+      .filter((name) => /^(bg-|border-|px-|py-)/.test(name))
+      .sort();
+  expect(fieldStyle(miniature)).toEqual(fieldStyle(select()));
 });
 
 it('summarizes the view without repeating the finish and flags opposing colors', () => {

@@ -230,6 +230,28 @@ describe('published gallery and reviewed mount metadata', () => {
     ).toBe('pouncer-original');
   });
 
+  // @spec docs/miniature-weapon-mounts.md
+  it('uses the selected stock print when an unlabelled fallback is out of scope', () => {
+    const id = 'hellstar-unknown';
+    const { jobs, recipes } = readGalleryJobs([], [id]);
+    expect(jobs).toHaveLength(1);
+    const { body, asset } = jobs[0];
+    expect(asset.id).toBe('hellstar-standard');
+    expect(asset.designId).toBe(id);
+    expect(body.defaultModel).toBe(asset.id);
+    expect(body.variantIds).toEqual([id]);
+    expect(body.models).toEqual([asset]);
+    expect(
+      recipes
+        .filter((r) => r.referenceId === body.referenceId && r.default)
+        .map((r) => r.default),
+    ).toEqual([asset.id]);
+    expect(
+      gallery.bodies.find((b) => b.referenceId === body.referenceId)
+        ?.defaultModel,
+    ).toBe('hellstar-original');
+  });
+
   it('rejects an altered armor plan even outside the selected group', () => {
     const b = gallery.bodies.find((b) => b.referenceId === 'atlas-as7-d')!;
     expect(() =>
@@ -240,6 +262,33 @@ describe('published gallery and reviewed mount metadata', () => {
         ),
       }),
     ).toThrow(/Source identity mismatch for atlas-original/);
+  });
+
+  // @spec docs/miniature-weapon-mounts.md
+  it('checks the exact automatic assignments on unselected armor', () => {
+    const body = gallery.bodies.find(
+      (b) => b.defaultModel === 'preta-original',
+    )!;
+    const alternate = body.models.find((m) => m.id === 'preta-l4r4-original')!;
+    const replace = (changes: Partial<IMiniatureAsset>) =>
+      withBody({
+        ...body,
+        models: body.models.map((m) =>
+          m === alternate ? { ...m, ...changes } : m,
+        ),
+      });
+    expect(() =>
+      replace({ automaticFor: [...alternate.automaticFor!] }),
+    ).not.toThrow();
+    for (const changes of [
+      { automaticFor: undefined },
+      { automaticFor: [body.referenceId] },
+      { automaticFor: [...alternate.automaticFor!].reverse() },
+      { unarmed: undefined },
+    ])
+      expect(() => replace(changes)).toThrow(
+        /Source identity mismatch for preta-l4r4-original/,
+      );
   });
 
   it('requires an exact match between each reviewed stock, source body and manifest mount', () => {

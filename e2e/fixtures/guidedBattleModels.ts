@@ -5,7 +5,7 @@ export const LANCE_MODELS = [
   'beowulf-original',
   'bishamon-original',
   'catapult-original',
-  'cyllaros-walker-configuration',
+  'cyllaros-original',
   'scorpion-original',
   ...DUEL_MODELS,
   'victor-original',

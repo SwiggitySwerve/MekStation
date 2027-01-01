@@ -28,6 +28,7 @@ import {
   SECTION_TREE,
   SectionId,
 } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
+import { fittedBody } from '@/components/gameplay/miniatureSwaps/fittedBody';
 import {
   MechPartGroup,
   MechPartMaterial,
@@ -622,7 +623,17 @@ describe('the Orion', () => {
       assemble: jest.Mock;
       rejected: readonly unknown[];
     };
+    // Separate weapon models take priority on the installed Orion. Stage only
+    // this chassis without those points to exercise the packed print fallback.
+    expect(fittedBody(print)?.asset.id).toBe('orion-original');
     jest.isolateModules(() => {
+      jest.doMock('@/components/gameplay/miniatureSwaps/armedBodies.json', () =>
+        jest
+          .requireActual<string[]>(
+            '@/components/gameplay/miniatureSwaps/armedBodies.json',
+          )
+          .filter((id) => id !== 'orion-original'),
+      );
       jest.doMock(
         '../../../public/miniature-mounts/manifest.json',
         () => manifest,

@@ -80,6 +80,31 @@ interface IFollowed {
   wait: number;
 }
 
+/**
+ * What a round of asking came to, and where that leaves the game. `settle` is
+ * the only place that moves a followed game, in any state, along this table.
+ *
+ * Joining again or stopping retires an outstanding round. A late reply can
+ * neither move the game nor write a campaign or battle record. Each page
+ * must still belong to the current join when the record store receives it.
+ */
+const AFTER_ROUND = {
+  /** The door answered; what is new was copied. */
+  answered: { state: 'following', asksAgain: true },
+  /** No answer, or a step failed. */
+  failed: { state: 'away', asksAgain: true },
+  /** The door does not know this session, or shares another game. */
+  'not-admitted': { state: 'needs-code', asksAgain: true },
+  /** The session is over; only joining again goes on. */
+  expired: { state: 'needs-code', asksAgain: false },
+  /** The single battle is over and in the Replay Library. */
+  complete: { state: 'finished', asksAgain: false },
+} as const satisfies Record<
+  string,
+  { readonly state: AwayGameState; readonly asksAgain: boolean }
+>;
+type RoundEnd = keyof typeof AFTER_ROUND;
+
 const NOT_SAVED =
   'The battle is here, but could not be put in your Replay Library yet. It is tried again by itself.';
 
@@ -104,6 +129,10 @@ export function createAwayGames(options: IAwayGamesOptions): IAwayGames {
     };
   }
 
+  /** False once the game was joined again or the server stops. */
+  const current = (game: IFollowed): boolean =>
+    followed.get(game.row.matchId) === game;
+
   /** Keeps the campaign's record every few rounds; a refusal is only told. */
   async function copyCampaign(
     game: IFollowed,
@@ -112,6 +141,7 @@ export function createAwayGames(options: IAwayGamesOptions): IAwayGames {
     game.campaignIn -= 1;
     if (game.campaignIn > 0) return;
     const answer = await game.door.campaign(campaignId);
+    if (!current(game)) return;
     game.campaignIn = CAMPAIGN_ROUNDS;
     if (answer.kind === 'answer' && answer.value.campaignId === campaignId) {
       book.keepCampaign(game.row.matchId, JSON.stringify(answer.value));
@@ -131,14 +161,9 @@ export function createAwayGames(options: IAwayGamesOptions): IAwayGames {
     return done;
   }
 
-  /** Notes that nothing more will come once the single battle is saved. */
-  function finish(game: IFollowed): boolean {
-    const { row, saved } = game;
-    if (row.kind !== 'battle' || !saved.has(row.matchId)) return false;
-    game.state = 'finished';
-    book.finish(row.matchId);
-    return true;
-  }
+  /** Nothing more will come once the single battle is saved. */
+  const complete = ({ row, saved }: IFollowed): boolean =>
+    row.kind === 'battle' && saved.has(row.matchId);
 
   /** Copies what is new. */
   async function copyAll(game: IFollowed, info: IDoorGameInfo): Promise<void> {
@@ -154,72 +179,87 @@ export function createAwayGames(options: IAwayGamesOptions): IAwayGames {
     for (const matchId of info.battles) {
       if (saved.has(matchId)) continue;
       const step = await copyRecord(matchId, {
+        current: () => current(game),
         door,
         store,
         book,
         signer,
         keptFrom: `${row.host}:${row.port}`,
       });
+      if (!current(game)) return;
       if (step.kind === 'refused') throw new Error(step.reason);
       notice ??= step.notice;
-      if (step.finished && !(await save(game, matchId))) notice = NOT_SAVED;
+      if (step.finished) {
+        if (!(await save(game, matchId))) notice = NOT_SAVED;
+        if (!current(game)) return;
+      }
     }
     game.recordNotice = notice;
     if (info.campaignId) await copyCampaign(game, info.campaignId);
   }
 
-  /** One round. Returns whether to ask again. */
-  async function ask(game: IFollowed): Promise<boolean> {
+  /** One round. Throws when the door does not answer as it should. */
+  async function ask(game: IFollowed): Promise<RoundEnd | null> {
     // A complete battle needs no answer from the host any more.
-    for (const matchId of game.unsaved)
+    for (const matchId of game.unsaved) {
       if (await save(game, matchId)) game.recordNotice = null;
-    if (finish(game)) return false;
+      if (!current(game)) return null;
+    }
+    if (complete(game)) return 'complete';
     // A pause can last a week. Only the session's lifetime limits retries.
     const expiresAt = Date.parse(game.row.joinedAt) + SESSION_AGE_MS;
     if (
       !game.row.session ||
       !Number.isFinite(expiresAt) ||
       Date.now() >= expiresAt
-    ) {
-      game.state = 'needs-code';
-      return false;
-    }
+    )
+      return 'expired';
     const info = await game.door.game();
+    if (!current(game)) return null;
     if (info.kind === 'refused' && info.reason !== 'not-joined')
       throw new Error(info.reason);
     // The host may later reopen this game on the same door.
-    if (info.kind === 'refused' || info.value.matchId !== game.row.matchId) {
-      game.state = 'needs-code';
-      game.wait = SLOWEST_MS;
-      return true;
-    }
+    if (info.kind === 'refused' || info.value.matchId !== game.row.matchId)
+      return 'not-admitted';
     game.buildNotice = compareBuilds(info.value.build, build);
     await copyAll(game, info.value);
-    game.wait = askMs;
-    game.state = 'following';
-    return !finish(game);
+    return complete(game) ? 'complete' : 'answered';
+  }
+
+  /** How long to wait after a round that asks again. */
+  function waitAfter(end: RoundEnd, wait: number): number {
+    if (end === 'answered') return askMs;
+    return end === 'failed' ? Math.min(wait * 2, SLOWEST_MS) : SLOWEST_MS;
+  }
+
+  /** Moves a game to where its round leaves it; see `AFTER_ROUND`. */
+  function settle(game: IFollowed, end: RoundEnd): void {
+    if (!current(game)) return;
+    const { state, asksAgain } = AFTER_ROUND[end];
+    if (end === 'complete') book.finish(game.row.matchId);
+    game.state = state;
+    if (!asksAgain) return;
+    game.wait = waitAfter(end, game.wait);
+    game.timer = setTimeout(() => void round(game), game.wait);
+    // The server may stop while a friend's game is still followed.
+    game.timer.unref();
+  }
+
+  async function round(game: IFollowed): Promise<void> {
+    try {
+      const end = await ask(game);
+      if (end) settle(game, end);
+    } catch (error) {
+      if (!current(game)) return;
+      logger.debug(`[away-game] ${game.row.host} did not answer`, error);
+      settle(game, 'failed');
+    }
   }
 
   function follow(game: IFollowed): void {
-    const current = (): boolean => followed.get(game.row.matchId) === game;
-    const round = async (): Promise<void> => {
-      let again: boolean;
-      try {
-        again = await ask(game);
-      } catch (error) {
-        logger.debug(`[away-game] ${game.row.host} did not answer`, error);
-        game.state = 'away';
-        game.wait = Math.min(game.wait * 2, SLOWEST_MS);
-        again = true;
-      }
-      if (!again || !current()) return;
-      game.timer = setTimeout(() => void round(), game.wait);
-      // The server may stop while a friend's game is still followed.
-      game.timer.unref();
-    };
     clearTimeout(followed.get(game.row.matchId)?.timer);
     followed.set(game.row.matchId, game);
-    void round();
+    void round(game);
   }
 
   const start = (row: IAwayGameRow, door: IDoorClient): void =>

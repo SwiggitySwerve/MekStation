@@ -415,18 +415,43 @@ function hasRecordedSource(
   return parseRosterUnitSource(unit.unitSource).kind !== 'invalid';
 }
 
+type BoundCopy = Extract<AssignedDesignResult, { kind: 'bound' }>;
+
+type ReadCopy = ReturnType<typeof copyReader>;
+
+/**
+ * Reads equal copies once, for the units of one load. Copies are compared
+ * whole, because a digest is only what the answer claims. They are parsed
+ * JSON, and so are the facts, of which each unit gets its own.
+ */
+function copyReader() {
+  const reads = new Map<string, ReturnType<typeof read>>();
+  const read = async (unitRef: string, copy: BoundCopy) => {
+    const adapted = adaptAssignedConstruction(unitRef, copy);
+    await loadCrewCatalog(copy.design);
+    return { adapted, facts: JSON.stringify(designFacts(copy.design)) };
+  };
+  return async (unitRef: string, copy: BoundCopy) => {
+    const key = JSON.stringify([unitRef, copy.unitSource, copy.design]);
+    const pending = reads.get(key) ?? read(unitRef, copy);
+    reads.set(key, pending);
+    const { adapted, facts } = await pending;
+    return { adapted, facts: JSON.parse(facts) as DesignFacts };
+  };
+}
+
 async function limitsFromAssignedCopy(
   unit: IMaxStateRosterUnit,
-  copy: Extract<AssignedDesignResult, { kind: 'bound' }>,
+  copy: BoundCopy,
+  readCopy: ReadCopy,
 ): Promise<IUnitMaxState | null> {
   const identity = assignedIdentity(unit);
   if (!identity || copy.unitSource !== identity.unitSource) return null;
   try {
-    const adapted = adaptAssignedConstruction(identity.unitRef, copy);
-    await loadCrewCatalog(copy.design);
+    const { adapted, facts } = await readCopy(identity.unitRef, copy);
     return unitMaxStateFromAdapted(unit.unitId, adapted, {
       assignedCopy: { ...identity, digest: copy.digest },
-      ...designFacts(copy.design),
+      ...facts,
     });
   } catch (error) {
     logger.warn('Could not read repair limits from the assigned design', {
@@ -470,6 +495,7 @@ async function nextAssignedLimits(
   unit: IMaxStateRosterUnit,
   limits: IUnitMaxState | undefined,
   lookup: AssignedDesignLookup,
+  readCopy: ReadCopy,
 ): Promise<IUnitMaxState | null | typeof KEEP> {
   // A client can copy the digest without preserving the associated numbers.
   let answer: AssignedDesignResult;
@@ -492,7 +518,7 @@ async function nextAssignedLimits(
     return resolveUnitMaxState(unit);
   }
   if (answer.kind === 'bound') {
-    const read = await limitsFromAssignedCopy(unit, answer);
+    const read = await limitsFromAssignedCopy(unit, answer, readCopy);
     if (!read || !limits) return read;
     const spares = read.newPrice?.spares;
     const next = withSeatsAsSaved(limits, withSparesAsSaved(limits, read));
@@ -563,10 +589,11 @@ export async function reconcileAssignedUnitMaxStates(
   for (const unit of units)
     if (!byId.has(unit.unitId)) byId.set(unit.unitId, unit);
   const changes = new Map<string, IUnitMaxState | null>();
+  const readCopy = copyReader();
   const answers = await Promise.all(
     [...byId.values()].map(async (unit) => {
       const limits = existing?.[unit.unitId];
-      const next = await nextAssignedLimits(unit, limits, lookup);
+      const next = await nextAssignedLimits(unit, limits, lookup, readCopy);
       return [unit.unitId, next === null && !limits ? KEEP : next] as const;
     }),
   );
