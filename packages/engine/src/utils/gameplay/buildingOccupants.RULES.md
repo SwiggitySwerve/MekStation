@@ -26,11 +26,12 @@ construction factor (CF) does any of this.
   hexes on both sides stay inside the building. Example: shooter and platoon two
   hexes apart along such a line, in a building that fills both end hexes and the
   two between them: the shot is allowed; with either of those two in the open it
-  is refused. That is the tabletop rule, and what MegaMek's comment states
-  ("Infantry inside a building can only be targeted by units in the same
-  building", `LosEffects.java:1200-1204` for a straight line, `:1296-1304` for a
-  divided one). Its code refuses both cases, because the totals of the two sides
-  lose the building when they are added up (`:275-276`, `:1424-1431`).
+  is refused. That is what MegaMek's comment states ("Infantry inside a building
+  can only be targeted by units in the same building", `LosEffects.java:1200-1204`
+  for a straight line, `:1296-1304` for a divided one). Its code refuses both
+  cases, because the totals of the two sides lose the building when they are
+  added up (`:275-276`, `:1424-1431`); we take that for a side effect. No rulebook
+  page was checked for this case.
 - An indirect shot follows the spotter's line (`ComputeToHit.java:405-477`): it
   needs a spotter inside, or a Narc beacon on the target. A TAG mark from
   outside or a mortar without a spotter does not serve. Fire at the hex or the
