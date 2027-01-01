@@ -184,7 +184,6 @@ function buildAttackerStateFields(
         coordToKey(attackerState.position)
       ],
     attackerBoardId: attackerState.boardId,
-    attackerOccupiedBuildingId: attackerState.occupiedBuildingId,
   };
 }
 
@@ -224,7 +223,6 @@ function buildTargetStateFields(
     targetDisplacementAttackTargetId: targetState?.displacementAttackTargetId,
     targetedByDisplacementAttackerId:
       targetState?.targetedByDisplacementAttackerId,
-    targetOccupiedBuildingId: targetState?.occupiedBuildingId,
     targetIsSelf: attackerId === targetId,
     targetIsFriendly: targetState
       ? attackerState.side === targetState.side

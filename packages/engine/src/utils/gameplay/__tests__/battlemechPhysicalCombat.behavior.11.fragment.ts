@@ -47,35 +47,6 @@ describe('BattleMech physical combat behavior validation lane', () => {
     expectStaleDeclarationRefused(resolved, 'kick', 'TargetMakingDFA');
   });
 
-  it('rejects physical targets inside another building before scheduling resolution', () => {
-    const rejected = declarePhysicalAttack(
-      withPhysicalPositions(
-        physicalPhaseSession(),
-        {},
-        { occupiedBuildingId: 'building-east' },
-      ),
-      'attacker',
-      'target',
-      'kick',
-      physicalContext(),
-    );
-
-    expectDeclarationRefused(rejected, 'kick', 'TargetInsideBuilding');
-  });
-
-  it('resolves stale physical declarations against targets inside another building as invalid events', () => {
-    const declared = declareAdjacentPhysicalAttack('kick', physicalContext());
-    const resolved = resolveAllPhysicalAttacks(
-      withUnitState(declared, 'target', {
-        occupiedBuildingId: 'building-east',
-      }),
-      new Map([['attacker', physicalContext()]]),
-      scriptedDice([6, 6, 3]),
-    );
-
-    expectStaleDeclarationRefused(resolved, 'kick', 'TargetInsideBuilding');
-  });
-
   it('rejects airborne physical targets before scheduling resolution', () => {
     const rejected = declarePhysicalAttack(
       withPhysicalPositions(physicalPhaseSession(), {}, { isAirborne: true }),
