@@ -2,7 +2,7 @@
  * The battle of the launch page on the ground its host chose. Only a host
  * chooses one; for everybody else the battle stays the one offered.
  */
-import { useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { ISiteOption } from '@/types/battlefield/SiteOptions';
 import type { SiteClimate } from '@/types/battlefield/SiteProfile';
@@ -14,6 +14,8 @@ import {
   climatesOf,
   type MissionGround,
 } from '@/lib/campaign/scenario/battleOnGround';
+
+import { GIVE_UP_MS } from './useMissionMap';
 
 const NO_STAR_MAP = 'The star map could not be loaded.';
 
@@ -44,7 +46,7 @@ export function useLaunchGround(
   chosen: MissionGround | null,
   hosting: boolean,
 ): ILaunchGround {
-  const { map, retry } = useStarMap(!!systemId);
+  const { map, retry: readAgain } = useStarMap(!!systemId);
   const here = typeof map === 'object';
   const climate =
     hosting && offered?.site && systemId && chosen && 'climate' in chosen
@@ -64,12 +66,25 @@ export function useLaunchGround(
         : [],
     [hosting, offered, systemId, here],
   );
-  const failed = map === 'failed';
+  const waiting = !!climate && map === 'loading';
+  /** The wait that was given up, by its number. */
+  const [givenUp, setGivenUp] = useState<number>();
+  const [wait, setWait] = useState(0);
+  useEffect(() => {
+    if (!waiting) return undefined;
+    const timer = setTimeout(() => setGivenUp(wait), GIVE_UP_MS);
+    return () => clearTimeout(timer);
+  }, [waiting, wait]);
+  const retry = useCallback(() => {
+    setWait((count) => count + 1);
+    readAgain();
+  }, [readAgain]);
+  const failed = map === 'failed' || (waiting && givenUp === wait);
   const kept = chosen && 'climate' in chosen ? null : chosen;
   return {
     battle: on?.battle ?? offered,
     ground: !hosting ? null : on && !on.refused ? climate! : kept,
-    pending: !!climate && map === 'loading',
+    pending: waiting && !failed,
     refused: climate && failed ? NO_STAR_MAP : on?.refused,
     weather: on?.weather,
     offeredClimate: offered?.site?.profile.climate,

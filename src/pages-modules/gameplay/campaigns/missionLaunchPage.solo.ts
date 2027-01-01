@@ -1,5 +1,6 @@
 /** Launching a mission of a solo campaign. */
 import type { OnSilent } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.api';
+import type { AssignedForceUnit } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits';
 import type { IMadeMissionMap } from '@/lib/campaign/encounter/missionBoard';
 import type { IMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import type { ICampaign } from '@/types/campaign/Campaign';
@@ -14,6 +15,7 @@ import {
 } from '@/lib/campaign/contracts/contractBattles';
 import { withInterceptions } from '@/lib/campaign/contracts/interception';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
+import { rosterUnitsToForceUnits } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits';
 import {
   forcesToRoll,
   missionArrivals,
@@ -174,6 +176,40 @@ async function rollReinforcements(
   return forces;
 }
 
+/** The units a solo launch sends to a battle. */
+export interface ISoloForce {
+  readonly campaign: ICampaign;
+  readonly missionKey: string;
+  readonly battle: IContractBattle;
+  readonly rosterUnits: readonly IRosterUnitProjection[];
+}
+
+/** When the units sent arrive; nobody is late without the battle's terms. */
+const soloArrivals = async (
+  terms: ReturnType<typeof reinforcementTerms>,
+  rosterUnits: readonly IRosterUnitProjection[],
+) =>
+  missionArrivals(
+    terms,
+    rosterUnits.map(({ unitId }) => unitId),
+    await readArrivalSpeeds(reinforcementsAmong(terms, rosterUnits)),
+  );
+
+/** The units as the launch puts them into the force of its encounter. */
+export const soloForceUnits = async ({
+  campaign,
+  missionKey,
+  battle,
+  rosterUnits,
+}: ISoloForce): Promise<readonly AssignedForceUnit[]> =>
+  rosterUnitsToForceUnits(
+    rosterUnits,
+    await soloArrivals(
+      reinforcementTerms(campaign, missionKey, battle, commandRoster()),
+      rosterUnits,
+    ),
+  );
+
 /** The units of the battle's own lance that could fight in it today. */
 function fitLanceOf(
   { forces }: ICampaign,
@@ -233,11 +269,7 @@ export async function prepareSoloMissionEncounter({
     missionId: missionKey,
     battle,
     rosterUnits,
-    arrivals: missionArrivals(
-      terms,
-      rosterUnits.map(({ unitId }) => unitId),
-      await readArrivalSpeeds(reinforcementsAmong(terms, rosterUnits)),
-    ),
+    arrivals: await soloArrivals(terms, rosterUnits),
     ownLance: battle && fitLanceOf(campaign, battle, readinessProjection),
     readinessContext: {
       campaign,

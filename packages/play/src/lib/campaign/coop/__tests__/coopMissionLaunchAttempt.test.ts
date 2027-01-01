@@ -138,6 +138,25 @@ describe('co-op mission launch attempt', () => {
     await first;
   });
 
+  it('prepares again for another request, but never after the battle is there', async () => {
+    const input = { ...fixture(), request: 'a' };
+    input.launch.mockResolvedValueOnce({
+      ok: false,
+      retryable: true,
+      error: 'no answer',
+    });
+    await runCoopMissionLaunch(input);
+    input.checkpoint.mockRejectedValueOnce(new Error('not saved'));
+    await runCoopMissionLaunch({ ...input, request: 'b' });
+    expect(input.prepare).toHaveBeenCalledTimes(2);
+    expect(input.launch).toHaveBeenCalledTimes(2);
+    expect(await runCoopMissionLaunch({ ...input, request: 'c' })).toEqual({
+      kind: 'complete',
+    });
+    expect(input.prepare).toHaveBeenCalledTimes(2);
+    expect(input.launch).toHaveBeenCalledTimes(2);
+  });
+
   it('retries preparation after an early failure and releases the guard', async () => {
     const input = fixture();
     input.prepare.mockRejectedValueOnce(new Error('catalog unavailable'));

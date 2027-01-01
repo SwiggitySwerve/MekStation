@@ -35,7 +35,9 @@ export interface IMadeMissionMap {
 const CHANGED =
   'MekStation makes maps differently since this battle was offered, so its map can look different.';
 
-const loadGenerator = () => import('./generatedBoard');
+/** The generator is large, so a page loads it only for a map. */
+export const loadGenerator = (): Promise<typeof import('./generatedBoard')> =>
+  import('./generatedBoard');
 
 const changedSince = (offered: number, now: number) =>
   offered !== now && { changed: CHANGED };
@@ -70,6 +72,12 @@ export function mapQuestion(
   // The count matters only where it is the reason for no map.
   return JSON.stringify([battle.site, asked, !asked.radius && units]);
 }
+
+/** The radius of the map of `battle`; undefined where none is large enough. */
+export const missionBoardRadius = (
+  battle: IBattleGround,
+  units: number,
+): number | undefined => askedOf(battle, units).radius;
 
 /** What stands for a map whose making broke off. */
 export const brokenMap = (

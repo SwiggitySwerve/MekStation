@@ -39,7 +39,8 @@ import {
   unitsOnMap,
 } from './missionLaunchPage.helpers';
 import { MissionRefitReturnStatus } from './MissionRefitReturnStatus';
-import { GroundLink } from './MissionSitePanel';
+import { GROUND_ID, GroundLink } from './MissionSitePanel';
+import { WaitingForMap } from './WaitingForMap';
 
 interface ISinglePlayerMissionLaunchSurfaceProps {
   /** The contract battle this launch fights, if one is open. */
@@ -103,7 +104,8 @@ interface ICoopMissionLaunchSurfaceProps {
   readonly participationUnconfirmed?: boolean;
   /** True while it is read whom the battle's air would kill. */
   readonly checkingAir: boolean;
-  /** The units of the picked forces that the battle's air would kill. */
+  /** The units of the picked forces that the battle's air would kill, each
+   * named once. */
   readonly barredUnits: readonly string[];
   readonly nobodyCanFight: boolean;
   /** `MissionSitePanel`, in place of the ground control. */
@@ -122,31 +124,36 @@ interface ICoopMissionLaunchSurfaceProps {
 const WAITING_FOR_MAP_ID = 'launch-waiting-for-map';
 const BARRED_ID = 'coop-launch-barred';
 
-/** Why the launch is off while the map is made. */
-function WaitingForMap(): React.ReactElement {
-  return (
-    <p
-      role="status"
-      id={WAITING_FOR_MAP_ID}
-      data-testid="launch-waiting-for-map"
-      className="text-text-theme-secondary mt-2 text-sm"
-    >
-      Waiting for the map
-    </p>
-  );
-}
+/** Leads to the host's climate, which bars units that the offer did not. */
+export const ClimateLink = ({
+  children,
+}: {
+  readonly children: string;
+}): React.ReactElement => (
+  <a className="text-accent underline" href={`#${GROUND_ID}`}>
+    {children}
+  </a>
+);
 
 /** Where to go when the air of a battle leaves nobody to send. */
 function NobodyCanFight({
   campaign,
+  otherClimate = false,
 }: {
   readonly campaign: ICampaign;
+  /** The host chose the climate, and can choose another. */
+  readonly otherClimate?: boolean;
 }): React.ReactElement {
   return (
     <Notice tone="warning" data-testid="launch-nobody-can-fight">
       None of your units can fight in the air of this battle.{' '}
       {campaign.coopSession?.mode === 'guest' ? (
         'The host can decline the battle.'
+      ) : otherClimate ? (
+        <>
+          <ClimateLink>Choose another climate</ClimateLink>, or bring a unit
+          that can.
+        </>
       ) : (
         <>
           Decline the battle on the{' '}
@@ -216,6 +223,7 @@ export function SinglePlayerMissionLaunchSurface({
           <MissionReadinessPanel
             arrivalOf={arrivalOf}
             projection={readinessProjection}
+            waitingForMap={waitingForMap}
             onToggleUnit={onToggleRosterUnit}
             buildCustomizeHref={(unitId) =>
               buildCampaignCustomizerHref({
@@ -301,7 +309,7 @@ export function SinglePlayerMissionLaunchSurface({
                 warningCount: readinessProjection.warnings.length,
               })}
             </Button>
-            {waitingForMap && <WaitingForMap />}
+            {waitingForMap && <WaitingForMap id={WAITING_FOR_MAP_ID} />}
           </CampaignPanel>
         </aside>
         {site && <div className="min-w-0 lg:col-span-2">{site}</div>}
@@ -349,6 +357,7 @@ export function CoopMissionLaunchSurface({
   const { allChosen, canLaunch, noDeploy, tooManyDeploy } = readiness;
   const sessionId = getCoopMatchId(loadedCampaign.coopSession);
   const guest = loadedCampaign.coopSession.mode === 'guest';
+  const climateChosen = !guest && !!ground && 'climate' in ground;
   const ownGround = battle
     ? battleGround(battle)
     : titleWords(missionMap(battle).terrain);
@@ -412,7 +421,12 @@ export function CoopMissionLaunchSurface({
           )}
         </div>
         <div className="min-w-0 space-y-3 lg:col-start-1 lg:row-span-2 lg:row-start-1">
-          {nobodyCanFight && <NobodyCanFight campaign={loadedCampaign} />}
+          {nobodyCanFight && (
+            <NobodyCanFight
+              campaign={loadedCampaign}
+              otherClimate={climateChosen}
+            />
+          )}
           {children}
           {!guest && (
             <MissionHiddenControl
@@ -427,8 +441,13 @@ export function CoopMissionLaunchSurface({
                 {site
                   ? barredUnits.join(', ')
                   : 'A deploying force holds a unit that'}{' '}
-                cannot fight in this battle&apos;s air. Pick another force, or
-                move the unit out.
+                cannot fight in this battle&apos;s air. Pick another force,{' '}
+                {climateChosen && (
+                  <>
+                    <ClimateLink>choose another climate</ClimateLink>,{' '}
+                  </>
+                )}
+                or move the unit out.
               </p>
             </Notice>
           ) : null}
@@ -482,7 +501,7 @@ export function CoopMissionLaunchSurface({
                     <p className="text-text-theme-primary">
                       <strong>{launchGoal.label}</strong> ·{' '}
                       <span>{launchGoal.value}</span>
-                      {site && <GroundLink />}
+                      {site && !(guest && hostGround) && <GroundLink />}
                     </p>
                   )}
                   {guest && (
@@ -498,7 +517,9 @@ export function CoopMissionLaunchSurface({
                   )}
                 </div>
               )}
-              {!guest && waitingForMap && <WaitingForMap />}
+              {!guest && waitingForMap && (
+                <WaitingForMap id={WAITING_FOR_MAP_ID} />
+              )}
               {!guest && (
                 <SettleCoopBattleButton
                   disabled={disabled}

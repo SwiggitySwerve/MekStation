@@ -28,12 +28,21 @@ type Progress =
 
 interface IAttempt {
   busy: boolean;
+  /** `request` of the call that prepared what is sent. */
+  request?: string;
   progress: Progress;
 }
 
 interface ICoopMissionLaunchInput {
   readonly owner: object;
+  /** Names the battle. Two calls with one key never run at once. */
   readonly key: readonly string[];
+  /**
+   * What is asked for in that battle. After a failure another request is
+   * prepared anew, which asks the server first whether the battle started.
+   * Once the battle is there it changes nothing.
+   */
+  readonly request?: string;
   readonly prepare: () => Promise<CoopMissionLaunchOperation>;
   readonly checkpoint: (
     receipt: CoopMissionLaunchReceipt,
@@ -115,6 +124,12 @@ export async function runCoopMissionLaunch(
   }
   if (attempt.busy) return { kind: 'busy' };
   attempt.busy = true;
+  if (
+    attempt.progress.stage === 'launching' &&
+    attempt.request !== input.request
+  )
+    attempt.progress = { stage: 'preparing' };
+  attempt.request = input.request;
   input.setIsLaunching(true);
   try {
     if (attempt.progress.stage === 'preparing') {

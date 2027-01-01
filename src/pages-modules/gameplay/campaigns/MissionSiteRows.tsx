@@ -1,11 +1,6 @@
-/** What is fixed about the ground of a contract battle, and its climate. */
-import type { ISiteOption } from '@/types/battlefield/SiteOptions';
-import type {
-  ISiteProfile,
-  SiteClimate,
-} from '@/types/battlefield/SiteProfile';
+/** What is fixed about the ground of a contract battle. */
+import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
-import { ReasonSelect } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { titleWords } from '@/utils/formatting/titleWords';
 import {
@@ -21,91 +16,60 @@ export const climateWords = ({
 }: Pick<ISiteProfile, 'climate' | 'celsius'>): string =>
   `${titleWords(climate)}, ${Math.round(celsius)} °C`;
 
-/** Values the contract fixed: text, with a padlock where a control would be. */
-function LockedRows({
-  rows,
-}: {
-  readonly rows: readonly (readonly [label: string, value: string])[];
-}): React.ReactElement {
-  return (
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-      {rows.map(([label, value]) => (
-        <div key={label} className="min-w-0">
-          <dt className="text-text-theme-secondary text-xs">{label}</dt>
-          <dd className="text-text-theme-primary flex items-center gap-2 [overflow-wrap:anywhere]">
-            <AppIcon
-              name="lock"
-              size="inline"
-              label="Locked"
-              className="text-text-theme-secondary shrink-0"
-            />
-            {value}
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
+/** Each value is text, with a padlock where it cannot change any more. */
 export function MissionSiteRows({
   planet,
   profile,
   mapNumber,
-  climates,
-  disabled,
-  onClimate,
+  climate,
 }: {
   readonly planet: string | undefined;
   /** Absent where the battle is not on the ground of its site. */
   readonly profile?: ISiteProfile;
   /** Absent where there is no map of the site. */
   readonly mapNumber?: number;
-  /** More than one where the reader may choose. */
-  readonly climates: readonly ISiteOption<SiteClimate>[];
-  readonly disabled: boolean;
-  readonly onClimate: (climate: SiteClimate) => void;
+  /** `open` for a guest, whose host can change it; `choice` has its own field. */
+  readonly climate: 'locked' | 'open' | 'choice';
 }): React.ReactElement {
-  const choosable = profile && climates.length > 1;
+  const rows: readonly (readonly [string, string | undefined])[] = [
+    ['Planet', planet],
+    [
+      'Climate',
+      profile && climate !== 'choice' ? climateWords(profile) : undefined,
+    ],
+    ...(profile && mapNumber !== undefined
+      ? ([
+          ['Landform', titleWords(LANDFORM_WORDS[profile.landform])],
+          ['Water', titleWords(WATER_WORDS[profile.water])],
+          ['Settlement', titleWords(SETTLEMENT_WORDS[profile.settlement])],
+          ['Map Number', String(mapNumber)],
+        ] as const)
+      : []),
+  ];
   return (
     <div className="flex flex-col gap-2">
       <p className="text-text-theme-secondary text-sm">Set by the contract.</p>
-      <LockedRows
-        rows={[
-          ...(planet ? ([['Planet', planet]] as const) : []),
-          ...(profile && !choosable
-            ? ([['Climate', climateWords(profile)]] as const)
-            : []),
-        ]}
-      />
-      {choosable && (
-        <div data-testid="mission-climate">
-          <ReasonSelect
-            label="Climate"
-            value={profile.climate}
-            shown={climateWords(profile)}
-            disabled={disabled}
-            options={climates.map(({ value, reason }) => ({
-              value,
-              label: titleWords(value),
-              reason,
-            }))}
-            onChange={(value) => onClimate(value as SiteClimate)}
-          />
-          <p className="text-text-theme-secondary mt-1 text-xs">
-            You can change this.
-          </p>
-        </div>
-      )}
-      {profile && mapNumber !== undefined && (
-        <LockedRows
-          rows={[
-            ['Landform', titleWords(LANDFORM_WORDS[profile.landform])],
-            ['Water', titleWords(WATER_WORDS[profile.water])],
-            ['Settlement', titleWords(SETTLEMENT_WORDS[profile.settlement])],
-            ['Map Number', String(mapNumber)],
-          ]}
-        />
-      )}
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+        {rows.map(
+          ([label, value]) =>
+            value !== undefined && (
+              <div key={label} className="min-w-0">
+                <dt className="text-text-theme-secondary">{label}</dt>
+                <dd className="text-text-theme-primary flex items-center gap-2 [overflow-wrap:anywhere]">
+                  {(label !== 'Climate' || climate === 'locked') && (
+                    <AppIcon
+                      name="lock"
+                      size="inline"
+                      label="Locked"
+                      className="text-text-theme-secondary shrink-0"
+                    />
+                  )}
+                  {value}
+                </dd>
+              </div>
+            ),
+        )}
+      </dl>
     </div>
   );
 }

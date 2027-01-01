@@ -10,6 +10,7 @@ import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 import type { IImportedBoard } from '@/types/encounter';
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 
+import { toCanonicalJson } from '@/utils/events/hashUtils';
 import { asImportedBoard } from '@/utils/gameplay/battlefield/asBoard';
 import { startRowsOf } from '@/utils/gameplay/battlefield/crossing';
 import {
@@ -35,6 +36,20 @@ export interface IGeneratedBoard {
   readonly board: IImportedBoard;
   /** Its recipe holds the number really used. */
   readonly origin: IBattlefieldOrigin;
+}
+
+/** Whether `board` is, hex for hex, a map `generatedBoard` made of this site. */
+export function isMapOfSite(
+  board: IImportedBoard,
+  origin: IBattlefieldOrigin,
+  { profile, seed }: { readonly profile: ISiteProfile; readonly seed: number },
+): boolean {
+  const recipe = originOf(board, origin)?.recipe;
+  return (
+    !!recipe &&
+    (recipe.seed - seed) >>> 0 < NUMBERS &&
+    toCanonicalJson(recipe.site) === toCanonicalJson(profile)
+  );
 }
 
 /**

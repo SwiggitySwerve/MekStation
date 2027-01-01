@@ -12,6 +12,10 @@ import type { IForce } from '@/types/campaign/Force';
 import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import {
+  type CoopMissionLaunchOperation,
+  runCoopMissionLaunch,
+} from '@/lib/campaign/coop/coopMissionLaunchAttempt';
+import {
   launchCoopMission,
   prepareCoopMissionLaunch,
   type ICoopMissionLaunchProgress,
@@ -475,11 +479,11 @@ describe('launchCoopMission through the real routes', () => {
     },
   });
 
-  /** The page's first launch of the mission, as far as its link gets. */
-  function startMission(
+  /** What the page sends for the mission, the same at each call. */
+  function missionLaunch(
     fetchImpl: typeof fetch,
     encounter = launchEncounterFor('scenario-a'),
-  ) {
+  ): CoopMissionLaunchOperation {
     const request = missionRequest(fixture.entry);
     const { contributions, admission: launchAdmission } = coopLaunchInputs({
       request,
@@ -488,14 +492,20 @@ describe('launchCoopMission through the real routes', () => {
       makeForce: force,
       fetchImpl,
     });
-    return launchCoopMission(
-      encounter,
-      contributions,
-      undefined,
-      launchAdmission,
-      {},
-    );
+    const progress: ICoopMissionLaunchProgress = {};
+    return () =>
+      launchCoopMission(
+        encounter,
+        contributions,
+        undefined,
+        launchAdmission,
+        progress,
+      );
   }
+
+  /** The page's first launch of the mission, as far as its link gets. */
+  const startMission = (...asked: Parameters<typeof missionLaunch>) =>
+    missionLaunch(...asked)();
 
   /** Ends the battle with a result, as the game master's concession does. */
   async function concede(matchId: string): Promise<void> {
@@ -566,6 +576,54 @@ describe('launchCoopMission through the real routes', () => {
   }
 
   const encounterRows = () => getEncounterRepository().getAllEncounters();
+
+  it.each([
+    ['nothing was changed', 'as before'],
+    ['the host chose something else', 'changed'],
+  ])(
+    'has one battle after a lost answer when %s',
+    async (_name, secondRequest) => {
+      await withRoutes(0, async (fetchImpl) => {
+        let lost = true;
+        // The server creates the match, and its answer never arrives.
+        const unreliable = (async (input: RequestInfo | URL, init) => {
+          const response = await fetchImpl(input, init);
+          if (String(input) === '/api/multiplayer/matches' && lost) {
+            lost = false;
+            throw new TypeError('network down');
+          }
+          return response;
+        }) as typeof fetch;
+        const prepare = jest
+          .fn<Promise<CoopMissionLaunchOperation>, []>()
+          .mockResolvedValueOnce(missionLaunch(unreliable))
+          .mockImplementation(async () => () => reloadedLaunch());
+        const attempt = (request: string) =>
+          runCoopMissionLaunch({
+            owner: fixture,
+            key: ['mission'],
+            request,
+            prepare,
+            checkpoint: async () => undefined,
+            navigate: async () => true,
+            setIsLaunching: () => undefined,
+          });
+        expect(await attempt('as before')).toMatchObject({ kind: 'failed' });
+        expect(await attempt(secondRequest)).toEqual({ kind: 'complete' });
+        // Another choice asks the server first; the same one is sent again.
+        expect(prepare).toHaveBeenCalledTimes(
+          secondRequest === 'changed' ? 2 : 1,
+        );
+        const battles = (await fixture.store.listMatches()).filter(
+          (row) => row.coopMission,
+        );
+        expect(battles).toHaveLength(1);
+        expect(encounterRows()).toEqual([
+          expect.objectContaining({ gameSessionId: battles[0]!.matchId }),
+        ]);
+      });
+    },
+  );
 
   it('opens the started match after a failed link and a page reload', async () => {
     await withRoutes(1, async (fetchImpl) => {

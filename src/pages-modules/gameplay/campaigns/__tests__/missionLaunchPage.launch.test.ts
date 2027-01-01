@@ -562,6 +562,91 @@ describe('launchMissionFromPage', () => {
     expect(input.state.saveCampaign).toHaveBeenCalledTimes(2);
   });
 
+  describe('a retry after an answer that never came', () => {
+    const noAnswer = {
+      ok: false,
+      retryable: true,
+      error: 'no answer',
+    } as const;
+    const sentHidden = () =>
+      launchCoopMissionMock.mock.calls.map(
+        ([, , , admission]) => admission?.mission?.hidden,
+      );
+    beforeEach(() => {
+      answerLaunchAuthority();
+      launchCoopMissionMock.mockResolvedValueOnce(noAnswer);
+    });
+
+    it('sends the very same launch again while nothing was changed', async () => {
+      const input = { ...coopInput(), hidden: 'contact' };
+      await launchMissionFromPage(input);
+      await launchMissionFromPage({
+        ...input,
+        contributions: input.contributions.map((each) => ({ ...each })),
+      });
+      const [first, second] = launchCoopMissionMock.mock.calls;
+      expect(second).toEqual(first);
+      // One receipt for both, so the match created first is not created again.
+      expect(second![4]).toBe(first![4]);
+    });
+
+    it('sends the Hidden Information chosen since', async () => {
+      const input = coopInput();
+      await launchMissionFromPage(input);
+      await launchMissionFromPage({ ...input, hidden: 'contact' });
+      expect(sentHidden()).toEqual([
+        undefined,
+        expect.objectContaining({ fogOfWar: true }),
+      ]);
+    });
+
+    const other = { ...makeForce('force-2'), unitIds: ['u-1', 'u-2'] };
+    it.each([
+      ['who stays at headquarters', { participation: 'command-hq' as const }],
+      ['the force', { force: { ...other, unitIds: ['u-1'] } }],
+      ['the units of the force', { force: { ...other, id: 'force-root' } }],
+      ['the player', { playerId: 'guest-2' }],
+    ])('sends %s chosen since', async (_what, change) => {
+      const input = coopInput();
+      useCampaignRosterStore.setState(({ units }) => ({
+        units: [...units, { ...units[0]!, unitId: 'u-2' }],
+      }));
+      const [own, theirs] = input.contributions;
+      const contributions = [own!, { ...theirs!, ...change }];
+      await launchMissionFromPage(input);
+      await launchMissionFromPage({ ...input, contributions });
+      expect(launchCoopMissionMock.mock.calls[1]?.[1]).toEqual(contributions);
+    });
+
+    it('launches nothing more once the battle is there, whatever was changed', async () => {
+      launchCoopMissionMock.mockReset().mockResolvedValue(okCoopLaunch());
+      const input = coopInput();
+      input.state.saveCampaign = jest
+        .fn()
+        .mockResolvedValueOnce({ committed: false, reason: 'save failed' })
+        .mockResolvedValue({ committed: true });
+      await launchMissionFromPage(input);
+      expect(input.router.push).not.toHaveBeenCalled();
+      await launchMissionFromPage({
+        ...input,
+        hidden: 'contact',
+        ground: { terrain: TerrainPreset.Urban },
+      });
+      expect(launchCoopMissionMock).toHaveBeenCalledTimes(1);
+      expect(input.router.push).toHaveBeenCalledTimes(1);
+    });
+
+    it('starts no second launch while the first is on its way', async () => {
+      launchCoopMissionMock.mockReset().mockResolvedValue(okCoopLaunch());
+      const input = coopInput();
+      await Promise.all([
+        launchMissionFromPage(input),
+        launchMissionFromPage({ ...input, hidden: 'contact' }),
+      ]);
+      expect(launchCoopMissionMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('lets another campaign open that was asked for during the launch', async () => {
     answerLaunchAuthority();
     const input = coopInput();

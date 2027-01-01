@@ -194,11 +194,18 @@ async function launchCoopMissionFromPage(
       ...contractBattleIds(latest.campaign.missions.get(missionKey)),
       ...lostBattleIds(latest.campaign),
       ...(battle ? [battle.id] : []),
-      // Another ground is another request. One that started already is found
-      // on the server first.
-      ...(input.ground ? [JSON.stringify(input.ground)] : []),
-      ...(input.forcesArriveLater ? ['later'] : []),
     ],
+    request: JSON.stringify([
+      input.ground ?? null,
+      input.hidden ?? '',
+      !!input.forcesArriveLater,
+      input.contributions.map(({ playerId, participation, force }) => [
+        playerId,
+        participation,
+        force.id,
+        force.unitIds,
+      ]),
+    ]),
     prepare: async () => {
       // The server starts each unit from its saved record.
       await recordFinishedCoopMissions(missionKey);

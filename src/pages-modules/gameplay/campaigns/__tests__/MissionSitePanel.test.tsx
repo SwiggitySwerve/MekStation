@@ -1,5 +1,5 @@
 /** What the ground panel says where there is no map to show, and why. */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 
@@ -31,19 +31,20 @@ const show = async (
     site: await galateaSite(),
   };
   const answer = (await missionBoard(battle, 4)) as IMissionBoard;
-  render(
+  const drawn = {
+    made: { question: mapQuestion(battle, 4)!, answer },
+    shown: answer,
+    drawing: false,
+    broke: false,
+    retry: jest.fn(),
+  };
+  const panel = (change?: string) => (
     <MissionSitePanel
       viewer="guest"
       battle={battle}
       planet="Galatea"
       map={missionMap(battle, null, 4)}
-      drawn={{
-        made: { question: mapQuestion(battle, 4)!, answer },
-        shown: answer,
-        drawing: false,
-        broke: false,
-        retry: jest.fn(),
-      }}
+      drawn={{ ...drawn, change }}
       choice={{
         battle,
         ground: null,
@@ -56,8 +57,10 @@ const show = async (
       disabled={false}
       onChange={jest.fn()}
       {...more}
-    />,
+    />
   );
+  const { rerender } = render(panel());
+  return { change: (words: string) => rerender(panel(words)) };
 };
 
 it('names no ground to a guest once the battle has its own map', async () => {
@@ -97,4 +100,50 @@ it('keeps the last map in view while the next one is drawn', async () => {
   });
   expect(screen.getByText('Drawing the map')).toBeInTheDocument();
   expect(screen.getByTestId('map-size')).toBeInTheDocument();
+});
+
+it('keeps the climate among the fixed values where the planet has no other', async () => {
+  await show(
+    { viewer: 'host' },
+    {
+      offeredClimate: 'tropical',
+      climates: [
+        { value: 'tropical' },
+        { value: 'frozen', reason: 'It is never that cold here.' },
+      ],
+    },
+  );
+  const climate = screen.getByText('Tropical, 35 °C');
+  expect(within(climate).getByRole('img', { name: 'Locked' })).toBeVisible();
+  expect(screen.queryByRole('combobox', { name: /^Climate/ })).toBeNull();
+});
+
+it('announces why the map changed in an area that was there before', async () => {
+  const view = await show({});
+  const area = screen
+    .getByTestId('mission-site')
+    .querySelector('[aria-live="polite"]')!;
+  expect(area).toBeEmptyDOMElement();
+  view.change('The climate is Frozen now.');
+  expect(screen.getByText('The climate is Frozen now.').parentElement).toBe(
+    area,
+  );
+  view.change('The map is larger now: 9 units need more room.');
+  expect(screen.getByText(/^The map is larger/).parentElement).toBe(area);
+});
+
+it('says that a map opened before could not be read, and reads it again', async () => {
+  const retry = jest.fn();
+  await show({
+    viewer: 'solo',
+    drawn: { drawing: false, broke: false, retry: jest.fn() },
+    kept: { reading: false, failed: true, retry },
+  });
+  expect(
+    screen.getByText(
+      'You opened this battle before, and its map could not be read.',
+    ),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+  expect(retry).toHaveBeenCalledTimes(1);
 });

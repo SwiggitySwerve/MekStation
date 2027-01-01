@@ -1,6 +1,6 @@
 /** How the reinforcement rolls of a launch ended, before the battle opens. */
 import Link from 'next/link';
-import React from 'react';
+import React, { useId } from 'react';
 
 import type { IMissionReadinessUnitProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import type { ArrivalOf } from '@/lib/campaign/readiness/useMissionArrivals';
@@ -15,6 +15,8 @@ import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 import { interceptionId } from '@/lib/campaign/contracts/interception';
 import { fatigueOptions } from '@/lib/campaign/fatigue/fatigue';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+
+import { WaitingForMap } from './WaitingForMap';
 
 interface IRolledForce extends IReinforcementResult {
   readonly id: string;
@@ -185,6 +187,7 @@ export function ReinforcementResults({
   readonly onClose: () => void;
   readonly onLaunch: () => void;
 }): React.ReactElement {
+  const waitingId = useId();
   return (
     <Dialog
       isOpen={ids.some((id) => battle?.reinforcements?.[id])}
@@ -201,7 +204,7 @@ export function ReinforcementResults({
             <Button
               variant="primary"
               disabled={waitingForMap}
-              title={waitingForMap ? 'Waiting for the map' : undefined}
+              aria-describedby={waitingForMap ? waitingId : undefined}
               onClick={() => {
                 onClose();
                 onLaunch();
@@ -221,6 +224,7 @@ export function ReinforcementResults({
         units={units}
         battleHref={battleHref}
       />
+      {canLaunch && waitingForMap && <WaitingForMap id={waitingId} />}
     </Dialog>
   );
 }

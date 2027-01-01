@@ -491,7 +491,7 @@ test.describe('organic campaign contract acceptance', () => {
       const map = site.getByTestId('deployment-zone-svg');
       await expect(map).toBeVisible();
       await expect(site).toContainText('Set by the contract.');
-      await page.getByRole('link', { name: 'Ground', exact: true }).click();
+      await page.getByRole('link', { name: 'See the Map' }).click();
       await expect(map).toBeInViewport();
       const second = page
         .getByTestId('mission-readiness-panel')
@@ -503,6 +503,7 @@ test.describe('organic campaign contract acceptance', () => {
       await expect(page.getByText('2 / 2')).toBeVisible();
       await expect(page.getByTestId('launch-waiting-for-map')).toHaveCount(0);
       const seen = await shownGround(site);
+      const launchPage = page.url();
       await page.getByTestId('launch-mission-direct').click();
       await page.waitForURL(/\/gameplay\/encounters\//, { timeout: 30_000 });
       const encounterId = page.url().match(/encounters\/([^/?#]+)/)![1];
@@ -513,6 +514,28 @@ test.describe('organic campaign contract acceptance', () => {
       expect(board.hexes.length).toBeGreaterThan(0);
       expect(origin.recipe.radius).toBe(board.radius);
       expect(groundOf(board.hexes)).toEqual(seen);
+
+      // Back before the battle, the page shows the encounter's own map, which
+      // the player can have edited.
+      const edited = {
+        ...board,
+        name: 'My Own Hill',
+        hexes: board.hexes.map((hex: object, at: number) =>
+          at === 0 ? { ...hex, features: [{ type: 'rubble', level: 1 }] } : hex,
+        ),
+      };
+      const saved = await page.request.patch(`/api/encounters/${encounterId}`, {
+        data: { mapConfig: { ...encounter.mapConfig, board: edited } },
+      });
+      expect(saved.ok()).toBe(true);
+      const prebattle = page.url();
+      await page.goto(launchPage);
+      await expect(site).toContainText('My Own Hill');
+      await expect(site).toContainText('its map is kept');
+      expect(await shownGround(site)).toEqual(groundOf(edited.hexes));
+      await page.getByTestId('launch-mission-direct').click();
+      await page.waitForURL(prebattle, { timeout: 30_000 });
+      board.hexes = edited.hexes;
 
       await page.getByTestId('play-manually-btn').click();
       await page.waitForURL(/\/gameplay\/games\//, { timeout: 30_000 });

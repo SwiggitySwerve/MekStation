@@ -19,8 +19,8 @@ import { logger } from '@/utils/logger';
 
 /** Long enough for "Drawing the map" to be painted before the map is made. */
 const AT_ONCE_MS = 30;
-/** No map takes this long, so the launch stops waiting for one. */
-const GIVE_UP_MS = 20_000;
+/** Nothing a launch waits for here takes this long, so it then stops waiting. */
+export const GIVE_UP_MS = 20_000;
 
 interface IAsked {
   readonly battle: IContractBattle;

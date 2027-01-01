@@ -31,7 +31,10 @@ import {
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
 import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 import { harmfulBattleAir } from '@/lib/campaign/readiness/airReadiness';
-import { buildMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
+import {
+  buildMissionReadinessProjection,
+  selectedRosterUnitsForLaunch,
+} from '@/lib/campaign/readiness/missionReadinessProjection';
 import { useAirRefusals } from '@/lib/campaign/readiness/useAirRefusals';
 import { useAssignedDesignAdmissions } from '@/lib/campaign/readiness/useAssignedDesignAdmissions';
 import { useCombatCatalog } from '@/lib/campaign/readiness/useCombatCatalog';
@@ -47,6 +50,7 @@ import {
   CoopReinforcements,
   type IDeployment,
 } from '@/pages-modules/gameplay/campaigns/CoopReinforcements';
+import { countedNames } from '@/pages-modules/gameplay/campaigns/countedNames';
 import {
   arrivalChoiceWords,
   MissionArrivalControl,
@@ -77,6 +81,7 @@ import {
   missionForCampaign,
 } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.launch';
 import {
+  ClimateLink,
   CoopMissionLaunchSurface,
   SinglePlayerMissionLaunchSurface,
 } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.surfaces';
@@ -98,6 +103,7 @@ import {
   useArrivalsToTell,
   useReinforcementTerms,
 } from '@/pages-modules/gameplay/campaigns/useReinforcementTerms';
+import { useStoredMissionMap } from '@/pages-modules/gameplay/campaigns/useStoredMissionMap';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { ForceRole } from '@/types/campaign/enums';
 import { hidesInformation } from '@/utils/gameplay/hiddenInformation';
@@ -187,7 +193,12 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     catalog,
   );
   const battleId = battle?.id;
-  const airRefusals = useAirRefusals(rosterUnits, harmfulBattleAir(battle));
+  /** For a guest: the ground the host chose, in words; its air is not told. */
+  const hostGround = guestSession && hostRecord?.ground;
+  const airRefusals = useAirRefusals(
+    rosterUnits,
+    harmfulBattleAir(hostGround ? undefined : battle),
+  );
   const told =
     battle && hostLater?.battleId === battle.id ? hostLater : undefined;
   const { terms, unreachable, committed } = useReinforcementTerms(
@@ -369,16 +380,34 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     : readinessProjection.selectedUnits.length;
   /** The battle is not on its site, or this player cannot know its map. */
   const elsewhere = guestSession
-    ? battleOpen || !!hostRecord?.ground
+    ? battleOpen || !!hostGround
     : !!ground && !('climate' in ground);
+  const keptMap = useStoredMissionMap(
+    !campaign?.coopSession &&
+      campaign &&
+      missionKey &&
+      battle?.site &&
+      !readinessProjection.loading
+      ? {
+          campaign,
+          missionKey,
+          battle,
+          rosterUnits: selectedRosterUnitsForLaunch(readinessProjection),
+        }
+      : undefined,
+    // The launch stores the encounter that it then opens.
+    isLaunching,
+  );
+  const makesNoMap =
+    elsewhere || keptMap.reading || keptMap.failed || !!keptMap.stored;
   const siteMap = useMissionMap(
-    elsewhere ? undefined : battle,
+    makesNoMap ? undefined : battle,
     !matchId && readinessProjection.loading
       ? undefined
       : unitsOnMap(battle, unitsSent),
     hosting && hidesInformation({ hiddenInformation: hidden }),
   );
-  const waitingForMap = siteMap.drawing || choice.pending;
+  const waitingForMap = siteMap.drawing || keptMap.reading || choice.pending;
 
   const changeGround = useCallback(
     (next: MissionGround | null) => {
@@ -476,6 +505,11 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
   const whyStaysHome = (unitId: string) =>
     whyCampaignUnitStaysHome(loadedCampaign, unitId) ??
     airRefusals?.get(unitId);
+  /** The units of `unitIds` that the air of the battle would kill. */
+  const barredAmong = (unitIds: readonly string[]) =>
+    countedNames(
+      unitIds.filter((unitId) => airRefusals?.has(unitId)).map(nameOf),
+    );
 
   const rollResults = (
     <ReinforcementResults
@@ -503,7 +537,9 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       map={missionMap(battle, ground, unitsSent)}
       drawn={siteMap}
       choice={choice}
-      hostGround={guestSession && hostRecord?.ground}
+      kept={keptMap}
+      barred={barredAmong(rosterUnits.map(({ unitId }) => unitId))}
+      hostGround={hostGround}
       battleOpen={!!guestSession && battleOpen}
       hidden={hosting ? hidden : undefined}
       units={unitsOnMap(battle, unitsSent)}
@@ -609,10 +645,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       onSettle={() => launch(true)}
       readiness={readiness}
       checkingAir={airRefusals === null}
-      barredUnits={deploying
-        .flatMap(({ force }) => force.unitIds)
-        .filter((unitId) => airRefusals?.has(unitId))
-        .map(nameOf)}
+      barredUnits={barredAmong(deploying.flatMap(({ force }) => force.unitIds))}
       nobodyCanFight={
         !!airRefusals?.size &&
         rosterUnits.every(({ unitId }) => whyStaysHome(unitId))
@@ -654,9 +687,15 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
         }
         whyStaysHome={(unitId) => {
           const why = whyStaysHome(unitId);
-          if (!why) return undefined;
-          return `${nameOf(unitId)}: ${why}`;
+          return why ? { name: nameOf(unitId), why } : undefined;
         }}
+        otherWay={
+          ground &&
+          'climate' in ground &&
+          !!airRefusals?.size && (
+            <ClimateLink>Choose Another Climate</ClimateLink>
+          )
+        }
         onChoose={(playerId, pick) => {
           setLaunchError(null);
           choose(playerId, pick);

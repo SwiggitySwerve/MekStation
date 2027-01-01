@@ -558,14 +558,16 @@ test('the host and the guest see the ground of a battle before they fight there'
     await expect(hosts.getByTestId(map)).toBeVisible();
     await expect(guests.getByTestId(map)).toBeVisible();
     await expect(guests).toContainText(
-      'Temperate Hills, Unless the Host Changes It',
+      'Temperate Hills, Unless the Host Changes It or Hides Forces',
     );
     const offered = await shownGround(hosts);
     expect(offered.length).toBeGreaterThan(0);
     expect(await shownGround(guests)).toEqual(offered);
 
     await hosts.getByRole('combobox', { name: 'Climate' }).click();
-    await hosts.getByRole('option', { name: /^Tropical/ }).click();
+    const tropical = hosts.getByRole('option', { name: /^Tropical/ });
+    expect((await tropical.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await tropical.click();
     await expect(hosts).toContainText('The climate is Tropical now.');
     await expect(guests).toContainText(/Tropical Hills, \d+ °C/);
     await expect(guests.getByTestId(map)).toHaveCount(0);
