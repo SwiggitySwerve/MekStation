@@ -68,6 +68,9 @@ class CampaignDeletedError extends Error {
 /** How long a session with nobody connected stays in memory. */
 export const IDLE_SESSION_MS = 30 * 60 * 1000;
 
+/** How often a host somebody is connected to looks for another process's orders. */
+export const FOLLOW_LOG_MS = 1000;
+
 export type EndCampaignSessionResult =
   | 'ended'
   | 'battle-in-progress'
@@ -195,6 +198,7 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
   private readonly endedListeners = new Set<(refusal?: string) => void>();
   private connections = 0;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
+  private followTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly onIdle: () => void;
 
   constructor(input: {
@@ -316,11 +320,13 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
   connect = (): (() => void) => {
     this.connections += 1;
     this.stopIdleTimer();
+    if (this.followTimer === null) this.follow();
     let released = false;
     return () => {
       if (released) return;
       released = true;
       this.connections -= 1;
+      if (this.isUnattended()) this.stopFollowing();
       this.startIdleTimer();
     };
   };
@@ -352,8 +358,32 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
     this.idleTimer = null;
   }
 
+  /**
+   * Look into the log again and again, each time FOLLOW_LOG_MS after the last
+   * look was done. A log in memory has no second process.
+   */
+  private follow(): void {
+    if (this.host.isClosed() || this.eventStoreDurability !== 'journal') return;
+    const timer = setTimeout(() => {
+      void this.host
+        .followLog()
+        .catch(() => undefined)
+        .then(() => {
+          if (this.followTimer === timer) this.follow();
+        });
+    }, FOLLOW_LOG_MS);
+    if (typeof timer === 'object') timer.unref();
+    this.followTimer = timer;
+  }
+
+  private stopFollowing(): void {
+    if (this.followTimer !== null) clearTimeout(this.followTimer);
+    this.followTimer = null;
+  }
+
   close = (): void => {
     this.stopIdleTimer();
+    this.stopFollowing();
     this.endedListeners.clear();
     this.arbiter.close();
     this.host.close();
@@ -883,9 +913,10 @@ export class CampaignHostRegistry {
       return this.closeForGood(matchId);
     };
     // Serialize the final read and close with mission admission. Without
-    // a host, prevent a rebuild until the close has finished.
+    // a host, prevent a rebuild until the close has finished. Nothing here
+    // reads the campaign log, so a damaged one does not keep a session open.
     const entry = this.entries.get(matchId);
-    if (entry) return entry.host.runBatchExclusive(close);
+    if (entry) return entry.host.runWithoutLog(close);
     this.endingIdle.add(matchId);
     try {
       return await close();
@@ -935,7 +966,7 @@ export class CampaignHostRegistry {
         return 'in-use';
       return this.closeForGood(matchId);
     };
-    return entry ? entry.host.runBatchExclusive(close) : close();
+    return entry ? entry.host.runWithoutLog(close) : close();
   };
 
   /**

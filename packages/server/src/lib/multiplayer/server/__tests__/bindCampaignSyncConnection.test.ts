@@ -57,13 +57,13 @@ async function makeRegistry(
 }
 
 async function flushAsyncHandlers(): Promise<void> {
-  // 32, matching bindCampaignSyncConnection.reconcile.test.ts. This is a
+  // 64, as in bindCampaignSyncConnection.rebuild.test.ts. This is a
   // microtask DRAIN, not an assertion: it counts how far the harness
   // pumps the socket handler's promise chain before reading `sent`.
   // Projecting the join baseline (umbrella 12.1) reads the campaign log,
   // which put hydration past 8 ticks. Nothing about what the rows assert
   // changes - only how long the harness waits before asserting it.
-  for (let i = 0; i < 32; i += 1) {
+  for (let i = 0; i < 64; i += 1) {
     await Promise.resolve();
   }
 }
@@ -2861,13 +2861,6 @@ describe('bindCampaignSyncConnection', () => {
           matchId: 'match-campaign',
           intentId: 'advance-dup',
         };
-        const refusal = (reason: string, intentId: string) => ({
-          kind: 'Error',
-          matchId: 'match-campaign',
-          code: 'CAMPAIGN_NOT_CONVERGED',
-          reason,
-          intentId,
-        });
 
         it('L1: the guest never acks the commit - acknowledged at once', async () => {
           const ctx = await committedAdvance();
@@ -2937,7 +2930,7 @@ describe('bindCampaignSyncConnection', () => {
           });
         });
 
-        it('a duplicate auto-approved AdvanceDay proposal is refused at once, as on main', async () => {
+        it('a duplicate auto-approved AdvanceDay proposal is answered at once, as it stands', async () => {
           const { registry, guest } = await openHostAndGuest('auto-approve');
           const propose = () =>
             guest.inbound(advanceProposal('auto-advance-dup'));
@@ -2945,7 +2938,8 @@ describe('bindCampaignSyncConnection', () => {
           await flushAsyncHandlers();
           expect(registry.get('match-campaign')?.host.getState().day).toBe(1);
           const events = await committedEvents(registry);
-          const reason = await currentRefusalReason(registry);
+          // The gate is closed, and would refuse a new day.
+          expect(await currentRefusalReason(registry)).toContain('pid_guest:0');
           const timers = jest.getTimerCount();
           const before = guest.sent.length;
 
@@ -2953,13 +2947,21 @@ describe('bindCampaignSyncConnection', () => {
           await flushAsyncHandlers();
 
           expect({
-            answer: strip(guest.sent.slice(before)).filter(
-              (frame) => frame.kind === 'Error',
-            ),
+            answer: strip(guest.sent.slice(before)),
             timers: jest.getTimerCount(),
             events: await committedEvents(registry),
           }).toEqual({
-            answer: [refusal(reason, 'proposal-auto-advance-dup')],
+            answer: [
+              {
+                kind: 'CampaignDecision',
+                matchId: 'match-campaign',
+                proposalId: 'proposal-auto-advance-dup',
+                result: expect.objectContaining({
+                  status: 'committed',
+                  proposalId: 'proposal-auto-advance-dup',
+                }),
+              },
+            ],
             timers,
             events,
           });

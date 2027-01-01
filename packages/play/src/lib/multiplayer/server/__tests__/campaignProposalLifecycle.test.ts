@@ -46,7 +46,8 @@ const PHASES: readonly [
     {
       approve: 'committing',
       veto: 'committing',
-      timeout: 'committing',
+      answered: 'settled',
+      unread: 'unconfirmed',
       close: 'settled',
     },
   ],

@@ -99,12 +99,17 @@ import {
  */
 export type CampaignEventSubscriber = (event: ICampaignEvent) => void;
 
+/** Called with events this host did not commit itself; see `onTakeOver`. */
+type TakeOverListener = (events: readonly ICampaignEvent[]) => void;
+
 /** Events of a failed save or another writer in the log, which nobody has heard. */
 interface IUnheardEvents {
   /** The sequence of the first one. */
   readonly from: number;
   /** A receipt already witnessed this many events, even if a later read is short. */
   readonly minimum?: number;
+  /** Another writer's, so this host's state still stands up to `from`. */
+  readonly foreign?: true;
   /** The save returned, so whoever ran it has verified them. */
   readonly verified: boolean;
   /** Retries the host has started by itself. */
@@ -123,8 +128,8 @@ interface ILogRead {
 }
 
 /** The host's own retries: the first after this, each later one after twice as long. */
-const REREAD_FIRST_MS = 250;
-const REREAD_MAX_MS = 30_000;
+export const REREAD_FIRST_MS = 250;
+export const REREAD_MAX_MS = 30_000;
 /** A log that contradicts its digest this often is wrong, not badly read. */
 const REREAD_MISMATCH_LIMIT = 5;
 
@@ -167,6 +172,7 @@ export class CampaignMatchHost {
   /** The sequence after the last event `state` includes; 0 for the seed. */
   private stateSequence = 0;
   private readonly subscribers = new Set<CampaignEventSubscriber>();
+  private readonly takeOverListeners = new Set<TakeOverListener>();
   private closed = false;
   /** True once `open` has committed the baseline snapshot. */
   private opened = false;
@@ -184,6 +190,8 @@ export class CampaignMatchHost {
   /** What to publish once the log can be read again and proves it. */
   private unheard: IUnheardEvents | null = null;
   private rereadTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Who waits for the end of `unheard`; see `onceCaughtUp`. */
+  private readonly catchUps = new Set<(caughtUp: boolean) => void>();
   /**
    * The single-writer lock, as a promise chain.
    *
@@ -246,16 +254,38 @@ export class CampaignMatchHost {
    * applied and the salvage missing. The body is handed the UNLOCKED
    * bodies rather than the public doors - see `campaignHostDoors` for
    * why a re-entrant depth counter would be a hole, not a fix.
+   *
+   * The host catches up with its log first, so what the body asks before it
+   * commits (a seat, a pause, the balance) is asked about the current state.
    */
   runBatchExclusive = <T>(
     work: (doors: ICampaignHostBatchDoors) => Promise<T>,
-  ): Promise<T> => this.runExclusive(() => work(this.batchDoors()));
+  ): Promise<T> =>
+    this.runExclusive(async () => {
+      await this.catchUp();
+      return work(this.batchDoors());
+    });
+
+  /**
+   * Run `work` in the same queue without reading the log, so that a log which
+   * cannot be read or proved does not stop it. `work` gets no doors and must
+   * not judge anything by `getState`.
+   */
+  runWithoutLog = <T>(work: () => Promise<T>): Promise<T> => this.enqueue(work);
 
   private batchDoors(): ICampaignHostBatchDoors {
     const ctx = this.doorContext();
+    // The body has asked its guards by now. An order another writer adds
+    // after that is not taken over here: the append then loses the race.
+    const guarded: ICampaignMatchHostLockedContext = {
+      ...ctx,
+      catchUp: async (receipt) => {
+        if (receipt) await ctx.catchUp(receipt);
+      },
+    };
     return {
       applyHostIntent: async (intent) =>
-        resultOfDoor(await applyHostIntentLocked(ctx, intent)),
+        resultOfDoor(await applyHostIntentLocked(guarded, intent)),
       creditSalvagePool: (value) => creditSalvagePoolLocked(ctx, value),
       applyRosterUnitChange: (campaignId, change, unit) =>
         applyRosterUnitChangeLocked(ctx, campaignId, change, unit),
@@ -286,15 +316,21 @@ export class CampaignMatchHost {
   }
 
   private runExclusive<T>(work: () => Promise<T>): Promise<T> {
-    const run = (): Promise<T> => {
+    return this.enqueue(() =>
+      this.stateIsStale && !this.closed
+        ? this.rereadState().then(work)
+        : work(),
+    );
+  }
+
+  /** The lock alone. */
+  private enqueue<T>(work: () => Promise<T>): Promise<T> {
+    const queued = this.commitChain.then(() => {
       this.lockDepth += 1;
       return work().finally(() => {
         this.lockDepth -= 1;
       });
-    };
-    const queued = this.commitChain.then(() =>
-      this.stateIsStale && !this.closed ? this.rereadState().then(run) : run(),
-    );
+    });
     this.openDoors += 1;
     this.commitChain = queued
       .catch(() => undefined)
@@ -338,6 +374,7 @@ export class CampaignMatchHost {
     this.unheard ??= {
       from: this.stateSequence,
       minimum,
+      foreign: true,
       verified: false,
       retries: 0,
       mismatches: 0,
@@ -345,6 +382,17 @@ export class CampaignMatchHost {
     // rereadState arms the retry and keeps new commands behind it on failure.
     if (receipt) await this.rereadState().catch(() => undefined);
     else await this.rereadState();
+  };
+
+  /**
+   * Take over what another writer saved while no door runs here. Reads only
+   * the head when there is nothing. A door catches up by itself and a failed
+   * read has its own retry, so both are left alone.
+   */
+  followLog = async (): Promise<void> => {
+    if (this.closed || this.stateIsStale || this.isWorking()) return;
+    if ((await this.log.nextSequence()) > this.stateSequence)
+      await this.runExclusive(this.catchUp);
   };
 
   /**
@@ -357,6 +405,7 @@ export class CampaignMatchHost {
     let read: ILogRead;
     try {
       read = await (unheard ? this.readUnheard(unheard) : this.readLog());
+      this.announceTakeOver(read.events);
     } catch (error) {
       if (unheard) this.rereadLater(unheard, error);
       throw error;
@@ -376,29 +425,39 @@ export class CampaignMatchHost {
         error,
       );
     }
+    this.endCatchUps(true);
   }
 
   /**
-   * The state of the whole log and its events from `from` on. Throws for a
-   * log read back short of its head, and for one that does not replay to a
+   * The log's events from `from` on and the state after them. The whole log
+   * is replayed for it, unless they are another writer's: those are folded
+   * onto this host's state, until that once contradicts a digest. Throws for
+   * a log read back short of its head, and for one that does not replay to a
    * digest recorded in it. A store with digests must prove the final event
    * before the host can adopt the state. Older stores can only replay it.
    */
   private async readUnheard({
     from,
     minimum = from,
+    foreign,
     verified,
+    mismatches,
   }: IUnheardEvents): Promise<ILogRead> {
+    const start = foreign && mismatches === 0 ? from : 0;
     const head = await this.log.nextSequence();
-    const log = await this.log.getCampaignEvents(0);
+    const log = await this.log.getCampaignEvents(start);
     if (
-      log.length < Math.max(from, head, minimum) ||
-      log.some((event, sequence) => event.sequence !== sequence)
+      start + log.length < Math.max(from, head, minimum) ||
+      log.some((event, index) => event.sequence !== start + index)
     ) {
       throw new Error('The campaign log was not read back whole');
     }
-    const events = log.slice(from);
-    let state = replayCampaignEvents(this.campaignId, log.slice(0, from));
+    const events = log.slice(from - start);
+    let state =
+      // From 0 the state here is only the seed, which is not in the log.
+      start > 0
+        ? this.state
+        : replayCampaignEvents(this.campaignId, log.slice(0, from));
     let proved = true;
     for (const event of events) {
       state = applyCampaignEvent(state, event);
@@ -429,7 +488,11 @@ export class CampaignMatchHost {
         `[campaign-host] unproved events not published campaignId=${this.campaignId} from=${from}`,
       );
     }
-    return { state, sequence: log.length, events: proved ? events : [] };
+    return {
+      state,
+      sequence: start + log.length,
+      events: proved ? events : [],
+    };
   }
 
   /**
@@ -445,6 +508,7 @@ export class CampaignMatchHost {
           `[campaign-host] the log contradicts its digest, no orders taken campaignId=${this.campaignId}`,
           error,
         );
+        this.endCatchUps(false);
       }
       if (unheard.mismatches >= REREAD_MISMATCH_LIMIT) return;
     }
@@ -468,6 +532,39 @@ export class CampaignMatchHost {
     if (this.rereadTimer !== null) clearTimeout(this.rereadTimer);
     this.rereadTimer = null;
   }
+
+  private endCatchUps(caughtUp: boolean): void {
+    const waiting = Array.from(this.catchUps);
+    this.catchUps.clear();
+    waiting.forEach((listener) => listener(caughtUp));
+  }
+
+  /**
+   * Whether a failed save may have left events in the log that the host has
+   * not read back yet. Until it has, no door works.
+   */
+  isCatchingUp = (): boolean => this.unheard !== null;
+
+  /**
+   * Calls `listener` once: true when the host has read its log again and
+   * published what it proved, false when it stops trying by itself. `close`
+   * drops it. Returns the way to take it back, or null when the host is not
+   * trying (any more), so that nothing would ever call it.
+   */
+  onceCaughtUp = (
+    listener: (caughtUp: boolean) => void,
+  ): (() => void) | null => {
+    if (
+      this.closed ||
+      !this.unheard ||
+      this.unheard.mismatches >= REREAD_MISMATCH_LIMIT
+    )
+      return null;
+    this.catchUps.add(listener);
+    return () => {
+      this.catchUps.delete(listener);
+    };
+  };
 
   // Lifecycle
 
@@ -493,6 +590,8 @@ export class CampaignMatchHost {
   close = (): void => {
     this.closed = true;
     this.subscribers.clear();
+    this.catchUps.clear();
+    this.takeOverListeners.clear();
     this.forgetUnheard();
   };
 
@@ -527,6 +626,20 @@ export class CampaignMatchHost {
       this.subscribers.delete(subscriber);
     };
   };
+
+  /**
+   * Hear of events another writer saved, before this host takes them over and
+   * any subscriber hears them. Called under the lock. A throw leaves them all
+   * in the log for the next read. Until `close`.
+   */
+  onTakeOver = (listener: TakeOverListener): void => {
+    this.takeOverListeners.add(listener);
+  };
+
+  private announceTakeOver(events: readonly ICampaignEvent[]): void {
+    if (events.length === 0) return;
+    this.takeOverListeners.forEach((listener) => listener(events));
+  }
 
   // Authoritative state access
 
@@ -706,6 +819,7 @@ export class CampaignMatchHost {
         if (before + appended.length < head) {
           throw new Error('The campaign log was not read back whole');
         }
+        this.announceTakeOver(appended);
         this.state = appended.reduce(applyCampaignEvent, this.state);
         this.stateSequence = before + appended.length;
         settled = { saved, appended };
@@ -877,6 +991,8 @@ export class CampaignMatchHost {
         this.state = state;
         this.stateSequence = sequence;
         this.stateIsStale = false;
+        // A commit at this position proves that a failed one left nothing.
+        this.forgetUnheard();
       },
       catchUp: this.catchUp,
       rebuildState: () => this.log.reconstructState(),

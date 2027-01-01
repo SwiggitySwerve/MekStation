@@ -9,7 +9,7 @@
  * - `committing`: off the queue, the log has not answered yet
  * - `settled`: the arbiter has a result for it
  * - `unconfirmed`: the commit threw and the log could not be read, so whether
- *   it was saved is unknown; waits for the GM like `queued`
+ *   it was saved is unknown; waits for the log, or for the GM like `queued`
  */
 export type ProposalPhase =
   | 'checking'
@@ -42,11 +42,12 @@ export const PROPOSAL_TRANSITIONS: Readonly<
   },
   committing: { answered: 'settled', unread: 'unconfirmed' },
   settled: {},
-  // The log is asked first, whatever the GM or the timer says.
+  // The log is asked first, whatever the GM says.
   unconfirmed: {
     approve: 'committing',
     veto: 'committing',
-    timeout: 'committing',
+    answered: 'settled',
+    unread: 'unconfirmed',
     close: 'settled',
   },
 };

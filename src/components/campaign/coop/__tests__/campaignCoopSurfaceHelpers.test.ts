@@ -143,6 +143,66 @@ describe('guest proposal transport waiter ownership', () => {
     await expect(result).resolves.toMatchObject({ status: 'committed' });
   });
 
+  it('sends a proposal again after each lost connection until it is answered', async () => {
+    const { transport, proposal, frames, errors, decision } = fixture();
+    const retry = new Set<(retrying: boolean) => void>();
+    transport.onReconnecting = (handler) => {
+      retry.add(handler);
+      return () => {
+        retry.delete(handler);
+      };
+    };
+    const say = (message: IServerMessage): void =>
+      [...frames].forEach((handler) => handler(message));
+    const drop = (): void => {
+      // The order of a real loss: the socket's event, then the transport.
+      [...errors].forEach((handler) => handler({ type: 'error' }));
+      [...retry].forEach((handler) => handler(true));
+      [...errors].forEach((handler) => handler(new Error('lost')));
+      [...retry].forEach((handler) => handler(false));
+    };
+    const result = submitGuestProposalOverTransport(transport, proposal);
+    for (const times of [2, 3]) {
+      drop();
+      say({
+        kind: 'MatchPaused',
+        matchId: 'match',
+        ts: proposal.ts,
+        reason: 'gm-absent',
+        pendingSlots: [],
+      });
+      expect(transport.sendProposal).toHaveBeenCalledTimes(times - 1);
+      say({ kind: 'MatchResumed', matchId: 'match', ts: proposal.ts });
+      say({ kind: 'MatchResumed', matchId: 'match', ts: proposal.ts });
+      expect(transport.sendProposal).toHaveBeenCalledTimes(times);
+      expect(transport.sendProposal).toHaveBeenLastCalledWith(proposal);
+      say(decision({ status: 'pending', proposalId: 'proposal' }));
+    }
+    say(decision({ status: 'committed', proposalId: 'proposal', events: [] }));
+    await expect(result).resolves.toMatchObject({ status: 'committed' });
+    expect([frames.size, errors.size, retry.size]).toEqual([0, 0, 0]);
+  });
+
+  it('stops waiting when an older server only refuses the used id', async () => {
+    const { transport, proposal, frames } = fixture();
+    const result = submitGuestProposalOverTransport(transport, proposal);
+    const refuse = (intentId: string): void =>
+      [...frames].forEach((handler) =>
+        handler({
+          kind: 'Error',
+          matchId: 'match',
+          ts: proposal.ts,
+          code: 'INVALID_INTENT',
+          reason: 'malformed-intent',
+          intentId,
+        }),
+      );
+    refuse('another');
+    expect(frames.size).toBe(1);
+    refuse('proposal');
+    await expect(result).resolves.toMatchObject({ reason: 'session-closed' });
+  });
+
   it('ends a proposal the server turned away while rebuilding the campaign', async () => {
     const { transport, proposal, frames } = fixture();
     const result = submitGuestProposalOverTransport(transport, proposal);

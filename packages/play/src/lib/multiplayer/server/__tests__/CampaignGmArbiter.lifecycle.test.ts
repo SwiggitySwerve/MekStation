@@ -277,22 +277,88 @@ describe('the life of a guest proposal', () => {
     [true, 'p committed'],
     [false, 'p mechanically-rejected not-saved'],
   ] as const)(
-    'lets the timeout of an unconfirmed save (saved: %s) ask the log',
+    'answers an unconfirmed save (saved: %s) by itself, and never as a timeout',
     async (saved, answer) => {
-      const { arbiter, told, readable } = await openUnconfirmed(saved);
-      jest.advanceTimersByTime(TIMEOUT_MS);
-      await settle();
-      // No answer yet: it waits another round, under a new timer.
-      expect(told).toEqual(['queue []', 'queue [p]']);
-      expect(jest.getTimerCount()).toBe(1);
+      const { arbiter, host, told, readable } = await openUnconfirmed(saved);
+      const read = jest.mocked(host.committedAnswer);
+      read.mockClear();
+      expect(arbiter.autoVetoForTimeout('p')).toBeNull();
+      // Each wait is twice as long, up to half a minute, under one timer.
+      for (const wait of [
+        250, 500, 1_000, 2_000, 4_000, 8_000, 16_000, 30_000, 30_000,
+      ]) {
+        read.mockClear();
+        jest.advanceTimersByTime(wait - 1);
+        await settle();
+        expect(read).not.toHaveBeenCalled();
+        jest.advanceTimersByTime(1);
+        await settle();
+        expect(read).toHaveBeenCalledTimes(1);
+        expect(jest.getTimerCount()).toBe(1);
+      }
+      // Nobody was told anything, and it still waits for the GM.
+      expect(told).toEqual([]);
+      expect(arbiter.getPendingProposals()).toHaveLength(1);
       readable();
-      jest.advanceTimersByTime(TIMEOUT_MS);
+      jest.advanceTimersByTime(30_000);
       await settle();
-      expect(told.slice(2)).toEqual(['queue []', answer]);
+      expect(told).toEqual(['queue []', answer]);
       expect(jest.getTimerCount()).toBe(0);
       expect(arbiter.getPendingProposals()).toEqual([]);
     },
   );
+
+  it('leaves the answer to a decision made while it reads the log', async () => {
+    const { arbiter, host, told, readable } = await openUnconfirmed(true);
+    type Answer = Awaited<ReturnType<typeof host.committedAnswer>>;
+    let finish!: (result: Answer) => void;
+    jest
+      .mocked(host.committedAnswer)
+      .mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    jest.advanceTimersByTime(250);
+    await settle();
+    readable();
+    const decided = arbiter.decide('p', 'approve');
+    finish({ ok: true, events: [] });
+    await expect(decided).resolves.toMatchObject({ status: 'committed' });
+    await settle();
+    expect(told).toEqual(['queue []']);
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it.each(['host-review', 'auto-approve'] as const)(
+    'answers an order the log already holds from its receipt (%s)',
+    async (mode) => {
+      const { arbiter: first, host } = await openArbiter(mode);
+      // It takes all the money, so it could not be ordered again.
+      await first.submitProposal(spend(600_000, 'p'));
+      if (mode === 'host-review') await first.decide('p', 'approve');
+      const next = new CampaignGmArbiter(host, mode);
+      await expect(
+        next.submitProposal(spend(600_000, 'p')),
+      ).resolves.toMatchObject({ status: 'committed' });
+      expect(next.getPendingProposals()).toEqual([]);
+      expect(host.getState().balance).toBe(0);
+      expect(await host.getEventLog().nextSequence()).toBe(2);
+      // Other work under the same intent id is refused, not approved.
+      await expect(
+        next.submitProposal({
+          ...spend(1, 'q'),
+          intent: { ...spend(1, 'p').intent },
+        }),
+      ).resolves.toMatchObject({ status: 'mechanically-rejected' });
+      expect(host.getState().balance).toBe(0);
+    },
+  );
+
+  it('judges a proposal as before while the log cannot be read', async () => {
+    const { arbiter, host } = await openArbiter('host-review');
+    jest.spyOn(host, 'hasCommittedIntent').mockRejectedValue(new Error('no'));
+    await expect(
+      arbiter.submitProposal(spend(50_000, 'p')),
+    ).resolves.toMatchObject({ status: 'pending' });
+    arbiter.close();
+  });
 
   it('queues nothing and arms no timer when the session closed meanwhile', async () => {
     const { arbiter, host } = await openArbiter('host-review');

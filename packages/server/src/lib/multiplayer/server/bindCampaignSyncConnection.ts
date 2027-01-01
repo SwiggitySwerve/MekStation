@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+
 import type { ICampaignGrantLiveSource } from '@/lib/campaign/delivery/campaignGrantChannelSession';
 import type { ICampaignGrantSigner } from '@/lib/campaign/grants/ICampaignGrantStore';
 import type { CampaignArtifactUseReader } from '@/lib/interventions/GmCampaignArtifactUseDurable';
@@ -190,6 +192,15 @@ const trackJoin = (socket: object, join: Promise<void>): void => {
 };
 const socketsByMatch = new Map<string, Set<IWireCampaignSocket>>();
 const timeoutOutcomeArmed = new WeakSet<ICampaignHostRegistryEntry>();
+/** How each guest proposal stands, by id, for its own player to ask again. */
+const askedProposals = new WeakMap<
+  ICampaignHostRegistryEntry,
+  Map<
+    string,
+    { playerId: string; proposal: unknown; result: GuestProposalResult }
+  >
+>();
+const takenOverRemovalsArmed = new WeakSet<ICampaignHostRegistryEntry>();
 const campaignSocketLifecycles = new WeakMap<
   ICampaignHostRegistryEntry,
   {
@@ -276,6 +287,7 @@ export async function bindCampaignSyncConnection({
   }
 
   armTimeoutOutcomeBroadcast(entry, matchId);
+  if (membership) armTakenOverRemovals(entry, membership);
 
   const cleanupFns = new Set<() => void>();
   /**
@@ -474,7 +486,17 @@ async function handleInbound({
       (envelope.kind === 'CampaignJoin' ||
         envelope.kind === 'CampaignHostIntent')
     ) {
-      await healCommittedParticipantRemovals(entry, membership);
+      await healCommittedParticipantRemovals(entry, membership).catch(
+        (error: unknown) => {
+          // An order is answered from the same log once it can be read. The
+          // next frame heals.
+          if (
+            envelope.kind !== 'CampaignHostIntent' ||
+            !entry.host.isCatchingUp()
+          )
+            throw error;
+        },
+      );
     }
     // A reconnect is still routed through CampaignJoin so it receives the
     // established non-closing membership-revoked refusal. A socket that was
@@ -641,14 +663,16 @@ async function dispatchCampaignEnvelope({
       });
       return;
     }
-    case 'CampaignProposal':
+    case 'CampaignProposal': {
+      const proposalId =
+        readStringField(envelope.proposal, 'proposalId') ?? undefined;
       // Names the proposal, so the guest's page can send it again when the
       // game master is back. Refused before dispatch so that a proposal cannot
-      // commit into a rebuilding stream.
+      // commit into a rebuilding stream. A repeated one commits nothing.
       if (
-        refusedNow(
-          readStringField(envelope.proposal, 'proposalId') ?? undefined,
-        )
+        refusedWithoutSeat(proposalId) ||
+        answeredAgain(envelope, socket, entry) ||
+        refusedNow(proposalId)
       ) {
         return;
       }
@@ -660,6 +684,7 @@ async function dispatchCampaignEnvelope({
         refusedNow,
       });
       return;
+    }
     case 'CampaignDecision':
       if (refusedNow(envelope.proposalId)) return;
       await handleCampaignDecision({
@@ -678,6 +703,7 @@ async function dispatchCampaignEnvelope({
         socket,
         entry,
         matchId,
+        cleanupFns,
         membership,
         artifactUse,
         refusedNow,
@@ -813,11 +839,126 @@ async function refuseUnconvergedProgression(
   return true;
 }
 
+/** What the log says about an order whose own save gave no answer. */
+const ORDER_NOT_SAVED: CampaignIntentResult = {
+  ok: false,
+  code: INVALID_CAMPAIGN_INTENT,
+  reason: 'not-saved',
+};
+
+/**
+ * Whether the host has read its log again: false when it stopped trying, null
+ * when the sender left first, who is not answered any more.
+ */
+const hostCaughtUp = (
+  entry: ICampaignHostRegistryEntry,
+  socket: IWireCampaignSocket,
+  cleanupFns: Set<() => void>,
+): Promise<boolean | null> =>
+  new Promise((resolve) => {
+    if (socket.readyState !== 1) {
+      resolve(null);
+      return;
+    }
+    const stop = entry.host.onceCaughtUp((caughtUp) => {
+      cleanupFns.delete(left);
+      resolve(caughtUp);
+    });
+    const left = (): void => {
+      stop?.();
+      resolve(null);
+    };
+    if (stop) cleanupFns.add(left);
+    else resolve(false);
+  });
+
+/**
+ * Commits the game master's order and gives its answer, or null when the
+ * sender has had one or left. A save that threw may have worked, so the log
+ * decides, never the error; while it cannot be read nobody is told anything,
+ * because the page takes every refusal as final and would order again under a
+ * new id. See `campaignProposalLifecycle.RULES.md`. Any other failure throws.
+ */
+async function commitAnsweredOrder({
+  entry,
+  socket,
+  matchId,
+  intent,
+  membership,
+  cleanupFns,
+  refused,
+}: {
+  entry: ICampaignHostRegistryEntry;
+  socket: IWireCampaignSocket;
+  matchId: string;
+  intent: CampaignHostCommand;
+  membership?: ICampaignSessionMembershipPort | null;
+  cleanupFns: Set<() => void>;
+  refused: (atOnce: boolean) => Promise<boolean>;
+}): Promise<CampaignIntentResult | null> {
+  /** Under the host's lock. Throws while the log cannot be read. */
+  const readBack = async (): Promise<CampaignIntentResult> => {
+    const saved = await entry.host.committedAnswer(intent);
+    if (saved?.ok)
+      applyCommittedParticipantRemovals(entry, saved.events, membership);
+    return saved ?? ORDER_NOT_SAVED;
+  };
+  let saveThrew = false;
+  try {
+    if (await refused(false)) return null;
+    return await entry.host.runBatchExclusive(async (doors) => {
+      if (await refused(true)) return null;
+      try {
+        return await commitUnderLock(entry, doors, intent, membership);
+      } catch (error) {
+        // The lock opened on a log that was read. What is unheard now came up
+        // during this order, and may be the order itself.
+        if (!entry.host.isCatchingUp()) throw error;
+        saveThrew = true;
+        serverLogger.error(
+          `[campaign-sync] an order failed, asking the log matchId=${matchId}`,
+          error,
+        );
+        return readBack();
+      }
+    });
+  } catch (error) {
+    if (!saveThrew && !entry.host.isCatchingUp()) throw error;
+    serverLogger.warn(
+      `[campaign-sync] an order waits for the log matchId=${matchId}`,
+      error,
+    );
+  }
+  const caughtUp = await hostCaughtUp(entry, socket, cleanupFns);
+  if (caughtUp === null) return null;
+  if (caughtUp) {
+    try {
+      return await entry.host.runBatchExclusive(readBack);
+    } catch (error) {
+      serverLogger.error(
+        `[campaign-sync] an order stays unconfirmed matchId=${matchId}`,
+        error,
+      );
+    }
+  }
+  send(
+    socket,
+    errorFrame(
+      matchId,
+      'STORE_FAILURE',
+      'order-save-unconfirmed',
+      intent.intentId,
+    ),
+  );
+  return null;
+}
+
 async function handleCampaignHostIntent({
   envelope,
   socket,
   entry,
   matchId,
+  cleanupFns,
   membership,
   artifactUse,
   refusedNow,
@@ -826,6 +967,7 @@ async function handleCampaignHostIntent({
   socket: IWireCampaignSocket;
   entry: ICampaignHostRegistryEntry;
   matchId: string;
+  cleanupFns: Set<() => void>;
   membership?: ICampaignSessionMembershipPort | null;
   artifactUse?: CampaignArtifactUseReader;
   refusedNow: RefusedNow;
@@ -873,18 +1015,6 @@ async function handleCampaignHostIntent({
     return;
   }
   const { intent } = envelope;
-  const dayRefused = async (atOnce: boolean): Promise<boolean> =>
-    intent.kind === 'AdvanceDay' &&
-    !(await entry.host.hasCommittedIntent(intent)) &&
-    refuseUnconvergedProgression(
-      entry,
-      socket,
-      matchId,
-      intent.intentId,
-      atOnce,
-    );
-  if (await dayRefused(false)) return;
-
   if (intent.kind === 'ReconcileBattle') {
     const battleMatchId = intent.payload.matchId;
     // Salvage's artifactId is the combat matchId. Asked before the outcome is
@@ -972,11 +1102,28 @@ async function handleCampaignHostIntent({
     return;
   }
 
-  const result = await entry.host.runBatchExclusive(async (doors) =>
-    refusedNow(intent.intentId) || (await dayRefused(true))
-      ? null
-      : commitUnderLock(entry, doors, intent, membership),
-  );
+  const dayRefused = async (atOnce: boolean): Promise<boolean> =>
+    intent.kind === 'AdvanceDay' &&
+    !(await entry.host.hasCommittedIntent(intent)) &&
+    refuseUnconvergedProgression(
+      entry,
+      socket,
+      matchId,
+      intent.intentId,
+      atOnce,
+    );
+  const result = await commitAnsweredOrder({
+    entry,
+    socket,
+    matchId,
+    intent,
+    membership,
+    cleanupFns,
+    refused: (atOnce) =>
+      atOnce && refusedNow(intent.intentId)
+        ? Promise.resolve(true)
+        : dayRefused(atOnce),
+  });
   if (result === null) return;
   if (result.ok) {
     // The sender's own answer, for a fresh commit and for a replay of one
@@ -1076,6 +1223,7 @@ function applyCommittedParticipantRemovals(
   entry: ICampaignHostRegistryEntry,
   events: readonly ICampaignEvent[],
   membership?: ICampaignSessionMembershipPort | null,
+  takenOver = false,
 ): void {
   for (const event of events) {
     if (event.type !== 'ParticipantRemoved') continue;
@@ -1095,13 +1243,43 @@ function applyCommittedParticipantRemovals(
     )
       continue;
     entry.syncSession.applyCommittedParticipantRemoval(event);
-    // Once per removal: a later healing pass revokes nothing.
-    if (revokedNow) {
+    // Once per removal: a later healing pass revokes nothing. One taken over
+    // is seen once, and the other process can have revoked the seat already.
+    if (revokedNow || takenOver) {
       void revalidateSessionBattles(entry.matchId).catch((error: unknown) => {
         serverLogger.error('[campaign-sync] battle removal failed', error);
       });
     }
   }
+}
+
+/**
+ * Apply the removals another writer saved before the players hear of anything
+ * it saved: the seat goes, then the live delivery, then the removed player's
+ * sockets, with the answer their next frame would get. Armed once per entry.
+ */
+function armTakenOverRemovals(
+  entry: ICampaignHostRegistryEntry,
+  membership: ICampaignSessionMembershipPort,
+): void {
+  if (takenOverRemovalsArmed.has(entry)) return;
+  takenOverRemovalsArmed.add(entry);
+  const { campaignId, matchId } = entry;
+  entry.host.onTakeOver((events) => {
+    if (!events.some((event) => event.type === 'ParticipantRemoved')) return;
+    applyCommittedParticipantRemovals(entry, events, membership, true);
+    const { lifecycle } = campaignSocketLifecycle(entry, matchId);
+    for (const { socket, playerId } of lifecycle.attachedSockets()) {
+      if (!membership.isRevoked(campaignId, matchId, playerId)) continue;
+      closeWithTypedError({
+        socket,
+        matchId,
+        code: 'AUTH_REJECTED',
+        reason: 'membership-revoked',
+        cleanup: () => lifecycle.detach(socket),
+      });
+    }
+  });
 }
 
 /**
@@ -1155,7 +1333,7 @@ function sendGmPresence(
  * once the game master is back.
  */
 function joinWhenGmReturns(join: ICampaignJoinRequest): void {
-  const { entry, socket, matchId, cleanupFns } = join;
+  const { entry, socket, matchId, cleanup, cleanupFns } = join;
   sendGmPresence(socket, matchId, true);
   const stop = entry.syncSession.onPauseChanged((paused) => {
     if (paused) return;
@@ -1168,6 +1346,14 @@ function joinWhenGmReturns(join: ICampaignJoinRequest): void {
           `[campaign-sync] waiting join failed matchId=${matchId}`,
           error,
         );
+        // As for a join that failed at once. The page connects again.
+        closeWithTypedError({
+          socket,
+          matchId,
+          cleanup,
+          code: 'INTERNAL_ERROR',
+          reason: 'dispatch-failed',
+        });
       }),
     );
   });
@@ -1486,6 +1672,53 @@ function readStringField(value: unknown, field: string): string | null {
   return typeof read === 'string' && read.length > 0 ? read : null;
 }
 
+/**
+ * Answers a proposal that its player sends again after a lost connection with
+ * how it stands, to them alone. False for one not heard before, and for other
+ * content or another player under a used id.
+ */
+function answeredAgain(
+  envelope: Extract<ICampaignClientMessage, { kind: 'CampaignProposal' }>,
+  socket: IWireCampaignSocket,
+  entry: ICampaignHostRegistryEntry,
+): boolean {
+  const { matchId, playerId, proposal } = envelope;
+  const asked = askedProposals
+    .get(entry)
+    ?.get(readStringField(proposal, 'proposalId') ?? '');
+  if (
+    asked?.playerId !== playerId ||
+    !isDeepStrictEqual(asked.proposal, proposal)
+  )
+    return false;
+  send(socket, decisionFrame(matchId, asked.result));
+  return true;
+}
+
+function decisionFrame(
+  matchId: string,
+  result: GuestProposalResult,
+): IServerMessage {
+  return {
+    kind: 'CampaignDecision',
+    matchId,
+    ts: nowIso(),
+    proposalId: result.proposalId,
+    result,
+  };
+}
+
+/** Tells everybody the outcome of a proposal, and keeps it for a repeat. */
+function announceDecision(
+  entry: ICampaignHostRegistryEntry,
+  matchId: string,
+  result: GuestProposalResult,
+): void {
+  const asked = askedProposals.get(entry)?.get(result.proposalId);
+  if (asked) asked.result = result;
+  broadcast(matchId, decisionFrame(matchId, result));
+}
+
 async function handleCampaignProposal({
   envelope,
   socket,
@@ -1528,6 +1761,7 @@ async function handleCampaignProposal({
     isApproved &&
     readProposalIntentKind(envelope.proposal) === 'AdvanceDay' &&
     refuseUnconvergedProgression(entry, socket, matchId, correlationId, atOnce);
+  let isSubmitted = false;
   const submit = async (
     commit?: ICampaignHostBatchDoors['applyHostIntent'],
   ): Promise<GuestProposalResult | null> => {
@@ -1535,6 +1769,7 @@ async function handleCampaignProposal({
     // about the original proposal. Broadcasting it would clear the GM queue
     // and the original guest waiter. Keep the check adjacent to submit so its
     // synchronous id reservation cannot race another socket handler.
+    if (answeredAgain(envelope, socket, entry)) return null;
     if (isKnown()) {
       send(
         socket,
@@ -1547,47 +1782,52 @@ async function handleCampaignProposal({
       );
       return null;
     }
-    return entry.arbiter.submitProposal(envelope.proposal, commit);
+    isSubmitted = true;
+    if (proposalId === null)
+      return entry.arbiter.submitProposal(envelope.proposal, commit);
+    const asked = askedProposals.get(entry) ?? new Map();
+    askedProposals.set(
+      entry,
+      asked.set(proposalId, {
+        playerId: envelope.playerId,
+        proposal: envelope.proposal,
+        result: { status: 'pending', proposalId },
+      }),
+    );
+    try {
+      return await entry.arbiter.submitProposal(envelope.proposal, commit);
+    } catch (error) {
+      asked.delete(proposalId);
+      throw error;
+    }
   };
-  // Any resubmission is answered from the arbiter's kept id, so it never waits.
-  if (await dayRefused(isKnown())) return;
   // Refused before the arbiter keeps its id, so the guest can send it again.
-  const result = await (isApproved
-    ? entry.host
-        .runBatchExclusive(async ({ applyHostIntent }) =>
+  const submitAtOnce = async (): Promise<GuestProposalResult | null> =>
+    // Any resubmission is answered from the arbiter's kept id, so it never waits.
+    (await dayRefused(isKnown()))
+      ? null
+      : entry.host.runBatchExclusive(async ({ applyHostIntent }) =>
           refusedNow(correlationId) || (!isKnown() && (await dayRefused(true)))
             ? null
             : submit(applyHostIntent),
-        )
-        .catch((error: unknown): GuestProposalResult => {
-          // The host could not read its log, so the arbiter never got it.
-          if (proposalId === null || isKnown()) throw error;
-          serverLogger.error('[campaign-sync] proposal not taken', error);
-          return {
-            status: 'mechanically-rejected',
-            proposalId,
-            code: INVALID_CAMPAIGN_INTENT,
-            reason: 'not-saved',
-          };
-        })
+        );
+  const result = await (isApproved
+    ? submitAtOnce().catch((error: unknown): GuestProposalResult => {
+        // The host could not read its log, so the arbiter never got it. One
+        // that it did get can be saved, also when the session closed since.
+        if (proposalId === null || isSubmitted || isKnown()) throw error;
+        serverLogger.error('[campaign-sync] proposal not taken', error);
+        return {
+          status: 'mechanically-rejected',
+          proposalId,
+          code: INVALID_CAMPAIGN_INTENT,
+          reason: 'not-saved',
+        };
+      })
     : submit());
   if (result === null) return;
-  send(socket, {
-    kind: 'CampaignDecision',
-    matchId,
-    ts: nowIso(),
-    proposalId: result.proposalId,
-    result,
-  });
-  if (result.status !== 'pending') {
-    broadcast(matchId, {
-      kind: 'CampaignDecision',
-      matchId,
-      ts: nowIso(),
-      proposalId: result.proposalId,
-      result,
-    });
-  }
+  send(socket, decisionFrame(matchId, result));
+  if (result.status !== 'pending') announceDecision(entry, matchId, result);
 }
 
 async function handleCampaignDecision({
@@ -1625,13 +1865,12 @@ async function handleCampaignDecision({
   const dayRefused = async (atOnce: boolean): Promise<boolean> =>
     pendingProposal(entry, proposalId)?.intent.kind === 'AdvanceDay' &&
     refuseUnconvergedProgression(entry, socket, matchId, proposalId, atOnce);
-  if (decision === 'approve' && (await dayRefused(false))) return;
-
   // Refused before the arbiter takes it off the queue, so it stays pending.
   // The order of a player who was removed since is settled as not valid.
-  const result = await (decision === 'approve'
-    ? entry.host
-        .runBatchExclusive(async ({ applyHostIntent }) => {
+  const approve = async (): Promise<GuestProposalResult | null | undefined> =>
+    (await dayRefused(false))
+      ? undefined
+      : entry.host.runBatchExclusive(async ({ applyHostIntent }) => {
           if (refusedNow(proposalId) || (await dayRefused(true)))
             return undefined;
           const proposer = pendingProposal(
@@ -1647,13 +1886,14 @@ async function handleCampaignDecision({
             decision,
             isSeated ? applyHostIntent : rejectUnseated,
           );
-        })
-        .catch((error: unknown): GuestProposalResult => {
-          // The host could not read its log, so nothing was decided.
-          if (!pendingProposal(entry, proposalId)) throw error;
-          serverLogger.error('[campaign-sync] decision not taken', error);
-          return { status: 'pending', proposalId };
-        })
+        });
+  const result = await (decision === 'approve'
+    ? approve().catch((error: unknown): GuestProposalResult => {
+        // The host could not read its log, so nothing was decided.
+        if (!pendingProposal(entry, proposalId)) throw error;
+        serverLogger.error('[campaign-sync] decision not taken', error);
+        return { status: 'pending', proposalId };
+      })
     : entry.arbiter.decide(proposalId, decision));
   if (result === undefined) return;
   if (!result) {
@@ -1674,13 +1914,7 @@ async function handleCampaignDecision({
     );
     return;
   }
-  broadcast(matchId, {
-    kind: 'CampaignDecision',
-    matchId,
-    ts: nowIso(),
-    proposalId: result.proposalId,
-    result,
-  });
+  announceDecision(entry, matchId, result);
 }
 
 async function handleCampaignParticipation({
@@ -1820,9 +2054,9 @@ function admitNotices(
 }
 
 /**
- * Wire timeout auto-vetoes onto the same CampaignDecision fan-out the
- * host's decide() path already uses. Armed once per registry entry so
- * a second socket does not double-broadcast.
+ * Wire timeout auto-vetoes and late confirmations onto the same
+ * CampaignDecision fan-out the host's decide() path already uses. Armed once per
+ * registry entry so a second socket does not double-broadcast.
  */
 function armTimeoutOutcomeBroadcast(
   entry: ICampaignHostRegistryEntry,
@@ -1830,15 +2064,9 @@ function armTimeoutOutcomeBroadcast(
 ): void {
   if (timeoutOutcomeArmed.has(entry)) return;
   timeoutOutcomeArmed.add(entry);
-  entry.arbiter.subscribeResolved((result) => {
-    broadcast(matchId, {
-      kind: 'CampaignDecision',
-      matchId,
-      ts: nowIso(),
-      proposalId: result.proposalId,
-      result,
-    });
-  });
+  entry.arbiter.subscribeResolved((result) =>
+    announceDecision(entry, matchId, result),
+  );
 }
 
 function readKind(value: unknown): unknown {

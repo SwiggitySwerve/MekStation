@@ -669,7 +669,7 @@ export type CampaignIntentRejectionReason =
   | 'not-a-participant'
   | 'malformed-intent'
   | 'session-closed'
-  /** A guest's proposal: saving it failed, and the log holds nothing of it. */
+  /** Saving the order failed, and the log holds nothing of it. */
   | 'not-saved'
   | 'campaign-mismatch'
   | 'intent-identity-conflict'

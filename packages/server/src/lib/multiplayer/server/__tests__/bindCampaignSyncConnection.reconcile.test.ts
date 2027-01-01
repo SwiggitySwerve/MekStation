@@ -2,6 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { ICampaignEventStore } from '@/lib/campaign/sync/ICampaignEventStore';
 import type { CampaignArtifactUseReader } from '@/lib/interventions/GmCampaignArtifactUseDurable';
 
 import { reconcileCoopBattle } from '@/lib/campaign/coop/reconcileCoopBattle';
@@ -487,14 +488,20 @@ describe('a battle result that waited its turn', () => {
     it('is recorded whole when the game master goes while it is', async () => {
       const world = await open(store);
       const { entry, host, recorded } = world;
-      const log = entry.host.getEventLog();
-      const nextSequence = log.nextSequence.bind(log);
+      const { eventStore } = entry.host as unknown as {
+        eventStore: Required<ICampaignEventStore>;
+      };
+      const append =
+        store === 'durable' ? 'appendCombatOutcomeBatch' : 'appendCommandBatch';
+      const save = eventStore[append] as (
+        ...input: unknown[]
+      ) => Promise<never>;
 
       await resultBehind(world, () => {
         // Past the question, before anything is written.
-        jest.spyOn(log, 'nextSequence').mockImplementationOnce(() => {
+        jest.spyOn(eventStore, append).mockImplementationOnce((...input) => {
           host.close();
-          return nextSequence();
+          return save(...input);
         });
       });
 

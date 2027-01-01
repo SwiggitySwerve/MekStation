@@ -57,11 +57,11 @@ export async function commitCampaignOutcomeConsequences(
     await host.catchUp(accepted);
     return { kind: 'duplicate', events: [] };
   }
+  await host.catchUp();
   // Closing the session prevents a new debit. An existing receipt still
   // answers a retry, including one that waited for the previous result.
   if (host.isClosed()) return { kind: 'rejected', reason: 'session-closed' };
   if (refused?.()) return { kind: 'rejected', reason: 'refused-in-turn' };
-  await host.catchUp();
 
   const derived = deriveCombatOutcomeConsequences(host, consequences);
   if (derived.kind === 'rejected') return derived;

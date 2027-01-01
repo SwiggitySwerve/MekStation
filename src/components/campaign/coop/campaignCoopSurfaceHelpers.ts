@@ -210,8 +210,10 @@ function rejectedProposal(
  * Sends a proposal and answers with the GM's decision. One the server turned
  * away because the GM is not connected is sent again when they are back, also
  * across a lost connection of this window: the server never took it, and it
- * says after every join whether the GM is there. Rejects when the server
- * turned it away while it was rebuilding the campaign.
+ * says after every join whether the GM is there. One that was under way when
+ * the connection dropped is sent again as well: the server answers a proposal
+ * it knows with how it stands, and commits nothing twice. Rejects when the
+ * server turned it away while it was rebuilding the campaign.
  */
 export function submitGuestProposalOverTransport(
   transport: ICampaignSyncTransport,
@@ -227,7 +229,8 @@ export function submitGuestProposalOverTransport(
   submittedProposalIds.set(transport, ids);
   return new Promise((resolve, reject) => {
     let settled = false;
-    let waitsForGm = false;
+    let sendsAgain = false;
+    let offReconnecting = (): void => undefined;
     let offFrame = (): void => undefined;
     let offError = (): void => undefined;
     let offClose = (): void => undefined;
@@ -237,6 +240,7 @@ export function submitGuestProposalOverTransport(
       settled = true;
       offFrame();
       offError();
+      offReconnecting();
       offClose();
       offActive();
       settle();
@@ -253,7 +257,7 @@ export function submitGuestProposalOverTransport(
           message.code === 'MATCH_PAUSED' &&
           message.intentId === proposal.proposalId
         ) {
-          waitsForGm = true;
+          sendsAgain = true;
           return;
         }
         if (
@@ -270,8 +274,17 @@ export function submitGuestProposalOverTransport(
           );
           return;
         }
-        if (message.kind === 'MatchResumed' && waitsForGm) {
-          waitsForGm = false;
+        // A server that only refuses a used id cannot say what became of it.
+        if (
+          message.kind === 'Error' &&
+          message.code === 'INVALID_INTENT' &&
+          message.intentId === proposal.proposalId
+        ) {
+          disconnected();
+          return;
+        }
+        if (message.kind === 'MatchResumed' && sendsAgain) {
+          sendsAgain = false;
           transport.sendProposal(proposal);
           return;
         }
@@ -283,8 +296,14 @@ export function submitGuestProposalOverTransport(
           return;
         finish(message.result as GuestProposalResult);
       });
-      offError = transport.onError(() => {
-        if (!waitsForGm) disconnected();
+      offReconnecting =
+        transport.onReconnecting?.((retrying) => {
+          if (retrying) sendsAgain = true;
+        }) ?? offReconnecting;
+      // The socket's own error event is no Error: whether the connection is
+      // tried again is only said once it has closed.
+      offError = transport.onError((error) => {
+        if (!sendsAgain && error instanceof Error) disconnected();
       });
       offClose = transport.onClose?.(disconnected) ?? offClose;
       if (!settled) {

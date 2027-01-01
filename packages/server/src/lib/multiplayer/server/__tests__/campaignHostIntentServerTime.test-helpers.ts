@@ -112,7 +112,7 @@ function begin(): IStart {
 /** The command being measured; wrappers add into its steps. */
 let current: { steps: Steps; intentStarted: boolean; lastEnd: number } | null =
   null;
-const markers = { intent: false, gate: false, adopt: false };
+const markers = { catchUp: false, intent: false, gate: false, adopt: false };
 /** The last sequence the session heard that the guest applied. */
 let guestApplied = -1;
 
@@ -382,6 +382,8 @@ export async function seed(
 
 /** Installs the work counter and the step wrappers on the prototypes and on this entry's instances. */
 export function instrument(entry: ICampaignHostRegistryEntry): void {
+  // Its once-a-second look at the log is no work of a command.
+  jest.spyOn(entry.host, 'followLog').mockResolvedValue();
   countDatabaseWork();
   const log = CampaignEventLog.prototype;
   const origRead = log.getCampaignEvents;
@@ -405,7 +407,7 @@ export function instrument(entry: ICampaignHostRegistryEntry): void {
       const label = (): string =>
         markers.gate
           ? 'gateHighestSequence'
-          : markers.intent
+          : markers.catchUp || markers.intent
             ? 'commitHighestSequence'
             : markers.adopt
               ? 'adoptHighestSequence'
@@ -478,12 +480,15 @@ export function instrument(entry: ICampaignHostRegistryEntry): void {
     guestApplied = sequence;
   };
   // The binder commits a command through the door the host hands it with its
-  // lock, never through the host's own `applyHostIntent`.
+  // lock, never through the host's own `applyHostIntent`. The host reads the
+  // head for that commit before it hands over the door.
   const host = entry.host;
   const origBatch = host.runBatchExclusive;
-  host.runBatchExclusive = (work) =>
-    origBatch((doors) =>
-      work({
+  host.runBatchExclusive = (work) => {
+    markers.catchUp = true;
+    return origBatch((doors) => {
+      markers.catchUp = false;
+      return work({
         ...doors,
         applyHostIntent: (intent) => {
           if (current !== null) current.intentStarted = true;
@@ -491,8 +496,9 @@ export function instrument(entry: ICampaignHostRegistryEntry): void {
             doors.applyHostIntent(intent),
           );
         },
-      }),
-    );
+      });
+    });
+  };
   const origAdopt = host.adoptSavedCheckpoint;
   host.adoptSavedCheckpoint = <T>(save: () => Promise<T>): Promise<T> =>
     marked('adopt', 'adoptSavedCheckpoint', () => origAdopt(save));

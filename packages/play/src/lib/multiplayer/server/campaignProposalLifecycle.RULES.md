@@ -3,20 +3,22 @@
 `CampaignGmArbiter` holds one record per proposal id. `campaignProposalLifecycle.ts`
 has the only table of moves (`PROPOSAL_TRANSITIONS`).
 
-| Phase         | Event                        | Caused by                                   | Next          |
-| ------------- | ---------------------------- | ------------------------------------------- | ------------- |
-| (new id)      | submit                       | guest, or the GM's HTTP command             | `checking`    |
-| `checking`    | `refuse`                     | the mechanical check fails                  | `settled`     |
-| `checking`    | `queue`                      | check passed, `host-review`                 | `queued`      |
-| `checking`    | `commit`                     | check passed, `auto-approve`                | `committing`  |
-| `queued`      | `approve`                    | GM                                          | `committing`  |
-| `queued`      | `veto`                       | GM                                          | `settled`     |
-| `queued`      | `timeout`                    | the proposal's own timer                    | `settled`     |
-| `queued`      | `close`                      | the session ends                            | `settled`     |
-| `committing`  | `answered`                   | the host committed or refused               | `settled`     |
-| `committing`  | `unread`                     | the commit threw and the log cannot be read | `unconfirmed` |
-| `unconfirmed` | `approve`, `veto`, `timeout` | GM or timer; the log is asked first         | `committing`  |
-| `unconfirmed` | `close`                      | the session ends                            | `settled`     |
+| Phase         | Event             | Caused by                                   | Next          |
+| ------------- | ----------------- | ------------------------------------------- | ------------- |
+| (new id)      | submit            | guest, or the GM's HTTP command             | `checking`    |
+| `checking`    | `refuse`          | the mechanical check fails                  | `settled`     |
+| `checking`    | `queue`           | check passed, `host-review`                 | `queued`      |
+| `checking`    | `commit`          | check passed, `auto-approve`                | `committing`  |
+| `queued`      | `approve`         | GM                                          | `committing`  |
+| `queued`      | `veto`            | GM                                          | `settled`     |
+| `queued`      | `timeout`         | the proposal's own timer                    | `settled`     |
+| `queued`      | `close`           | the session ends                            | `settled`     |
+| `committing`  | `answered`        | the host committed or refused               | `settled`     |
+| `committing`  | `unread`          | the commit threw and the log cannot be read | `unconfirmed` |
+| `unconfirmed` | `approve`, `veto` | GM; the log is asked first                  | `committing`  |
+| `unconfirmed` | `answered`        | the arbiter's own retry could read the log  | `settled`     |
+| `unconfirmed` | `unread`          | that retry could not; a longer wait follows | `unconfirmed` |
+| `unconfirmed` | `close`           | the session ends                            | `settled`     |
 
 - An event that a phase does not list changes nothing. For the GM's decision and
   the timer that answer is `null`, and the socket says `unknown-proposal`.
@@ -26,22 +28,44 @@ has the only table of moves (`PROPOSAL_TRANSITIONS`).
 - The move comes before anybody is told, so a listener that decides again gets
   `null`.
 - `close` does not touch `committing`: that commit still answers its caller.
+- With `auto-approve` the check runs under the host's lock after the host caught up, so it judges the balance another
+  process left. With `host-review` it runs outside the lock on the state the host holds, and the approval checks again.
 - If the mechanical check itself throws, the id stays in `checking` and stays taken.
 
 ## A commit that throws
 
 The error says nothing about the save, so the log is read for the order's intent id:
 
-- **Saved:** the answer is `committed`, also when the GM vetoes or the timer runs out later.
+- **Saved:** the answer is `committed`, also when the GM vetoes it later.
 - **Not saved:** the answer is `mechanically-rejected` with `not-saved`. Nothing was charged and the guest can propose again.
 - **Cannot be read:** the proposal waits for the GM again as `unconfirmed`. The guest hears no decision, only the GM's own
   socket gets `STORE_FAILURE`. Approving again keeps the intent id, so the host answers a saved order from its receipt
-  and never charges twice. A timeout asks the log, and waits another round while it cannot be read.
+  and never charges twice. Without a decision the arbiter reads the log again by itself, at the host's own intervals
+  (250 ms, then doubling up to 30 s), and tells everybody the result as it does after a timeout. There is no veto for
+  running out of time in this phase.
 - The host catches up with its log before it answers (`CampaignMatchHost.committedAnswer`) and before its next order, so a
   saved order is published before the decision, and the next one is judged on what was saved.
 - After `close` nobody can decide again. `session-closed` for an `unconfirmed` proposal does not say whether it was saved.
+
+## The game master's own order
 
 The game master's own order may also have reached the log without an answer.
 The host schedules a read under the writer lock even when no further order or
 join arrives. It publishes the verified difference once. A successful earlier
 read or the end of the session cancels the scheduled read.
+
+The connection that sent the order stays open and is answered from the log, by the order's own intent id
+(`commitAnsweredOrder` in `bindCampaignSyncConnection.ts`):
+
+| The log                                                                       | Answer to the sender                        |
+| ----------------------------------------------------------------------------- | ------------------------------------------- |
+| holds the order                                                               | the event first, then `IntentAck`           |
+| was read and does not hold it                                                 | `INVALID_INTENT`, `not-saved`               |
+| cannot be read yet                                                            | nothing until one of the other rows is true |
+| contradicts itself until the host stops trying, or its receipt cannot be read | `STORE_FAILURE`, `order-save-unconfirmed`   |
+
+- Silence while it cannot be read is deliberate. The game master's page takes any error with the order's id as the end of
+  it, so an early one would invite a second order under a new id, and both could be paid.
+- The same order sent again meanwhile waits too and gets the same answer. Any other order is not tried: it gets `not-saved`.
+- A sender who left is not answered, and nobody else hears of the order. The event is published all the same.
+- Only a failure that may leave something unread in the log is treated like this. Any other still ends the connection.

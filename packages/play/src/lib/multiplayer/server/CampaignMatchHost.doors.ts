@@ -67,8 +67,9 @@ export interface ICampaignMatchHostLockedContext {
   readonly readState: () => ICampaignAuthoritativeState;
   readonly nextSequence: () => Promise<number>;
   /**
-   * Take over and publish what another writer added to the log. Each door that
-   * commits does this before it judges anything by `readState`.
+   * Take over and publish what another writer added to the log, before anything
+   * is judged by `readState`. The host can close meanwhile, and a seat can go:
+   * ask about both afterwards.
    */
   readonly catchUp: ICampaignBatchCommitHost['catchUp'];
   readonly commitEvents: (
@@ -179,6 +180,8 @@ export async function applyHostIntentLocked(
     return answered(retry);
   }
   await loadStarMapFor(intent);
+  // The host can have closed during any of these waits.
+  if (host.isClosed()) return answered(refused('session-closed'));
   const validation = validateCampaignIntent(
     intent,
     host.readState(),
@@ -200,11 +203,11 @@ export async function creditSalvagePoolLocked(
   host: ICampaignMatchHostLockedContext,
   value: number,
 ): Promise<CampaignIntentResult> {
+  await host.catchUp();
   if (host.isClosed()) return refused('session-closed');
   if (!(value > 0) || !Number.isFinite(value)) {
     return refused('malformed-intent');
   }
-  await host.catchUp();
   const outcome = await host.commitEvents([
     {
       type: 'SalvageAllocated',
@@ -229,11 +232,11 @@ export async function applyRosterUnitChangeLocked(
   change: CampaignRosterChangeKind,
   unit: ICampaignRosterUnitChange,
 ): Promise<CampaignIntentResult> {
+  await host.catchUp();
   if (host.isClosed()) return refused('session-closed');
   if (campaignId !== host.campaignId) {
     return refused('campaign-mismatch');
   }
-  await host.catchUp();
   const outcome = await host.commitEvents([
     {
       type: 'RosterUnitChanged',
@@ -272,11 +275,12 @@ export async function chooseMissionForceLocked(
     readonly unitStaysHome?: (unitId: string) => boolean;
   },
 ): Promise<MissionForceResult> {
-  if (host.isClosed()) return { ok: false, reason: 'session-closed' };
   await host.catchUp();
+  const picks = missionForcesOf(await readEvents());
+  if (host.isClosed()) return { ok: false, reason: 'session-closed' };
   const decided = decideMissionForce({
     ...input,
-    picks: missionForcesOf(await readEvents()),
+    picks,
     forceUnits: host.readState().forceUnits ?? {},
     gameMasterId: host.hostPlayerId,
   });
@@ -313,6 +317,7 @@ export async function announceMissionLaunchedLocked(
   host: ICampaignMatchHostLockedContext,
   meta: IMatchMeta,
 ): Promise<readonly ICampaignEvent[]> {
+  await host.catchUp();
   const receipt = meta.coopMission;
   if (host.isClosed() || receipt?.campaignId !== host.campaignId) {
     throw new CampaignMissionLaunchRefusal('COOP_MISSION_INVALID_SESSION');
@@ -320,7 +325,6 @@ export async function announceMissionLaunchedLocked(
   if (receipt.deployingPlayerIds === undefined) {
     throw new CampaignMissionLaunchRefusal('COOP_MISSION_LEGACY_RECEIPT');
   }
-  await host.catchUp();
   const outcome = await host.commitEvents(
     [
       {

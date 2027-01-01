@@ -198,7 +198,12 @@ export function CampaignCoopRouteSurfaceConnected({
       lastSeq: EMPTY_CAMPAIGN_AUTHORITATIVE_FOLD.lastSequence,
     });
     if (!transport) return () => undefined;
-    const offReconnect = transport.onReconnecting?.(setReconnecting);
+    const offReconnect = transport.onReconnecting?.((retrying) => {
+      setReconnecting(retrying);
+      // Each join is sent the whole queue. What was decided while nobody
+      // could say so here is not in it.
+      if (!retrying) setPending([]);
+    });
     const offClose = transport.onClose?.(() => setClosed(true));
 
     // The GM's mirror of the stream belongs to the connection. A remount on

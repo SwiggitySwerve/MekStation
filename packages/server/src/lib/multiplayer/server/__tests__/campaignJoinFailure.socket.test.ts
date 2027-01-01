@@ -14,6 +14,7 @@ import {
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
+import type { ICampaignSessionMembershipPort } from '../bindCampaignSyncConnection';
 import type { ICampaignHostRegistryEntry } from '../CampaignHostRegistry';
 
 import { bindCampaignSyncConnection } from '../bindCampaignSyncConnection';
@@ -29,6 +30,7 @@ const MATCH_ID = 'match-join-failure';
 let dir: string;
 let registry: CampaignHostRegistry;
 let entry: ICampaignHostRegistryEntry;
+let gm: MockWireSocket;
 
 const flush = async (): Promise<void> => {
   for (let i = 0; i < 600; i += 1) await Promise.resolve();
@@ -37,7 +39,10 @@ const flush = async (): Promise<void> => {
 const listeners = (): number =>
   (entry.host as unknown as { subscribers: ReadonlySet<unknown> }).subscribers
     .size;
-const connect = async (playerId: string): Promise<MockWireSocket> => {
+const connect = async (
+  playerId: string,
+  membership?: ICampaignSessionMembershipPort,
+): Promise<MockWireSocket> => {
   const socket = new MockWireSocket();
   await bindCampaignSyncConnection({
     socket,
@@ -46,6 +51,7 @@ const connect = async (playerId: string): Promise<MockWireSocket> => {
     verifiedPlayerId: playerId,
     logger: quietLogger,
     grantChannel: null,
+    membership,
   });
   return socket;
 };
@@ -94,7 +100,8 @@ beforeEach(async () => {
     roomCode: 'ABC234',
     state: { ...createEmptyCampaignState(CAMPAIGN_ID), balance: 1_000 },
   });
-  join(await connect('pid_gm'), 'pid_gm');
+  gm = await connect('pid_gm');
+  join(gm, 'pid_gm');
   await flush();
   await spend('first');
 });
@@ -177,5 +184,45 @@ describe('a join that does not come through', () => {
     await flush();
     expect(entry.syncSession.isParticipantAttached('pid_guest')).toBe(false);
     expect(listeners()).toBe(0);
+  });
+});
+
+describe('a join that waited for the game master', () => {
+  it('tells its connection that it failed, and the next join works', async () => {
+    const member = {
+      isActive: () => true,
+      isRevoked: () => false,
+      bind: () => ({ kind: 'bound' }),
+    } as unknown as ICampaignSessionMembershipPort;
+    const before = listeners();
+    gm.close();
+    await flush();
+    const guest = await connect('pid_guest', member);
+    join(guest, 'pid_guest');
+    await flush();
+    expect(guest.sent.map(({ kind }) => kind)).toEqual(['MatchPaused']);
+
+    // The guest's join is the first to read the log once the pause is over.
+    onRead(1, () => Promise.reject(new Error('disk /srv/private is full')));
+    const back = await connect('pid_gm');
+    join(back, 'pid_gm');
+    await flush();
+    expect(back.readyState).toBe(1);
+    expect(guest.sent.slice(1)).toEqual([
+      expect.objectContaining({
+        kind: 'Error',
+        code: 'INTERNAL_ERROR',
+        reason: 'dispatch-failed',
+      }),
+      expect.objectContaining({ kind: 'Close', reason: 'dispatch-failed' }),
+    ]);
+    expect(guest.closes).toEqual([{ code: 1008, reason: 'dispatch-failed' }]);
+    expect(entry.syncSession.isParticipantAttached('pid_guest')).toBe(false);
+    expect(listeners()).toBe(before);
+
+    const again = await connect('pid_guest', member);
+    join(again, 'pid_guest');
+    await flush();
+    expect(again.sent.at(-1)?.kind).toBe('MatchResumed');
   });
 });
