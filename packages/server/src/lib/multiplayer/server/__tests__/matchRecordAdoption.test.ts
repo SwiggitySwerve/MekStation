@@ -304,6 +304,8 @@ describe('keeping the record of a match another device leads', () => {
   it.each([
     ['long', { mapRadius: 19, mapHalfWidth: 11 }],
     ['wide', { mapRadius: 10, mapHalfWidth: 20 }],
+    ['great long', { mapRadius: 23, mapHalfWidth: 16 }],
+    ['great wide', { mapRadius: 12, mapHalfWidth: 30 }],
   ])('refuses the record of a battle on a %s map', (_shape, size) => {
     const { header, entries, keptFrom } = offer();
     const [first, ...rest] = entries;

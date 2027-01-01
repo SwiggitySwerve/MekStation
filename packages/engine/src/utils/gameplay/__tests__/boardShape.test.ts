@@ -25,15 +25,25 @@ import { hasReachedEdge } from '../mapEdge';
 import {
   isOfferedSize,
   RECTANGLE_SIZES,
+  rectangleOf,
+  rectanglesOf,
+  shapeOf,
   SUPPORTED_MAP_RADII,
 } from '../mapRadii';
 import { terrainStringFromFeatures } from '../terrainEncoding';
 
-const { long: LONG, wide: WIDE } = RECTANGLE_SIZES;
+const {
+  long: LONG,
+  wide: WIDE,
+  greatLong: GREAT_LONG,
+  greatWide: GREAT_WIDE,
+} = RECTANGLE_SIZES;
 const EDGES: readonly MapEdge[] = ['north', 'south', 'east', 'west'];
 const RECTANGLES = [
   ['Long', LONG, 877],
   ['Wide', WIDE, 851],
+  ['Great Long', GREAT_LONG, 1527],
+  ['Great Wide', GREAT_WIDE, 1513],
 ] as const;
 
 /** The hexes of each row, from west to east. */
@@ -135,14 +145,35 @@ it('reads a grid without a half width as a hexagon', () => {
   });
 });
 
-it('offers the four hexagons, Long and Wide, and nothing else', () => {
-  for (const size of [...SUPPORTED_MAP_RADII.map(hexagonOf), LONG, WIDE])
+it('has two sizes of Long and of Wide, and the other shape takes the same step', () => {
+  expect(rectanglesOf('long')).toEqual([LONG, GREAT_LONG]);
+  expect(rectanglesOf('wide')).toEqual([WIDE, GREAT_WIDE]);
+  for (const size of [LONG, GREAT_LONG]) expect(shapeOf(size)).toBe('long');
+  for (const size of [WIDE, GREAT_WIDE]) expect(shapeOf(size)).toBe('wide');
+  expect(rectangleOf('wide', GREAT_LONG)).toEqual(GREAT_WIDE);
+  expect(rectangleOf('long', GREAT_WIDE)).toEqual(GREAT_LONG);
+  expect(rectangleOf('wide', LONG)).toEqual(WIDE);
+  expect(rectangleOf('long', WIDE)).toEqual(LONG);
+  // A hexagon has no step of theirs, the largest neither.
+  expect(rectangleOf('long', { radius: 17 })).toEqual(LONG);
+});
+
+it('offers the four hexagons and the four rectangles, and nothing else', () => {
+  for (const size of [
+    ...SUPPORTED_MAP_RADII.map(hexagonOf),
+    LONG,
+    WIDE,
+    GREAT_LONG,
+    GREAT_WIDE,
+  ])
     expect(isOfferedSize(size)).toBe(true);
   for (const size of [
     hexagonOf(LONG.radius),
     hexagonOf(WIDE.radius),
     { radius: LONG.radius, halfWidth: WIDE.halfWidth },
     { radius: 8, halfWidth: LONG.halfWidth },
+    hexagonOf(GREAT_LONG.radius),
+    { radius: GREAT_WIDE.radius, halfWidth: WIDE.halfWidth },
   ])
     expect(isOfferedSize(size)).toBe(false);
 });

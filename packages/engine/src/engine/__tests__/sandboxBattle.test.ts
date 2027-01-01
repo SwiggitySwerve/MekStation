@@ -472,6 +472,8 @@ it('leaves units in the woods of a preset map', async () => {
 it.each([
   ['Long', TRIAL_SITES.valley!.river!, RECTANGLE_SIZES.long, 877],
   ['Wide', TRIAL_SITES.mountain_side!.none!, RECTANGLE_SIZES.wide, 851],
+  ['Great Long', TRIAL_SITES.hills!.none!, RECTANGLE_SIZES.greatLong, 1527],
+  ['Great Wide', TRIAL_SITES.valley!.river!, RECTANGLE_SIZES.greatWide, 1513],
 ] as const)(
   'fights on the generated %s map, and the record and the opening figures keep it',
   async (_shape, site, size, count) => {
@@ -509,7 +511,7 @@ it.each([
   },
 );
 
-it.each(['long', 'wide'] as const)(
+it.each(['long', 'wide', 'greatLong', 'greatWide'] as const)(
   'starts both forces off the wall of a %s mountain side, where a walker can leave',
   async (shape) => {
     const size = RECTANGLE_SIZES[shape];

@@ -443,18 +443,21 @@ describe('a long or wide map', () => {
   const ANY = { climate: undefined, landform: undefined, water: undefined };
   const CANYON = made({ landform: 'canyon' });
 
-  it.each([LONG, WIDE])('keeps its shape under every number: %j', (size) => {
-    const open = changeSite({ recipe: FIRST }, undefined, {
-      choices: ANY,
-      size,
-    });
-    for (let seed = 1; seed < 40; seed++) {
-      const { recipe } = numberedMap(open, seed);
-      expect(recipe).toMatchObject(size);
-      expect(sizeRefusal(sizeOf(recipe), recipe.site)).toBeUndefined();
-      expect(readSite({ recipe }).levels).toBeDefined();
-    }
-  });
+  it.each(Object.values(RECTANGLE_SIZES))(
+    'keeps its shape under every number: %j',
+    (size) => {
+      const open = changeSite({ recipe: FIRST }, undefined, {
+        choices: ANY,
+        size,
+      });
+      for (let seed = 1; seed < 40; seed++) {
+        const { recipe } = numberedMap(open, seed);
+        expect(recipe).toMatchObject(size);
+        expect(sizeRefusal(sizeOf(recipe), recipe.site)).toBeUndefined();
+        expect(readSite({ recipe }).levels).toBeDefined();
+      }
+    },
+  );
 
   it('keeps the valley of a long map whose number drew nothing else', () => {
     // Number 2 would draw another landform today.

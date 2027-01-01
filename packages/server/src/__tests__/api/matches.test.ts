@@ -138,12 +138,18 @@ describe('POST /api/matches', () => {
       body: { error: SANDBOX_ONLY },
       row: undefined,
     };
-    expect(await stored('m-long', { mapRadius: 19, mapHalfWidth: 11 })).toEqual(
-      refused,
-    );
-    expect(await stored('m-wide', { mapRadius: 10, mapHalfWidth: 20 })).toEqual(
-      refused,
-    );
+    for (const [mapRadius, mapHalfWidth] of [
+      [19, 11],
+      [10, 20],
+      [23, 16],
+      [12, 30],
+    ])
+      expect(
+        await stored(`m-${mapRadius}-${mapHalfWidth}`, {
+          mapRadius,
+          mapHalfWidth,
+        }),
+      ).toEqual(refused);
   });
 
   it('rejects methods other than GET and POST with 405', async () => {

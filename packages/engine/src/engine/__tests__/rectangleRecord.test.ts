@@ -58,6 +58,20 @@ import { battleOn, groundOn } from './rectangleBattle.test-helpers';
 const BOARDS = [
   { name: 'Long', size: RECTANGLE_SIZES.long, hexes: 877, row: 17, wide: 22 },
   { name: 'Wide', size: RECTANGLE_SIZES.wide, hexes: 851, row: 8, wide: 41 },
+  {
+    name: 'Great Long',
+    size: RECTANGLE_SIZES.greatLong,
+    hexes: 1527,
+    row: 21,
+    wide: 32,
+  },
+  {
+    name: 'Great Wide',
+    size: RECTANGLE_SIZES.greatWide,
+    hexes: 1513,
+    row: 10,
+    wide: 61,
+  },
 ] as const;
 
 const die = () => 3;
@@ -332,6 +346,8 @@ it.each([
   ['Wide', RECTANGLE_SIZES.wide, 2, [-3, 3]],
   ['Wide', RECTANGLE_SIZES.wide, 1, [0]],
   ['Long', RECTANGLE_SIZES.long, 12, null],
+  ['Great Long', RECTANGLE_SIZES.greatLong, 4, [-7.5, -2.5, 2.5, 7.5]],
+  ['Great Wide', RECTANGLE_SIZES.greatWide, 4, [-15, -5, 5, 15]],
 ] as const)(
   'spreads the force over the middle of the row of %s: %#',
   (_name, size, count, wanted) => {

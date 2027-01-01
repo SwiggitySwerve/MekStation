@@ -243,6 +243,8 @@ it('sends no origin in the settings of a hosted match', () => {
 describe.each([
   ['long', { radius: 19, halfWidth: 11 }],
   ['wide', { radius: 10, halfWidth: 20 }],
+  ['great long', { radius: 23, halfWidth: 16 }],
+  ['great wide', { radius: 12, halfWidth: 30 }],
 ])('a %s map', (_shape, size) => {
   const rectangle = { ...board, ...size, hexes: [] };
 

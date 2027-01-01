@@ -149,9 +149,7 @@ it('makes the map long and a hexagon again, both numbers at once', () => {
   choose('Map Shape', 'long');
   expect(last()).toEqual(LONG);
   expect(screen.getByText('The forces start 34 hexes apart.')).toBeVisible();
-  // There is one long size, so there is nothing to choose.
-  expect(screen.queryByLabelText('Size')).toBeNull();
-  expect(screen.getByText('39 by 23 Hexes')).toBeVisible();
+  expect(field('Size')).toHaveDisplayValue('39 by 23 Hexes');
   expect(line('Valley, River, Long')).toBeInTheDocument();
   // Another number, woods and water keep the shape.
   choose('Map Number', '7');
@@ -195,8 +193,48 @@ it('makes the map wide and names its size, the longer side first', () => {
   choose('Map Shape', 'wide');
   expect(last()).toMatchObject({ radius: 10, halfWidth: 20 });
   expect(screen.getByText('The forces start 16 hexes apart.')).toBeVisible();
-  expect(screen.getByText('41 by 21 Hexes')).toBeVisible();
+  expect(field('Size')).toHaveDisplayValue('41 by 21 Hexes');
   expect(line('Valley, River, Wide')).toBeInTheDocument();
+});
+
+const sizesOffered = () =>
+  Array.from(field('Size').querySelectorAll('option'), (o) => o.textContent);
+
+it('offers two sizes of a long and of a wide map, and keeps the one chosen', () => {
+  render(<Form shapes />);
+  choose('Map Shape', 'long');
+  expect(sizesOffered()).toEqual(['39 by 23 Hexes', '47 by 33 Hexes']);
+  choose('Size', '23');
+  const GREAT_LONG = { radius: 23, halfWidth: 16 };
+  expect(last()).toMatchObject({ seed: 1, ...GREAT_LONG });
+  expect(screen.getByText('The forces start 42 hexes apart.')).toBeVisible();
+  // No new word for the shape: the size says it.
+  expect(field('Map Shape')).toHaveValue('long');
+  expect(line('Valley, River, Long, 47 by 33 Hexes')).toBeInTheDocument();
+  // Another number, woods and landform keep the size.
+  choose('Map Number', '7');
+  choose('Woods', 'more');
+  pick('Landform', 'Mountain Side');
+  expect(last()).toMatchObject({ seed: 7, ...GREAT_LONG });
+  // The other shape is as large, and back again.
+  choose('Map Shape', 'wide');
+  expect(last()).toMatchObject({ seed: 7, radius: 12, halfWidth: 30 });
+  expect(sizesOffered()).toEqual(['41 by 21 Hexes', '61 by 25 Hexes']);
+  expect(screen.getByText('The forces start 20 hexes apart.')).toBeVisible();
+  choose('Map Shape', 'long');
+  expect(last()).toMatchObject(GREAT_LONG);
+  // A hexagon has no great size, so the step is not kept over one.
+  choose('Map Shape', 'hexagon');
+  choose('Map Shape', 'wide');
+  expect(last()).toMatchObject({ radius: 10, halfWidth: 20 });
+});
+
+it('takes the code of a great map', () => {
+  render(<Form shapes />);
+  const great = { ...FIRST, radius: 12, halfWidth: 30 } as const;
+  useMapCode(recipeText(great));
+  expect(last()).toEqual(great);
+  expect(field('Size')).toHaveDisplayValue('61 by 25 Hexes');
 });
 
 it('gives up the landform for a long map and says so', () => {
@@ -303,7 +341,7 @@ it('offers no shape, and takes no code of a rectangle, unless the page does', ()
   render(<Form />);
   expect(screen.queryByLabelText('Map Shape')).toBeNull();
   expect(screen.queryByText(/hexes apart/)).toBeNull();
-  for (const shape of ['long', 'wide'] as const)
+  for (const shape of ['long', 'wide', 'greatLong', 'greatWide'] as const)
     for (const landform of ['valley', 'mountain_side'] as const) {
       const size = RECTANGLE_SIZES[shape];
       const { recipe } = changeSite({ recipe: FIRST }, undefined, {
