@@ -23,6 +23,7 @@ import {
 import { quickGameMission } from '@/lib/quick-game/quickGameScenarios';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { IQuickGameForce, IQuickGameInstance } from '@/types/quickgame';
+import { isGeneratedBoard } from '@/utils/gameplay/battlefield/origin';
 import { soloHiddenOpening } from '@/utils/gameplay/hiddenInformation';
 import { resolveBattleSeed } from '@/utils/gameplay/identitySeed';
 import { generatedMapOfHexes } from '@/utils/gameplay/scenarioTerrain';
@@ -115,6 +116,7 @@ export function automaticQuickGame(
     mapRadius,
     turnLimit: game.scenario?.turnLimit,
     grid,
+    preferOpenStarts: isGeneratedBoard(game.scenario?.battlefield ?? {}),
     environmentalConditions: quickGameConditions(game),
     optionalRules: quickGameRules(game),
     mission: quickGameMission(game),

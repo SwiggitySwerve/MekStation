@@ -162,7 +162,9 @@ interface IObjectiveZoneConfig {
  *     (player deploys south → exits are on the north edge).
  *
  * All of them where wheels can go: when a whole row is shut to wheels, on the
- * nearest row that is not. Without any such hex the ground is ignored.
+ * nearest row that is not. Without any such hex the ground is ignored; for
+ * Capture a start row does not count as one. Fewer such hexes than objectives
+ * asked for give fewer objectives.
  */
 export function placeObjectives(
   config: IObjectivePlacementConfig,

@@ -78,7 +78,7 @@ export interface ICampaignBattleInput {
   readonly minefields?: IGameCreatedPayload['minefields'];
   readonly mission?: IGameCreatedPayload['mission'];
   readonly objectives?: IGameCreatedPayload['objectives'];
-  /** Nobody starts in water when dry ground is free: see `isGeneratedBoard`. */
+  /** Units start on open ground within reach: see `isGeneratedBoard`. */
   readonly preferOpenStarts?: boolean;
   readonly deployment: ICampaignDeployment & {
     readonly gameUnits: readonly IGameUnit[];

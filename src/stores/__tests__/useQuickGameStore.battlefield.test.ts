@@ -35,6 +35,10 @@ import {
   type IQuickGameInstance,
 } from '@/types/quickgame';
 import { BiomeType } from '@/types/scenario';
+import {
+  wetStarts,
+  wetValley,
+} from '@/utils/gameplay/battlefield/__tests__/wetStarts';
 import { hasConvoyRoad } from '@/utils/gameplay/battlefield/convoyWay';
 import { rowOfSide, startRowsOf } from '@/utils/gameplay/battlefield/crossing';
 import { coordToKey } from '@/utils/gameplay/hexMath';
@@ -202,6 +206,34 @@ it('hands the battle screen the hexes of the picture', async () => {
   expect(hexes(createRecoveredGridFromSession(session))).toEqual(
     hexes(pictured(game)),
   );
+});
+
+it('starts nobody in the water of a generated map', async () => {
+  const game = setUp();
+  game.scenario = { ...game.scenario!, battlefield: wetValley() };
+  const setup = await prepareQuickGameBattle(game);
+  const opening = (of: typeof setup, fights: boolean) => {
+    const { engine, gameUnits } = createEngineForQuickGame(of, SEED, fights);
+    return engine
+      .createInteractiveSession(of.playerAdapted, of.opponentAdapted, gameUnits)
+      .getSession().events;
+  };
+  expect(wetStarts(opening(setup, false))).toEqual([]);
+  expect(wetStarts(opening(setup, true))).toEqual([]);
+
+  // The same hexes without their origin keep the usual starts, in the water.
+  const { board, origin } = wetValley();
+  const loaded = {
+    ...setup,
+    game: {
+      ...setup.game,
+      scenario: {
+        ...setup.game.scenario!,
+        battlefield: { board, origin: { ...origin, hexesHash: 'another' } },
+      },
+    },
+  };
+  expect(wetStarts(opening(loaded, true))).toHaveLength(2);
 });
 
 it.each([

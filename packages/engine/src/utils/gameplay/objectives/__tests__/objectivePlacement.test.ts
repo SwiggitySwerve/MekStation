@@ -148,6 +148,12 @@ describe('placeObjectives on ground that wheels cannot cross', () => {
     expect(place(ScenarioObjectiveType.Breakthrough, middle)[0].r).toBe(2);
   });
 
+  it('takes the outer of two rows equally near', () => {
+    const beside = ({ r }: { r: number }) => Math.abs(r) !== RADIUS - 1;
+    const [hex] = place(ScenarioObjectiveType.Defend, beside);
+    expect(hex.r).toBe(RADIUS);
+  });
+
   it.each([
     ['only the start rows are', ({ r }: { r: number }) => Math.abs(r) === 4],
     ['no hex is', () => false],
