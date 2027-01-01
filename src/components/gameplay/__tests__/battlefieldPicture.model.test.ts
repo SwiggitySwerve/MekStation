@@ -191,9 +191,15 @@ describe('pictureOf water and ice', () => {
       'Ford',
       'Water, Depth 1',
       'Water, Depth 2',
-      'Water, Depth 4',
+      'Water, Depth 3+',
     ]);
     expect(lake.key.map((entry) => entry.id)).toContain('terrain-water');
+  });
+
+  // Depths of 3 and more are drawn alike, so the key names them once.
+  it('keys all deep water in one entry', () => {
+    const deep = picture(tile(0, 0, 0, water(3)), tile(1, 0, 0, water(4)));
+    expect(labels(deep)).toEqual(['Clear', 'Water, Depth 3+']);
   });
 
   it('draws ice over water as ice and keeps the depth', () => {

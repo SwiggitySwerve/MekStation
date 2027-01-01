@@ -99,12 +99,11 @@ it('keeps a setup with an empty side, which is no battle yet', () => {
   expect(readSandboxSetup()).toBeNull();
 });
 
+const USUAL = { woods: 'usual', hills: 'usual' } as const;
+
 /** A stored setup whose generated map this version cannot draw. */
 const withMap = (change: object) => {
-  const site = trialSite('valley', 'river', {
-    woods: 'usual',
-    hills: 'usual',
-  });
+  const site = trialSite('valley', 'river', USUAL);
   const recipe = { ...FIRST_RECIPE, site, seed: 9, radius: 12 };
   return {
     ...setup,
@@ -134,6 +133,10 @@ it.each([
   [
     'ramparts on a long map',
     { ...LONG, works: { kind: 'ramparts', holder: 'south' } },
+  ],
+  [
+    'islands too small to draw',
+    { site: trialSite('islands', 'sea', USUAL), radius: 5 },
   ],
 ])('makes no battle of %s until a map is chosen', (_what, change) => {
   const stored = withMap(change);

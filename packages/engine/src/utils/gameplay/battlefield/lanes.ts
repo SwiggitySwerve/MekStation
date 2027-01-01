@@ -14,7 +14,7 @@ import {
   range,
 } from './draft';
 import { bankOf, smooth } from './slopes';
-import { ford, isLake } from './water';
+import { ford, isLake, isSea } from './water';
 
 const wheelSteps = (draft: IBattlefieldDraft): StepCosts =>
   stepsOn(hexesOf(draft), draft.board.size, 'wheeled');
@@ -24,8 +24,9 @@ const mayEnd = (draft: IBattlefieldDraft, i: number): boolean =>
   draft.depth[i]! < 1 && !draft.ridge?.crest.has(i);
 
 /**
- * What a lane pays on top for each hex of a lake it would have to ford: a lake
- * is to be gone round, where a river has to be crossed somewhere.
+ * What a lane pays on top for each hex of a lake or sea it would have to ford:
+ * it is to be gone round, or crossed where it is narrowest, where a river has
+ * to be crossed somewhere.
  */
 const STILL_WATER = 40;
 
@@ -43,7 +44,7 @@ const CANYON_WALL = 60;
  */
 export function openingPrice(draft: IBattlefieldDraft, steps: StepCosts) {
   const { board, level, depth, site } = draft;
-  const still = isLake(site);
+  const still = isLake(site) || isSea(site);
   return (from: number, to: number): number => {
     if (draft.ridge?.crest.has(to)) return Infinity;
     const aside =
@@ -88,15 +89,17 @@ function clearLane(draft: IBattlefieldDraft, lane: readonly number[]): void {
 }
 
 /**
- * Opens two lanes on boards up to 17 hexes wide and three above, from the
- * north start row to the south one. A lane takes the ground that needs the
- * fewest changes, so it finds the passes and fords by itself, and keeps away
- * from the lanes it laid before where it can. Lanes a shape already listed in
- * the draft are cleared with these.
+ * Opens two lanes on boards up to 17 hexes wide and on islands, and three on
+ * the others, from the north start row to the south one. A lane takes the
+ * ground that needs the fewest changes, so it finds the passes and fords by
+ * itself, and keeps away from the lanes it laid before where it can. Lanes a
+ * shape already listed in the draft are cleared with these.
  */
 export function openLanes(draft: IBattlefieldDraft): void {
   const { board } = draft;
-  const wanted = board.halfWide <= 8 ? 2 : 3;
+  // A third causeway would leave little of a strait between islands.
+  const wanted =
+    board.halfWide <= 8 || draft.site.landform === 'islands' ? 2 : 3;
   const opening = openingPrice(draft, wheelSteps(draft));
   const crowd = new Float64Array(board.count);
   const rowOf = (side: 1 | -1) =>
