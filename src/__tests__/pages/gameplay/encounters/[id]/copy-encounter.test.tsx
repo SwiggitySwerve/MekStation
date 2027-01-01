@@ -105,3 +105,18 @@ it.each([
     error ? 1 : 0,
   );
 });
+
+it('says why the server refused the copy', async () => {
+  await renderPlayedEncounter(
+    jest.fn(async () => {
+      useEncounterStore.setState({ error: 'The map cannot be read.' });
+      return null;
+    }),
+  );
+
+  await clickCopy();
+
+  expect(
+    screen.getByText('Failed to copy encounter: The map cannot be read.'),
+  ).toBeInTheDocument();
+});

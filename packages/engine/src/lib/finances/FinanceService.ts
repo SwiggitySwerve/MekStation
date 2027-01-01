@@ -11,6 +11,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IFinances } from '@/types/campaign/IFinances';
 import type { Transaction } from '@/types/campaign/Transaction';
 
+import { isInTransit } from '@/lib/campaign/isInTransit';
 import { getMissionsByStatus } from '@/types/campaign/Campaign';
 import {
   hasContractStarted,
@@ -79,7 +80,7 @@ export function maintenanceToday(
       type !== AtBContractType.GARRISON_DUTY &&
       type !== AtBContractType.RETAINER,
   );
-  const inTransit = arrivesOn !== undefined && date < new Date(arrivesOn);
+  const inTransit = isInTransit(arrivesOn, date);
   const onOrOff = contracts.length
     ? options.maintenanceOnContract
     : options.maintenanceOffContract;

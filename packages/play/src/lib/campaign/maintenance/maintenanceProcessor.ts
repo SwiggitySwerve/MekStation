@@ -38,6 +38,7 @@ import { breakParts } from './maintenanceDamage';
 import { maintenanceDamageText } from './maintenanceDamageText';
 import { DEFAULT_DAILY_REPAIR_HOURS } from './maintenanceHours';
 import { maintenanceLine } from './maintenanceReport';
+import { planetWork } from './planetWork';
 import { repairSite } from './repairSite';
 import { hiredTechnicians, WORKSHOP_SKILL } from './technicians';
 
@@ -155,6 +156,7 @@ export function createMaintenanceProcessor(
             0,
           ),
           site,
+          planet: planetWork(campaign, unitId, date).modifiers,
           options,
         };
         const { quality, roll, targetNumber } = checkMaintenance(input, random);

@@ -5,6 +5,7 @@
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { isInTransit } from '@/lib/campaign/isInTransit';
 import { isStarMapLoaded, starMap } from '@/lib/starmap/starMap';
 import { HiringHallLevel } from '@/types/starmap/StarSystem';
 
@@ -39,7 +40,7 @@ export function planetaryCostShare(
     selectActiveContracts(campaign).length > 0
   )
     return 1;
-  if (arrivesOn !== undefined && date < new Date(arrivesOn)) return 1;
+  if (isInTransit(arrivesOn, date)) return 1;
   if (!isStarMapLoaded()) return 1;
   return SHARE[
     starMap().hiringHallOn(campaign.currentSystemId ?? 'terra', date)

@@ -38,6 +38,7 @@ import {
 } from '@/lib/multiplayer/client/matchDraft';
 import { MAX_SPECTATORS_PER_MATCH } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { CUSTOM_OBJECTIVE_MAX_LENGTH, TerrainPreset } from '@/types/encounter';
+import { FOG_DETAILS } from '@/types/gameplay/FogView';
 import {
   defaultSeats,
   hasTwoSides,
@@ -276,6 +277,10 @@ export function CreateMatchForm({
               preset={draft.terrain ?? TerrainPreset.Clear}
               mapNumber={draft.mapNumber}
               board={board}
+              hiddenInformation={FOG_DETAILS.find(
+                (detail) => detail === draft.hiddenInformation,
+              )}
+              serverStarts={hasTwoSides(layout) ? 'compass' : 'none'}
               onNewMap={(mapNumber) => onChange({ mapNumber })}
               disabled={busy}
             />

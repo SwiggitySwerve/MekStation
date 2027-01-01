@@ -228,6 +228,24 @@ The requirements are in the owner's [order of work](OWNER-DECISIONS.md#order-of-
 - **GM battle corrections, the rest.** A critical hit stays once something followed from it (a fall, a shutdown, an explosion, a wound, a death), and so does one in a location destroyed afterwards or on anything but a gun of a vehicle; aircraft and small units have none to take back. Correct Attack takes an attack of the current turn on a unit still in the battle, but not artillery or bombs. Critical hits, falls, wounds, heat, spent ammunition and the battle statistics stay as rolled. It refuses an attack that made something explode, one whose location was then lost to a critical hit or with a side torso, one on a trooper whom a later hit killed, and one on a location through which a later hit went on. An objective can be given to one of the first two sides or to nobody, not to a third or fourth side. Battles over the switched-off peer-to-peer connection have no corrections. _Where:_ `gmCorrectionRules.ts`, `gmAttackCorrection.ts`, `gmEquipmentCorrection.ts`, `packages/play/src/lib/interventions/RULES.md`.
 - **Thunder and Swarm LRMs.** Those of one launcher size fire as the standard round, and no launcher fires the loose ones; the customizer says so (`roundBattleNote.ts`). A Thunder salvo is ordered at a hex and lays mines there as strong as the rack is large; a miss drifts by the margin of failure and is 5 weaker (`LRMScatterableHandler.java:68-150`). Swarm missiles that miss attack another unit, friend or foe, in the target's hex or next to it, until none are left (`LRMSwarmHandler.java`, `Compute.java:6568`, `ComputeToHit.java:1303-1400`). _Where:_ `LOOSE_MISSILES` in `ammoTracking/state.ts`, `minefields/scatteredMines.ts` and `hexAttackResolution.ts` in `packages/engine/src/utils/gameplay/`.
 - **Mortars, the rest.** A mortar that sees its target always fires directly (+3); MegaMek lets the player lob it instead. The player cannot choose to lob without a spotter when there is one: the lower penalty is taken, whatever stands between the target and the spotter. In one volley with missile launchers that fire indirectly, a mortar uses their line and their spotter. A pilot with Oblique Attacker needs no spotter in MegaMek for any indirect fire; here only mortars go without. _Where:_ `packages/engine/src/utils/gameplay/indirectFire.ts`, `combatProjection.indirectFire.ts`.
+- **Two units in one start hex.** A unit with no hex it can start in (a boat with no water on its half) stays where it is, though that hex may already have been given to a unit that had to move. Seen with a boat and a wheeled vehicle on map 115 of the river valley at radius 5. The sandbox setup and Launch Skirmish name such a unit and refuse the battle (`noStartReason`); encounter and campaign battles do not, and Launch Skirmish says it only when pressed. _Where:_ `withStartHexes` in `packages/engine/src/utils/gameplay/startHexes.ts`.
+- **A hosted convoy with hidden forces at radius 5.** Its road lies on row 4 while the forces start on row 5, an older fault. _Where:_ `matchUnitBootstrap.ts` builds the grid without the hidden deploy row; `packages/server/src/lib/multiplayer/server/`.
+
+## Battle maps and planets
+
+Waiting until the generated battlefields and the sandbox are built.
+
+- **Ice on start rows.** A frozen lake still lies on a start row on about a quarter of radius-12 maps and most radius-17 maps (seeds 1 to 400): `lake.ts` lets a lake take a third of a start row, and further tries do not avoid it. A frozen valley river does on about 1 map in 7 at radius 12 and half at radius 17. _Where:_ `shoreRules` in `lake.ts`, `shapes/valley.ts` in `packages/engine/src/utils/gameplay/battlefield/`.
+- **Other planets of a system.**
+- **Garrisons.**
+- **Lava.**
+- **Contract endings.**
+- **Scenery in battle.**
+- **High bridges.**
+- **3D shapes for buildings.**
+- **Building heights on the tabletop map** that follow the building's levels.
+- **A few MegaMek boards, credited,** for a landform that is still marked Bad after two rounds.
+- **A blind mix of official and generated maps.**
 
 ## Units, sheets and designs
 
@@ -266,6 +284,8 @@ The requirements are in the owner's [order of work](OWNER-DECISIONS.md#order-of-
 
 ## Screens
 
+- **Approve Travel sits a little low on a phone.** At 390 px with the planet options on it ends at 1041 px for Galatea, 1045 for Aalzorg and 1065 for Trelleborg; before the planet's facts were shown it ended at 1003, 1063 and 1064. Folding the journey's last sentence ("Repair: 0 units worked on, … Medical: …") while it has nothing to report would bring all three to their old place or above. _Where:_ `src/components/campaign/StarmapTravelDetails.tsx`.
+- **Star map button sizes.** "Overview" and "Location" are 44 px high where buttons are 28 to 36, and the page's buttons use two text sizes (14 and 12 px). Older than the planet screens. _Where:_ `src/components/campaign/StarmapDisplay.controls.tsx`.
 - **Spectator camera after unit inspection.** On a short landscape phone, closing the record keeps the camera focused on that unit into the next computer round. Restore the battlefield view so the other units stay in sight.
 - **Damage marks in crowded watched battles.** Three small cases, only read, not seen. In Orbit a name tag without a free place is hidden together with its damage or shutdown sign (`BattleView3D.trackLabels.ts`). A unit that is hit while it moves shows the loose mark at its goal, not beside the moving piece, and a carried battle armor squad's mark does not say that it is the squad's (`TabletopLabels.tsx`).
 - **Battle review follow-up.** Use spare phone height in Match Details, strafe, bombs, log, pause options and shot facts. Keep units in view when panels open, especially at 320 px, in landscape co-op and in hosted shot review. Keep log and search rows clear of the header. Distinguish the two flags and flash for solo Campaign actions. Clarify turn view, lock and rewind for new players. Soften the white frames and distinguish the record list toggle from the selected tab. Match unit name sizes, separate “You · Alpha” from its button and revisit the exit icon beside “Preview · May Stop Early”.

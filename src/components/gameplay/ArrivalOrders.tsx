@@ -16,6 +16,7 @@ import type {
 import { GameSide } from '@/types/gameplay';
 import { arrivalHexes } from '@/utils/gameplay/arrivalHex';
 import { hexEquals } from '@/utils/gameplay/hexMath';
+import { isSpare } from '@/utils/gameplay/spareUnits';
 
 import { BattleAction, BattleMessage } from './compactBattle/BattleWindow';
 
@@ -27,6 +28,15 @@ interface IArrivalOrder {
   readonly hex?: IHexCoordinate;
 }
 
+/** A hex someone else asks for: it has its own hexes and takes its own order. */
+export interface IOutsidePick {
+  readonly unitId: string;
+  readonly name: string;
+  readonly hexes: readonly IHexCoordinate[];
+  readonly place: (hex: IHexCoordinate) => void;
+  readonly cancel: () => void;
+}
+
 export interface IArrivalPick {
   readonly orders: readonly IArrivalOrder[];
   /** The orders may be changed now. */
@@ -36,6 +46,8 @@ export interface IArrivalPick {
     readonly unitId: string;
     readonly name: string;
     readonly hexes: readonly IHexCoordinate[];
+    /** The hex is not asked for an arriving unit (`IOutsidePick`). */
+    readonly outside?: true;
   };
   readonly pick: (unitId: string | null) => void;
   readonly clear: (unitId: string) => void;
@@ -52,6 +64,7 @@ export function useArrivalPick({
   commandedBy,
   onAction,
   onHexClick,
+  outside,
 }: {
   readonly session: IGameSession;
   readonly grid: IHexGrid | null;
@@ -62,11 +75,22 @@ export function useArrivalPick({
   readonly commandedBy?: (unitId: string) => string | undefined;
   readonly onAction: TacticalActionHandler;
   readonly onHexClick: ((hex: IHexCoordinate) => void) | undefined;
+  /** Comes first while it is there, also when arrival orders are closed. */
+  readonly outside?: IOutsidePick;
 }): {
   readonly arrival: IArrivalPick;
   readonly onHexClick: ((hex: IHexCoordinate) => void) | undefined;
 } {
-  const [pickedId, pick] = useState<string | null>(null);
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const cancelOutside = outside?.cancel;
+  // Leaving the choice (`null`), or starting another, ends the outside one.
+  const pick = useCallback(
+    (unitId: string | null) => {
+      cancelOutside?.();
+      setPickedId(unitId);
+    },
+    [cancelOutside],
+  );
   const { units, currentState } = session;
   const { reinforcements } = currentState;
   const orders = useMemo(
@@ -75,8 +99,11 @@ export function useArrivalPick({
         ? Object.entries(reinforcements)
             .filter(
               // Who comes inside a vehicle has no hex to choose.
-              ([id, { unit, aboard }]) =>
-                unit.side === side && !aboard && !commandedBy?.(id),
+              ([id, held]) =>
+                held.unit.side === side &&
+                !held.aboard &&
+                !isSpare(held) &&
+                !commandedBy?.(id),
             )
             .map(([unitId, { turn, hex }]) => ({
               unitId,
@@ -92,21 +119,32 @@ export function useArrivalPick({
     : undefined;
   const picking = useMemo(
     () =>
-      order &&
-      grid && {
-        unitId: order.unitId,
-        name: order.name,
-        hexes: arrivalHexes(session, grid, order.unitId),
-      },
-    [order, grid, session],
+      outside
+        ? {
+            unitId: outside.unitId,
+            name: outside.name,
+            hexes: outside.hexes,
+            outside: true as const,
+          }
+        : order &&
+          grid && {
+            unitId: order.unitId,
+            name: order.name,
+            hexes: arrivalHexes(session, grid, order.unitId),
+          },
+    [outside, order, grid, session],
   );
   const click = useCallback(
     (hex: IHexCoordinate) => {
       if (!picking?.hexes.some((may) => hexEquals(may, hex))) return;
+      if (outside) {
+        outside.place(hex);
+        return;
+      }
       onAction('choose-arrival-hex', { unitId: picking.unitId, hex });
-      pick(null);
+      setPickedId(null);
     },
-    [picking, onAction],
+    [picking, outside, onAction],
   );
   const clear = useCallback(
     (unitId: string) => onAction('choose-arrival-hex', { unitId, hex: null }),
@@ -114,7 +152,7 @@ export function useArrivalPick({
   );
   const arrival = useMemo(
     () => ({ orders, open, pick, clear, ...(picking && { picking }) }),
-    [orders, open, clear, picking],
+    [orders, open, pick, clear, picking],
   );
   return { arrival, onHexClick: picking ? click : onHexClick };
 }
@@ -206,9 +244,11 @@ export function ArrivalPickPrompt({
       <span>
         {picking.hexes.length === 0
           ? `No hex at your edge suits ${picking.name}.`
-          : marked
-            ? `Choose a marked hex for ${picking.name}.`
-            : `Choose a hex at your edge for ${picking.name}. The flat map marks them.`}
+          : picking.outside
+            ? `Choose a hex for ${picking.name}. ${marked ? 'Outlined hexes can take it.' : 'The flat map marks them.'}`
+            : marked
+              ? `Choose a marked hex for ${picking.name}.`
+              : `Choose a hex at your edge for ${picking.name}. The flat map marks them.`}
       </span>
     </BattleMessage>
   );

@@ -155,7 +155,7 @@ function endpointSight(
 }
 
 /** `relHeight()` plus the hex level (LosEffects.java:740-748, 48fcb2f64). */
-function topLevel(
+export function topLevel(
   sight: IUnitSightLevel,
   grid: IHexGrid,
   coord: IHexCoordinate,

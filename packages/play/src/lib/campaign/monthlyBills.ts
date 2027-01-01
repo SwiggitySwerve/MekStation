@@ -4,6 +4,7 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { Money } from '@/types/campaign/Money';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
+import { isInTransit } from '@/lib/campaign/isInTransit';
 import { calculateTotalMonthlySalary } from '@/lib/finances/salaryService';
 import {
   calculateFoodAndHousing,
@@ -40,7 +41,7 @@ export function monthlyBills(
     pilots,
     options,
   );
-  const travels = arrivesOn !== undefined && date < new Date(arrivesOn);
+  const travels = isInTransit(arrivesOn, date);
   const food = paysForFood(options);
   const housing =
     paysForHousing(options) && !(travels && housingRestsOnJourneys(options));

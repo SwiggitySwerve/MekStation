@@ -11,6 +11,7 @@ import {
   coopMemberName,
   useCoopParticipants,
 } from '@/components/campaign/coop/useCoopParticipants';
+import { useStarMap } from '@/components/campaign/useStarMap';
 import { useLeaveSignal } from '@/hooks/useLeaveSignal';
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
 import { battleToFight } from '@/lib/campaign/contracts/contractBattles';
@@ -111,6 +112,8 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
   const [hidden, setHidden] = useState('');
   const [chosenLater, setChosenLater] = useState(false);
   const mission = missionForCampaign(campaign, missionKey);
+  // A refusal names the contract's system, from the map once it is here.
+  const { map } = useStarMap(!!mission?.systemId);
   // The forces whose reinforcement roll the player has yet to read, and the
   // battle they rolled for: a roll can add a more urgent one.
   const [rolled, setRolled] = useState<{
@@ -220,6 +223,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       terms,
       unreachable,
       committed,
+      map,
     ],
   );
   const others = useMemo<readonly IMissionPlayer[]>(() => {

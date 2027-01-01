@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { WaitingContractStart } from '@/components/campaign/ContractStart';
 import { stagedContract } from '@/lib/campaign/contracts/__tests__/contractCompletion.fixtures';
 import { MissionCard } from '@/pages/gameplay/campaigns/[id]/missions';
 import { createCampaign } from '@/types/campaign/Campaign';
@@ -189,5 +190,42 @@ describe('MissionCard salvage share', () => {
     expect(screen.getByText('Salvage Rights').parentElement).toHaveTextContent(
       'Salvage Rights35%',
     );
+  });
+});
+
+describe('a contract saved as Adhara, in 3045', () => {
+  const campaign = {
+    ...createCampaign('Gray Dawn', 'mercenary'),
+    currentDate: new Date('3045-03-01T00:00:00.000Z'),
+  };
+  const contract = {
+    ...makeContract(MissionStatus.ACTIVE),
+    systemId: 'Adhara',
+    startDate: '3045-04-01T00:00:00.000Z',
+  };
+  const slow = { timeout: 20_000 };
+
+  it('names the world as the map does that day on its card', async () => {
+    render(
+      <MissionCard
+        campaignId={campaign.id}
+        campaign={campaign}
+        mission={contract}
+      />,
+    );
+    expect(await screen.findByText('Trip', {}, slow)).toBeVisible();
+    expect(screen.queryByText('Adhara')).toBeNull();
+  });
+
+  it('names it where the card says how far the company is', async () => {
+    render(
+      <WaitingContractStart
+        campaign={{ ...campaign, currentSystemId: 'adhara-trip-3040' }}
+        contract={contract}
+      />,
+    );
+    expect(
+      await screen.findByText('Your company is at Trip.', {}, slow),
+    ).toBeVisible();
   });
 });

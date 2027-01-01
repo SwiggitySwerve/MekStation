@@ -59,8 +59,10 @@ describe('ConcedeButton', () => {
     const concede = renderConcede();
     const trigger = screen.getByTestId('concede-button');
     fireEvent.click(trigger);
-    const review = screen.getByRole('group', { name: 'Concede Match?' });
+    const review = screen.getByRole('group', { name: 'Concede match?' });
     expect(screen.queryByRole('dialog')).toBeNull();
+    // It takes the menu's place, as every question that loses a battle does.
+    expect(review).toHaveAttribute('data-takes-over');
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
     expect(trigger).toHaveAttribute('aria-controls', review.id);
     const cancel = within(review).getByRole('button', { name: 'Cancel' });
@@ -82,7 +84,7 @@ describe('ConcedeButton', () => {
     expect(scope).toHaveTextContent(
       'Your side loses and all its units withdraw. This cannot be undone.',
     );
-    const review = screen.getByRole('group', { name: 'Concede Match?' });
+    const review = screen.getByRole('group', { name: 'Concede match?' });
     expect(review.textContent?.match(/los(es|s)\b|withdraw/gi)).toEqual([
       'loses',
       'withdraw',

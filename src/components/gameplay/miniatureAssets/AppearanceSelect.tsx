@@ -41,6 +41,7 @@ function optionName(asset: IMiniatureAsset): string {
 export function AppearanceSelect({
   designId,
   onChange,
+  shortNote,
   tonnage,
   unit,
 }: {
@@ -49,6 +50,8 @@ export function AppearanceSelect({
   /** Named to a screen reader where several units each have a picker. */
   readonly unit?: string;
   readonly onChange?: () => void;
+  /** Said under the list instead of the two longer notes. */
+  readonly shortNote?: string;
 }): React.ReactElement | null {
   const choice = useMiniatureChoices().get(designId) ?? '';
   const shown = useEffectiveMiniatureChoices().get(designId);
@@ -112,9 +115,10 @@ export function AppearanceSelect({
         ))}
       </Select>
       <p id={note} className="text-text-theme-secondary text-sm">
-        {fixed
-          ? 'Changing equipment won’t change the weapons on this miniature.'
-          : 'Appearance only. Equipment stays the same.'}
+        {shortNote ??
+          (fixed
+            ? 'Changing equipment won’t change the weapons on this miniature.'
+            : 'Appearance only. Equipment stays the same.')}
       </p>
     </div>
   );

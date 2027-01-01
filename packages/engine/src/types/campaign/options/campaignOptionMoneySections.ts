@@ -355,6 +355,7 @@ export const MONEY_SECTIONS: readonly IOptionSection[] = [
       },
       { key: 'maintenanceByQuality', about: UNITS, ...on.checked },
       { key: 'useEraMods', about: UNITS },
+      { key: 'planetAffectsRepairs', whenAbsent: false, about: UNITS },
       { key: 'gentleMaintenanceDamage', about: UNITS, ...on.checked },
       { key: 'logMaintenance', about: UNITS, ...on.checked },
       { key: 'qualityNamesReversed', about: UNITS },

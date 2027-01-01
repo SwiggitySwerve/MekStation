@@ -20,6 +20,7 @@ import type {
 import { AppIcon } from '@/components/ui/AppIcon';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameEventType, GameSide } from '@/types/gameplay';
+import { SANDBOX_BATTLE_ID } from '@/utils/gameplay/unsavedBattles';
 
 import { useBattleSurface } from './compactBattle/BattleSurface';
 import { InlineOrderConfirmation } from './compactBattle/InlineOrderConfirmation';
@@ -97,6 +98,8 @@ export function ConcedeButton({
       if (!current.checkGameOver()) return;
     }
     setHasNavigated(true);
+    // The sandbox battle is saved nowhere: its page shows how it ended.
+    if (sessionId === SANDBOX_BATTLE_ID) return;
     const path = `/gameplay/games/${sessionId}/victory`;
     if (onNavigate) {
       onNavigate(path);
@@ -110,10 +113,17 @@ export function ConcedeButton({
     setIsConfirmOpen((open) => !open);
   }, [isGameOver]);
 
+  // The question hides the trigger: it takes focus back once it shows again.
+  const cancelled = useRef(false);
   const handleCancel = useCallback(() => {
+    cancelled.current = true;
     setIsConfirmOpen(false);
-    trigger.current?.focus();
   }, []);
+  useEffect(() => {
+    if (isConfirmOpen || !cancelled.current) return;
+    cancelled.current = false;
+    trigger.current?.focus();
+  }, [isConfirmOpen]);
 
   const handleConfirm = useCallback(() => {
     // Defensive: re-check before mutating in case the game ended
@@ -148,6 +158,9 @@ export function ConcedeButton({
     return () => clearInterval(id);
   }, [hasNavigated, interactiveSession, navigateToVictory]);
 
+  // The sandbox battle stays on its page when it ends: nothing to concede.
+  if (isGameOver && sessionId === SANDBOX_BATTLE_ID) return <></>;
+
   return (
     <>
       <button
@@ -169,7 +182,8 @@ export function ConcedeButton({
       {isConfirmOpen && menuVisible && (
         <InlineOrderConfirmation
           id={confirmId}
-          title="Concede Match?"
+          takesOver
+          title="Concede match?"
           testId="concede"
           confirmLabel="Concede Match"
           dangerConfirm

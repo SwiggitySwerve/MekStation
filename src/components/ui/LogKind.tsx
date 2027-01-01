@@ -138,6 +138,11 @@ export const LOG_KINDS = kinds({
     className: 'text-text-theme-secondary',
   },
   news: { icon: 'info', word: 'News', className: 'text-cyan-400' },
+  yourWorld: {
+    icon: 'location',
+    word: 'Your world',
+    className: 'text-amber-400',
+  },
   warning: { icon: 'warning', word: 'Warning', className: 'text-red-400' },
   better: {
     icon: 'arrow-up',

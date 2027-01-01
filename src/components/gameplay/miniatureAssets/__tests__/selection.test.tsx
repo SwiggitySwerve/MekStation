@@ -146,7 +146,7 @@ it('offers a model-only filter but always adds the exact game unit with no cosme
     />,
   );
   await screen.findByRole('button', { name: 'Add Pwwka S-PW-1LAM' });
-  fireEvent.click(screen.getByRole('checkbox', { name: /3D models only/ }));
+  fireEvent.click(screen.getByRole('checkbox', { name: /3D Models Only/ }));
   expect(screen.queryByRole('button', { name: /Add Pwwka/ })).toBeNull();
   const pick = screen.getByRole('button', { name: 'Add Marauder MAD-3D' });
   expect(pick.querySelector('img')?.getAttribute('src')).toContain(
@@ -185,7 +185,7 @@ it('reaches every converted design beyond the first page and resets when filteri
     />,
   );
   await screen.findByTestId('opponent-catalog-list');
-  fireEvent.click(screen.getByRole('checkbox', { name: /3D models only/ }));
+  fireEvent.click(screen.getByRole('checkbox', { name: /3D Models Only/ }));
   const observed: string[] = [];
   for (;;) {
     const list = screen.getByTestId('opponent-catalog-list');

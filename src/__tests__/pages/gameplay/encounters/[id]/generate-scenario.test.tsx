@@ -263,6 +263,35 @@ it.each([
   30000,
 );
 
+it('says before the press that a stored board is replaced', async () => {
+  const { mapConfig } = savedEncounter();
+  getEncounterService().updateEncounter(mockEncounterId, {
+    mapConfig: {
+      board: {
+        name: 'Ridge',
+        radius: 8,
+        width: 17,
+        height: 17,
+        hexesOutside: 0,
+        hexes: [],
+        leftOut: [],
+        simplified: [],
+      },
+    },
+  });
+  try {
+    await openGenerator();
+    fireEvent.click(screen.getByTestId('generate-scenario-btn'));
+    expect(await screen.findByTestId('scenario-preview')).toHaveTextContent(
+      'This replaces the loaded board.',
+    );
+  } finally {
+    getEncounterService().updateEncounter(mockEncounterId, {
+      mapConfig: { ...mapConfig, board: null },
+    });
+  }
+}, 30000);
+
 it('saves the previewed opponent and map on the encounter', async () => {
   await openGenerator();
   fireEvent.change(screen.getByTestId('biome-select'), {

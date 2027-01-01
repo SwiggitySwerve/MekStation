@@ -40,6 +40,28 @@ const systems = (sides: IContractSides): string[] =>
 beforeAll(loadStarMap);
 
 describe('contractSystem', () => {
+  it('saves a world by its id where the name of the day is another system’s', () => {
+    const id = 'baltazar-iii-himmels-3025';
+    const when = new Date('2900-01-01T00:00:00Z');
+    const world = starMap().findSystem(id, when);
+    expect(world?.name).toBe('Helbrent');
+    // With no range only the company's own world is near.
+    const saved = contractSystem(
+      {
+        currentDate: when,
+        currentSystemId: id,
+        options: { contractSearchRadius: 0 },
+      },
+      {
+        employer: 'Kell Hounds',
+        target: world?.faction ?? '',
+        typeName: 'Raid',
+      },
+      0.5,
+    );
+    expect(saved).toBe(id);
+  });
+
   it('sends a Davion raid on Liao to a Liao system on their border', () => {
     for (const name of systems({
       employer: 'Davion',
@@ -335,4 +357,26 @@ describe('the sides of a market offer', () => {
       );
     expect(terms()).toEqual(terms());
   });
+});
+
+it('weighs a world by the people of its whole system', () => {
+  const sides: IContractSides = {
+    employer: 'Davion',
+    target: 'Liao',
+    type: AtBContractType.RIOT_DUTY,
+  };
+  const crowded = at(contractSystem(campaign, sides, 0.5)).id;
+  const share = (): number =>
+    Array.from({ length: 100 }, (_, index) =>
+      at(contractSystem(campaign, sides, index / 100)),
+    ).filter(({ id }) => id === crowded).length;
+  // Far more people than any main planet has, and only in the system's total.
+  const spy = jest
+    .spyOn(starMap(), 'systemPopulationOn')
+    .mockImplementation((id) => (id === crowded ? 1e300 : 0));
+  try {
+    expect(share()).toBeGreaterThan(20);
+  } finally {
+    spy.mockRestore();
+  }
 });

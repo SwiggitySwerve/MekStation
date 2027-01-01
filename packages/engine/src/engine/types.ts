@@ -54,6 +54,8 @@ export interface IGameEngineConfig {
   readonly mission?: IBattleMissionSetting | null;
   /** Each side sees only what its own units see, and starts further back. */
   readonly hidden?: Pick<IGameConfig, 'fogOfWar' | 'fogDetail' | 'deployRow'>;
+  /** A new battle starts its units on dry, open ground (`startHexes.ts`). */
+  readonly preferOpenStarts?: boolean;
   /** When present, stamp the match conditions into GameCreated for replay. */
   readonly environmentalConditions?: IGameConfig['environmentalConditions'];
 }

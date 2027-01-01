@@ -120,8 +120,8 @@ export function waterMovementCostModifier(
   return hasPlaytest2Rule(context.optionalRules) ? 2 : 3;
 }
 
-const ROAD_LEVEL_DIRT = 3;
-const ROAD_LEVEL_GRAVEL = 4;
+export const ROAD_LEVEL_DIRT = 3;
+export const ROAD_LEVEL_GRAVEL = 4;
 
 function isPavedRoadFeature(feature: ITerrainFeature): boolean {
   return (

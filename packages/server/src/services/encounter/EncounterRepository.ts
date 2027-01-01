@@ -136,10 +136,11 @@ export class EncounterRepository {
     input: IUpdateEncounterInput,
   ): IEncounterOperationResult => {
     this.initialize();
-    const existing = this.getEncounterById(id);
-    if (!existing) {
+    const row = this.getRowById(id);
+    if (!row) {
       return this.notFound();
     }
+    const existing = rowToEncounter(row);
     if (
       existing.status === EncounterStatus.Launched ||
       existing.status === EncounterStatus.Completed
@@ -157,6 +158,7 @@ export class EncounterRepository {
         existing,
         input,
         now,
+        row.map_config_json,
       );
       params.push(id);
       const db = getSQLiteService().getDatabase();

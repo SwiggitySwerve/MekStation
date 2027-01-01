@@ -135,6 +135,16 @@ export const SUPPLY_OPTIONS = byKey([
     'Less Damage From Failed Checks',
     'A badly failed maintenance check damages only units of quality A, the worst.',
   ),
+  // MekHQ's USE_PLANETARY_MODIFIERS, as it bears on work (planetWork.ts).
+  {
+    ...toggle(
+      'planetAffectsRepairs',
+      'Planet Affects Repairs',
+      'Heavy or light gravity makes repairs slower and maintenance checks harder. So do bad air, vacuum and extreme heat or cold at a field or improvised repair site.',
+    ),
+    // Absent in the defaults, which a save without it reads.
+    defaultValue: false,
+  },
   // 180.
   toggle(
     'useEraMods',

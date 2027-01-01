@@ -6,9 +6,60 @@ import {
   getCapturedDiagnostics,
 } from '@/utils/logger';
 
+import { arrivalNewsOf } from '../campaignJourney';
 import { createCampaignStore } from '../useCampaignStore';
 
 beforeAll(loadStarMap);
+
+describe('what the arrival says of a world that changed hands', () => {
+  // The store saves to the browser; the next store would read it back.
+  afterEach(() => localStorage.clear());
+
+  /** A company on Terra on `date` that has travelled to `systemId`. */
+  async function arrived(date: string, systemId: string) {
+    const store = createCampaignStore();
+    store.getState().createCampaign('Test Campaign', 'davion');
+    store.setState({
+      campaign: {
+        ...store.getState().campaign!,
+        currentDate: new Date(`${date}T00:00:00.000Z`),
+      },
+    });
+    expect(await store.getState().travelToSystem(systemId, true)).toBe(true);
+    const { activityLog, campaign } = store.getState();
+    return { activityLog, campaign: campaign! };
+  }
+
+  it('says it in one line, on the day of arrival only', async () => {
+    const { activityLog, campaign } = await arrived('3040-01-18', 'galatea');
+    expect(arrivalNewsOf(activityLog, campaign)).toBe(
+      'While you travelled, Galatea passed from the Lyran Commonwealth to the Federated Commonwealth Alliance.',
+    );
+    const nextDay = {
+      ...campaign,
+      currentDate: new Date(campaign.currentDate.getTime() + 86_400_000),
+    };
+    expect(arrivalNewsOf(activityLog, nextDay)).toBeUndefined();
+    expect(
+      arrivalNewsOf(activityLog, { ...campaign, currentSystemId: 'terra' }),
+    ).toBeUndefined();
+  });
+
+  it('says nothing where the owner is the same', async () => {
+    const { activityLog, campaign } = await arrived('3025-01-18', 'galatea');
+    expect(arrivalNewsOf(activityLog, campaign)).toBeUndefined();
+  });
+
+  it('says nothing for a journey logged without it', async () => {
+    const { activityLog, campaign } = await arrived('3040-01-18', 'galatea');
+    const older = activityLog.map((entry) =>
+      entry.category === 'travel'
+        ? { ...entry, payload: { ...entry.payload, ownerNews: undefined } }
+        : entry,
+    );
+    expect(arrivalNewsOf(older, campaign)).toBeUndefined();
+  });
+});
 
 describe('useCampaignStore.travelToSystem', () => {
   beforeEach(() => {

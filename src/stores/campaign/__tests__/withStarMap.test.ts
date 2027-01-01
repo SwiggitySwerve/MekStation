@@ -9,6 +9,7 @@ import { MissionStatus } from '@/types/campaign/enums';
 import { createContract } from '@/types/campaign/Mission';
 
 import { createCampaignStore } from '../useCampaignStore';
+import { daysNeedStarMap } from '../withStarMap';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
@@ -107,4 +108,21 @@ it('leaves alone a campaign opened while the map is fetched', async () => {
   expect(await advance).toBeNull();
   expect(store.getState().campaign).toBe(other);
   slow = undefined;
+});
+
+it('needs the map for repairs only where a system is recorded', () => {
+  const campaign = createCampaign('Gray Dawn', 'mercenary');
+  const day = new Date('3025-01-02T00:00:00.000Z');
+  const needs = (planetAffectsRepairs: boolean, currentSystemId?: string) =>
+    daysNeedStarMap(
+      {
+        ...campaign,
+        currentSystemId,
+        options: { ...campaign.options, planetAffectsRepairs },
+      },
+      [day],
+    );
+  expect(needs(true, 'colmar')).toBe(true);
+  expect(needs(true)).toBe(false);
+  expect(needs(false, 'colmar')).toBe(false);
 });

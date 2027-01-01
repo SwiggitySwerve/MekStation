@@ -579,7 +579,10 @@ it('names the scheduled round in the computer battle roster', () => {
           ...base.session,
           currentState: {
             ...state,
-            reinforcements: { a: { turn: 4, unit: { ...arriving, id: 'a' } } },
+            reinforcements: {
+              a: { turn: 4, unit: { ...arriving, id: 'a' } },
+              e: { turn: 100000, unit: { ...arriving, id: 'e' } },
+            },
           },
         },
       }}
@@ -589,6 +592,8 @@ it('names the scheduled round in the computer battle roster', () => {
     />,
   );
   expect(screen.getByText('Arrives Round 4')).toHaveTextContent('Atlas AS7-D');
+  // A spare of the sandbox waits for no round, and is not listed.
+  expect(screen.queryByText('Arrives Round 100000')).toBeNull();
 });
 
 it.each([false, true])(

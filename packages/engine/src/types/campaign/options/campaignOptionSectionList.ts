@@ -80,6 +80,11 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
       },
       { key: 'personnelMarketApplicantMultiplier', ...on.recruitsOffered },
       {
+        key: 'populationLimitsRecruits',
+        whenAbsent: false,
+        ...on.recruitsOffered,
+      },
+      {
         key: 'rankSystemCode',
         // An unknown code uses the mercenary ranks, so they come last.
         choices: [
@@ -217,6 +222,7 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
         whenAbsent: false,
         ...on.weeklyBattles,
       },
+      { key: 'weatherFitsPlanet', whenAbsent: false, ...on.weeklyBattles },
       { key: 'difficultyMultiplier', ...on.weeklyBattles },
       { key: 'enemyMechLances', whenAbsent: 1, ...on.enemyVehicles },
       { key: 'enemyMixedLances', whenAbsent: 0 },

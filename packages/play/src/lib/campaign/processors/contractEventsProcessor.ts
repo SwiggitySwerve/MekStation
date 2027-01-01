@@ -45,6 +45,7 @@ import {
   contractPlanetConditions,
   generateRandomConditions,
 } from '../scenario/scenarioConditions';
+import { weatherLimits } from '../scenario/weatherRestrictions';
 import { createDailyRandom, type RandomFn } from '../utils/campaignRng';
 import {
   enemyStrengthPercent,
@@ -147,6 +148,7 @@ function applyEffect(
         conditions: generateRandomConditions(
           random,
           contractPlanetConditions(contract, date),
+          weatherLimits(campaign, contract, date),
         ),
         strengthPercent: enemyStrengthPercent(contract, enemy, REFERENCE_BV),
         offeredOn: campaignDay(date),

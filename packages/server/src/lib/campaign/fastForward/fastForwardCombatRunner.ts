@@ -99,6 +99,7 @@ import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { createMission } from '@/types/campaign/Mission';
 import { GameSide } from '@/types/gameplay';
 import { PilotType } from '@/types/pilot';
+import { assertUsableBoard } from '@/utils/gameplay/importedBoard';
 
 import { readFastForwardBattleRules } from './fastForwardBattleRules';
 import { prepareFastForwardDesigns } from './fastForwardDesigns';
@@ -472,6 +473,7 @@ export async function runFastForwardBattle(
     fetchImpl,
     materialized.encounterId,
   );
+  assertUsableBoard(materializedEncounter.mapConfig);
   const playerForceId = materializedEncounter.playerForce?.forceId;
   const opponentForceId = materializedEncounter.opponentForce?.forceId;
   if (!playerForceId || !opponentForceId) {

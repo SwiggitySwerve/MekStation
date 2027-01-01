@@ -1,3 +1,4 @@
+import type { IMapConfiguration } from '@/types/encounter';
 import type { IGeneratedScenario } from '@/types/scenario';
 
 /**
@@ -23,6 +24,8 @@ export interface GenerateScenarioModalProps {
   playerUnitCount: number;
   /** Callback when scenario is generated and accepted */
   onGenerate: (scenario: IGeneratedScenario) => void;
+  /** The map on the encounter now, which the scenario's map replaces. */
+  storedMap?: IMapConfiguration;
 }
 
 // =============================================================================
@@ -35,6 +38,7 @@ export function GenerateScenarioModal({
   playerBV,
   playerUnitCount,
   onGenerate,
+  storedMap,
 }: GenerateScenarioModalProps): React.ReactElement | null {
   const handleGenerate = (scenario: IGeneratedScenario) => {
     onGenerate(scenario);
@@ -53,6 +57,7 @@ export function GenerateScenarioModal({
           playerBV={playerBV}
           playerUnitCount={playerUnitCount}
           onGenerate={handleGenerate}
+          storedMap={storedMap}
         />
       ) : (
         <div className="py-8 text-center">

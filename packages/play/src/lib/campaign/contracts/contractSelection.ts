@@ -52,17 +52,22 @@ export function factionTitle(faction: string): string {
   return CLAN_EMPLOYERS.includes(faction) ? `Clan ${faction}` : faction;
 }
 
+/** A faction's title as it stands in a sentence, "the" before it where wanted. */
+export function factionInSentence(faction: string): string {
+  const title = factionTitle(faction);
+  const bare =
+    title !== faction ||
+    BARE_NAMES.includes(faction) ||
+    faction.startsWith('Clan ');
+  return `${bare ? '' : 'the '}${title}`;
+}
+
 /**
  * A contract's name: "for House Davion", "for Clan Wolf", and "for the Taurian
  * Concordat" for the rest where English wants the article.
  */
 export function generateContractName(type: string, employer: string): string {
-  const title = factionTitle(employer);
-  const bare =
-    title !== employer ||
-    BARE_NAMES.includes(employer) ||
-    employer.startsWith('Clan ');
-  return `${type} for ${bare ? '' : 'the '}${title}`;
+  return `${type} for ${factionInSentence(employer)}`;
 }
 
 /**

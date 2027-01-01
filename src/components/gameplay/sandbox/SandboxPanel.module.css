@@ -1,0 +1,17 @@
+/* A given rating is filled, as on the setup page. Battle parts tint no further
+   than this; the picture is filled too. */
+.rating[aria-pressed='true'] {
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.rating[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+.good[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--tactical-success) 29%, transparent);
+  color: var(--tactical-success);
+}
+.bad[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--tactical-danger) 29%, transparent);
+  color: var(--tactical-danger);
+}

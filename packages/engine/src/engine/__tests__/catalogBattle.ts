@@ -435,3 +435,23 @@ export function catalogBattle(
     },
   };
 }
+
+/** Puts a unit of the battle into another, as if it had boarded it. */
+export function putAboard(
+  battle: InteractiveSession,
+  unitId: string,
+  carrierId: string,
+): void {
+  const held = battle as unknown as { session: IGameSession };
+  const { [unitId]: unit, ...units } = held.session.currentState.units;
+  held.session = {
+    ...held.session,
+    currentState: {
+      ...held.session.currentState,
+      units,
+      passengers: { [unitId]: { carrierId, room: 0, space: 1, unit: unit! } },
+    },
+  };
+  // Stamps the edited state, so that it is not folded from the log again.
+  changeUnit(battle, carrierId, () => ({}));
+}

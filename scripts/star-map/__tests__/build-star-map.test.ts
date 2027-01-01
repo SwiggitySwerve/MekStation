@@ -43,7 +43,13 @@ const system = (
   primarySlot: { source: 'a book', value: 2 },
   planet: [
     ...others,
-    { name: id, sysPos: 2, gravity: { source: 'x', value: 0.9 }, event },
+    {
+      name: id,
+      sysPos: 2,
+      type: 'TERRESTRIAL',
+      gravity: { source: 'x', value: 0.9 },
+      event,
+    },
   ],
 });
 
@@ -107,7 +113,7 @@ it('counts every planet of a system, and an abandoned one only alone', () => {
   ]);
 });
 
-it('writes ratings as technology, industry and output', () => {
+it('writes ratings as technology, industry, output, materials and farming', () => {
   const map = build(
     system('A', [
       { date: '2500-01-01', socioIndustrial: 'ADV-A-B-C-D' },
@@ -116,9 +122,9 @@ it('writes ratings as technology, industry and output', () => {
   );
   const [, first, day, second] = map.worlds[0][7];
   expect([map.ratings[first], day, map.ratings[second]]).toEqual([
-    'VAC',
+    'VACBD',
     29000101,
-    'RFD',
+    'RFDBF',
   ]);
 });
 
@@ -133,6 +139,41 @@ it('leaves small changes of the population out', () => {
   );
   expect(map.worlds[0][8]).toEqual([
     0, 1_200_000, 29000101, 3_000_000, 30000101, 0,
+  ]);
+});
+
+it('keeps a smaller change that moves the share of applicants by over a tenth', () => {
+  const map = build(
+    planetOf('A', { event: [lived('2900-01-01', 6_600_000)] }, []),
+    planetOf('B', {
+      event: [
+        lived('2900-01-01', 6_800_000),
+        // A share of 0.91 becomes 1: under a tenth, so it is left out.
+        lived('3000-01-01', 7_600_000),
+      ],
+    }),
+    // The main planet stands still; the system as a whole does not.
+    planetOf('C', { event: [lived('2900-01-01', 100_000)] }, [
+      {
+        sysPos: 1,
+        type: 'TERRESTRIAL',
+        event: [lived('2900-01-01', 6_500_000), lived('3000-01-01', 8_900_000)],
+      },
+    ]),
+  );
+  expect(map.worlds[1][8]).toEqual([29000101, 6_800_000]);
+  expect(map.totals).toEqual([
+    ['c', [29000101, 6_600_000, 30000101, 9_000_000]],
+  ]);
+  const grown = build(
+    system('D', [
+      { date: '2900-01-01', population: 6_600_000 },
+      // 0.88 of the applicants become all of them.
+      { date: '3000-01-01', population: 9_000_000 },
+    ]),
+  );
+  expect(grown.worlds[0][8]).toEqual([
+    29000101, 6_600_000, 30000101, 9_000_000,
   ]);
 });
 
@@ -193,33 +234,128 @@ it('copies places, gravity, faction names by year and the notice', () => {
   expect(map.jumpPoints).toEqual([['P 1', 1, 2, 69]]);
 });
 
+/** The row of a system whose main planet has these facts as well. */
+const mainRow = (planet: object, event?: object) => {
+  const world = system('A');
+  return build({
+    ...world,
+    planet: [
+      {
+        ...world.planet![0],
+        ...planet,
+        ...(event && { event: [{ date: '3000-01-01', ...event }] }),
+      },
+    ],
+  }).worlds[0];
+};
+
+describe('the facts of the main planet', () => {
+  const bodyOf = (planet: object) => mainRow(planet)[12];
+  const book = (value: unknown, source = 'A Book, pg. 1') => ({
+    source,
+    value,
+  });
+
+  it('holds temperature, water, life and kind', () => {
+    expect(
+      bodyOf({
+        temperature: 31,
+        water: 37,
+        lifeForm: 'BIRD',
+        type: 'ICE_GIANT',
+        gravity: 1,
+      }),
+    ).toEqual([31, 37, 7, 4, 0]);
+    // The fixture's gravity names a source, so its bit is set.
+    expect(bodyOf({ water: 0, lifeForm: 'NONE' })).toEqual([null, 0, 0, 0, 1]);
+  });
+
+  it.each(
+    [
+      'NONE',
+      'MICROBE',
+      'PLANT',
+      'INSECT',
+      'FISH',
+      'AMPHIBIAN',
+      'REPTILE',
+      'BIRD',
+      'MAMMAL',
+    ].map((word, place) => [word, place]),
+  )('writes the life %s as %i', (lifeForm, place) => {
+    expect(bodyOf({ lifeForm })?.[2]).toBe(place);
+  });
+
+  it.each(
+    [
+      'TERRESTRIAL',
+      'DWARF_TERRESTRIAL',
+      'GIANT_TERRESTRIAL',
+      'GAS_GIANT',
+      'ICE_GIANT',
+      'ASTEROID_BELT',
+    ].map((word, place) => [word, place]),
+  )('writes the kind %s as %i', (type, place) => {
+    expect(bodyOf({ type })?.[3]).toBe(place);
+  });
+
+  it('writes nothing, not -100, where no temperature is recorded', () => {
+    expect(bodyOf({ gravity: 1 })).toEqual([null, null, null, 0, 0]);
+  });
+
+  it('marks what a book publishes, one bit for each fact', () => {
+    const published = (field: string, value: unknown) =>
+      bodyOf({ gravity: 1, [field]: book(value) })?.[4];
+    expect([
+      published('gravity', 1),
+      published('pressure', 'THIN'),
+      published('atmosphere', 'BREATHABLE'),
+      published('temperature', 20),
+      published('water', 5),
+      published('lifeForm', 'FISH'),
+    ]).toEqual([1, 2, 4, 8, 16, 32]);
+  });
+
+  it.each([
+    ['canon', 8],
+    ['MWDA world profiles', 8],
+    ['', 0],
+    ['noncanon', 0],
+    ['non-canon', 0],
+    ['SUCS', 0],
+    ['curated estimate', 0],
+    ['assumption', 0],
+  ])('takes the source "%s" as %i', (source, bits) => {
+    expect(bodyOf({ gravity: 1, temperature: book(20, source) })?.[4]).toBe(
+      bits,
+    );
+  });
+
+  it('refuses a word it does not know, and facts that change by date', () => {
+    expect(() => bodyOf({ lifeForm: 'SLIME' })).toThrow('Unknown life SLIME');
+    expect(() => bodyOf({ type: 'MOON' })).toThrow('Unknown kind MOON');
+    expect(() => bodyOf({ type: undefined })).toThrow('Unknown kind');
+    for (const event of [{ water: 1 }, { lifeForm: 'FISH' }, { type: 'X' }]) {
+      expect(() => mainRow({}, event)).toThrow('changes by date');
+    }
+  });
+});
+
 describe('the air of the main planet', () => {
   const MILD = { temperature: -30 };
-  const airOf = (planet: object, event?: object) => {
-    const world = system('A');
-    return build({
-      ...world,
-      planet: [
-        {
-          ...world.planet![0],
-          ...planet,
-          ...(event && { event: [{ date: '3000-01-01', ...event }] }),
-        },
-      ],
-    }).worlds[0][11];
-  };
+  const airOf = (planet: object, event?: object) => mainRow(planet, event)[11];
 
   it.each([
     // As cold as MekHQ takes a planet without a temperature (Planet.java:82).
-    ['is deadly cold when nobody recorded it', {}, ['standard', 0, -100]],
+    ['is deadly cold when nobody recorded it', {}, [null, 0, -100]],
     [
-      'is left out when standard and breathable',
+      'is 0 when standard and breathable',
       {
         pressure: { source: 'x', value: 'STANDARD' },
         atmosphere: 'BREATHABLE',
         temperature: { source: 'x', value: 50 },
       },
-      undefined,
+      0,
     ],
     ['holds the pressure', { ...MILD, pressure: 'VERY_HIGH' }, ['very_high']],
     [
@@ -227,7 +363,7 @@ describe('the air of the main planet', () => {
       { ...MILD, pressure: 'LOW' },
       ['thin'],
     ],
-    ['holds extreme heat', { temperature: 51 }, ['standard', 0, 51]],
+    ['holds extreme heat', { temperature: 51 }, [null, 0, 51]],
     [
       'holds extreme cold beside poison',
       { atmosphere: 'TAINTED_POISON', temperature: -31 },
@@ -248,7 +384,7 @@ describe('the air of the main planet', () => {
   it('is left out where the main planet is not listed', () => {
     const world = system('A');
     const planet = [{ ...world.planet![0], sysPos: 99 }];
-    expect(build({ ...world, planet }).worlds[0][11]).toBeUndefined();
+    expect(build({ ...world, planet }).worlds[0].slice(11)).toEqual([]);
   });
 
   it('refuses a word it does not know, and air that changes by date', () => {
@@ -350,5 +486,89 @@ it('rates the hiring hall of a system by its best planet', () => {
   );
   expect(map.halls).toEqual([
     ['a', [0, 3, 29000101, 0, 29500101, 2, 30000101, 4]],
+  ]);
+});
+
+/** A main planet of these fields, in a system with these other planets. */
+const planetOf = (
+  id: string,
+  fields: Record<string, unknown>,
+  others: ISourceSystem['planet'] = [],
+): ISourceSystem => ({
+  ...system(id),
+  planet: [
+    ...others,
+    { name: id, sysPos: 2, type: 'ASTEROID_BELT', ...fields },
+  ],
+});
+
+it('keeps air nobody recorded apart from ordinary air', () => {
+  const ordinary = { pressure: 'STANDARD', atmosphere: 'BREATHABLE' };
+  const map = build(
+    planetOf('A', { temperature: 20 }),
+    planetOf('B', { temperature: -89 }),
+    planetOf('C', { ...ordinary, temperature: 20 }),
+    planetOf('D', { pressure: 'VACUUM', temperature: 20 }),
+  );
+  expect(map.worlds.slice(0, 4).map((row) => row[11])).toEqual([
+    [null],
+    [null, 0, -89],
+    0,
+    ['vacuum'],
+  ]);
+});
+
+const lived = (date: string, population: number) => ({ date, population });
+
+it('adds up the people of every planet, by day', () => {
+  const map = build(
+    planetOf('A', { event: [lived('3000-01-01', 670_000)] }, [
+      { sysPos: 1, type: 'TERRESTRIAL', event: [lived('2900-01-01', 232e6)] },
+      { sysPos: 3, type: 'TERRESTRIAL', event: [lived('3050-01-01', 400e6)] },
+    ]),
+    planetOf('B', { event: [lived('3000-01-01', 5000)] }),
+  );
+  expect(map.worlds[0][8]).toEqual([30000101, 670_000]);
+  // B has one planet with people: its own count is the total.
+  expect(map.totals).toEqual([
+    ['a', [29000101, 230_000_000, 30500101, 630_000_000]],
+  ]);
+});
+
+it('lets the entry that names a book win a day two entries share', () => {
+  const canon = {
+    date: '3050-06-30',
+    faction: { source: 'canon', value: ['FS'] },
+  };
+  const fan = {
+    date: '3050-06-30',
+    faction: { source: 'SUCS', value: ['DC'] },
+  };
+  const bare = { date: '3060-01-01', faction: 'IND' };
+  const later = { date: '3060-01-01', faction: 'DC' };
+  for (const event of [
+    [canon, fan, bare, later],
+    [fan, canon, bare, later],
+  ]) {
+    const map = build(system('A', event));
+    // Where neither names a book, the later one in the file holds, as before.
+    expect(owners(map, map.worlds[0][6])).toEqual([
+      [30500630, 'FS'],
+      [30600101, 'DC'],
+    ]);
+  }
+});
+
+it('keeps the day a world was renamed, and no name it already had', () => {
+  const map = build(
+    system('Adhara', [
+      { date: '2108-12-05', name: 'Adhara' },
+      { date: '3040-01-01', name: 'Trip' },
+      { date: '3150-01-01', name: 'Adhara' },
+    ]),
+    system('Plain', [{ date: '2108-12-05', name: 'Plain' }]),
+  );
+  expect(map.names).toEqual([
+    ['adhara', [30400101, 'Trip', 31500101, 'Adhara']],
   ]);
 });

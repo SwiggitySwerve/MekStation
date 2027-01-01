@@ -5,6 +5,8 @@
 import type { IShoppingList } from '@/types/campaign/acquisition/acquisitionTypes';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { isInTransit } from '@/lib/campaign/isInTransit';
+
 /**
  * True while the option is on and `date` falls before the journey's arrival;
  * what is due joins on the day the force arrives.
@@ -12,9 +14,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 export function deliveriesHeld(campaign: ICampaign, date: Date): boolean {
   const { arrivesOn, options } = campaign;
   return (
-    options.holdDeliveriesInTransit === true &&
-    arrivesOn !== undefined &&
-    date < new Date(arrivesOn)
+    options.holdDeliveriesInTransit === true && isInTransit(arrivesOn, date)
   );
 }
 

@@ -1,3 +1,4 @@
+import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
 import type { TerrainPreset, IImportedBoard } from '@/types/encounter';
 import type {
   IGameCreatedPayload,
@@ -15,6 +16,9 @@ import {
   type ITerrainFeature,
 } from '@/types/gameplay/TerrainTypes';
 
+import { hasConvoyRoad } from './battlefield/convoyWay';
+import { rowOfSide, startRowsOf } from './battlefield/crossing';
+import { prepareBattlefield } from './battlefield/prepare';
 import { convoyDeployRow, convoyRoad } from './convoy/convoy';
 import { createHexGrid } from './hexGrid';
 import { coordToKey } from './hexMath';
@@ -77,30 +81,66 @@ export function createGridFromHexTerrain(
   return grid;
 }
 
+/** What `createEncounterGrid` makes a grid from. */
+type EncounterGridSource = {
+  readonly radius: number;
+  readonly terrain?: string | TerrainPreset;
+  readonly mapNumber?: number;
+  readonly board?: IImportedBoard | null;
+  readonly mission?: EncounterMission;
+} & (
+  | {
+      readonly recipe: IBattlefieldRecipe;
+      /**
+       * The row the sides start on where the battle records one, said even when
+       * it does not: a generated map is made for it.
+       */
+      readonly deployRow: number | undefined;
+    }
+  | {
+      readonly recipe?: undefined;
+      /** The row the sides start on, where the battle does not use the usual one. */
+      readonly deployRow?: number;
+    }
+);
+
 /**
- * The grid an encounter is fought on: its loaded board, else its preset. A
- * convoy gets its road over either.
+ * The grid an encounter is fought on: its loaded board, else the generated map
+ * of its recipe, else its preset. A generated map is made with the convoy's
+ * road, and a board that has that road already keeps it. Any other board or
+ * preset has the road laid over it.
  */
 export function createEncounterGrid({
   radius,
   terrain,
   mapNumber,
   board,
+  recipe,
   mission,
   deployRow = convoyDeployRow(mission, radius),
-}: {
-  readonly radius: number;
-  readonly terrain?: string | TerrainPreset;
-  readonly mapNumber?: number;
-  readonly board?: IImportedBoard | null;
-  readonly mission?: EncounterMission;
-  /** The row the sides start on, where the battle does not use the usual one. */
-  readonly deployRow?: number;
-}): IHexGrid {
+}: EncounterGridSource): IHexGrid {
+  if (recipe && !board) {
+    const { hexes } = prepareBattlefield(
+      { kind: 'generated', recipe },
+      { radius, mission, rows: startRowsOf(radius, deployRow) },
+    );
+    return createGridFromHexTerrain(radius, hexes);
+  }
   const grid = board
     ? createGridFromHexTerrain(radius, board.hexes)
     : createGridFromTerrainPreset(radius, terrain, mapNumber);
   if (mission?.kind !== 'convoy') return grid;
+  // A stored map of a generated convoy has its road.
+  const rows = startRowsOf(radius, deployRow);
+  if (
+    board &&
+    hasConvoyRoad(
+      hexTerrainFromGrid(grid),
+      radius,
+      rowOfSide(rows, mission.attacker),
+    )
+  )
+    return grid;
   const hexes = new Map(grid.hexes);
   const road = convoyRoad(
     mission.attacker,
