@@ -1,6 +1,7 @@
 /**
- * Changing Hidden Information on the pre-battle page of a battle on a generated
- * map: the sides then start on other rows, so the map is made for those.
+ * Changing Hidden Information on the pre-battle page of a contract's battle on a
+ * generated map, which offers no map picker: the sides then start on other rows,
+ * so the map is made for those.
  */
 import {
   act,
@@ -40,6 +41,9 @@ jest.mock('next/router', () => ({
 }));
 jest.mock('@/components/shared/Toast', () => ({
   useToast: () => ({ showToast: mockShowToast }),
+}));
+jest.mock('@/pages-modules/gameplay/encounters/useIsContractBattle', () => ({
+  useIsContractBattle: () => true,
 }));
 jest.mock('@/utils/gameplay/battlefield/generate', () => {
   const actual = jest.requireActual<
@@ -115,7 +119,15 @@ beforeEach(() => {
     }
     return String(url) === '/api/encounters'
       ? answer({ encounters: [stored] })
-      : answer({ forces: [], pilots: [], units: [] });
+      : answer({
+          forces: ['Lance A', 'Lance B'].map((id) => ({
+            id,
+            name: id,
+            assignments: [],
+          })),
+          pilots: [],
+          units: [],
+        });
   }) as typeof fetch;
 });
 afterEach(() => {
@@ -146,9 +158,10 @@ it('makes the map for the rows the sides start on, there and back', async () => 
   });
 
   // Another way of hiding has the same rows.
+  const before = generate.mock.calls.length;
   await pick(choice, 'exact');
   await saveNext();
-  expect(generate).toHaveBeenCalledTimes(1);
+  expect(generate).toHaveBeenCalledTimes(before);
 
   await pick(choice, '');
   await saveNext();
@@ -208,4 +221,52 @@ it('keeps the choice and the old map when the generator breaks', async () => {
       message: expect.stringContaining('the map stays as it was'),
     }),
   );
+});
+
+/** The page was closed while the map was made anew: the choice has the old map. */
+const closedTooEarly = () => {
+  stored = {
+    ...stored,
+    mapConfig: { ...stored.mapConfig, hiddenInformation: 'exact' },
+  };
+};
+
+it('makes the map anew on the next visit after the page was closed too early', async () => {
+  closedTooEarly();
+  render(<PreBattlePage />);
+  // Until the map is known to fit, no battle starts on it.
+  expect(await screen.findByTestId('play-manually-btn')).toBeDisabled();
+  await saveNext();
+  expect(stored.mapConfig).toMatchObject({
+    hiddenInformation: 'exact',
+    ...hidden,
+  });
+  await waitFor(() =>
+    expect(screen.getByTestId('play-manually-btn')).toBeEnabled(),
+  );
+});
+
+it('leaves a map that fits, and one of another generator version, as stored', async () => {
+  const visit = render(<PreBattlePage />);
+  await waitFor(() =>
+    expect(screen.getByTestId('play-manually-btn')).toBeEnabled(),
+  );
+  visit.unmount();
+
+  closedTooEarly();
+  const { board, origin } = usual;
+  const old = {
+    ...origin,
+    recipe: { ...origin.recipe, generatorVersion: GENERATOR_VERSION + 1 },
+  };
+  stored = {
+    ...stored,
+    mapConfig: { ...stored.mapConfig, board, origin: old },
+  };
+  render(<PreBattlePage />);
+  await waitFor(() =>
+    expect(screen.getByTestId('play-manually-btn')).toBeEnabled(),
+  );
+  expect(waiting).toHaveLength(0);
+  expect(stored.mapConfig.origin).toEqual(old);
 });

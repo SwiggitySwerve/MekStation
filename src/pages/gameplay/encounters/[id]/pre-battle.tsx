@@ -7,12 +7,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 
 import type { BattleMode } from '@/pages-modules/gameplay/encounters/preBattleLaunchCommit';
-import type { IEncounter } from '@/types/encounter';
+import type { IEncounter, IMapConfiguration } from '@/types/encounter';
 import type { IForce } from '@/types/force';
 import type { IPilot } from '@/types/pilot';
 import type { IForceSummary } from '@/utils/gameplay/forceSummary';
 
 import { ForceComparisonPanel } from '@/components/gameplay/ForceComparisonPanel';
+import { openingText } from '@/components/gameplay/mapPicker/openingWords';
 import { useToast } from '@/components/shared/Toast';
 import {
   Button,
@@ -38,6 +39,7 @@ import { isModeDisabled } from '@/lib/multiplayer/modeAvailability';
 import { useSyncRoomSelector } from '@/lib/p2p/useSyncRoomStore';
 import {
   BATTLE_STARTING,
+  CHANGE_BEING_SAVED,
   forcesUnavailable,
   MODE_NAMES,
   RETRY_ABOVE_FIRST,
@@ -71,9 +73,16 @@ import {
 } from '@/pages-modules/gameplay/encounters/PreBattlePageStates';
 import { ScenarioRulesEditor } from '@/pages-modules/gameplay/encounters/ScenarioRulesEditor';
 import { ScenarioTemplateCard } from '@/pages-modules/gameplay/encounters/ScenarioTemplateCard';
-import { SkirmishLauncher } from '@/pages-modules/gameplay/encounters/SkirmishLauncher';
+import {
+  SkirmishLauncher,
+  SLOTS_PER_SIDE,
+} from '@/pages-modules/gameplay/encounters/SkirmishLauncher';
 import { ArrivalNote } from '@/pages-modules/gameplay/encounters/SlotArrival';
 import { useEncounterEdits } from '@/pages-modules/gameplay/encounters/useEncounterEdits';
+import {
+  useEncounterMap,
+  WAITING_FOR_MAP,
+} from '@/pages-modules/gameplay/encounters/useEncounterMap';
 import {
   useBegunInVisit,
   useEncounterVisit,
@@ -81,11 +90,17 @@ import {
 } from '@/pages-modules/gameplay/encounters/useEncounterVisit';
 import { useIsContractBattle } from '@/pages-modules/gameplay/encounters/useIsContractBattle';
 import {
+  useBattleCheck,
+  useSkirmishCheck,
+} from '@/pages-modules/gameplay/encounters/useLaunchChecks';
+import { useLeftMap } from '@/pages-modules/gameplay/encounters/useLeftMap';
+import {
   usePreBattleLaunch,
   type ILaunchRetry,
   type IPreBattleLaunchOptions,
 } from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
 import { usePreBattleSkirmish } from '@/pages-modules/gameplay/encounters/usePreBattleSkirmish';
+import { useSkirmishStarts } from '@/pages-modules/gameplay/encounters/useSkirmishStarts';
 import { useStartRides } from '@/pages-modules/gameplay/encounters/useStartRides';
 import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGameSession';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -366,17 +381,56 @@ export default function PreBattlePage(): React.ReactElement {
     ? buildGameConfigFromEncounter(encounter, launchLinkage)
     : undefined;
   const mission = recordedMission(launchGameConfig?.victoryConditions);
+  // Its units always need pilots of the vault.
+  const offersSkirmish =
+    !resolvedCampaign.campaignId && !resolvedCampaign.conflict;
+  // A campaign's battles keep the ground their contract or mission gives.
+  const choosesMap =
+    isInitialized &&
+    offersSkirmish &&
+    !isContractBattle &&
+    !encounter?.soloOperation;
   const { withEdits, change, isSaving } = useEncounterEdits(
     encounter?.id,
     async (edit) => {
       const stored = encounterId && getEncounter(encounterId)?.mapConfig;
       if (!stored) return;
-      const moved = await withMovedStarts(edit, stored, mission);
+      // With a choice of maps the page makes the map anew itself.
+      const moved = choosesMap
+        ? { edit }
+        : await withMovedStarts(edit, stored, mission);
       if (moved.note)
         showToast({ message: moved.note, variant: 'warning', duration: 0 });
       await updateEncounter(encounterId, moved.edit);
     },
   );
+  const edited = encounter && withEdits(encounter);
+  // Solo operations have no hidden information yet.
+  const hidden =
+    !encounter?.soloOperation && !!edited?.mapConfig.hiddenInformation;
+  const saveMap = (next: Partial<IMapConfiguration>) => {
+    if (edited) change({ mapConfig: { ...edited.mapConfig, ...next } });
+  };
+  const map = useEncounterMap({
+    encounterId: encounter?.id,
+    config: edited?.mapConfig,
+    hidden,
+    mission,
+    isEnabled: choosesMap,
+    isSaving,
+    save: saveMap,
+  });
+  const isMapUnsure = useLeftMap({
+    encounterId: encounter?.id,
+    config: edited?.mapConfig,
+    hidden,
+    mission,
+    isEnabled: isInitialized && !choosesMap,
+    save: saveMap,
+  });
+  const notReady =
+    map.reason ??
+    (isMapUnsure ? WAITING_FOR_MAP : isSaving ? CHANGE_BEING_SAVED : undefined);
   const rules = useEncounterBattleRules(encounter?.id, resolvedCampaign);
 
   const {
@@ -420,6 +474,7 @@ export default function PreBattlePage(): React.ReactElement {
     playerForce,
     opponentForce,
     mapConfig: encounter?.mapConfig,
+    choosesMap,
     gameConfig: launchGameConfig,
     reviewedRules: rules.review,
     onRetryChange: setUnfinished,
@@ -451,10 +506,38 @@ export default function PreBattlePage(): React.ReactElement {
     router,
   });
 
-  // Its units always need pilots of the vault.
-  const offersSkirmish =
-    !resolvedCampaign.campaignId && !resolvedCampaign.conflict;
-  const edited = encounter && withEdits(encounter);
+  const startsOn = useSkirmishStarts(
+    skirmishPlayerUnits,
+    skirmishOpponentUnits,
+    SLOTS_PER_SIDE,
+    edited?.mapConfig.hiddenInformation,
+    map.isGenerated,
+  );
+  const skirmish = useSkirmishCheck(
+    offersSkirmish ? encounter : undefined,
+    skirmishPlayerUnits,
+    skirmishOpponentUnits,
+    notReady,
+  );
+  const canFight =
+    !retry &&
+    !!encounter?.playerForce &&
+    !!encounter.opponentForce &&
+    rules.ready &&
+    !pilotsMissing;
+  const fight = useBattleCheck(
+    {
+      encounter,
+      playerForce,
+      opponentForce,
+      pilots,
+      reviewedRules: rules.review,
+      campaignId,
+      missionId,
+    },
+    canFight && choosesMap && !notReady && !isResolving,
+  );
+
   const aboard = edited?.mapConfig.aboard;
   const playerRides = useStartRides(
     playerForce,
@@ -494,6 +577,7 @@ export default function PreBattlePage(): React.ReactElement {
   const hasBothForces = Boolean(
     encounter.playerForce && encounter.opponentForce,
   );
+  const picked = skirmishPlayerUnits.length + skirmishOpponentUnits.length > 0;
   const missingForces = [
     !encounter.playerForce && 'player force',
     !encounter.opponentForce && 'opponent force',
@@ -505,7 +589,6 @@ export default function PreBattlePage(): React.ReactElement {
         ? RETRY_FIRST
         : null;
   const settingsLocked = lockReason !== null;
-  const offersModes = !retry && hasBothForces && rules.ready && !pilotsMissing;
   // Loading again clears the error before the forces are there.
   const forcesNotLoaded = forcesFailed || forcesLoading;
   const forcesReason = forcesUnavailable(
@@ -519,7 +602,7 @@ export default function PreBattlePage(): React.ReactElement {
   const battleFailure = launchError?.of === 'battle' ? launchError : null;
   const skirmishFailure = launchError?.of === 'skirmish' ? launchError : null;
   const offersAnotherTry =
-    battleFailure?.unanswered && offersModes && !unavailable && !isSaving;
+    battleFailure?.unanswered && canFight && !unavailable && !notReady;
   // One event, one message: the retry tells of the failure that led to it.
   const retryFailure = battleFailure?.action ? null : battleFailure;
   const chooseForces = (variant: 'primary' | 'secondary') => (
@@ -565,7 +648,7 @@ export default function PreBattlePage(): React.ReactElement {
       <PageLayout
         title={`Pre-Battle: ${encounter.name}`}
         headerContent={
-          (offersModes || retry) && (
+          (canFight || retry) && (
             <Button
               variant={retry || launchError ? 'secondary' : 'primary'}
               onClick={() => {
@@ -652,9 +735,10 @@ export default function PreBattlePage(): React.ReactElement {
           showMap={!offersSkirmish}
           soloOperation={encounter.soloOperation}
           mission={mission}
-          onChange={(next) => {
-            change({ mapConfig: { ...edited.mapConfig, ...next } });
-          }}
+          map={choosesMap ? map : undefined}
+          // The rows alone where the units of the set forces start.
+          startsOn={hasBothForces && !picked ? undefined : startsOn}
+          onChange={saveMap}
         />
 
         <Card className="mb-6">
@@ -774,7 +858,7 @@ export default function PreBattlePage(): React.ReactElement {
               </Notice>
             )}
           </div>
-          {offersModes && (
+          {canFight && (
             <div className="mb-6">
               <ModeSelection
                 onAutoResolve={() => startBattle('auto')}
@@ -784,7 +868,10 @@ export default function PreBattlePage(): React.ReactElement {
                 networked1v1DisabledReason={networked1v1Error}
                 isResolving={isResolving}
                 startingMode={isResolvingHere ? startedMode : null}
-                isSaving={isSaving}
+                // The computer's battles hide nothing and start elsewhere.
+                waitsFor={notReady ?? (hidden ? undefined : fight.reason)}
+                cannotPlay={fight.reason}
+                opening={openingText(fight.opening)}
                 isLocked={isSkirmishLaunching}
                 unavailable={unavailable}
                 remedy={
@@ -846,7 +933,10 @@ export default function PreBattlePage(): React.ReactElement {
                 void launchSkirmish(config);
               }}
               isLaunching={isSkirmishLaunchingHere}
-              isSaving={isSaving}
+              startsOn={startsOn}
+              hasOwnMap={choosesMap && map.kind === 'generated'}
+              hold={skirmish.reason}
+              opening={openingText(skirmish.opening)}
               lockReason={
                 lockReason === RETRY_FIRST ? RETRY_ABOVE_FIRST : lockReason
               }

@@ -1,6 +1,7 @@
 /** Text fields and selects. `Field` is the one frame: label, hint and error. */
 import React, { useId } from 'react';
 
+import { AppIcon, type AppIconName } from './AppIcon';
 import { CONTROL_HEIGHT } from './controlSize';
 
 type InputAccent = 'amber' | 'cyan';
@@ -32,6 +33,9 @@ export const variantClasses: Record<InputVariant, string> = {
 
 export const controlClasses =
   'w-full bg-surface-raised/50 border border-[var(--field-border,var(--border-default))] hover:border-border-theme-strong disabled:hover:border-[var(--field-border,var(--border-default))] text-text-theme-primary placeholder-text-theme-secondary focus:outline-none transition-colors disabled:cursor-not-allowed disabled:opacity-60';
+
+/** The arrow of a list field and its room: a long choice never runs under it. */
+export const selectArrowClasses = 'select-arrow pr-9';
 
 /** The ids and ARIA links between a control and the texts around it. */
 export function useFieldIds(
@@ -112,6 +116,8 @@ interface InputProps extends React.ComponentPropsWithRef<'input'>, FieldTexts {
   variant?: InputVariant;
   /** A unit or limit at the end of the field, for example "t" or "/ 24". */
   suffix?: React.ReactNode;
+  /** At the start of a field without a `suffix`, such as a magnifier. */
+  icon?: AppIconName;
 }
 
 export function Input({
@@ -121,6 +127,7 @@ export function Input({
   description,
   error,
   suffix,
+  icon,
   className = '',
   id,
   'aria-describedby': describedBy,
@@ -128,6 +135,13 @@ export function Input({
 }: InputProps): React.ReactElement {
   const texts = { label, description, error };
   const ids = useFieldIds(texts, id || props.name, describedBy);
+  const input = (
+    <input
+      {...ids.control}
+      className={`${controlClasses} ${variantClasses[variant]} ${accentFocusClasses[accent]} ${error ? errorClasses : ''} ${icon ? 'pl-9' : ''} ${className}`}
+      {...props}
+    />
+  );
   return (
     <Field texts={texts} ids={ids} compact={variant === 'compact'}>
       {suffix ? (
@@ -145,12 +159,17 @@ export function Input({
             {suffix}
           </span>
         </div>
+      ) : icon ? (
+        <div className="relative">
+          <AppIcon
+            name={icon}
+            size="inline"
+            className="text-text-theme-secondary pointer-events-none absolute inset-y-0 left-3 my-auto"
+          />
+          {input}
+        </div>
       ) : (
-        <input
-          {...ids.control}
-          className={`${controlClasses} ${variantClasses[variant]} ${accentFocusClasses[accent]} ${error ? errorClasses : ''} ${className}`}
-          {...props}
-        />
+        input
       )}
     </Field>
   );
@@ -181,12 +200,11 @@ export function Select({
 }: SelectProps): React.ReactElement {
   const texts = { label, description, error };
   const ids = useFieldIds(texts, id || props.name, describedBy);
-  // The arrow needs its room on the right, so a long choice never runs under it.
   return (
     <Field texts={texts} ids={ids} compact={variant === 'compact'}>
       <select
         {...ids.control}
-        className={`${controlClasses} ${variantClasses[variant]} ${accentFocusClasses[accent]} truncate pr-9 ${error ? errorClasses : ''} ${className}`}
+        className={`${controlClasses} ${variantClasses[variant]} ${accentFocusClasses[accent]} truncate ${selectArrowClasses} ${error ? errorClasses : ''} ${className}`}
         {...props}
       >
         {placeholder && <option value="">{placeholder}</option>}

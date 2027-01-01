@@ -388,6 +388,11 @@ export const CreateCoopMissionMatchBodySchema =
           .strict(),
         /** The host lets the other forces of this battle arrive later. */
         forcesArriveLater: z.literal(true).optional(),
+        /**
+         * The map was generated, so units start on open ground within reach
+         * (`preferOpenStarts`). Only for making the opening: neither the match nor its events keep it.
+         */
+        onGeneratedMap: z.literal(true).optional(),
         contributions: z
           .array(
             z

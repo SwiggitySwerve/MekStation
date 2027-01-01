@@ -7,11 +7,7 @@ import { isModeDisabled } from '@/lib/multiplayer/modeAvailability';
 
 import type { BattleMode } from './preBattleLaunchCommit';
 
-import {
-  BATTLE_STARTING,
-  CHANGE_BEING_SAVED,
-  MODE_NAMES,
-} from './battleStartHold';
+import { BATTLE_STARTING, MODE_NAMES } from './battleStartHold';
 
 interface ModeSelectionProps {
   onAutoResolve: () => void;
@@ -24,8 +20,12 @@ interface ModeSelectionProps {
   isResolving: boolean;
   /** The battle of this page that is starting; its card shows the progress. */
   startingMode?: BattleMode | null;
-  /** A setting is still being saved: a battle would start with the old one. */
-  isSaving?: boolean;
+  /** What a battle has to wait for, in words: a save, or the map. */
+  waitsFor?: string;
+  /** Why only the battle the player fights cannot start. */
+  cannotPlay?: string;
+  /** How the battle opens, where the player may know it. */
+  opening?: string;
   /** The page is already starting a battle another way. */
   isLocked?: boolean;
   /** Why the encounter's battle cannot start until the player acts, if so. */
@@ -123,7 +123,9 @@ export function ModeSelection({
   networked1v1DisabledReason,
   isResolving,
   startingMode = null,
-  isSaving = false,
+  waitsFor,
+  cannotPlay,
+  opening,
   isLocked = false,
   unavailable = null,
   remedy,
@@ -133,7 +135,7 @@ export function ModeSelection({
   const hold =
     isResolving || isLocked
       ? BATTLE_STARTING
-      : (unavailable ?? (isSaving ? CHANGE_BEING_SAVED : null));
+      : (unavailable ?? waitsFor ?? null);
   const describedBy = hold ? holdId : undefined;
   // Only what ends by itself is worth waiting for.
   const waits =
@@ -156,6 +158,14 @@ export function ModeSelection({
         <p id={holdId} className="text-text-theme-muted text-sm">
           {hold ?? 'Fight this encounter with its own forces.'}
         </p>
+        {!hold && opening && (
+          <p
+            className="text-text-theme-secondary text-sm"
+            data-testid="opening-figures"
+          >
+            {opening}
+          </p>
+        )}
         {hold !== null && hold === unavailable && remedy}
       </div>
 
@@ -174,12 +184,12 @@ export function ModeSelection({
             }
             progress={startingMode === mode ? progress : undefined}
             onClick={starts[mode]}
-            disabled={!!hold}
+            disabled={!!hold || (mode === 'interactive' && !!cannotPlay)}
             aria-describedby={describedBy}
             className={waits}
             data-testid={testId}
           >
-            {does}
+            {(mode === 'interactive' && cannotPlay) || does}
           </ModeCard>
         ))}
         {networkedAvailable && (

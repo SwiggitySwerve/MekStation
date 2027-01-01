@@ -23,6 +23,7 @@ import { requireUnitsAsSent } from '@/stores/campaign/requireUnitsAsSent';
 import { settleQueuedBattles } from '@/stores/campaign/settleQueuedBattles';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { isGeneratedBoard } from '@/utils/gameplay/battlefield/origin';
 import { soloHiddenOpening } from '@/utils/gameplay/hiddenInformation';
 import { assertUsableBoard } from '@/utils/gameplay/importedBoard';
 import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
@@ -52,6 +53,11 @@ interface IEncounterBattleInput {
   readonly mapConfig?: IMapConfiguration;
   /** The player gives the orders. Only such a battle hides anything. */
   readonly fights?: boolean;
+  /**
+   * Nothing is launched or forecast, so finished battles of the campaign that
+   * wait to be settled are left waiting.
+   */
+  readonly onlyLooks?: boolean;
 }
 
 interface IPreparedEncounterBattle {
@@ -62,6 +68,7 @@ interface IPreparedEncounterBattle {
     readonly houseRules?: RecordedHouseRules;
     readonly minefieldSetting?: IMapConfiguration['minefields'];
     readonly hidden?: ReturnType<typeof soloHiddenOpening>;
+    readonly preferOpenStarts: boolean;
     readonly grid: ReturnType<typeof createEncounterGrid>;
   };
 }
@@ -76,6 +83,7 @@ export async function prepareEncounterBattle({
   gameConfig,
   mapConfig,
   fights = false,
+  onlyLooks = false,
 }: IEncounterBattleInput): Promise<IPreparedEncounterBattle> {
   assertUsableBoard(mapConfig ?? {});
   if (resolved.conflict)
@@ -95,7 +103,7 @@ export async function prepareEncounterBattle({
     ? guardBattleCampaign(campaignId)
     : undefined;
   const roster = await linkedCampaignRoster(resolved, playerForce);
-  if (roster && campaignId) {
+  if (roster && campaignId && !onlyLooks) {
     requireCampaign?.();
     try {
       // Opening the campaign brings these too, but nobody waits for that. One
@@ -177,6 +185,7 @@ export async function prepareEncounterBattle({
         ? { minefieldSetting: mapConfig.minefields }
         : {}),
       ...(hidden && { hidden }),
+      preferOpenStarts: isGeneratedBoard(mapConfig ?? {}),
       mapRadius,
       turnLimit: gameConfig?.turnLimit,
       victoryConditions:

@@ -21,6 +21,10 @@ import { usePilotStore } from '@/stores/usePilotStore';
 import { isContract } from '@/types/campaign/Mission';
 import { GameSide } from '@/types/gameplay';
 import {
+  wetStarts,
+  wetValley,
+} from '@/utils/gameplay/battlefield/__tests__/wetStarts';
+import {
   createEncounterGrid,
   initialSessionTerrain,
   seedHexTerrainFromGrid,
@@ -119,4 +123,23 @@ it('says that no map could be made and fights on open ground', async () => {
   // Open ground as for a battle without a site: no hexes are recorded.
   expect(session.config.mapRadius).toBe(7);
   expect(initialSessionTerrain(session)).toBeUndefined();
+});
+
+it('starts nobody in water on a generated map, and as ever on a board without its origin', async () => {
+  const wet = wetValley();
+  jest.mocked(generatedBoard).mockReturnValueOnce(wet);
+  const made = await fightAtSite();
+  expect(made.session.config.mapRadius).toBe(wet.board.radius);
+  expect(wetStarts(made.session.events)).toEqual([]);
+
+  resetWorld();
+  primeWorld(adaptUnit as jest.MockedFunction<typeof adaptUnit>);
+  usePilotStore.setState({ vaultLoaded: true });
+  const unlabelled = { ...wet.origin, hexesHash: '00000000' };
+  jest.mocked(generatedBoard).mockReturnValueOnce({
+    ...wet,
+    origin: unlabelled,
+  });
+  const loaded = await fightAtSite();
+  expect(wetStarts(loaded.session.events)).not.toEqual([]);
 });

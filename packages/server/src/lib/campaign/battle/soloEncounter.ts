@@ -37,6 +37,7 @@ import {
 } from '@/types/campaign/SoloEncounter';
 import { GameStatus, GameSide } from '@/types/gameplay';
 import { hashState } from '@/utils/events/hashUtils';
+import { isGeneratedBoard } from '@/utils/gameplay/battlefield/origin';
 import { DEVELOPMENT_MATCH_PREFIX } from '@/utils/gameplay/battleOpening';
 import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
 import {
@@ -225,6 +226,7 @@ async function launch(
       });
       const battle = createCampaignBattle({
         sequencedTurns: true,
+        preferOpenStarts: isGeneratedBoard(encounter.mapConfig),
         deployment,
         matchId: DEVELOPMENT_MATCH_PREFIX + randomUUID(),
         startedAt: new Date().toISOString(),

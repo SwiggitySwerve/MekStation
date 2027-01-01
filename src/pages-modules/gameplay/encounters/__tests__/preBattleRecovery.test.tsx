@@ -55,7 +55,8 @@ jest.mock('@/lib/encounters/playRunsInWorker', () => ({
   playBattleInWorker: async () => ({
     id: 'battle-a',
     units: [],
-    events: [],
+    // The page looks in the opening for units without a start.
+    events: [{ payload: { units: [], config: { mapRadius: 8 } } }],
     config: { encounterId: 'enc-a' },
     currentState: {},
   }),
@@ -217,10 +218,9 @@ it('names the start that got no answer and tries that one again', async () => {
   expect(launchError()).not.toBeInTheDocument();
   // The pressed button is gone; the keyboard goes on from here.
   expect(battleStart()).toHaveFocus();
-  expect(prepare.mock.calls.map(([options]) => options.fights)).toEqual([
-    false,
-    false,
-  ]);
+  // The page also builds the battle only to say how it opens.
+  const started = prepare.mock.calls.filter(([{ onlyLooks }]) => !onlyLooks);
+  expect(started.map(([{ fights }]) => fights)).toEqual([false, false]);
   expect(mockPush.mock.calls).toEqual([['/gameplay/games/battle-a']]);
 });
 

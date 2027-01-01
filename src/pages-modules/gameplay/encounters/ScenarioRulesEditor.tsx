@@ -310,7 +310,6 @@ export function ScenarioRulesEditor({
       {primaryType === VictoryConditionType.Retreat && (
         <p className="text-text-theme-muted mt-3 text-xs">
           A side loses once all of its units are withdrawing, destroyed or gone.
-          Forced Withdrawal is on.
         </p>
       )}
       {mission && (

@@ -17,6 +17,10 @@ import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { EncounterStatus, VictoryConditionType } from '@/types/encounter';
 import { GameEventType, GameSide, GameStatus } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import {
+  wetStarts,
+  wetValley,
+} from '@/utils/gameplay/battlefield/__tests__/wetStarts';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import {
@@ -535,4 +539,28 @@ it('records the mission encounter’s loaded board as the battle terrain', async
 
   expect(session.config.mapRadius).toBe(8);
   expect(session.events[0].payload).toMatchObject({ hexTerrain: hexes });
+}, 60000);
+
+it('starts nobody in water on a generated map, and keeps the start hexes after a restart', async () => {
+  const { board, origin } = wetValley();
+  const opened = async (ground: object, launchId: string) => {
+    const { access, newEncounter } = setupSolo('snapshot', launchId);
+    const selection = newEncounter();
+    const updated = getEncounterService().updateEncounter(
+      selection.encounterId,
+      { mapConfig: ground },
+    );
+    expect(updated.success).toBe(true);
+    const battle = await launchSoloEncounter(access, {
+      ...previewSoloEncounter(access, selection).request,
+      launchId,
+    });
+    restart();
+    expect(loadSoloBattle(access, battle.session.id)).toEqual(battle);
+    return battle.session;
+  };
+  const made = await opened({ board, origin }, 'made-attempt');
+  expect(wetStarts(made.events)).toEqual([]);
+  const loaded = await opened({ board }, 'loaded-attempt');
+  expect(wetStarts(loaded.events)).toHaveLength(1);
 }, 60000);

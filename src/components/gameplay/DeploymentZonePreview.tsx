@@ -242,6 +242,8 @@ export function DeploymentZonePreview({
   const boardSize = useBoardSize(givenSize);
   const { radius } = boardSize;
   const hiddenRow = soloHiddenOpening(hiddenInformation, radius)?.deployRow;
+  // With Hidden Information the exact hexes would tell where the enemy starts.
+  const exactStarts = hiddenRow === undefined ? startsOn : undefined;
   // The server builds its grid without the hidden row (matchUnitBootstrap).
   const roadRow = serverStarts ? undefined : hiddenRow;
   // Recompute everything when size, preset or board changes — this guarantees
@@ -264,8 +266,12 @@ export function DeploymentZonePreview({
   );
   const clear = GROUND_COLORS[ground].flat;
   const zones = useMemo(() => {
-    const names = startNames(!!startsOn, serverStarts === 'compass', sandbox);
-    const starts = startsOn?.(grid, mission);
+    const names = startNames(
+      !!exactStarts,
+      serverStarts === 'compass',
+      sandbox,
+    );
+    const starts = exactStarts?.(grid, mission);
     if (!starts && serverStarts === 'none') return undefined;
     const hexesFor = (side: GameSide) => {
       if (starts) return hexesOf(side, starts);
@@ -282,7 +288,7 @@ export function DeploymentZonePreview({
       player: { hexes: hexesFor(GameSide.Player), name: names.player },
       opponent: { hexes: hexesFor(GameSide.Opponent), name: names.opponent },
     };
-  }, [startsOn, grid, mission, serverStarts, hiddenRow, sandbox]);
+  }, [exactStarts, grid, mission, serverStarts, hiddenRow, sandbox]);
   const zoneColors = useZoneColors();
   const [showLevels, setShowLevels] = useState(false);
   const [pointed, setPointed] = useState<{
@@ -360,7 +366,7 @@ export function DeploymentZonePreview({
                 />
               ))}
             </ul>
-            {!startsOn && (
+            {!exactStarts && (
               <p className="mt-1">
                 {hiddenRow === undefined
                   ? 'Units start side by side on or near this row.'
@@ -418,10 +424,11 @@ export function DeploymentZonePreview({
     </aside>
   );
 
+  // Alone or with choices beside it, the map stands in a section that names it.
+  const isCard = !!startsOn && !beside;
   const preview = (
     <>
-      {/* Alone, the map stands in a section that already names it. */}
-      {startsOn && <CardSection title="Deployment Preview" className="mb-1" />}
+      {isCard && <CardSection title="Deployment Preview" className="mb-1" />}
       {/* The key stands beside the map only where the map stays large. */}
       <div className="grid grid-cols-1 gap-1 @md:gap-4 @2xl:grid-cols-[1fr_auto]">
         <div className="min-w-0" data-testid="map-column">
@@ -517,7 +524,7 @@ export function DeploymentZonePreview({
       </div>
     </>
   );
-  return startsOn ? (
+  return isCard ? (
     // No wider than the map at the window's height and the key beside it.
     <div
       className="mx-auto mb-6"
