@@ -116,7 +116,8 @@ export interface IJournalAuthorityHostHandle {
     readonly session: InteractiveSession;
     readonly sequence: number;
   }): void;
-  publishDurableCombatOutcome(): Promise<void>;
+  /** False when the result has to be offered again; the host sees to it. */
+  publishDurableCombatOutcome(): Promise<boolean>;
   recordRecovery(recovery: JournalAuthorityRecovery | null): void;
 }
 
@@ -168,7 +169,7 @@ export interface IServerMatchHostIntentContext extends IServerMatchHostCaptureCo
   /** The saved row owns notification as soon as the command is committed. */
   readonly durableOutcome?: {
     readonly claim: () => void;
-    readonly publish: () => Promise<void>;
+    readonly publish: () => Promise<boolean>;
   };
   /**
    * Membership resolver used by the human-action gate. Required so

@@ -4,13 +4,18 @@
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 
 import {
+  offerCombatOutcome,
   publishCombatOutcome,
+  type CombatOutcomeAnswer,
+  type CombatOutcomeListener,
   type ICombatOutcomeReadyEvent,
 } from '@/engine/combatOutcomeBus';
 import { logger } from '@/utils/logger';
 
 export class ServerMatchHostOutcomePublisher {
   private delivery: 'unclaimed' | 'durable' | 'notified' = 'unclaimed';
+  /** Who took the saved result while another listener failed. */
+  private readonly takenBy = new Set<CombatOutcomeListener>();
 
   /**
    * Hold the session so the publisher can re-check the engine's own
@@ -26,12 +31,13 @@ export class ServerMatchHostOutcomePublisher {
 
   /** A listener may accept the result just before writing the notification
    * time fails. In this host, repeat only the write. On restart the campaign
-   * still uses the saved battle identity to recognize a repeated result. */
-  notifyFromStore(event: ICombatOutcomeReadyEvent): boolean {
-    if (this.delivery === 'notified') return true;
-    if (!publishCombatOutcome(event)) return false;
-    this.delivery = 'notified';
-    return true;
+   * still uses the saved battle identity to recognize a repeated result.
+   * After `failed` the next call reaches only who has not taken it. */
+  notifyFromStore(event: ICombatOutcomeReadyEvent): CombatOutcomeAnswer {
+    if (this.delivery === 'notified') return 'taken';
+    const answer = offerCombatOutcome(event, this.takenBy);
+    if (answer === 'taken') this.delivery = 'notified';
+    return answer;
   }
 
   /**

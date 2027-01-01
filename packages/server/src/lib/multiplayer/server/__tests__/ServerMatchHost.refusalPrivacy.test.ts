@@ -235,7 +235,7 @@ function journal(): IJournalAuthorityHostHandle {
     markDivergence: () => {},
     adoptCommitted: () => {},
     deferPublication: () => {},
-    publishDurableCombatOutcome: async () => {},
+    publishDurableCombatOutcome: async () => true,
     recordRecovery: () => {},
   };
 }

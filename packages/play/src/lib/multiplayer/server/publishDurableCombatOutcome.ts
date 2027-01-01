@@ -1,27 +1,32 @@
 /** Publish only a pending durable outcome; consumption owns its receipt. */
-import { publishCombatOutcome } from '@/engine/combatOutcomeBus';
+import { offerCombatOutcome } from '@/engine/combatOutcomeBus';
 
 import type { IMatchStore } from './IMatchStore';
 import type { ServerMatchHostOutcomePublisher } from './ServerMatchHostOutcomePublisher';
 
 import { hasCombatOutcomeOutbox } from './IMatchStore';
 
-/** True only when this attempt marked a consumed outcome. */
+/**
+ * False only when a listener failed: the row stays pending and the host offers
+ * it again. With nobody listening there is nothing to repeat, and the row
+ * waits for the next host.
+ */
 export async function publishDurableCombatOutcome(
   store: IMatchStore,
   matchId: string,
   host?: ServerMatchHostOutcomePublisher,
 ): Promise<boolean> {
-  if (!hasCombatOutcomeOutbox(store)) return false;
+  if (!hasCombatOutcomeOutbox(store)) return true;
   const record = await store.getCombatOutcomeOutbox(matchId);
-  if (record == null) return false;
+  if (record == null) return true;
   host?.useDurableOutcome();
-  if (record.publishedAt != null) return false;
+  if (record.publishedAt != null) return true;
   const event = { matchId: record.matchId, outcome: record.outcome };
-  const consumed = host
+  const answer = host
     ? host.notifyFromStore(event)
-    : publishCombatOutcome(event);
-  if (!consumed) return false;
-  await store.markCombatOutcomePublished(matchId, record.outcomeId);
+    : offerCombatOutcome(event, new Set());
+  if (answer === 'failed') return false;
+  if (answer === 'taken')
+    await store.markCombatOutcomePublished(matchId, record.outcomeId);
   return true;
 }

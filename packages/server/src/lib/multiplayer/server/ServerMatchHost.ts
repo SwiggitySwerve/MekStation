@@ -685,7 +685,7 @@ export class ServerMatchHost {
     }
     // Pass 0 for terminal combat: a crash after the terminal transaction but
     // before notification resumes from the row before this host accepts work.
-    await host.publishDurableCombatOutcome();
+    if (!(await host.publishDurableCombatOutcome())) host.sendUnsentLater();
     return host;
   }
 
@@ -2324,7 +2324,8 @@ export class ServerMatchHost {
     );
     // Even a pre-journal battle can have a terminal batch in the outbox
     // when its concession followed a server handover. Retire that row first.
-    await this.publishDurableCombatOutcome();
+    if (!(await this.publishDurableCombatOutcome()))
+      throw new Error('A campaign has not taken the result of the battle');
     if (!this.journalAuthorityEnabled) this.tryPublishOutcome();
     this.unsentOrder = undefined;
     this.unsentAttempts = 0;
@@ -2664,13 +2665,18 @@ export class ServerMatchHost {
   /**
    * A saved result belongs to its durable row. The event-at-a-time
    * fallback has no transaction and keeps the engine's close safeguard.
+   * False when a campaign failed to take it. The order that ended the battle
+   * stands all the same, so this throws nothing at its sender: the result is
+   * owed like an unsent order and offered again with the same pauses.
    */
-  private publishDurableCombatOutcome = async (): Promise<void> => {
-    await publishDurableCombatOutcome(
+  private publishDurableCombatOutcome = async (): Promise<boolean> => {
+    const settled = await publishDurableCombatOutcome(
       this.store,
       this.matchId,
       this.outcomePublisher,
     );
+    if (!settled) this.deferPublication(`campaign-outcome:${this.matchId}`);
+    return settled;
   };
 
   /** Test/observability: number of currently-connected sockets. */

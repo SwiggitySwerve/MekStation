@@ -175,6 +175,10 @@ describe.each([
 
 const forfeit = (intentId: string) =>
   battle.order('host', { kind: 'ForfeitMatch' }, { intentId });
+const retryIsDue = async () => {
+  jest.advanceTimersByTime(10_000);
+  await battle.host.whenIdle();
+};
 
 describe.each([
   ['with a journal', true],
@@ -264,5 +268,58 @@ describe.each([
     );
     expect(refusals(answer)).toEqual([]);
     expect(await battle.ended()).toBe(true);
+  });
+
+  it('offers a result again to the campaign that failed, and to no other', async () => {
+    let busy = 2;
+    const second: string[] = [];
+    subscribeToCombatOutcome(({ matchId }) => {
+      if ((busy -= 1) >= 0) throw new Error('campaign busy');
+      second.push(matchId);
+    });
+    await battle.drop('ally');
+    await battle.awayTimeCounts();
+
+    expect(refusals(await forfeit('end'))).toEqual([]);
+
+    // The order stands: what the campaign does is no matter of its sender.
+    expect(battle.host.isPausedForReconnect()).toBe(false);
+    expect(outcomes).toEqual([CREW_MATCH]);
+    expect((await result())?.publishedAt).toBeNull();
+    await retryIsDue();
+    expect(busy).toBe(0);
+    expect((await result())?.publishedAt).toBeNull();
+    await retryIsDue();
+    expect(second).toEqual([CREW_MATCH]);
+    expect((await result())?.publishedAt).toEqual(expect.any(String));
+    await retryIsDue();
+    await battle.host.closeMatch();
+    expect(outcomes).toEqual([CREW_MATCH]);
+    expect(second).toEqual([CREW_MATCH]);
+  });
+
+  it('offers a result again after a restart that met a failing campaign', async () => {
+    stop();
+    await forfeit('end');
+    let busy = true;
+    stop = subscribeToCombatOutcome(({ matchId }) => {
+      if (busy) throw new Error('campaign busy');
+      outcomes.push(matchId);
+    });
+    await battle.restart();
+    expect((await result())?.publishedAt).toBeNull();
+    busy = false;
+    await retryIsDue();
+    expect(outcomes).toEqual([CREW_MATCH]);
+    expect((await result())?.publishedAt).toEqual(expect.any(String));
+  });
+
+  it('does not ask again while no campaign listens', async () => {
+    stop();
+    expect(refusals(await forfeit('end'))).toEqual([]);
+    const read = jest.spyOn(battle.store, 'getCombatOutcomeOutbox');
+    for (let i = 0; i < 3; i += 1) await retryIsDue();
+    expect(read).not.toHaveBeenCalled();
+    expect((await result())?.publishedAt).toBeNull();
   });
 });
