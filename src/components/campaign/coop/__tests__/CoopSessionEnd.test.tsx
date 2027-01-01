@@ -11,6 +11,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import React from 'react';
 import { useStore } from 'zustand';
@@ -214,6 +215,8 @@ describe('ending a co-op session', () => {
     signIn();
     render(<Page />);
 
+    // Jest has no layout: the same gap above as below keeps the button off the panel before it.
+    expect(screen.getByTestId('coop-session-controls')).toHaveClass('my-6');
     fireEvent.click(screen.getByRole('button', { name: 'End Session' }));
     expect(server.calls).toEqual([]);
     fireEvent.click(screen.getByTestId('end-coop-session-confirm'));
@@ -319,7 +322,6 @@ describe('ending a co-op session', () => {
         onSignedIn={onSignedIn}
       />,
     );
-    expect(screen.getByText(/changes cannot be saved/i)).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Sign In as Host' }));
     const submit = (): void => {
       fireEvent.change(screen.getByLabelText('Vault Password'), {
@@ -342,6 +344,47 @@ describe('ending a co-op session', () => {
     expect(readCoopCampaignToken(MATCH_ID)?.wireToken).toBe('fresh-wire');
     // The dialog covers the old page until the campaign is opened again.
     expect(screen.getByTestId('sign-in-coop-session-dialog')).toBeVisible();
+  });
+
+  it('names the missing sign-in, makes it the one loud step and keeps the end red and apart', () => {
+    const server = installServer();
+    seed(createHostCoopSession('ABC234', MATCH_ID));
+    const { unmount } = render(<Page />);
+    const controls = screen.getByTestId('coop-session-controls');
+    const signInButton = screen.getByRole('button', {
+      name: 'Sign In as Host',
+    });
+    const end = screen.getByRole('button', { name: 'End Session' });
+
+    expect(controls).toHaveTextContent(
+      'You are not signed in as the host here.You must sign in to save changes.',
+    );
+    expect(controls).not.toHaveTextContent(/\bsaved\b|\blost\b/i);
+    expect(signInButton).toHaveClass('bg-accent');
+    // Red without a frame: neither a second loud button nor a Cancel.
+    expect(end).toHaveClass('text-danger', 'border-transparent!');
+    expect(end).not.toHaveClass('bg-accent');
+    // Signing in stands in the notice; the end is after it, on its own line.
+    const notice = within(controls).getByRole('status');
+    expect(notice).toHaveClass('w-full');
+    expect(notice).toContainElement(signInButton);
+    expect(notice).not.toContainElement(end);
+    expect(notice.nextElementSibling).toBe(end);
+
+    // Still a question first.
+    fireEvent.click(end);
+    expect(screen.getByTestId('end-coop-session-dialog')).toBeVisible();
+    expect(server.calls).toEqual([]);
+    unmount();
+
+    signIn();
+    render(<Page />);
+    expect(
+      screen.queryByRole('button', { name: 'Sign In as Host' }),
+    ).toBeNull();
+    expect(screen.getByRole('button', { name: 'End Session' })).toHaveClass(
+      'text-danger',
+    );
   });
 
   it('offers the password field when the server says the sign-in ran out', async () => {

@@ -142,6 +142,36 @@ describe('CampaignGrantMembershipSource', () => {
     expect(afterReissue).not.toBe(before);
   });
 
+  it('gives a view its own epoch only beside a different view of that player', async () => {
+    const issue = (participantId: string, scopes: readonly string[]) =>
+      issueTestGrant(harness, {
+        campaignId: CAMPAIGN_ID,
+        participantId,
+        scopes,
+      });
+    const epochOf = async ({
+      participantId,
+      grantId,
+    }: ReturnType<typeof issue>) =>
+      (await harness.membership.lookupMembership(
+        participantId,
+        CAMPAIGN_ID,
+        grantId,
+      ))!.membershipRevision;
+    issue(PARTICIPANT_GM, ['gm']);
+    const one = issue(PARTICIPANT_PLAYER, ['campaign']);
+    expect(await epochOf(one)).toBe(await observedEpoch());
+    const equal = issue(PARTICIPANT_PLAYER, ['campaign']);
+    expect(await epochOf(one)).toBe(await observedEpoch());
+    expect(await epochOf(equal)).toBe(await observedEpoch());
+    const wider = issue(PARTICIPANT_PLAYER, ['gm', 'campaign']);
+    const session = await observedEpoch();
+    expect(await epochOf(one)).toBe(await epochOf(equal));
+    expect(
+      new Set([session, await epochOf(one), await epochOf(wider)]).size,
+    ).toBe(3);
+  });
+
   it('changes the session epoch when the injected clock crosses expiry', async () => {
     harness.grantStore.issueGrant({
       campaignId: CAMPAIGN_ID,
@@ -192,6 +222,7 @@ describe('CampaignGrantMembershipSource', () => {
       function () {
         return ISSUED_AT;
       },
+      { keeper: async () => null },
     );
     await expect(
       broken.lookupMembership(PARTICIPANT_PLAYER, CAMPAIGN_ID),

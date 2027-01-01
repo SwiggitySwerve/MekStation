@@ -1,5 +1,5 @@
 /** What a person reads when a request broke: what failed and what to do. */
-function brokenRequest(failed: string): string {
+export function brokenRequest(failed: string): string {
   return `${failed}. Check that MekStation is running, then try again.`;
 }
 

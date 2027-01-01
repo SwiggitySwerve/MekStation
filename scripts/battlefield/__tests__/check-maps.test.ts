@@ -26,6 +26,11 @@ it('reads the settlement, and refuses one that cannot stand there', () => {
     expect(() => parseArgs(['--settlement', kind])).toThrow(Error);
 });
 
+it('reads who holds ramparts', () => {
+  expect(parseArgs(['--works', 'south']).works).toBe('south');
+  expect(parseArgs([])).not.toHaveProperty('works');
+});
+
 it('takes a rectangle by its name', () => {
   expect(parseArgs(['--shape', 'long']).sizes).toEqual([
     { radius: 19, halfWidth: 11 },
@@ -70,6 +75,7 @@ it.each([
   ['--landform', 'nowhere'],
   ['--color', 'red'],
   ['--rows', 'edge'],
+  ['--works', 'east'],
   ['--seeds', undefined],
 ])('refuses %s %s', (name, value) => {
   expect(() => parseArgs(value === undefined ? [name] : [name, value])).toThrow(

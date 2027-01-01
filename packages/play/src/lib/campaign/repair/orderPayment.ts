@@ -72,6 +72,9 @@ export function orderRefund(
     : Math.min(price, Math.round(price * share));
 }
 
+/** A refund's id in the ledger is this and the order's; the server takes one. */
+export const REFUND = 'tx-refund-';
+
 /** The caller removes or closes the order in the same change. */
 export function refundOrder(
   campaign: Pick<ICampaign, 'finances' | 'currentDate' | 'options'>,
@@ -79,7 +82,7 @@ export function refundOrder(
 ): ICampaign['finances'] {
   return record(
     campaign,
-    `tx-refund-${orderId}`,
+    `${REFUND}${orderId}`,
     TransactionType.Income,
     orderRefund(campaign, price),
     description,

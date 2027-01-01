@@ -22,6 +22,11 @@ import type { MissionsStore } from './useMissionsStore';
 
 export type MaybePromise<T> = T | Promise<T>;
 
+export interface ICampaignUpdateOptions {
+  /** The enclosing trade saves all its changes together, even for a co-op host. */
+  readonly saveWithTrade?: boolean;
+}
+
 export interface CampaignCommitResult {
   readonly committed: boolean;
   readonly reason?: string;
@@ -99,6 +104,13 @@ export interface CampaignState {
    */
   pendingWrite: IPendingWrite | null;
   setPendingWrite: (marker: IPendingWrite | null) => void;
+  /**
+   * The id of the open campaign while its host has edits the server lacks. A
+   * co-op copy has no `pendingWrite`: this only keeps other pages from writing
+   * over the copy, and lets nothing save it.
+   */
+  hostEdits: string | null;
+  setHostEdits: (campaignId: string | null) => void;
   pendingBattleOutcomes: ICombatOutcome[];
   processedBattleIds: string[];
   reviewedBattleIds: Record<string, number>;
@@ -162,9 +174,10 @@ export interface CampaignActions {
     effect: IGmTimeCascadeProjectedEffect,
   ) => MaybePromise<string | null>;
   getCampaign: () => ICampaign | null;
-  /** A co-op campaign saves at once; a refused save is rolled back. */
+  /** A co-op campaign saves at once unless the trade owns the save. */
   updateCampaign: (
     updates: Partial<ICampaign>,
+    options?: ICampaignUpdateOptions,
   ) => MaybePromise<CampaignCommitResult | void>;
   /**
    * Commit a roster change with the campaign changes that belong to it,
@@ -174,6 +187,8 @@ export interface CampaignActions {
     expectedCampaign: ICampaign,
     change: (roster: IRosterPeople) => IRosterPeople | undefined,
     updates: Partial<ICampaign>,
+    /** The change is made later when another window has unsaved edits. */
+    canWait?: boolean,
   ) => Promise<CampaignCommitResult>;
   /** Commit one new roster unit with its force and damage. */
   commitRosterEnrollment: (

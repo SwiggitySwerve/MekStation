@@ -77,7 +77,7 @@ describe('room-code guest grant path', () => {
   it('never puts gm-scope events in guest frames or projected state', async () => {
     const entry = registry.get(MATCH_ID);
     expect(entry).not.toBeNull();
-    await appendGmFunds(entry!.host, GM_MARKER, 42);
+    await appendGmFunds(entry!.host, GM_MARKER, 1_000_000);
     await entry!.host.applyHostIntent({
       kind: 'SpendFunds',
       campaignId: CAMPAIGN_ID,

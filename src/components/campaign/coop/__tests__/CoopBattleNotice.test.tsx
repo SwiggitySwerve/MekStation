@@ -9,12 +9,12 @@ import {
 import type { CoopBattle } from '@/lib/campaign/coop/coopBattles';
 
 import { requestCoopSettlement } from '@/lib/campaign/coop/requestCoopSettlement';
-import { recordCoopMissionOutcome } from '@/stores/campaign/coopMissionOutcomes';
+import { recordCoopBattle } from '@/stores/campaign/coopMissionOutcomes';
 
 import { CoopBattleNotice } from '../CoopBattleNotice';
 
 jest.mock('@/stores/campaign/coopMissionOutcomes', () => ({
-  recordCoopMissionOutcome: jest.fn(),
+  recordCoopBattle: jest.fn(),
 }));
 
 jest.mock('@/lib/campaign/coop/requestCoopSettlement', () => ({
@@ -64,7 +64,7 @@ it('gives a guest no link to a battle without an encounter', () => {
 
 it('lets the host record a pending result, and says why it failed', async () => {
   jest
-    .mocked(recordCoopMissionOutcome)
+    .mocked(recordCoopBattle)
     .mockRejectedValueOnce(new Error('Your co-op sign-in is missing.'))
     .mockResolvedValueOnce('recorded');
   show({ state: 'result-pending' }, true);
@@ -75,6 +75,27 @@ it('lets the host record a pending result, and says why it failed', async () => 
   );
   expect(onRecorded).not.toHaveBeenCalled();
   await act(async () => fireEvent.click(button));
+  expect(onRecorded).toHaveBeenCalledTimes(1);
+  const picked = expect.objectContaining({
+    missionId: 'raid',
+    matchId: 'coop-1',
+  });
+  expect(jest.mocked(recordCoopBattle).mock.calls).toEqual([
+    ['camp', picked],
+    ['camp', picked],
+  ]);
+});
+
+it('tells the host that a withdrawn result does not count', async () => {
+  onRecorded.mockClear();
+  jest.mocked(recordCoopBattle).mockResolvedValueOnce('withdrawn');
+  show({ state: 'result-pending' }, true);
+  await act(async () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Record Result' })),
+  );
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'The game master withdrew this result',
+  );
   expect(onRecorded).toHaveBeenCalledTimes(1);
 });
 

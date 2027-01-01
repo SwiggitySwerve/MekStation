@@ -12,6 +12,7 @@ import { StrictMode } from 'react';
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IGameSession } from '@/types/gameplay';
+import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
 
 import { GameStatus } from '@/types/gameplay';
 
@@ -96,7 +97,11 @@ describe('game-session lifecycle guarded close', () => {
   });
 });
 
-function mountCompletedSession(initialId = 'game-A', strict = false) {
+function mountCompletedSession(
+  initialId = 'game-A',
+  strict = false,
+  interactiveSession: IGameplaySessionPort | null = null,
+) {
   const loadSession = jest.fn(async () => {});
   const mounted = renderHook(
     ({ id, revision }: { id: string; revision: number }) =>
@@ -109,7 +114,7 @@ function mountCompletedSession(initialId = 'game-A', strict = false) {
           id,
           updatedAt: String(revision),
         },
-        interactiveSession: null,
+        interactiveSession,
         isSpectatorMode: false,
         isCompletedForRedirect: true,
         isCampaignBound: false,
@@ -249,6 +254,27 @@ describe('session-scoped completion persistence', () => {
         expect.stringContaining('encounter replay'),
       ),
     );
+  });
+
+  it.each([
+    ['nothing of a battle that another tab went on with', true, 0],
+    ['a battle that is saved', false, 1],
+  ])('posts %s, once that is known', async (_, taken, times) => {
+    let settle!: (taken: boolean) => void;
+    const settled = new Promise<boolean>((resolve) => (settle = resolve));
+    const h = mountCompletedSession('game-A', false, {
+      isTaken: () => settled,
+    } as IGameplaySessionPort);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(mockFinalize).not.toHaveBeenCalled();
+    expect(mockPersistEncounter).not.toHaveBeenCalled();
+    await act(async () => settle(taken));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    h.switchTo('game-A', 1);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(mockFinalize).toHaveBeenCalledTimes(times);
+    expect(mockPersistEncounter).toHaveBeenCalledTimes(times);
+    expect(mockPersistenceToast).not.toHaveBeenCalled();
   });
 
   it('does not persist completed demo sessions', async () => {

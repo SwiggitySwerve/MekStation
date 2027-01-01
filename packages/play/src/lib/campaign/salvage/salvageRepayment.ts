@@ -19,10 +19,7 @@ import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { isContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 
-import {
-  salvageAcceptanceStatus,
-  salvageBayEntries,
-} from './salvageAcceptance';
+import { isSalvageUnitEnrolled, salvageBayEntries } from './salvageAcceptance';
 import { resolveSalvagePercent } from './salvageEngine.allocation';
 
 /** What the company owes for this contract's salvage; 0 when within share. */
@@ -40,7 +37,13 @@ export function salvageOverage(
     0,
   );
   const kept = salvageBayEntries(ofContract)
-    .filter((entry) => salvageAcceptanceStatus(campaign, entry) !== 'declined')
+    // A sale proves the wreck was already taken. Older saves could still
+    // decline it afterwards. Preserve the share those saves owed.
+    .filter(
+      ({ candidate }) =>
+        candidate.status !== 'declined' ||
+        isSalvageUnitEnrolled(campaign, candidate),
+    )
     .reduce((sum, { candidate }) => sum + candidate.recoveredValue, 0);
   const allowed = (total * resolveSalvagePercent(contract)) / 100;
   return new Money(Math.max(0, Math.round(kept - allowed)));

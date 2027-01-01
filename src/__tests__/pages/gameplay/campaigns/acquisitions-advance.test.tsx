@@ -93,6 +93,62 @@ describe('local hiring first-open compatibility', () => {
     expect(store.getState().campaign).toBe(initialized);
   });
 
+  it.each(['campaign-store', 'every key'])(
+    'opens with its candidates when the browser refuses to store %s',
+    (refused) => {
+      const store = useCampaignStore();
+      store.getState().createCampaign('No room', 'mercenary');
+      const { campaign } = store.getState();
+      store.setState({
+        campaign: {
+          ...campaign!,
+          options: {
+            ...campaign!.options,
+            personnelMarketStyle: PersonnelMarketStyle.MEKHQ,
+          },
+        },
+      });
+      const before = localStorage.getItem('campaign-store');
+      const write = Storage.prototype.setItem;
+      jest
+        .spyOn(Storage.prototype, 'setItem')
+        .mockImplementation(function (this: Storage, key, value) {
+          if (refused === 'every key' || key === refused)
+            throw new DOMException('full', 'QuotaExceededError');
+          write.call(this, key, value);
+        });
+      const view = render(<HiringPage />);
+      view.rerender(<HiringPage />);
+      const { personnelMarket } = store.getState()
+        .campaign as ICampaignWithCommand;
+      expect(personnelMarket?.length).toBeGreaterThan(0);
+      expect(
+        screen.getAllByRole('button', { name: /hire/i }).length,
+      ).toBeGreaterThan(0);
+      expect(localStorage.getItem('campaign-store')).toBe(before);
+    },
+  );
+
+  it('does not hide another failure of the first write', () => {
+    const store = useCampaignStore();
+    store.getState().createCampaign('Denied', 'mercenary');
+    const { campaign } = store.getState();
+    store.setState({
+      campaign: {
+        ...campaign!,
+        options: {
+          ...campaign!.options,
+          personnelMarketStyle: PersonnelMarketStyle.MEKHQ,
+        },
+      },
+    });
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError');
+    });
+    expect(() => render(<HiringPage />)).toThrow('denied');
+  });
+
   it('seeds on first open after a local campaign enables its initially disabled market', () => {
     const store = useCampaignStore();
     store.getState().createCampaign('Enable later', 'mercenary');

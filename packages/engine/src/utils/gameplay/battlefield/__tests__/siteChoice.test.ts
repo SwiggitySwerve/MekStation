@@ -17,6 +17,7 @@ import {
   firstRecipe,
   numberedMap,
   readSite,
+  withWorks,
 } from '../siteChoice';
 
 /** A hot world with seas and forests. */
@@ -407,6 +408,69 @@ describe('a site that is kept as it is', () => {
       ...OLD,
       radius: 12,
     });
+  });
+});
+
+describe('works', () => {
+  const works = { kind: 'ramparts', holder: 'south' } as const;
+  const walled = withWorks({ recipe: FIRST }, works);
+
+  it('are in the recipe of a map that can have them, and can be taken away', () => {
+    expect(walled).toStrictEqual({ recipe: { ...FIRST, works } });
+    expect(withWorks(walled)).toStrictEqual({ recipe: FIRST });
+  });
+
+  it('go along with another number, size, landform and level', () => {
+    expect(numberedMap(walled, 9).recipe).toEqual({
+      ...numberedMap({ recipe: FIRST }, 9).recipe,
+      works,
+    });
+    for (const change of [
+      { size: { radius: 12 } },
+      { choices: { landform: 'plain' } },
+      { levels: { woods: 'more' } },
+    ] as const)
+      expect(changeSite(walled, undefined, change).recipe).toEqual({
+        ...changeSite({ recipe: FIRST }, undefined, change).recipe,
+        works,
+      });
+    const old = withWorks({ recipe: OLD }, works);
+    expect(numberedMap(old, 9).recipe.works).toEqual(works);
+    expect(
+      changeSite(old, undefined, { size: { radius: 12 } }).recipe.works,
+    ).toEqual(works);
+  });
+
+  it('wait beside the recipe where the map can have none', () => {
+    const start = withWorks({ recipe: made({}) }, works);
+    const maps = Array.from({ length: 30 }, (_, i) =>
+      numberedMap(start, i + 2),
+    );
+    const bare = maps.find((map) => map.works)!;
+    expect(bare.recipe).not.toHaveProperty('works');
+    expect(readRecipe(recipeText(bare.recipe))).toHaveProperty('recipe');
+    const back = maps.find((map) => map.recipe.works)!;
+    expect(numberedMap(bare, back.recipe.seed)).toEqual(back);
+    const tiny = changeSite(walled, undefined, { size: { radius: 5 } });
+    expect(tiny).toMatchObject({ works, dropped: [] });
+    expect(tiny.recipe).not.toHaveProperty('works');
+    expect(changeSite(tiny, undefined, { size: { radius: 8 } }).recipe).toEqual(
+      walled.recipe,
+    );
+  });
+
+  it('wait beside the recipe of a long map, and keep its size', () => {
+    const long = changeSite(walled, undefined, { size: RECTANGLE_SIZES.long });
+    expect(long).toMatchObject({ works, dropped: [] });
+    expect(long.recipe).not.toHaveProperty('works');
+    expect(long.recipe).toMatchObject(RECTANGLE_SIZES.long);
+    expect(numberedMap(long, 9)).toMatchObject({
+      works,
+      recipe: RECTANGLE_SIZES.long,
+    });
+    expect(changeSite(long, undefined, { size: { radius: 8 } }).recipe).toEqual(
+      walled.recipe,
+    );
   });
 });
 

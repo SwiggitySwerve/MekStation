@@ -149,7 +149,14 @@ export function classifyLOS(
     options.toElevation,
     resolveLOSCalculationOptions(options),
   );
+  return classifyLOSResult(engineResult, to);
+}
 
+/** The classification of a line that is traced already. */
+export function classifyLOSResult(
+  engineResult: ILOSResult,
+  to: IHexCoordinate,
+): LOSClassification {
   if (!engineResult.hasLOS) {
     const blockedBy = engineResult.blockedBy;
     const blockerAnnotations: LOSBlockerMetadata[] = blockedBy

@@ -102,6 +102,23 @@ it('gives a town a stream of its own, so that houses never move a river', () => 
   expect(draws[0]).toBe(own.next());
 });
 
+it('leaves out works before the settlement, and says what it left out', () => {
+  const works = { kind: 'ramparts', holder: 'south' } as const;
+  jest.spyOn(KINDS.town!, 'build').mockReturnValue(['No room.']);
+  const town = { ...SITE, settlement: 'town' } as const;
+  const without = made(generateBattlefield(request));
+  const both = made(generateBattlefield({ ...request, site: town, works }));
+  expect(both).toMatchObject({
+    worksDropped: true,
+    settlementDropped: true,
+    tries: 24 + 8 + without.tries,
+  });
+  expect(both.hexes).toEqual(without.hexes);
+  expect(both).not.toHaveProperty('works');
+  expect(both.recipe.works).toEqual(works);
+  expect(without).not.toHaveProperty('worksDropped');
+});
+
 it('gives no map, but the recipe and the faults, when every try fails', () => {
   mockFails = 'all';
   expect(generateBattlefield(request)).toEqual({

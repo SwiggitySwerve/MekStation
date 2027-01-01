@@ -377,7 +377,7 @@ test.describe('Campaign economy browser proof', () => {
         // Confirm a server save before reload; browser-cache state alone
         // does not prove the mutation reached the canonical record.
         await saveCampaignInContext(page);
-        await page.reload({ waitUntil: 'networkidle' });
+        await page.reload();
         await waitForLoadedCampaign(page, seeded.campaignId);
         await expect(page.getByTestId('repair-bay-queue')).toBeVisible();
         await expect(readCampaignEconomySnapshot(page)).resolves.toMatchObject({
@@ -449,7 +449,7 @@ test.describe('Campaign economy browser proof', () => {
           ]);
 
         await saveCampaignInContext(page);
-        await page.reload({ waitUntil: 'networkidle' });
+        await page.reload();
         await waitForLoadedCampaign(page, seeded.campaignId);
         await expect(page.getByTestId('salvage-panel')).toBeVisible();
         await expect(page.getByTestId('salvage-value-total')).toContainText(
@@ -484,7 +484,7 @@ test.describe('Campaign economy browser proof', () => {
         );
 
         await saveCampaignInContext(page);
-        await page.reload({ waitUntil: 'networkidle' });
+        await page.reload();
         await waitForLoadedCampaign(page, seeded.campaignId);
         await expect(page.getByTestId('finances-panel')).toBeVisible();
         await expect(page.getByTestId('finances-balance')).toContainText(
@@ -511,7 +511,7 @@ test.describe('Campaign economy browser proof', () => {
         expect(advancedSnapshot.balance).toBeLessThan(financeSnapshot.balance);
 
         await saveCampaignInContext(page);
-        await page.reload({ waitUntil: 'networkidle' });
+        await page.reload();
         await waitForLoadedCampaign(page, seeded.campaignId);
         await expect(
           page.getByTestId('day-advance-current-date'),

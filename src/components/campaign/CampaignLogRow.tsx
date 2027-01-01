@@ -127,18 +127,39 @@ export function useReadableMessage(): (message: string) => string {
     );
 }
 
+/** How a battle can end: the kinds that may stand for its row. */
+const RESULT_KINDS: readonly (LogKind | undefined)[] = [
+  'victory',
+  'defeat',
+  'draw',
+];
+
 /** One entry of the campaign log, wherever it is listed. */
 export function CampaignLogRow({
   entry,
+  resultFirst = false,
   ...rest
 }: {
   readonly entry: Pick<ICampaignActivityDisplayRow, 'category' | 'message'>;
+  /** A battle with a result starts with the icon of that result, not of a battle. */
+  readonly resultFirst?: boolean;
 } & Omit<
   React.ComponentProps<typeof KindLogRow>,
   'kind' | 'word' | 'text' | 'title'
 >): React.ReactElement {
   const message = useReadableMessage()(entry.message);
-  const { kind, parts, outcome } = campaignLogLine(entry.category, message);
+  const line = campaignLogLine(entry.category, message);
+  const { outcome } = line;
+  const result = resultFirst
+    ? line.parts.find((part) => RESULT_KINDS.includes(part.kind))?.kind
+    : undefined;
+  const kind = result ?? line.kind;
+  // The words of the replaced icon are still read out, like those of the result.
+  const parts = result
+    ? line.parts.map((part) =>
+        part.kind === line.kind ? { ...part, kind: result } : part,
+      )
+    : line.parts;
   return (
     <KindLogRow
       kind={kind}

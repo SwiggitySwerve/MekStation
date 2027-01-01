@@ -17,6 +17,21 @@ const recorded = (
 });
 
 describe('BattleRulesSummary', () => {
+  it('keeps the compact map control even if the campaign offers a page toggle', () => {
+    const pageToggle = jest.fn(() => <button>Page toggle</button>);
+    render(
+      <BattleRulesSummary
+        rules={recorded()}
+        compactTitle="Rules"
+        renderPageToggle={pageToggle}
+      />,
+    );
+    expect(pageToggle).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('button', { name: 'Show All Rules' }),
+    ).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('counts both chosen and house rules in the compact status before expansion', async () => {
     const [core] = CORE_RULES;
     render(

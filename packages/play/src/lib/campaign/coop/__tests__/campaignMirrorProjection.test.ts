@@ -24,7 +24,10 @@ import {
 } from '@/types/campaign/CoopSession';
 import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 
-import { applyAuthoritativeStateToGuestCampaign } from '../campaignMirrorProjection';
+import {
+  applyAuthoritativeStateToGuestCampaign,
+  campaignDateFrom,
+} from '../campaignMirrorProjection';
 
 function campaignWithMarkets(): ICampaignWithCommand {
   return {
@@ -157,5 +160,40 @@ describe('applyAuthoritativeStateToGuestCampaign owed day work', () => {
       stateOnDay(2),
     );
     expect(guest.owedDayWork).toBeUndefined();
+  });
+});
+
+describe('campaignDateFrom', () => {
+  const at = (iso: string) => new Date(iso);
+  const host = (currentDate: string, owedDayWork?: readonly string[]) => ({
+    currentDate: at(currentDate),
+    owedDayWork,
+    coopSession: createHostCoopSession('ABC234', 'match-1'),
+  });
+
+  it.each([
+    // The date is the UTC one, whatever the time of day or the reader's zone.
+    ['3025-01-02T23:30:00.000Z', '3025-01-03T00:00:00.000Z', 1],
+    ['3025-01-02T00:00:00.000Z', '3025-01-02T23:30:00.000Z', 0],
+    // Over a change to daylight-saving time, and over a month.
+    ['3025-03-08T06:30:00.000Z', '3025-03-10T06:30:00.000Z', 2],
+    ['3025-01-31T00:00:00.000Z', '3025-02-01T00:00:00.000Z', 1],
+  ])('moves the host from %s to %s, owing %s', (from, to, owed) => {
+    const moved = campaignDateFrom(host(from), at(to));
+    expect(moved.currentDate).toEqual(at(to));
+    expect(moved.owedDayWork ?? []).toHaveLength(owed);
+    // The same date once more adds nothing.
+    expect(campaignDateFrom({ ...host(from), ...moved }, at(to))).toEqual(
+      moved,
+    );
+  });
+
+  it('keeps a later date and what is owed on it', () => {
+    const owed = ['3025-01-01T00:00:00.000Z'];
+    const later = host('3025-01-04T00:00:00.000Z', owed);
+    expect(campaignDateFrom(later, at('3025-01-03T00:00:00.000Z'))).toEqual({
+      currentDate: later.currentDate,
+      owedDayWork: owed,
+    });
   });
 });

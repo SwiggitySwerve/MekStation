@@ -4,6 +4,7 @@ import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useId, useMemo, useState } from 'react';
+import { useStore } from 'zustand';
 
 import type { ICampaignOptions } from '@/types/campaign/Campaign';
 import type { MissionStatus } from '@/types/campaign/enums/MissionStatus';
@@ -19,6 +20,7 @@ import {
   RepairPreviewPanel,
   SalvagePanel,
 } from '@/components/gameplay/post-battle';
+import { useReviewedApply } from '@/components/gameplay/post-battle/useReviewedApply';
 import { useReviewedCrews } from '@/components/gameplay/post-battle/useReviewedCrews';
 import { Button, buttonClasses } from '@/components/ui/Button';
 import { LoadingState } from '@/components/ui/LoadingState';
@@ -40,12 +42,7 @@ import { useClientReady } from '@/pages-modules/gameplay/campaigns/dashboard/Cam
 import { isOutcomeApplied } from '@/stores/campaign/campaignBattleOutcomeState';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { openCampaignFromServer } from '@/stores/campaign/campaignResultKeeping';
-import { isPromiseLike } from '@/stores/campaign/maybePromise';
-import {
-  applyReviewedOutcome,
-  findOutcome,
-  type ReviewedApplyResult,
-} from '@/stores/campaign/reviewedOutcome';
+import { findOutcome } from '@/stores/campaign/reviewedOutcome';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { hasContractLifecycleRule } from '@/types/campaign/ContractLifecycleRules';
@@ -263,11 +260,23 @@ function rosterCareerKills(
   return kills;
 }
 
+/**
+ * A review is of one battle of the campaign that is open. A campaign asked for
+ * on an earlier page can open under it: the review then starts over, so the
+ * result of the campaign that was left is not offered to the other one.
+ */
 export default function PostBattleReviewPage(): React.ReactElement {
-  const router = useRouter();
-  const { id } = router.query;
+  const { id } = useRouter().query;
   const matchId = typeof id === 'string' ? id : '';
+  const campaignId = useStore(useCampaignStore(), (s) => s.campaign?.id);
+  return <BattleReview key={`${campaignId} ${matchId}`} matchId={matchId} />;
+}
 
+function BattleReview({
+  matchId,
+}: {
+  readonly matchId: string;
+}): React.ReactElement {
   const store = useCampaignStore();
 
   // The store is read only in the browser.
@@ -309,12 +318,8 @@ export default function PostBattleReviewPage(): React.ReactElement {
     else ready();
   }, [outcome, store]);
 
-  const [isApplying, setIsApplying] = useState(false);
-  const [applied, setApplied] = useState(false);
-  const [isRetrying, setIsRetrying] = useState(false);
-  const [retryFailureMessage, setRetryFailureMessage] = useState<string | null>(
-    null,
-  );
+  const { applied, isApplying, isRetrying, failure, apply, retry } =
+    useReviewedApply(outcome);
 
   if (!isClient || (missing && !asked)) {
     return (
@@ -338,61 +343,9 @@ export default function PostBattleReviewPage(): React.ReactElement {
     );
   }
 
-  const handleApply = (): void => {
-    setIsApplying(true);
-    const result = applyReviewedOutcome(store, outcome);
-    if (isPromiseLike(result)) void result.then(settleApply);
-    else settleApply(result);
-  };
-
-  const settleApply = (result: ReviewedApplyResult): void => {
-    setIsApplying(false);
-    if ('failure' in result) {
-      setRetryFailureMessage(result.failure);
-      return;
-    }
-    setApplied(true);
-    if (result.applied) returnToCampaign();
-  };
-
-  /** The dashboard highlights the outcome named in `pendingBattle`. */
-  const returnToCampaign = (): void => {
-    const campaign = store.getState().campaign;
-    if (!campaign) return;
-    void router.push(
-      `/gameplay/campaigns/${campaign.id}?pendingBattle=${outcome.matchId}`,
-    );
-  };
-
-  const handleRetry = (): void => {
-    setIsRetrying(true);
-    setRetryFailureMessage(null);
-    // A pilot vault that never loaded loads first (the store's retry).
-    const retried = store.getState().retryOutcomeApplication(outcome.matchId);
-    if (typeof retried === 'boolean') {
-      settleRetry(retried);
-      return;
-    }
-    void retried.then(settleRetry);
-  };
-
-  const settleRetry = (ok: boolean): void => {
-    setIsRetrying(false);
-    if (ok) {
-      setApplied(true);
-      returnToCampaign();
-      return;
-    }
-    // Shown only when the store recorded no error of its own.
-    setRetryFailureMessage(
-      'The outcome still could not be applied. Try again.',
-    );
-  };
-
   // Live error message for this specific match (if any).
   const applyError =
-    store.getState().getOutcomeApplyErrors()[outcome.matchId] ??
-    retryFailureMessage;
+    store.getState().getOutcomeApplyErrors()[outcome.matchId] ?? failure;
   const outcomeApplied = isOutcomeApplied(
     store.getState(),
     store.getState().campaign,
@@ -471,11 +424,11 @@ export default function PostBattleReviewPage(): React.ReactElement {
         careerKills={rosterCareerKills(outcome, outcomeApplied)}
         crews={crews}
         campaignOptions={campaign?.options}
-        onApply={handleApply}
+        onApply={apply}
         isApplying={isApplying}
         applyDisabled={applied || outcomeApplied}
         applyError={applyError}
-        onRetry={outcomeApplied ? undefined : handleRetry}
+        onRetry={outcomeApplied ? undefined : retry}
         isRetrying={isRetrying}
       />
     </>

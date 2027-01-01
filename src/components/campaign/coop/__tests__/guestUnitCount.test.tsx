@@ -37,7 +37,6 @@ function shownUnitCount(statuses: ICampaignRosterUnit['status'][]): string {
           rosterUnits,
         },
         accessEnded: false,
-        reconnecting: false,
         gmAway: false,
         hasToken: true,
       })}

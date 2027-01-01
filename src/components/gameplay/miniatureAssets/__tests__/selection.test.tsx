@@ -3,6 +3,7 @@ import {
   screen,
   fireEvent,
   waitFor,
+  within,
   act,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -152,6 +153,8 @@ it('offers a model-only filter but always adds the exact game unit with no cosme
   expect(pick.querySelector('img')?.getAttribute('src')).toContain(
     '/miniatures/marauder-original.webp',
   );
+  // The row is a box in the picker's box already.
+  expect(within(pick).getByText('3D').className).not.toMatch(/\bborder/);
   fireEvent.click(pick);
   expect(add).toHaveBeenCalledWith({
     unitId: id,

@@ -34,6 +34,16 @@ export const SCENERY_CONCRETE: readonly string[] = [
   '#a8a397',
 ];
 
+/** Dark and yellow-edged, as the 2D map draws a bunker. */
+export const SCENERY_BUNKER = {
+  wall: '#4a4e53',
+  roof: '#33363a',
+  edge: '#e0b73b',
+  slit: '#0c0d0f',
+} as const;
+/** Width of the yellow edge. */
+export const SCENERY_BUNKER_EDGE = 1.5;
+
 export const SCENERY_TREES: readonly string[] = [
   '#4f7b4a',
   '#3d6244',

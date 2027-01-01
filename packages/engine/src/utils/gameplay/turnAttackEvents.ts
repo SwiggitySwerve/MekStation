@@ -60,10 +60,13 @@ function isResolutionWeaponRejection(
 ): boolean {
   if (typeof p.weaponId !== 'string' || p.weaponId.length === 0) return false;
   if (p.reason === 'OutOfAmmo') return true;
-  // Declaration commands are blocked after AttackLocked, so WeaponDestroyed /
-  // WeaponJammed after lock can only be resolution-stage rejections.
+  // Declaration commands are blocked after AttackLocked, so these after lock can
+  // only be resolution-stage rejections.
   return (
-    locked && (p.reason === 'WeaponDestroyed' || p.reason === 'WeaponJammed')
+    locked &&
+    (p.reason === 'WeaponDestroyed' ||
+      p.reason === 'WeaponJammed' ||
+      p.reason === 'NoLineOfSight')
   );
 }
 

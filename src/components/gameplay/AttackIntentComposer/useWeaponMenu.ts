@@ -20,6 +20,7 @@ import {
   lessMount,
   menuReach,
   moreMount,
+  shelteredEnemies,
   weaponsForNewTarget,
   weaponTypes,
   type IMenuEnemy,
@@ -158,12 +159,18 @@ export function useWeaponMenu({
   const last = steps.at(-1);
   const visible = shooter?.targets.map(({ unitId }) => unitId) ?? [];
   const enemies = enemiesInReach(reach, visible, rows);
+  const sheltered = shelteredEnemies(shooter, reach);
   const listed = new Set(enemies.map(({ id }) => id));
   return {
     enemies,
     excluded: visible
       .filter((id) => !listed.has(id))
-      .map((id) => ({ id, reach: 0, aimed: 0 })),
+      .map((id) => ({
+        id,
+        reach: 0,
+        aimed: 0,
+        inBuilding: sheltered.has(id),
+      })),
     types: target ? weaponTypes(rows, reach, target) : [],
     more: (type) => change(moreMount(type), true),
     less: (type) => change(lessMount(type), false),

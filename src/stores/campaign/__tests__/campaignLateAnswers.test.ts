@@ -244,6 +244,8 @@ describe('a co-op save that is answered after another campaign was opened', () =
   ])(
     'keeps what another device saved when the save ends in %s',
     async (_what, leave, answer) => {
+      // The server can tell that the row is not the save under way.
+      server.receipts = true;
       const { a, b, w } = await twoCampaigns();
       await w.campaign.getState().updateCampaign({
         coopSession: createHostCoopSession('match-1', 'ROOM01'),
@@ -300,9 +302,11 @@ describe('a co-op save that is answered after another campaign was opened', () =
   it('shows the stored change in a campaign opened again too early', async () => {
     const { a, w, save } = await hostedAndLeft();
     await w.open(a);
-    expect(openName(w)).toBe('A');
+    expect(openName(w)).toBe('A changed');
+    expect(page(w).dirty).toBe(true);
     await save.release();
     expect(openName(w)).toBe('A changed');
+    expect(page(w)).toMatchObject({ dirty: false, saveState: 'saved' });
     await w.campaign.getState().updateCampaign({ description: 'and on' });
     expect(row(a).body).toMatchObject({
       name: 'A changed',
@@ -338,6 +342,23 @@ describe('other answers that arrive after another campaign was opened', () => {
     await read.release();
     await pass(5000);
     expect(puts).toEqual([]);
+  });
+
+  it('looks for the row of a lost closing save once', async () => {
+    const { a, w } = await twoCampaigns();
+    w.rename('A changed');
+    server.down = true;
+    page(w).flushPendingMutations();
+    await settle();
+    server.down = false;
+    asked.length = 0;
+    page(w).reconcileAfterDiscardFlush();
+    await settle();
+    page(w).reconcileAfterDiscardFlush();
+    await settle();
+    expect(asked.filter((one) => one.includes(a))).toHaveLength(1);
+    await pass(5000);
+    expect(row(a).body.name).toBe('A changed');
   });
 
   it('saves the open one though the page was hidden in the one before', async () => {

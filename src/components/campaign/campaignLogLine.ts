@@ -183,7 +183,9 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
     [/^Spent (?=[\d,.]+ C-)/, 'moneyOut'],
     [/^Received (?=[\d,.]+ C-)/, 'moneyIn'],
     [/(?<=\()balance (?=-?[\d,.]+ C-)/, 'balance'],
-    [/^Daily (?:costs: |(?=(?:salaries|maintenance) for \d))/, 'date', 'Day'],
+    // "Day 3,025" would be read as a date.
+    [/^Daily costs: /, 'moneyOut', 'daily costs'],
+    [/^Daily (?=(?:salaries|maintenance) for \d)/, 'date', 'Day'],
     [
       /^Monthly (?=(?:salaries for \d|(?:food and housing|food|housing) costs))/,
       'date',
@@ -220,7 +222,7 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
     [/^Defaulted on a loan of (?=\d)/, 'loan', 'defaulted:'],
     [/(?<=^Loan payment missed: .+) for the loan of /, undefined, ' of loan '],
     [/^Loan (?:re)?payment(?::? |$)/, 'loan'],
-    [/^Loan disbursement: /, 'loan'],
+    [/^Loan disbursement: /, 'loan', 'Loan received'],
     [/^Paid (?=[\d,.]+ C-bills to .+ on leaving$)/, 'moneyOut'],
     [
       /(?<= has (?:deserted|retired))\. Paid (?=[\d,.]+ C-bills on leaving\.$)/,
@@ -412,7 +414,7 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
     [/^Launched mission /, 'mission', 'launched'],
     [/^Jumped to /, 'travel'],
     // People.
-    [/^Hired /, 'hired'],
+    [/^Hired /, 'hired', 'hired'],
     [/^Removed participant /, 'left', 'removed'],
     [
       /(?<=^Everyone earned \d+) experience(?= from the contract )/,

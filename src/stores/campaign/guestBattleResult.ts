@@ -11,10 +11,12 @@ import { useCampaignRosterStore } from './useCampaignRosterStore';
  * one it replaces. The shared ledger the page folds has neither in it. Any
  * other event changes nothing. The host's page reopens its own saved record.
  */
-export function applyBattleResult(event: ICampaignEvent): void {
+export function applyBattleResult(
+  event: ICampaignEvent,
+): Promise<boolean> | undefined {
   if (event.type !== 'BattleResultRecorded') return;
   const roster = useCampaignRosterStore.getState();
-  if (roster.campaignId !== event.campaignId) return;
-  roster.applyPilotPatches(experiencePatches(event.payload));
-  void readGuestCampaignAgain(event.campaignId);
+  if (roster.campaignId === event.campaignId)
+    roster.applyPilotPatches(experiencePatches(event.payload));
+  return readGuestCampaignAgain(event.campaignId);
 }

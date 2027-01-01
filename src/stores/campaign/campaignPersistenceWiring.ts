@@ -20,7 +20,7 @@
  * in some engines, which works against not losing state.
  *
  * The pair also owns the `online` listener that runs a waiting retry of a
- * failed save at once.
+ * failed save at once, and shows every new server copy to the loan log.
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';
@@ -28,6 +28,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { loadPilotsAfresh } from '@/stores/usePilotStore.api';
 
+import { forgetStoredLoans, noteStoredLoans } from './campaignLoanLog';
 import {
   getCampaignStoreForRoster,
   isInstallingServerCampaign,
@@ -40,6 +41,9 @@ import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 
 /** The currently-installed unsubscribe handle, or `null`. */
 let unsubscribe: (() => void) | null = null;
+
+/** Stops showing server copies to the loan log, while it does. */
+let stopNotingLoans: (() => void) | null = null;
 
 /** The campaign object reference last observed by the subscription. */
 let lastCampaign: ICampaign | null = null;
@@ -127,6 +131,11 @@ export function installCampaignPersistenceWiring(): void {
   }
   lastCampaign = store.getState().campaign;
   if (lastCampaign) noteCorrections(lastCampaign);
+  noteStoredLoans(useCampaignPersistenceStore.getState().lastPersistedCampaign);
+  stopNotingLoans = useCampaignPersistenceStore.subscribe((now, before) => {
+    if (now.lastPersistedCampaign !== before.lastPersistedCampaign)
+      noteStoredLoans(now.lastPersistedCampaign);
+  });
   unsubscribe = store.subscribe((state) => {
     const next = state.campaign;
     if (next === lastCampaign) {
@@ -152,6 +161,9 @@ export function uninstallCampaignPersistenceWiring(): void {
     unsubscribe();
     unsubscribe = null;
   }
+  stopNotingLoans?.();
+  stopNotingLoans = null;
   lastCampaign = null;
   seenCorrections.clear();
+  forgetStoredLoans();
 }

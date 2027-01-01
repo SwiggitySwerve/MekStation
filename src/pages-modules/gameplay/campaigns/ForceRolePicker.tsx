@@ -1,12 +1,10 @@
 /** What a force is for: combat, with a contract role, or guarding prisoners. */
-import { useState } from 'react';
-
-import type { ICommandActionResult } from '@/stores/campaign/campaignCommandActions';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IForce } from '@/types/campaign/Force';
 import type { IContract } from '@/types/campaign/Mission';
 import type { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
 
+import { useHostChoice } from '@/components/campaign/useHostChoice';
 import { Notice, Select } from '@/components/ui';
 import { selectSignedContracts } from '@/lib/campaign/campaignCommandSelectors';
 import { BASE_BATTLE_CHANCE } from '@/lib/campaign/scenario/battleChance';
@@ -65,13 +63,11 @@ export function ForceRolePicker({
   readonly campaign: ICampaign;
   readonly force: IForce;
 }): React.ReactElement | null {
-  const [error, setError] = useState<string | null>(null);
+  const { busy, refusal, run } = useHostChoice();
   const security = force.forceType === ForceRole.SECURITY;
   const { fights, typed, role, contracts, sentTo } = forceDuty(campaign, force);
   if (!fights && !typed) return null;
   const guest = campaign.coopSession?.mode === 'guest';
-  const show = ({ applied, reason }: ICommandActionResult): void =>
-    setError(applied ? null : (reason ?? null));
 
   return (
     <>
@@ -86,14 +82,21 @@ export function ForceRolePicker({
                 : 'A security force guards prisoners instead of fighting'
             }
             value={force.forceType}
-            disabled={guest}
+            disabled={guest || busy}
             data-testid={`force-type-${force.id}`}
             options={FORCE_TYPES.map((value) => ({ value, label: value }))}
             onChange={(event) => {
               const picked = FORCE_TYPES.find(
                 (value) => value === event.target.value,
               );
-              if (picked) void assignForceType(force.id, picked).then(setError);
+              if (picked)
+                run(() =>
+                  assignForceType(force.id, picked).then((reason) =>
+                    reason === null
+                      ? { applied: true }
+                      : { applied: false, reason },
+                  ),
+                );
             }}
           />
         </div>
@@ -105,14 +108,14 @@ export function ForceRolePicker({
             label="Contract Role"
             description={`${BASE_BATTLE_CHANCE[role]}% chance of a battle each week`}
             value={role}
-            disabled={guest}
+            disabled={guest || busy}
             data-testid={`force-role-${force.id}`}
             options={FORCE_ROLES}
             onChange={(event) => {
               const picked = FORCE_ROLES.find(
                 ({ value }) => value === event.target.value,
               );
-              if (picked) show(assignForceRole(force.id, picked.value));
+              if (picked) run(() => assignForceRole(force.id, picked.value));
             }}
           />
         </div>
@@ -128,7 +131,7 @@ export function ForceRolePicker({
                 : 'Can meet the enemy of every contract'
             }
             value={sentTo?.id ?? ''}
-            disabled={guest}
+            disabled={guest || busy}
             data-testid={`force-contract-${force.id}`}
             placeholder={ALL_CONTRACTS}
             options={contracts.map(({ id, name }) => ({
@@ -136,14 +139,14 @@ export function ForceRolePicker({
               label: name,
             }))}
             onChange={(event) =>
-              show(
+              run(() =>
                 assignForceContract(force.id, event.target.value || undefined),
               )
             }
           />
         </div>
       )}
-      <Notice className="w-full">{error}</Notice>
+      <Notice className="w-full">{refusal}</Notice>
     </>
   );
 }

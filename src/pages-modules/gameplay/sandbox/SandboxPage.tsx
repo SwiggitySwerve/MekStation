@@ -162,14 +162,14 @@ export default function SandboxPage(): React.ReactElement {
     kind === 'generated' && !many ? generated : undefined,
   );
   const { result, drawing } = battlefield;
-  const { recipe, place, levels } = generated;
+  const { recipe, place, levels, works } = generated;
   const planets = usePlanets(kind === 'generated' ? place : undefined);
   const map: SandboxMap = useMemo(
     () =>
       kind === 'preset'
         ? preset
-        : { kind: 'generated', ...choiceOf({ recipe, place, levels }) },
-    [kind, preset, recipe, place, levels],
+        : { kind: 'generated', ...choiceOf({ recipe, place, levels, works }) },
+    [kind, preset, recipe, place, levels, works],
   );
   const { setUnits: setPlayer } = player;
   const { setUnits: setOpponent } = opponent;

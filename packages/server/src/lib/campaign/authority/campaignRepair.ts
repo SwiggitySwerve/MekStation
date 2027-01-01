@@ -55,7 +55,7 @@ import {
 } from '../sync/campaignCombatOutcomeInbox';
 import { type ICampaignJournalEnvelope } from '../sync/JournalCampaignEventStore';
 import { readNewestCampaignBackup } from './campaignBackupFiles';
-import { checkCampaign } from './campaignHealth';
+import { checkCampaign, confirmedCampaignDamage } from './campaignHealth';
 import { getOrCreateHostInstanceId } from './campaignHostInstance';
 import { saveCampaignRecordThroughJournal } from './campaignRecordJournalSave';
 import { readIntactJournal } from './resolveCampaignAuthorityFromStores';
@@ -319,7 +319,7 @@ export async function campaignRepairInfo(
     hasSoloBinding(db, campaignId)
   )
     return null;
-  const found = checkCampaign(campaignId, db).damage;
+  const found = confirmedCampaignDamage(campaignId, db);
   if (!found) return null;
   const { damage, detail } = found;
   const good =

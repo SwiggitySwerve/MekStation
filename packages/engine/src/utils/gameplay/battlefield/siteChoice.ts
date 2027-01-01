@@ -3,7 +3,8 @@
  * The site says in `sources` what was chosen. Its woods and hills stand beside
  * the recipe (`IMapChoice.levels`); where they do not, as in a code, they are
  * found by making the site anew. The map number is the number of the site too,
- * so another number is another place.
+ * so another number is another place. Works go along with every change; where
+ * the map can have none they stand beside the recipe.
  *
  * Of two choices that clash the stronger stays: climate, landform, water,
  * settlement. So a list has a reason only for what the world, the size and the
@@ -16,6 +17,7 @@
 import type {
   IBattlefieldRecipe,
   IBattlefieldSize,
+  IWorksRequest,
 } from '@/types/battlefield/Battlefield';
 import type { IMapChoice, ISiteLevels } from '@/types/battlefield/MapChoice';
 import type {
@@ -25,11 +27,12 @@ import type {
 } from '@/types/battlefield/SiteOptions';
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
-import { type SizeLike, storedSize } from '@/utils/gameplay/boardShape';
+import { type SizeLike, sizeOf, storedSize } from '@/utils/gameplay/boardShape';
 
 import { choicesRefusal, siteOptions, siteProfile } from './climate';
 import { GENERATOR_VERSION } from './generate';
 import { SITE_LEVELS, type SiteLevel, withLevels } from './levels';
+import { worksRefusal } from './pairs';
 import { recipeText, withSize } from './recipe';
 
 /** The choices offered, the strongest first. */
@@ -42,7 +45,7 @@ export const CHOICE_KEYS = [
 export type ChoiceKey = (typeof CHOICE_KEYS)[number];
 
 /** A map without its planet. */
-type SiteMap = Pick<IMapChoice, 'recipe' | 'levels'>;
+type SiteMap = Omit<IMapChoice, 'place'>;
 
 const USUAL: ISiteLevels = { woods: 'usual', hills: 'usual' };
 /** Usual first: where nothing grows every choice of woods makes the same. */
@@ -103,21 +106,26 @@ interface IAsked {
   readonly levels: ISiteLevels;
   readonly seed: number;
   readonly size: IBattlefieldSize;
+  readonly works?: IWorksRequest;
 }
 
 /** Usual levels are not told: they are what a site without others reads as. */
 const mapOf = (
-  { choices, levels, seed, size }: IAsked,
+  { choices, levels, seed, size, works }: IAsked,
   facts?: IClimateFacts,
-): SiteMap => ({
-  recipe: {
-    site: withLevels(siteProfile(facts, seed, choices, size), levels),
-    seed,
-    ...storedSize(size),
-    generatorVersion: GENERATOR_VERSION,
-  },
-  ...((levels.woods !== 'usual' || levels.hills !== 'usual') && { levels }),
-});
+): SiteMap =>
+  withWorks(
+    {
+      recipe: {
+        site: withLevels(siteProfile(facts, seed, choices, size), levels),
+        seed,
+        ...storedSize(size),
+        generatorVersion: GENERATOR_VERSION,
+      },
+      ...((levels.woods !== 'usual' || levels.hills !== 'usual') && { levels }),
+    },
+    works,
+  );
 
 /** A small map of these choices without a planet. */
 export const firstRecipe = (
@@ -131,11 +139,27 @@ export const choiceOf = ({
   recipe,
   place,
   levels,
+  works,
 }: IMapChoice): IMapChoice => ({
   recipe,
   ...(place && { place }),
   ...(levels && { levels }),
+  ...(works && { works }),
 });
+
+/** The works asked for, whether or not the map can have them. */
+const worksOf = ({ recipe, works }: SiteMap): IWorksRequest | undefined =>
+  recipe.works ?? works;
+
+/** The same map with these works, or with none. */
+export function withWorks(map: IMapChoice, works?: IWorksRequest): IMapChoice {
+  const { works: _old, ...bare } = map.recipe;
+  return choiceOf(
+    works && !worksRefusal(bare.site.landform, sizeOf(bare))
+      ? { ...map, recipe: { ...bare, works }, works: undefined }
+      : { ...map, recipe: bare, works },
+  );
+}
 
 /** The choices with the value of every locked key, drawn ones too. */
 const withLocked = (
@@ -164,6 +188,7 @@ export function numberedMap(
       levels,
       seed,
       size: recipe,
+      works: worksOf(map),
     },
     facts,
   );
@@ -261,7 +286,10 @@ export function changeSite(
     !change.world &&
     !choicesRefusal({ landform: site.landform }, size)
   )
-    return { recipe: withSize(recipe, size), dropped: [] };
+    return {
+      ...withWorks({ recipe: withSize(recipe, size) }, worksOf(map)),
+      dropped: [],
+    };
 
   const before = levels
     ? choices
@@ -286,6 +314,7 @@ export function changeSite(
           levels: { ...USUAL, ...levels, ...change.levels },
           seed,
           size,
+          works: worksOf(map),
         },
         world,
       ),
@@ -298,8 +327,7 @@ export function changeSite(
     };
   }
   return {
-    recipe,
-    ...(map.levels && { levels: map.levels }),
+    ...choiceOf({ ...map, place: undefined }),
     dropped: [],
     refused: choicesRefusal(
       only(wanted, (key) => !mayGo.includes(key)),

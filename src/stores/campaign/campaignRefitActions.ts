@@ -301,7 +301,7 @@ export async function commitRefitOrder(
     };
   }
 
-  const place = async (): Promise<ICommitRefitResult> => {
+  return saveTrade((): ICommitRefitResult => {
     // Saving the design took time; the campaign may have moved on.
     const latest = store.getState().campaign;
     if (latest?.id !== campaign.id || hasOpenRefit(latest, params.unitId)) {
@@ -349,7 +349,7 @@ export async function commitRefitOrder(
         list ?? { items: [] },
         takeFromStores(sparesOnTheWay(list), onTheWay).lots,
         finalOrder.id,
-        latest.currentDate,
+        latest,
       );
       changes = {
         ...(lots.length > 0 ? { partsInventory: inventory } : {}),
@@ -369,9 +369,12 @@ export async function commitRefitOrder(
       ...(latest.refitOrders ?? []),
       finalOrder,
     ];
-    await store
+    store
       .getState()
-      .updateCampaign({ refitOrders: nextOrders, ...changes });
+      .updateCampaign(
+        { refitOrders: nextOrders, ...changes },
+        { saveWithTrade: true },
+      );
     const current = store.getState().campaign;
     if (
       current?.id !== campaign.id ||
@@ -389,9 +392,7 @@ export async function commitRefitOrder(
       order: finalOrder,
       validationErrors: advance.advanced ? undefined : advance.errors,
     };
-  };
-  // A co-op change is saved, or taken back, as it is made.
-  return campaign.coopSession ? place() : saveTrade(place);
+  });
 }
 
 /** Cancel one order, retaining terminal history and the original configuration. */
@@ -399,6 +400,16 @@ export async function cancelCampaignRefitOrder(
   campaignId: string,
   orderId: string,
 ): Promise<ICommitRefitResult> {
+  // Only the co-op host saves cancellations immediately. The solo campaign
+  // includes them in its next ordinary save.
+  const campaign = getCampaignStoreForRoster()?.getState().campaign;
+  const cancel = () => cancelRefit(campaignId, orderId);
+  return campaign?.id === campaignId && campaign.coopSession?.mode === 'host'
+    ? saveTrade(cancel)
+    : cancel();
+}
+
+function cancelRefit(campaignId: string, orderId: string): ICommitRefitResult {
   const store = getCampaignStoreForRoster();
   const campaign = store?.getState().campaign;
   if (!store || !campaign || campaign.id !== campaignId) {
@@ -423,27 +434,30 @@ export async function cancelCampaignRefitOrder(
     order.storedParts && !hasRefitWorkStarted(order)
       ? returnToStores(campaign.partsInventory, order.storedParts)
       : campaign.partsInventory;
-  await store.getState().updateCampaign({
-    refitOrders: orders.map((candidate) =>
-      candidate === order ? cancelled : candidate,
-    ),
-    partsInventory: stores,
-    // The refunded price paid for its ordered parts, so their orders go too.
-    ...(campaign.shoppingList && !hasRefitWorkStarted(order)
-      ? releaseRefitRequests(
-          campaign.shoppingList,
-          stores,
-          orderId,
-          campaign.currentDate,
-        )
-      : {}),
-    // Parts are fitted as work goes on, so only an unstarted refit is refunded.
-    finances: refundOrder(campaign, {
-      orderId,
-      price: hasRefitWorkStarted(order) ? 0 : (order.price ?? 0),
-      description: 'Cancelled a refit before work started',
-    }),
-  });
+  store.getState().updateCampaign(
+    {
+      refitOrders: orders.map((candidate) =>
+        candidate === order ? cancelled : candidate,
+      ),
+      partsInventory: stores,
+      // The refunded price paid for its ordered parts, so their orders go too.
+      ...(campaign.shoppingList && !hasRefitWorkStarted(order)
+        ? releaseRefitRequests(
+            campaign.shoppingList,
+            stores,
+            orderId,
+            campaign.currentDate,
+          )
+        : {}),
+      // Parts are fitted as work goes on, so only an unstarted refit is refunded.
+      finances: refundOrder(campaign, {
+        orderId,
+        price: hasRefitWorkStarted(order) ? 0 : (order.price ?? 0),
+        description: 'Cancelled a refit before work started',
+      }),
+    },
+    { saveWithTrade: true },
+  );
   const current = store.getState().campaign;
   if (
     current?.id !== campaignId ||

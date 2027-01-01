@@ -1,7 +1,7 @@
 /**
  * The choices of a generated map: planet, climate, landform, water, woods,
- * hills, settlement, shape, size and map number, and what `children` adds. On a narrow
- * screen they fold to one line. The choice is the state (`siteChoice.ts` reads
+ * hills, settlement, shape, size, works and map number, and what `children` adds.
+ * On a narrow screen they fold to one line. The choice is the state (`siteChoice.ts` reads
  * and changes it); every change hands on a new one.
  */
 import React, { useMemo, useState } from 'react';
@@ -9,6 +9,7 @@ import React, { useMemo, useState } from 'react';
 import type {
   BattlefieldRadius,
   IBattlefieldSize,
+  IWorksRequest,
 } from '@/types/battlefield/Battlefield';
 import type {
   IMapChoice,
@@ -25,6 +26,7 @@ import {
   SITE_LEVELS,
   type SiteLevel,
 } from '@/utils/gameplay/battlefield/levels';
+import { worksRefusal } from '@/utils/gameplay/battlefield/pairs';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
 import {
   changeSite,
@@ -36,6 +38,7 @@ import {
   type ISiteChange,
   numberedMap,
   readSite,
+  withWorks,
 } from '@/utils/gameplay/battlefield/siteChoice';
 import { sizeOf } from '@/utils/gameplay/boardShape';
 import { startRowOf } from '@/utils/gameplay/deployRows';
@@ -58,6 +61,9 @@ const SIZES: readonly IMapSize[] = [
   { radius: 17, label: 'Large' },
   { radius: 5, label: 'Tiny' },
 ];
+/** The player starts in the south and holds the works. */
+const RAMPARTS: IWorksRequest = { kind: 'ramparts', holder: 'south' };
+const RAMPARTS_LABEL = 'Ramparts';
 const { long: LONG } = RECTANGLE_SIZES;
 /** The hexagon that was made long last, to come back to. */
 let hexagonBefore: BattlefieldRadius = SIZES[0]!.radius;
@@ -157,10 +163,11 @@ function LevelSelect({
 
 /**
  * The settings in one line, e.g. "Valley, River, Small, More Woods". What is
- * usual is left out: woods, hills and a temperate climate without a planet.
+ * usual is left out: woods, hills, no works and a temperate climate without a
+ * planet.
  */
 function summaryOf(
-  { recipe: { site, radius, halfWidth }, place }: IMapChoice,
+  { recipe: { site, radius, halfWidth, works }, place }: IMapChoice,
   sizes: readonly IMapSize[],
   levels: ISiteLevels | undefined,
   planet: string | undefined,
@@ -183,6 +190,7 @@ function summaryOf(
             : `${titleWords(levels[key])} ${titleWords(key)}`,
         )
       : [place ? undefined : 'From Code']),
+    works && RAMPARTS_LABEL,
   ]
     .filter(Boolean)
     .join(', ');
@@ -207,6 +215,8 @@ export interface IMapSiteFormProps {
   readonly facts?: IClimateFacts;
   readonly locked?: MapLocks;
   readonly sizes?: readonly IMapSize[];
+  /** Only the sandbox: no other battle says who holds them (`WORKS_ELSEWHERE`). */
+  readonly offersWorks?: boolean;
   /** Offers Long beside the hexagons, where the page can fight on one. */
   readonly shapes?: boolean;
   /**
@@ -225,6 +235,7 @@ export function MapSiteForm({
   facts: given,
   locked,
   sizes = SIZES,
+  offersWorks = false,
   shapes = false,
   open,
   onOpen,
@@ -345,6 +356,7 @@ export function MapSiteForm({
       />
     );
   };
+  const noWorks = worksRefusal(site.landform, sizeOf(recipe));
 
   return (
     <div className="flex flex-col gap-2">
@@ -444,6 +456,32 @@ export function MapSiteForm({
         )}
         {level('woods')}
         {level('hills')}
+        {offersWorks && (
+          <div className="col-span-2">
+            <Select
+              label="Works"
+              value={recipe.works?.kind ?? 'none'}
+              disabled={unread || !!noWorks}
+              description={
+                noWorks ??
+                (recipe.works &&
+                  "Earth banks that cover 'Mechs, with bunkers for troops.")
+              }
+              onChange={(event) =>
+                onChange(
+                  withWorks(
+                    value,
+                    event.target.value === RAMPARTS.kind ? RAMPARTS : undefined,
+                  ),
+                )
+              }
+              options={[
+                { value: 'none', label: 'None' },
+                { value: RAMPARTS.kind, label: RAMPARTS_LABEL },
+              ]}
+            />
+          </div>
+        )}
         <MapNumberRow
           recipe={recipe}
           disabled={unread}
@@ -451,6 +489,7 @@ export function MapSiteForm({
           // A code would change what is locked.
           takesLong={shapes}
           takesCodes={!Object.values(locked ?? {}).some(Boolean)}
+          takesWorks={offersWorks}
           numbered={(seed) => numberedMap(value, seed, facts, fixed)}
           onNumber={(next) => onChange(next, true)}
           onCode={(used) => {

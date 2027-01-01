@@ -15,6 +15,16 @@ let lag: RosterCopyLag | null = null;
 /** This page shows the old roster too: it was read from the storage. */
 let shown = false;
 
+/** The storage does not have the roster on the page. */
+let missing = false;
+
+export const isRosterMissing = (): boolean => missing;
+
+/** Nothing on the page is unsaved, so the server has its roster. */
+export function noteRosterSaved(): void {
+  missing = false;
+}
+
 /** What the campaign written now says of the roster stored beside it. */
 export const rosterCopyLag = (): RosterCopyLag | null => lag;
 
@@ -31,6 +41,7 @@ export function noteServerRoster(): void {
 
 /** The roster on the page was written to the storage, or did not fit. */
 export function noteRosterWrite(stored: boolean): void {
+  missing = !stored;
   if (!stored) lag ??= 'page';
   else if (!shown) lag = null;
 }

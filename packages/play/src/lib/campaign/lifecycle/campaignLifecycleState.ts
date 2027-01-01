@@ -137,6 +137,8 @@ export interface IGmLifecyclePosture {
    */
   readonly commandsEnabled: boolean;
   readonly recovery: IGmRecoveryAction | null;
+  /** Set while the window does not hear the server, and says why. */
+  readonly connectionGap?: GmConnectionGap;
 }
 
 /** Why the host's window does not hear the session's server right now. */
@@ -154,13 +156,32 @@ const GUEST_MESSAGES: Readonly<Record<LifecycleState, string>> = {
   sealed: 'Your proposal is sealed until the GM reveals it.',
   finalized: 'The campaign GM decided your latest proposal.',
   syncing: 'Loading the shared campaign…',
-  reconnecting: 'Reconnecting to the campaign owner…',
+  reconnecting: 'Reconnecting to the host…',
   paused: 'The game master is away. Proposals wait until they are back.',
   behind: 'Catching up on recent campaign activity…',
-  blocked: 'This shared campaign is not accepting commands right now.',
+  blocked:
+    'This window is not connected to the session. Changes may be missing here.',
   rewound: 'The campaign projection was rewound to an authoritative branch.',
   rebuilding: 'Rebuilding the campaign projection from authoritative history…',
-  live: 'Up to date with the campaign owner.',
+  live: 'Up to date with the host’s shared updates.',
+};
+
+/**
+ * The same facts in a few words, for a title and the app header. No word is
+ * longer than the header's room beside the menu. They stand where the host
+ * reads "Saved", so `live` names the connection to the host. A guest has
+ * no receipt for the host's save.
+ */
+const GUEST_LABELS: Readonly<Record<CampaignSyncUxState, string>> = {
+  'access-ended': 'Access Ended',
+  blocked: 'Not Connected',
+  resyncing: 'Loading…',
+  retrying: 'Connection Lost',
+  paused: 'Host Away',
+  'catching-up': 'Loading…',
+  behind: 'Catching Up',
+  unconfirmed: 'May Be Behind',
+  live: 'Live with Host',
 };
 
 /**
@@ -178,13 +199,15 @@ const GM_MESSAGES: Readonly<
   >
 > = {
   pending: 'Guest proposals are awaiting your review.',
-  live: 'Campaign is up to date.',
+  // What arrives here, never whether it is saved or has reached a guest: the
+  // save bar owns the first, and this window cannot know the second.
+  live: 'This window receives guest proposals and shared updates.',
 };
 
 /** What the host reads while the window does not hear the server. */
 const GM_GAP_MESSAGES: Readonly<Record<GmConnectionGap, string>> = {
   'signed-out':
-    'You are not signed in as the host here. Proposals and other news do not arrive until you sign in.',
+    'Sign in as host to receive shared updates and answer proposals.',
   reconnecting:
     'The connection was lost and is being restored. Changes may be missing here.',
   closed:
@@ -214,6 +237,13 @@ const REFUSAL_MESSAGES: Readonly<Record<CampaignLifecycleRefusalCode, string>> =
     PROJECTION_REBUILDING:
       'Rebuilding the campaign projection from authoritative history…',
   };
+
+const REFUSAL_LABELS: Readonly<Record<CampaignLifecycleRefusalCode, string>> = {
+  CAMPAIGN_NOT_CONVERGED: 'Progress Paused',
+  STALE_BRANCH: 'Out of Date',
+  PROJECTION_REWOUND: 'History Changed',
+  PROJECTION_REBUILDING: 'Rebuilding',
+};
 
 /**
  * Every actionable recovery runs the same local clear (`onClearRefusal`), so
@@ -346,7 +376,9 @@ function lifecycleFromSyncState(state: CampaignSyncUxState): LifecycleState {
       return 'reconnecting';
     case 'paused':
       return 'paused';
+    // Not `live`: that claims to know that nothing is missing.
     case 'behind':
+    case 'unconfirmed':
       return 'behind';
     case 'live':
       return 'live';
@@ -378,10 +410,32 @@ export function toCampaignLifecyclePosture(
     commandsEnabled: sync.commandsEnabled && facts.refusal === null,
     message:
       facts.refusal === null
-        ? GUEST_MESSAGES[lifecycleState]
+        ? sync.state === 'unconfirmed'
+          ? sync.message
+          : GUEST_MESSAGES[lifecycleState]
         : REFUSAL_MESSAGES[facts.refusal.code],
     recovery: facts.refusal === null ? null : resolveRecovery(facts.refusal),
   };
+}
+
+/**
+ * How well this window follows the host, in a few words and with the shared
+ * state for its color. A waiting or decided proposal does not change it; a
+ * refusal does, because the view is then not to be trusted.
+ */
+export function guestConnectionStatus(posture: ICampaignLifecyclePosture): {
+  readonly label: string;
+  readonly state: LifecycleState;
+} {
+  return posture.recovery === null
+    ? {
+        label: GUEST_LABELS[posture.state],
+        state: lifecycleFromSyncState(posture.state),
+      }
+    : {
+        label: REFUSAL_LABELS[posture.recovery.code],
+        state: posture.lifecycleState,
+      };
 }
 
 function deriveGuestLifecycleState(
@@ -424,6 +478,7 @@ export function deriveGmLifecyclePosture(
       progressionEnabled: returns,
       commandsEnabled: returns,
       recovery: null,
+      connectionGap: input.connectionGap,
     };
   }
   if (input.refusal !== null) {

@@ -9,7 +9,7 @@ import { useStarMap } from '@/components/campaign/useStarMap';
 import { Notice } from '@/components/ui';
 import { selectPersonnelMarket } from '@/lib/campaign/campaignCommandSelectors';
 import {
-  coopHireRefusalMessage,
+  coopHireProblem,
   sendCoopHireOffer,
 } from '@/lib/campaign/coop/coopMarketCommands';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
@@ -35,8 +35,10 @@ import {
   useCampaignLoadStatus,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
+import { saveBeforeCoopHire } from '@/stores/campaign/saveBeforeTrade';
 import { hireFromMarket } from '@/stores/campaign/saveTrade';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 import { plural } from '@/utils/formatting/plural';
 
 const HIRING_LOADING = {
@@ -124,7 +126,8 @@ export default function HiringPage(): React.ReactElement {
       return;
     const initialized = initializePersonnelMarket(shellCampaign);
     if (initialized === shellCampaign) return;
-    store.getState().updateCampaign(initialized);
+    // It stands on the page without a copy in the browser storage.
+    writeIfRoom(() => store.getState().updateCampaign(initialized));
   }, [isClient, shellCampaign, store, dayAdvanceInFlight, isWaiting]);
 
   const pendingPage = renderPendingCampaignPage(shell, HIRING_LOADING);
@@ -148,14 +151,20 @@ export default function HiringPage(): React.ReactElement {
   /**
    * A co-op host's Hire goes to the campaign host as `HireOffer`; the hire
    * reaches this page through the ledger, which hides the consumed offer.
-   * Nothing is written locally, and the button stays held until the host
-   * answers.
+   * Changes that are not saved yet go first. The hire writes nothing locally,
+   * and the button stays held until the host answers.
    */
   const handleCoopHire = async (offerId: string): Promise<void> => {
     setActionError(null);
     setHiringOfferId(offerId);
-    const refusal = await sendCoopHireOffer(campaign, offerId);
-    if (refusal === null) {
+    const unsaved = await saveBeforeCoopHire();
+    if (unsaved) {
+      setActionError(unsaved);
+      setHiringOfferId(null);
+      return;
+    }
+    const answer = await sendCoopHireOffer(campaign, offerId);
+    if (answer.kind === 'accepted') {
       await useCampaignPersistenceStore
         .getState()
         .refreshAfterCommittedCommand({
@@ -163,7 +172,7 @@ export default function HiringPage(): React.ReactElement {
           state: { campaignId: campaign.id },
         });
     } else {
-      setActionError(coopHireRefusalMessage(refusal));
+      setActionError(coopHireProblem(answer));
     }
     setHiringOfferId(null);
   };

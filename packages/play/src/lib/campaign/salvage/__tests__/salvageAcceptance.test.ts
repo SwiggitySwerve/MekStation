@@ -1,7 +1,10 @@
 import type { ISalvageCandidate } from '@/types/campaign/Salvage';
 
+import { unitSaleId } from '@/lib/campaign/markets/unitSale';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
+import { TransactionType } from '@/types/campaign/enums/TransactionType';
+import { Money } from '@/types/campaign/Money';
 import { DamageLevel } from '@/types/campaign/Salvage';
 
 import {
@@ -126,3 +129,67 @@ it('keeps a part an older save already stored as accepted', () => {
   expect(salvageLotId(bayEntry(part))).toBe('salvage-battle-1-ac20');
   expect(salvageAcceptanceStatus(campaign, bayEntry(part))).toBe('accepted');
 });
+
+it('keeps a unit that was taken accepted after it left the company', () => {
+  expect(
+    salvageAcceptanceStatus(
+      createCampaign('Salvage', 'mercenary'),
+      bayEntry({ ...candidate, status: 'accepted' }),
+    ),
+  ).toBe('accepted');
+});
+
+it.each([
+  [1, 'accepted'],
+  // The sale does not say which battle its unit came from.
+  [2, 'pending'],
+])(
+  'reads the sale of a unit an older save kept awarded with %d awards of its id as %s',
+  (awards, status) => {
+    const base = createCampaign('Salvage', 'mercenary');
+    const award = {
+      side: 'mercenary' as const,
+      candidates: [candidate],
+      totalValue: 0,
+      estimatedRepairCost: 0,
+    };
+    const campaign = {
+      ...base,
+      finances: {
+        ...base.finances,
+        transactions: [
+          {
+            id: unitSaleId(candidate.unitId),
+            type: TransactionType.Income,
+            amount: new Money(1),
+            date: base.currentDate,
+            description: 'Sold Atlas AS7-D',
+          },
+        ],
+      },
+      salvageAllocations: Object.fromEntries(
+        Array.from({ length: awards }, (_, n) => [
+          `battle-${n + 1}`,
+          {
+            pool: {
+              battleId: `battle-${n + 1}`,
+              contractId: null,
+              candidates: [],
+              totalEstimatedValue: 0,
+              hostileTerritory: false,
+            },
+            mercenaryAward: award,
+            employerAward: {
+              ...award,
+              side: 'employer' as const,
+              candidates: [],
+            },
+            splitMethod: 'contract' as const,
+            processed: true,
+          },
+        ]),
+      ),
+    };
+    expect(salvageAcceptanceStatus(campaign, bayEntry(candidate))).toBe(status);
+  },
+);

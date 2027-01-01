@@ -14,6 +14,7 @@ import type {
 import type { IWeaponEquipmentFlags } from './specialWeaponMechanics';
 
 import { attackingUnitIdsForState } from './attackResolutionLifecycle';
+import { sightOfShot } from './buildingShelter';
 import {
   resolveRepresentedIndirectFire,
   type IRepresentedIndirectFireEvaluation,
@@ -90,13 +91,23 @@ export function prepareWeaponSight(options: IWeaponSightInput): {
   const directLosResult =
     attackerOffMap || targetOffMap
       ? createOffMapBlockedLosResult()
-      : calculateLOS(
-          attackerPosition,
-          targetPosition,
-          losContext.grid,
-          undefined,
-          undefined,
-          directLosOptions,
+      : sightOfShot(
+          calculateLOS(
+            attackerPosition,
+            targetPosition,
+            losContext.grid,
+            undefined,
+            undefined,
+            directLosOptions,
+          ),
+          {
+            events,
+            turn: currentState.turn,
+            phase: currentState.phase,
+            board: grid,
+          },
+          attackerUnit && { ...attackerUnit, position: attackerPosition },
+          targetUnit && { ...targetUnit, position: targetPosition },
         );
   return {
     directLosResult,
@@ -109,6 +120,7 @@ export function prepareWeaponSight(options: IWeaponSightInput): {
         weaponName,
         targetHex: targetPosition,
         gameState: currentState,
+        events,
         grid: losContext.grid,
         targetEntityId: targetId,
         pilotSpasByUnitId,

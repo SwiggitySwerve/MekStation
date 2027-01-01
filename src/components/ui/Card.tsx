@@ -63,7 +63,7 @@ function PressArrow(): React.ReactElement {
     <AppIcon
       name="chevron-right"
       size="inline"
-      className="text-text-theme-secondary group-hover:text-accent pointer-events-none absolute top-1/2 right-2 -translate-y-1/2"
+      className="text-text-theme-secondary group-hover:text-accent group-disabled:text-text-theme-secondary pointer-events-none absolute top-1/2 right-2 -translate-y-1/2"
     />
   );
 }
@@ -93,7 +93,7 @@ export function PressCard({
     <button
       type="button"
       {...props}
-      className={`${classes} flex flex-col text-left`}
+      className={`${classes} disabled:hover:border-edge-press disabled:hover:bg-surface-base flex flex-col text-left`}
     >
       {children}
       <PressArrow />

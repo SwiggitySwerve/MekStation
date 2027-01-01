@@ -519,3 +519,13 @@ it('makes the caller say the deploy row of a recipe and the needs of a map', () 
   };
   expect(calls).toBeDefined();
 });
+
+it('refuses a map with works, which only the sandbox takes', () => {
+  const recipe = {
+    ...recipeOf(1, 8),
+    works: { kind: 'ramparts', holder: 'south' } as const,
+  };
+  expect(() =>
+    prepareBattlefield({ kind: 'generated', recipe }, usual(8)),
+  ).toThrow('Ramparts can only be laid in the sandbox for now.');
+});

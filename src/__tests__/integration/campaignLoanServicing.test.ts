@@ -75,7 +75,8 @@ describe('campaign loan servicing through day advancement', () => {
       const startingBalance = currentCampaign().finances.balance.amount;
 
       expect(
-        takeLoan({ principal: 90_000, interestRate: 0.1, termDays: 3 }).applied,
+        (await takeLoan({ principal: 90_000, interestRate: 0.1, termDays: 3 }))
+          .applied,
       ).toBe(true);
       expect(currentCampaign().finances.balance.amount).toBe(
         startingBalance + 90_000,
@@ -165,7 +166,8 @@ describe('campaign loan servicing through day advancement', () => {
       });
       await store.getState().saveCampaign();
       expect(
-        takeLoan({ principal: 90_000, interestRate: 0, termDays: 3 }).applied,
+        (await takeLoan({ principal: 90_000, interestRate: 0, termDays: 3 }))
+          .applied,
       ).toBe(true);
 
       await store.getState().advanceDays(3);
@@ -212,7 +214,8 @@ describe('campaign loan servicing through day advancement', () => {
         finances: { ...campaign.finances, loans: [amortizedLoan] },
       });
       expect(
-        takeLoan({ principal: 90_000, interestRate: 0, termDays: 3 }).applied,
+        (await takeLoan({ principal: 90_000, interestRate: 0, termDays: 3 }))
+          .applied,
       ).toBe(true);
 
       // January 30 has no monthly payment due.

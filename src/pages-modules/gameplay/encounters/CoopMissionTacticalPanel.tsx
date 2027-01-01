@@ -200,6 +200,7 @@ function CoopMissionTacticalSession({
     finished,
     campaignId,
     missionId,
+    matchId,
     fetchImpl,
   });
 
@@ -318,7 +319,7 @@ function FinishedCoopMission({
   readonly fetchImpl: typeof fetch;
 }): ReactElement {
   useReloadFinishedEncounter(true, matchId);
-  useRecordCoopMissionOutcome({ finished: true, ...props });
+  useRecordCoopMissionOutcome({ finished: true, matchId, ...props });
   return (
     <section className={panelClass} data-testid="coop-mission-completed">
       <p className="text-text-theme-secondary text-sm">

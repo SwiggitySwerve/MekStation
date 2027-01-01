@@ -16,10 +16,17 @@ import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import { GameEventType, GamePhase, TerrainType } from '@/types/gameplay';
 
+import type { ILOSResult } from './lineOfSight.types';
+
 import { computeBuildingDamageTerrainChange } from './damageableCover';
 import { createTerrainChangedEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
 import { coordToKey, hexLine } from './hexMath';
+import { infantryKind } from './infantry/identity';
+import {
+  dividedInterveningHexes,
+  isDividedLosBearing,
+} from './lineOfSight.geometry';
 import { isFuelTankFeature } from './lineOfSight.terrain';
 import { SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES } from './physicalAttacks/types';
 import { effectiveSessionGrid } from './sessionTerrain';
@@ -144,6 +151,24 @@ export function isInside(unit: IUnitGameState, level: number): boolean {
   return floorOf(unit) + height < level;
 }
 
+/** Whether every hex of `line`, from the attacker's on, is in one building. */
+function staysInOneBuilding(
+  scene: Omit<IShelterScene, 'units'>,
+  attacker: IUnitGameState,
+  line: readonly IHexCoordinate[],
+): boolean {
+  let id: string | undefined;
+  return line.every((hex, index) => {
+    const building = standingBuildingOf(phaseStartTerrain(scene, hex));
+    if (!building) return false;
+    if (index === 0 && !isInside(attacker, building.level)) return false;
+    if (id !== undefined && building.buildingId !== undefined)
+      return building.buildingId === id;
+    id ??= building.buildingId;
+    return true;
+  });
+}
+
 /**
  * Whether a shot stays inside one building from muzzle to target
  * (ComputeToHit.java:638, WeaponHandler.java:1164-1168). Hexes without a
@@ -154,16 +179,57 @@ export function firedThroughOneBuilding(
   attacker: IUnitGameState,
   to: IHexCoordinate,
 ): boolean {
-  let id: string | undefined;
-  return hexLine(attacker.position, to).every((hex, index) => {
-    const building = standingBuildingOf(phaseStartTerrain(scene, hex));
-    if (!building) return false;
-    if (index === 0 && !isInside(attacker, building.level)) return false;
-    if (id !== undefined && building.buildingId !== undefined)
-      return building.buildingId === id;
-    id ??= building.buildingId;
-    return true;
-  });
+  return staysInOneBuilding(scene, attacker, hexLine(attacker.position, to));
+}
+
+/**
+ * Whether `target` is infantry inside a building that `from`, a shooter or a
+ * spotter, is not in. A line between two hexes must stay inside on both sides
+ * (LosEffects.java:1200-1204, :1296-1304).
+ */
+export function isProtectedInfantry(
+  scene: Omit<IShelterScene, 'units'>,
+  from: IUnitGameState,
+  target: IUnitGameState,
+): boolean {
+  const { combatState, position, unitType } = target;
+  if (!infantryKind({ combatStateKind: combatState?.kind, unitType }))
+    return false;
+  const building = standingBuildingOf(phaseStartTerrain(scene, position));
+  if (!building || !isInside(target, building.level)) return false;
+  const start = from.position;
+  const lines = isDividedLosBearing(start, position)
+    ? dividedInterveningHexes(start, position).map((side) => [
+        start,
+        ...side,
+        position,
+      ])
+    : [hexLine(start, position)];
+  return !lines.every((line) => staysInOneBuilding(scene, from, line));
+}
+
+/**
+ * The line of sight as a direct shot may use it: blocked at infantry that a
+ * building protects, though the shooter sees it (LosEffects.java:933-939,
+ * :1047-1049). The one check for every order, forecast and computer player.
+ */
+export function sightOfShot(
+  sight: ILOSResult,
+  scene: Omit<IShelterScene, 'units'>,
+  from: IUnitGameState | undefined,
+  target: IUnitGameState | undefined,
+): ILOSResult {
+  return sight.hasLOS &&
+    from &&
+    target &&
+    isProtectedInfantry(scene, from, target)
+    ? {
+        ...sight,
+        hasLOS: false,
+        blockedBy: target.position,
+        infantryProtected: true,
+      }
+    : sight;
 }
 
 /**

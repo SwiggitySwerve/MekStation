@@ -32,6 +32,13 @@ describe('Gameplay navigation multiplayer entry', () => {
       expect(link).toHaveTextContent(
         status === 'available' ? /^Multiplayer$/ : /Preview/,
       );
+      const links = screen.getAllByRole('link');
+      expect(links).toHaveLength(5);
+      // One extra line on the Multiplayer link must not lift its icon or label.
+      for (const tab of links) {
+        expect(tab).toHaveClass('justify-start', 'py-1');
+        expect(tab).not.toHaveClass('justify-center');
+      }
     },
   );
   beforeEach(() => {

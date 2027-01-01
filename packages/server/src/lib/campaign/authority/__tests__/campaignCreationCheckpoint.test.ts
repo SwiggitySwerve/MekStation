@@ -18,8 +18,9 @@ import type { SerializedCampaignRosterState } from '@/types/campaign/SerializedC
 import { createJournalNativeMarker } from '@/lib/campaign/authority/campaignAuthorityMigration';
 import {
   CAMPAIGN_CREATION_MISSION_ID,
-  commitCampaignCreationCheckpoint,
+  CampaignCreationRefusedError,
   playerSlotPlaceholderId,
+  prepareCampaignCreationCheckpoint,
 } from '@/lib/campaign/authority/campaignCreationCheckpoint';
 import { campaignCreationCheckpointPorts } from '@/lib/campaign/authority/campaignCreationCheckpointPorts';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
@@ -77,8 +78,12 @@ function persistCampaign(roster?: SerializedCampaignRosterState): {
   };
 }
 
-function commit(campaignId: string, overrides: Record<string, unknown> = {}) {
-  return commitCampaignCreationCheckpoint(ports(), {
+/** Prepares a creation and writes it, as the create route does. */
+async function commit(
+  campaignId: string,
+  overrides: Record<string, unknown> = {},
+) {
+  const checkpoint = await prepareCampaignCreationCheckpoint(ports(), {
     campaignId,
     sessionId: SESSION_ID,
     gmParticipantId: GM_ID,
@@ -86,6 +91,15 @@ function commit(campaignId: string, overrides: Record<string, unknown> = {}) {
     committedAt: NOW,
     ...overrides,
   });
+  if (checkpoint.kind === 'failed') return checkpoint;
+  try {
+    checkpoint.commit();
+  } catch (error) {
+    if (!(error instanceof CampaignCreationRefusedError)) throw error;
+    const { stage, reason } = error;
+    return { kind: 'failed' as const, stage, reason };
+  }
+  return { ...checkpoint, kind: 'committed' as const };
 }
 
 function holderOf(campaignId: string, forceId: string): string | null {
@@ -251,6 +265,10 @@ describe('campaign creation authority checkpoint', () => {
       stage: 'force-ownership',
       reason: `force ${forceIds[0]} is held by pid_squatter`,
     });
+    // The seat was written before the claim, and is undone with it.
+    expect(
+      activeCampaignSessionMembership(campaign.id, SESSION_ID, GM_ID),
+    ).toBeNull();
   });
 
   it('refuses at unit-references when an adopted custom design cannot resolve', async () => {

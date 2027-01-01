@@ -61,7 +61,6 @@ export function useQuickResolveEncounterPrep({
   const [prepared, setPrepared] = useState<IPreparedEncounterForecast | null>(
     null,
   );
-  const [isPreparingBattle, setIsPreparingBattle] = useState(false);
   const { selection, prepare } = useEncounterForecast({
     encounter,
     playerForce,
@@ -70,6 +69,14 @@ export function useQuickResolveEncounterPrep({
     routeCampaignId,
     routeMissionId,
   });
+  // A pending forecast belongs to a single press. Leaving drops its wait
+  // immediately. Only that press may release its own wait when it settles.
+  const [preparation, setPreparation] = useState<ReturnType<
+    typeof prepare
+  > | null>(null);
+  useEffect(() => {
+    setPreparation(null);
+  }, [encounter?.id]);
   const isCurrent =
     prepared !== null && isSameForecastSelection(prepared.selection, selection);
   const invalidate = useRef(onInvalidate);
@@ -83,11 +90,14 @@ export function useQuickResolveEncounterPrep({
   }, [prepared, isCurrent]);
 
   const openQuickResolveModal = useCallback(async () => {
-    setIsPreparingBattle(true);
+    const requested = prepare();
+    setPreparation(requested);
     setPrepared(null);
     setShowQuickResolveModal(false);
     try {
-      setPrepared(await prepare());
+      const next = await requested;
+      if (!next) return;
+      setPrepared(next);
       setShowQuickResolveModal(true);
     } catch (err) {
       logger.error('Quick Resolve setup failed:', err);
@@ -95,7 +105,7 @@ export function useQuickResolveEncounterPrep({
         battleFailureToast(err, 'Failed to prepare Quick Resolve', router),
       );
     } finally {
-      setIsPreparingBattle(false);
+      setPreparation((active) => (active === requested ? null : active));
     }
   }, [prepare, router, showToast]);
 
@@ -106,7 +116,7 @@ export function useQuickResolveEncounterPrep({
   return {
     battle: isCurrent ? prepared.battle : null,
     closeQuickResolveModal,
-    isPreparingBattle,
+    isPreparingBattle: preparation !== null,
     openQuickResolveModal,
     runCount,
     setRunCount,

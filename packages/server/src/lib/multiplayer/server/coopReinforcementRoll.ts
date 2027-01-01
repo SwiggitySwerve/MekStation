@@ -23,6 +23,7 @@ import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 
+import { openMatchOfBattle } from './coopBattleMatches';
 import { saveCoopRecord, writableCoopRecord } from './coopCampaignRecord';
 import {
   admitCoopMission,
@@ -80,11 +81,12 @@ export async function rollCoopReinforcements(
       // Read again under the lock: another request may have rolled.
       const open = openRolls(body);
       if (!open) return [];
-      const { match } = await readCurrentCoopMission(getDefaultMatchStore(), {
+      const store = getDefaultMatchStore();
+      const { match } = await readCurrentCoopMission(store, {
         ...mission,
         ...coopBattlesFought(mission),
       });
-      if (match) return [];
+      if (match || (await openMatchOfBattle(store, body))) return [];
       admitCoopMission(body, entry, actorId);
       const record = writableCoopRecord(mission.campaignId);
       if (!record)

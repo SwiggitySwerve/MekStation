@@ -20,6 +20,11 @@
  * force claim is written. A design the campaign assignment refuses
  * therefore leaves no seat or claim behind.
  *
+ * THE WRITES ARE ONE STEP, AND THE CALLER'S LAST. The seat gives its holder
+ * the right to command the campaign, so it may not outlive a creation that
+ * fails: the reads come first and return `commit`, which writes the seat and
+ * the claims in one transaction once everything else has succeeded.
+ *
  * WHY SLOT OWNERSHIP RIDES THE FORCE-CLAIM TABLE: that table is declared
  * additive-only with no foreign keys, keyed (campaign, session, mission,
  * force), and its own migration says a claim row "records who asked first
@@ -86,7 +91,7 @@ export interface ICommittedPlayerSlot {
 
 export type CampaignCreationCheckpointResult =
   | {
-      readonly kind: 'committed';
+      readonly kind: 'ready';
       readonly campaignId: string;
       readonly sessionId: string;
       readonly gmParticipantId: string;
@@ -94,12 +99,27 @@ export type CampaignCreationCheckpointResult =
       readonly genesisBranch: 'committed' | 'skipped';
       readonly slots: readonly ICommittedPlayerSlot[];
       readonly adoptedUnits: readonly IAdoptedUnitReference[];
+      /**
+       * Write the seat and the claims, all or none. Throws what stopped it, a
+       * `CampaignCreationRefusedError` when somebody else holds one.
+       */
+      readonly commit: () => void;
     }
   | {
       readonly kind: 'failed';
       readonly stage: CampaignCreationCheckpointStage;
       readonly reason: string;
     };
+
+/** Another identity holds the seat or a force, so the creation stops. */
+export class CampaignCreationRefusedError extends Error {
+  constructor(
+    readonly stage: CampaignCreationCheckpointStage,
+    readonly reason: string,
+  ) {
+    super(`Campaign creation checkpoint failed at ${stage}: ${reason}`);
+  }
+}
 
 /** Narrow mirrors of the store results this checkpoint consumes. */
 type BindResultLike =
@@ -125,10 +145,8 @@ type CampaignReadLike =
  * ordering can be exercised against the real stores AND the refusals can
  * be provoked without contriving a database state for each one.
  *
- * The ports are allowed to be synchronous OR asynchronous: the shipped
- * stores are synchronous better-sqlite3 calls today, and typing the
- * seam as awaitable keeps a future async store from silently turning a
- * committed stage into a pending promise.
+ * The reads may be asynchronous. The writes may not: they share one
+ * transaction, which a pending promise would outlive.
  */
 export interface ICampaignCreationCheckpointPorts {
   readonly readCampaign: (
@@ -143,7 +161,7 @@ export interface ICampaignCreationCheckpointPorts {
     readonly participantId: string;
     readonly seat: 'gm' | 'player';
     readonly boundAt: string;
-  }) => BindResultLike | Promise<BindResultLike>;
+  }) => BindResultLike;
   readonly claimForce: (input: {
     readonly campaignId: string;
     readonly sessionId: string;
@@ -151,7 +169,9 @@ export interface ICampaignCreationCheckpointPorts {
     readonly forceId: string;
     readonly participantId: string;
     readonly claimedAt: string;
-  }) => ClaimResultLike | Promise<ClaimResultLike>;
+  }) => ClaimResultLike;
+  /** Runs `write` in one transaction, which a throw undoes. */
+  readonly atOnce: (write: () => void) => void;
   readonly resolveCustomUnit: (unitRef: string) => ICustomUnitRecord | null;
   readonly resolveCustomUnitVersion: (
     unitRef: string,
@@ -260,14 +280,14 @@ function mintPlayerSlots(
  * `held-by-other` means somebody else owns that force in this session
  * and creation must not proceed as if it did not.
  */
-async function commitSlotOwnership(
+function commitSlotOwnership(
   ports: ICampaignCreationCheckpointPorts,
   input: ICampaignCreationCheckpointInput,
   slots: readonly ICommittedPlayerSlot[],
-): Promise<CampaignCreationCheckpointResult | null> {
+): void {
   for (const slot of slots) {
     if (slot.forceId === null) continue;
-    const claim = await ports.claimForce({
+    const claim = ports.claimForce({
       campaignId: input.campaignId,
       sessionId: input.sessionId,
       missionId: CAMPAIGN_CREATION_MISSION_ID,
@@ -276,13 +296,12 @@ async function commitSlotOwnership(
       claimedAt: input.committedAt,
     });
     if (claim.kind === 'held-by-other') {
-      return failed(
+      throw new CampaignCreationRefusedError(
         'force-ownership',
         `force ${slot.forceId} is held by ${claim.participantId}`,
       );
     }
   }
-  return null;
 }
 
 /**
@@ -332,15 +351,15 @@ function adoptUnitReferences(
 }
 
 /**
- * Commit every authority piece campaign creation depends on, in order,
- * and report the stage that refused if one does.
+ * Read every authority piece campaign creation depends on, in order, and
+ * report the stage that refused if one does. Nothing is written yet.
  *
- * The caller acknowledges creation ONLY on `committed`. Nothing here
- * publishes, broadcasts or navigates - a checkpoint that told anybody
- * about the campaign before its last stage landed would be the bug it
- * exists to prevent.
+ * The caller acknowledges creation ONLY after `commit` returned, and calls it
+ * when nothing else can fail. Nothing here publishes, broadcasts or navigates -
+ * a checkpoint that told anybody about the campaign before its last stage
+ * landed would be the bug it exists to prevent.
  */
-export async function commitCampaignCreationCheckpoint(
+export async function prepareCampaignCreationCheckpoint(
   ports: ICampaignCreationCheckpointPorts,
   input: ICampaignCreationCheckpointInput,
 ): Promise<CampaignCreationCheckpointResult> {
@@ -354,31 +373,34 @@ export async function commitCampaignCreationCheckpoint(
   const units = adoptUnitReferences(ports, campaign.record, input.committedAt);
   if (units.kind === 'failed') return units.result;
 
-  const gm = await ports.bindParticipant({
-    campaignId: input.campaignId,
-    sessionId: input.sessionId,
-    participantId: input.gmParticipantId,
-    seat: 'gm',
-    boundAt: input.committedAt,
-  });
-  if (gm.kind !== 'bound' && gm.kind !== 'already-bound') {
-    return failed('gm-membership', `gm seat refused: ${gm.kind}`);
-  }
-
   const slots = mintPlayerSlots(
     deriveSlotForceIds(campaign.record.body.forces),
   );
 
-  const ownership = await commitSlotOwnership(ports, input, slots);
-  if (ownership !== null) return ownership;
-
   return {
-    kind: 'committed',
+    kind: 'ready',
     campaignId: input.campaignId,
     sessionId: input.sessionId,
     gmParticipantId: input.gmParticipantId,
     genesisBranch: genesis,
     slots,
     adoptedUnits: units.units,
+    commit: () =>
+      ports.atOnce(() => {
+        const gm = ports.bindParticipant({
+          campaignId: input.campaignId,
+          sessionId: input.sessionId,
+          participantId: input.gmParticipantId,
+          seat: 'gm',
+          boundAt: input.committedAt,
+        });
+        if (gm.kind !== 'bound' && gm.kind !== 'already-bound') {
+          throw new CampaignCreationRefusedError(
+            'gm-membership',
+            `gm seat refused: ${gm.kind}`,
+          );
+        }
+        commitSlotOwnership(ports, input, slots);
+      }),
   };
 }

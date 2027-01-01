@@ -13,11 +13,12 @@ import { createCampaignLoan } from '@/types/campaign/CampaignLoan';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
-import { logAction } from './campaignActionLog';
-import {
-  applyCampaignMutation,
-  type ICommandActionResult,
-} from './campaignCommandActions';
+import type { ICommandActionResult } from './campaignCommandActions';
+import type { MaybePromise } from './useCampaignStore.types';
+
+import { logLoan } from './campaignLoanLog';
+import { saveHostChoice } from './contractBattleActions';
+import { isPromiseLike } from './maybePromise';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 
 /** Inputs for taking a loan. */
@@ -34,14 +35,11 @@ export interface ITakeLoanParams {
 
 /**
  * Take a loan. A nonsensical one is refused; with Loan Limits on, so is what
- * lenders refuse.
+ * lenders refuse. It is logged once a co-op campaign has saved it.
  */
-export function takeLoan(params: ITakeLoanParams): ICommandActionResult {
-  let result: ICommandActionResult = {
-    applied: false,
-    reason: 'No campaign loaded',
-  };
-
+export function takeLoan(
+  params: ITakeLoanParams,
+): MaybePromise<ICommandActionResult> {
   // Validate inputs before touching the campaign — a bad loan request
   // fails gracefully rather than appending a corrupt loan record.
   if (params.principal <= 0) {
@@ -54,11 +52,10 @@ export function takeLoan(params: ITakeLoanParams): ICommandActionResult {
     return { applied: false, reason: 'Term must be at least one day' };
   }
 
-  applyCampaignMutation((campaign) => {
-    if (!campaign.options.useLoanSystem) {
-      result = { applied: false, reason: 'Loans are off in this campaign.' };
-      return null;
-    }
+  let taken: { campaign: ICampaign; loan: ICampaignLoan } | undefined;
+  const answer = saveHostChoice((campaign) => {
+    if (!campaign.options.useLoanSystem)
+      return 'Loans are off in this campaign.';
     const limits = params.withoutLimits
       ? undefined
       : loanLimits(
@@ -67,10 +64,7 @@ export function takeLoan(params: ITakeLoanParams): ICommandActionResult {
           buildPilotLookup(usePilotStore.getState().pilots),
         );
     const refused = limits && loanRefusal(limits, params);
-    if (refused) {
-      result = { applied: false, reason: refused };
-      return null;
-    }
+    if (refused) return refused;
     const loan: ICampaignLoan = createCampaignLoan({
       id: `loan-${campaign.id}-${campaign.currentDate.getTime()}-${campaign.finances.transactions.length}`,
       principal: params.principal,
@@ -102,22 +96,15 @@ export function takeLoan(params: ITakeLoanParams): ICommandActionResult {
       loan,
     ];
 
-    result = { applied: true };
-    logAction({
-      id: `act-${loan.id}`,
-      category: 'finances',
-      message: transaction.description,
-      payload: {
-        event: 'income',
-        amount: principal.amount,
-        currency: 'C-bills',
-      },
-    });
+    taken = { campaign, loan };
     return {
       finances,
       loans: nextLoans,
     } as Partial<ICampaign>;
   });
-
-  return result;
+  const logged = (result: ICommandActionResult): ICommandActionResult => {
+    if (result.applied && taken) logLoan(taken.campaign, taken.loan);
+    return result;
+  };
+  return isPromiseLike(answer) ? answer.then(logged) : logged(answer);
 }

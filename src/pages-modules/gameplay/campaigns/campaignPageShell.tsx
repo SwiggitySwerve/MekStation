@@ -26,12 +26,20 @@ import {
 } from '@/lib/campaign/persistence/lifecycleReaderGate';
 import { installCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
 import { useCampaignDamageStore } from '@/stores/campaign/campaignRepair';
+import {
+  useGuestRecordDue,
+  installedGuestRecord,
+} from '@/stores/campaign/guestRecordDue';
 import { deliverDueUnits } from '@/stores/campaign/unitDeliveryActions';
-import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import {
+  stopOpeningAnother,
+  useCampaignPersistenceStore,
+} from '@/stores/campaign/useCampaignPersistenceStore';
 import {
   useCampaignStore,
   useCampaignStore as getCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { getCoopMatchId } from '@/types/campaign/CoopSession';
 
 import {
   type CampaignLoadFailure,
@@ -39,6 +47,7 @@ import {
   isFinalAnswer,
   useCampaignLoadFailure,
   useFailedLoad,
+  useStorageRefusal,
 } from './CampaignLoadFailure';
 import { campaignRouteIdFromRouter } from './campaignRouteIdentity';
 import { useGuestRecordRefresh } from './useGuestRecordRefresh';
@@ -66,6 +75,8 @@ interface LoadingStateProps {
   readonly title: string;
   readonly subtitle: string;
   readonly variant?: 'bay' | 'command';
+  /** The column classes of the page's cards, so they do not move once loaded. */
+  readonly columns?: string;
 }
 
 interface MissingCampaignProps {
@@ -183,6 +194,7 @@ export function useCampaignRouteLoader({
   rehydratedCampaignId = null,
 }: CampaignRouteLoaderInput): CampaignRouteLoaderState {
   const routeCampaignId = campaignRouteIdFromRouter(router);
+  const guestDue = useGuestRecordDue();
   const loadCampaign = useCampaignPersistenceStore(
     (state) => state.loadCampaign,
   );
@@ -191,6 +203,7 @@ export function useCampaignRouteLoader({
   const dirty = useCampaignPersistenceStore((state) => state.dirty);
   const saveRefusal = useCampaignPersistenceStore((state) => state.saveRefusal);
   const failedLoad = useFailedLoad();
+  const storageRefusal = useStorageRefusal();
   const finalRefusal =
     isFinalAnswer(failedLoad) || isLifecycleRefusalCode(saveRefusal?.code);
   const [requestedCampaignId, setRequestedCampaignId] = useState<string | null>(
@@ -207,11 +220,23 @@ export function useCampaignRouteLoader({
   const load = useCallback(
     (id: string) => {
       // A bought unit whose arrival was not saved joins once the campaign is read.
+      const requested = useGuestRecordDue.getState();
       void Promise.resolve(loadCampaign(id)).then((loaded) => {
         if (!loaded || useCampaignDamageStore.getState().damaged[id]) return;
         const store = getCampaignStore();
-        if (store.getState().campaign?.id === id)
-          return deliverDueUnits(store.getState);
+        const current = store.getState().campaign;
+        if (current?.id === id && current.coopSession?.mode === 'guest') {
+          installedGuestRecord(requested, current);
+          // A new wake came while the old read was still in flight.
+          if (
+            useGuestRecordDue.getState()?.campaignId === id &&
+            requested !== useGuestRecordDue.getState()
+          ) {
+            setRequestedCampaignId(null);
+            return;
+          }
+        }
+        if (current?.id === id) return deliverDueUnits(store.getState);
       });
     },
     [loadCampaign],
@@ -233,14 +258,24 @@ export function useCampaignRouteLoader({
       !dirty &&
       baseVersion === 0 &&
       rehydratedCampaignId === campaign.id;
+    // Being on the page of the open campaign is the wish to stay on it. Its own
+    // read below says nothing of the kind, so it would let another one open.
+    if (routeMatches) stopOpeningAnother(routeCampaignId);
     if (routeMatches && !guestNeedsServerRefresh && !cacheNeedsValidation) {
+      // Navigating to a campaign that needs no load still ends the last
+      // request. Returning to a guest on this mounted page must read again.
+      if (requestedCampaignId && requestedCampaignId !== routeCampaignId)
+        setRequestedCampaignId(null);
       return;
     }
     // A reader-gate refusal (S1b) is final for this build: only a reload into
-    // a newer one clears it, so asking again would loop without end.
+    // a newer one clears it, so asking again would loop without end. A full
+    // storage keeps this campaign closed until the player makes room.
     if (
       requestedCampaignId === routeCampaignId &&
-      (saveState !== 'error' || finalRefusal)
+      (saveState !== 'error' ||
+        finalRefusal ||
+        (storageRefusal && !routeMatches))
     ) {
       return;
     }
@@ -262,6 +297,7 @@ export function useCampaignRouteLoader({
     requestedCampaignId,
     routeCampaignId,
     saveState,
+    storageRefusal,
   ]);
 
   // A server refusal for this route takes precedence over a matching cache.
@@ -270,8 +306,13 @@ export function useCampaignRouteLoader({
     requestedCampaignId === routeCampaignId &&
     saveState === 'error' &&
     finalRefusal;
+  const waitingForGuest =
+    campaign?.coopSession?.mode === 'guest' &&
+    guestDue?.campaignId === campaign.id &&
+    guestDue.matchId === getCoopMatchId(campaign.coopSession);
   const routeMatches =
-    !routeCampaignId || (campaign?.id === routeCampaignId && !rejected);
+    !routeCampaignId ||
+    (campaign?.id === routeCampaignId && !rejected && !waitingForGuest);
   const needsRouteLoad = Boolean(isClient && routeCampaignId && !routeMatches);
   const loadFailure = useCampaignLoadFailure(
     routeCampaignId,
@@ -290,7 +331,8 @@ export function useCampaignRouteLoader({
       awaitsHostSession ||
       (needsRouteLoad &&
         !loadFailure &&
-        (requestedCampaignId !== routeCampaignId ||
+        (waitingForGuest ||
+          requestedCampaignId !== routeCampaignId ||
           saveState === 'saving' ||
           saveState === 'error')),
     loadFailure: needsRouteLoad ? loadFailure : null,
@@ -360,10 +402,12 @@ export function CampaignLoadingState({
   title,
   subtitle,
   variant = 'command',
+  columns,
 }: LoadingStateProps): React.ReactElement {
   return (
     <PageLayout title={title} subtitle={subtitle}>
       <LoadingCards
+        className={columns}
         data-testid={variant === 'bay' ? 'bay-loading' : 'command-loading'}
       />
     </PageLayout>

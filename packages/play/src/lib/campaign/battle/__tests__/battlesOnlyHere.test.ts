@@ -7,6 +7,7 @@ import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/cam
 import { isContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 
+import { wasDecidedOtherwise } from '../../contracts/contractBattles';
 import { battlesOnlyHere, withBattlesOnlyHere } from '../battlesOnlyHere';
 
 const base = buildPopulatedCampaign();
@@ -138,6 +139,25 @@ describe('the battles only this browser has', () => {
       expect(withBattlesOnlyHere(server, here)).toBe(server);
     },
   );
+
+  it('take the place of an encounter that was opened there for the same battle', () => {
+    const here = campaign(
+      { pendingBattleOutcomes: [result('m-1')] },
+      { encounterId: 'encounter-1' },
+    );
+    const server = campaign(
+      {},
+      { encounterId: 'encounter-2', replacedEncounterIds: ['encounter-1'] },
+    );
+
+    const taken = withBattlesOnlyHere(server, here);
+
+    expect(taken.pendingBattleOutcomes).toEqual([result('m-1')]);
+    const mission = taken.missions.get(contract.id);
+    const late = (scenarioId: string) =>
+      wasDecidedOtherwise(mission, { matchId: 'm-2', scenarioId }, []);
+    expect([late('encounter-1'), late('encounter-2')]).toEqual([false, true]);
+  });
 
   it('are lost when only the count is left', () => {
     expect(

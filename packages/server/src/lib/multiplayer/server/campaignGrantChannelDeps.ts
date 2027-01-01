@@ -9,6 +9,7 @@ import type { CampaignGrantClock } from '@/lib/campaign/delivery/campaignDeliver
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
 
 import { CampaignGrantMembershipSource } from '@/lib/campaign/delivery/CampaignGrantMembershipSource';
+import { SharedGrantNumbering } from '@/lib/campaign/delivery/sharedGrantNumbering';
 import { SQLiteCampaignGrantStore } from '@/lib/campaign/grants/SQLiteCampaignGrantStore';
 import { SQLiteCampaignReplicaStore } from '@/lib/campaign/replica/SQLiteCampaignReplicaStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
@@ -32,10 +33,14 @@ export function createCampaignGrantChannelDepsFromSqlite(
 ): ICampaignGrantChannelDeps {
   const db = getSQLiteService().getDatabase();
   const grantStore = new SQLiteCampaignGrantStore(db);
-  const membership = new CampaignGrantMembershipSource(grantStore, args.clock);
   const journal = new SQLiteEventJournal<ICampaignJournalEnvelope>(
     db,
     args.clock,
+  );
+  const membership = new CampaignGrantMembershipSource(
+    grantStore,
+    args.clock,
+    new SharedGrantNumbering(db, journal),
   );
   const deliveryStore = new SQLiteDeliveryEpochStore(db, args.clock);
   return {

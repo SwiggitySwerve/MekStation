@@ -13,7 +13,6 @@ import { EventEmitter } from 'node:events';
 import { performance } from 'node:perf_hooks';
 
 import type { JournalCampaignEventStore } from '@/lib/campaign/sync/JournalCampaignEventStore';
-import type { ICampaignHostRegistryEntry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import type { UnsequencedCampaignEvent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
@@ -26,6 +25,10 @@ import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
 import { bindCampaignSyncConnection } from '@/lib/multiplayer/server/bindCampaignSyncConnection';
 import { createCampaignGrantChannelDepsFromSqlite } from '@/lib/multiplayer/server/campaignGrantChannelDeps';
+import {
+  getCampaignHostRegistry,
+  type ICampaignHostRegistryEntry,
+} from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
 import { createCampaignSessionMembershipPort } from '@/lib/multiplayer/server/campaignSessionMembershipPort';
 import { SQLiteDeliveryEpochStore } from '@/lib/multiplayer/server/delivery/SQLiteDeliveryEpochStore';
@@ -109,7 +112,9 @@ function begin(): IStart {
 /** The command being measured; wrappers add into its steps. */
 let current: { steps: Steps; intentStarted: boolean; lastEnd: number } | null =
   null;
-const markers = { intent: false, gate: false, adopt: false };
+const markers = { catchUp: false, intent: false, gate: false, adopt: false };
+/** The last sequence the session heard that the guest applied. */
+let guestApplied = -1;
 
 /** Adds what happened since `start` to `step` of the command being measured, if any. */
 function add(step: string, start: IStart): void {
@@ -236,12 +241,34 @@ function eventSequences(
   });
 }
 
-/** Binds a socket for `playerId` as production does and sends its CampaignJoin. */
+/**
+ * Binds a socket for `playerId` as production does and sends its CampaignJoin.
+ * A guest asks for one view at a time and confirms each as it comes, as its
+ * page does once it has applied it; the next one waits for that.
+ */
 export async function joined(
   playerId: string,
   role: 'host' | 'guest',
 ): Promise<RowSocket> {
   const socket = new RowSocket();
+  const capture = socket.send.bind(socket);
+  socket.send = (data) => {
+    capture(data);
+    const frame = socket.sent.at(-1)?.frame;
+    if (!frame || !('viewId' in frame)) return;
+    // A reply never arrives while the frame is still being sent: the session
+    // has not noted the delivery yet and would drop the confirmation.
+    setTimeout(() =>
+      socket.inbound({
+        kind: 'CampaignViewApplied',
+        matchId: MATCH_ID,
+        ts: nowIso(),
+        playerId,
+        campaignId: getCampaignHostRegistry().get(MATCH_ID)?.campaignId,
+        viewId: frame.viewId,
+      }),
+    );
+  };
   await bindCampaignSyncConnection({
     socket,
     matchId: MATCH_ID,
@@ -255,7 +282,7 @@ export async function joined(
     ts: nowIso(),
     playerId,
     role,
-    ...(role === 'guest' ? { roomCode: ROOM } : {}),
+    ...(role === 'guest' ? { roomCode: ROOM, guestViews: true } : {}),
   });
   await until(() =>
     socket.sent.some(({ frame }) => frame.kind === 'CampaignSnapshot'),
@@ -287,6 +314,26 @@ export async function joinedByGrant(
   });
   const token = await signCampaignGrantToken(grant, HOST_IDENTITY);
   const socket = new RowSocket();
+  // This recorder consumes each grant page when it captures it. Acknowledge
+  // that prefix through the same binder as a replica so the next wake can flow.
+  const capture = socket.send.bind(socket);
+  socket.send = (data) => {
+    capture(data);
+    const frame = socket.sent.at(-1)?.frame;
+    if (frame?.kind !== 'CampaignGrantDelivery') return;
+    const last = frame.items.at(-1);
+    if (!last) return;
+    socket.inbound({
+      kind: 'CampaignGrantAck',
+      matchId: MATCH_ID,
+      ts: nowIso(),
+      playerId: GRANTEE,
+      campaignId,
+      grantId: grant.grantId,
+      deliveryEpochId: frame.deliveryEpochId,
+      ackedSequence: last.deliverySequence,
+    });
+  };
   await bindCampaignSyncConnection({
     socket,
     matchId: MATCH_ID,
@@ -335,13 +382,15 @@ export async function seed(
 
 /** Installs the work counter and the step wrappers on the prototypes and on this entry's instances. */
 export function instrument(entry: ICampaignHostRegistryEntry): void {
+  // Its once-a-second look at the log is no work of a command.
+  jest.spyOn(entry.host, 'followLog').mockResolvedValue();
   countDatabaseWork();
   const log = CampaignEventLog.prototype;
   const origRead = log.getCampaignEvents;
   const origNext = log.nextSequence;
   jest.spyOn(log, 'getCampaignEvents').mockImplementation(function (
     this: CampaignEventLog,
-    fromSeq = 0,
+    ...range
   ) {
     // Before the command's intent: the heal read; inside an adoption: the adoption's own read.
     const label = (): string =>
@@ -350,7 +399,7 @@ export function instrument(entry: ICampaignHostRegistryEntry): void {
         : markers.adopt
           ? 'adoptTail'
           : 'otherRead';
-    return timed(label, () => origRead.call(this, fromSeq));
+    return timed(label, () => origRead.apply(this, range));
   });
   jest
     .spyOn(log, 'nextSequence')
@@ -358,7 +407,7 @@ export function instrument(entry: ICampaignHostRegistryEntry): void {
       const label = (): string =>
         markers.gate
           ? 'gateHighestSequence'
-          : markers.intent
+          : markers.catchUp || markers.intent
             ? 'commitHighestSequence'
             : markers.adopt
               ? 'adoptHighestSequence'
@@ -415,27 +464,50 @@ export function instrument(entry: ICampaignHostRegistryEntry): void {
     );
   const origRewrite = store.rewriteRecordAfterCommand;
   if (origRewrite !== undefined) {
-    store.rewriteRecordAfterCommand = (db, campaignId) => {
+    store.rewriteRecordAfterCommand = (...args) => {
       const start = begin();
-      origRewrite(db, campaignId);
+      origRewrite(...args);
       add('recordRewrite', start);
     };
   }
   const session = entry.syncSession;
   const origGate = session.evaluateScenarioLaunch;
   session.evaluateScenarioLaunch = () => marked('gate', 'gate', origGate);
+  guestApplied = -1;
+  const origApplied = session.noteGuestViewApplied;
+  session.noteGuestViewApplied = (participantId, sequence) => {
+    origApplied.call(session, participantId, sequence);
+    guestApplied = sequence;
+  };
+  // The binder commits a command through the door the host hands it with its
+  // lock, never through the host's own `applyHostIntent`. The host reads the
+  // head for that commit before it hands over the door.
   const host = entry.host;
-  const origApply = host.applyHostIntent;
-  host.applyHostIntent = (intent) => {
-    if (current !== null) current.intentStarted = true;
-    return marked('intent', 'applyHostIntent', () => origApply(intent));
+  const origBatch = host.runBatchExclusive;
+  host.runBatchExclusive = (work) => {
+    markers.catchUp = true;
+    return origBatch((doors) => {
+      markers.catchUp = false;
+      return work({
+        ...doors,
+        applyHostIntent: (intent) => {
+          if (current !== null) current.intentStarted = true;
+          return marked('intent', 'applyHostIntent', () =>
+            doors.applyHostIntent(intent),
+          );
+        },
+      });
+    });
   };
   const origAdopt = host.adoptSavedCheckpoint;
   host.adoptSavedCheckpoint = <T>(save: () => Promise<T>): Promise<T> =>
     marked('adopt', 'adoptSavedCheckpoint', () => origAdopt(save));
 }
 
-/** Sends one GM command, waits for the guest's and the grantee's frames, then acks. */
+/**
+ * Sends one GM command, then waits for the guest's and the grantee's frames
+ * and until the guest's confirmation is applied.
+ */
 export async function command(
   entry: ICampaignHostRegistryEntry,
   gm: RowSocket,
@@ -465,8 +537,8 @@ export async function command(
   });
   await until(
     () =>
-      eventSequences(guest, g0).length > 0 &&
-      grantDeliveries(grantee) > granted0,
+      grantDeliveries(grantee) > granted0 &&
+      guestApplied >= (eventSequences(guest, g0).at(-1)?.sequence ?? Infinity),
   );
   await new Promise((resolve) => setTimeout(resolve, 20));
   const delivered = eventSequences(guest, g0);
@@ -492,18 +564,6 @@ export async function command(
       : {}),
   };
   current = null;
-  const head = delivered.at(-1)?.sequence;
-  if (head !== undefined) {
-    guest.inbound({
-      kind: 'CampaignAck',
-      matchId: MATCH_ID,
-      ts: nowIso(),
-      playerId: GUEST,
-      campaignId: entry.campaignId,
-      revision: head,
-    });
-  }
-  await new Promise((resolve) => setTimeout(resolve, 20));
   return steps;
 }
 

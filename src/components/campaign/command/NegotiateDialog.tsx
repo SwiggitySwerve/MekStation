@@ -5,6 +5,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ICommandActionResult } from '@/stores/campaign/campaignCommandActions';
+import type { MaybePromise } from '@/stores/campaign/useCampaignStore.types';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContract } from '@/types/campaign/Mission';
 
@@ -84,6 +85,9 @@ export function NegotiateDialog({
   campaign,
   offer,
   terms,
+  isSaving = false,
+  saveRefusal,
+  onChoose,
   onClose,
 }: {
   readonly campaignId: string;
@@ -91,6 +95,14 @@ export function NegotiateDialog({
   readonly campaign?: ICampaign;
   readonly offer: IContract;
   readonly terms: IContractTerms;
+  /** A choice waits for its save, and no other can be made. */
+  readonly isSaving?: boolean;
+  /** Why the last choice was not saved. */
+  readonly saveRefusal?: string;
+  /** Makes one choice about the offer, and says whether it was saved. */
+  readonly onChoose: (
+    choose: () => MaybePromise<ICommandActionResult>,
+  ) => Promise<boolean>;
   readonly onClose: () => void;
 }): React.ReactElement {
   const [steps, setSteps] = useState(terms.agreed);
@@ -125,28 +137,33 @@ export function NegotiateDialog({
       about.current?.scrollIntoView?.({ block: 'nearest' });
     answered.current = terms.haggle;
   }, [terms.haggle]);
-  const save = (result: ICommandActionResult): boolean => {
-    setRefusal(result.applied ? undefined : result.reason);
-    return result.applied;
+  const save = (
+    choose: () => MaybePromise<ICommandActionResult>,
+  ): Promise<boolean> => {
+    setRefusal(undefined);
+    return onChoose(choose);
+  };
+  const agree = async (): Promise<void> => {
+    if (await save(() => agreeContractTerms(offer.id, steps))) onClose();
   };
 
   return (
     <Dialog
       isOpen
       onClose={onClose}
+      preventClose={isSaving}
       title="Negotiate Terms"
       subtitle={offer.name}
       className="max-w-2xl"
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="ghost" onClick={onClose} disabled={isSaving}>
             Cancel
           </Button>
           <Button
             variant="primary"
-            onClick={() => {
-              if (save(agreeContractTerms(offer.id, steps))) onClose();
-            }}
+            onClick={() => void agree()}
+            isLoading={isSaving}
           >
             Agree to Terms
           </Button>
@@ -210,7 +227,7 @@ export function NegotiateDialog({
                 <IconButton
                   icon="remove"
                   label={`Lower ${label}`}
-                  disabled={locked}
+                  disabled={locked || isSaving}
                   className="disabled:opacity-40"
                   onClick={() => move(term, -1)}
                 />
@@ -230,7 +247,7 @@ export function NegotiateDialog({
                 <IconButton
                   icon="add"
                   label={`Raise ${label}`}
-                  disabled={locked}
+                  disabled={locked || isSaving}
                   className="disabled:opacity-40"
                   onClick={() => move(term, 1)}
                 />
@@ -258,21 +275,21 @@ export function NegotiateDialog({
         ))}
       </div>
       {campaign && <OfferJourney campaign={campaign} offer={agreed} />}
-      <Notice className="mt-2">{refusal}</Notice>
+      <Notice className="mt-2">{refusal ?? saveRefusal}</Notice>
       <div className="border-edge-box mt-4 border-t pt-3">
         <div className="flex flex-wrap gap-2">
           <Button
-            disabled={noHaggle !== undefined}
+            disabled={isSaving || noHaggle !== undefined}
             aria-describedby="haggle-about"
-            onClick={() => save(haggleOverOffer(offer.id))}
+            onClick={() => void save(() => haggleOverOffer(offer.id))}
           >
             Haggle Over the Offer
           </Button>
           {!!terms.locked?.length && (
             <Button
-              disabled={noException !== undefined}
+              disabled={isSaving || noException !== undefined}
               aria-describedby="haggle-about"
-              onClick={() => save(askOfferException(offer.id))}
+              onClick={() => void save(() => askOfferException(offer.id))}
             >
               Ask for an Exception
             </Button>

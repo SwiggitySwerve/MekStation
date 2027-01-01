@@ -104,6 +104,7 @@ function warningText(
 export function warningsOf({
   uneven,
   settlementDropped,
+  worksDropped,
   warnings,
   figures,
 }: IBattlefield): readonly string[] {
@@ -111,6 +112,9 @@ export function warningsOf({
     ...(uneven ? ['One side has more height, woods or water.'] : []),
     ...(settlementDropped
       ? ['The town did not fit, so there are no buildings.']
+      : []),
+    ...(worksDropped
+      ? ['The ramparts did not fit, so they were left out.']
       : []),
     ...warnings.map((name) =>
       warningText(

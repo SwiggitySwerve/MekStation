@@ -9,7 +9,10 @@ import {
   mapNumberSchema,
 } from '@/types/gameplay/BattleLimits';
 import { SITE_LEVELS } from '@/utils/gameplay/battlefield/levels';
-import { battlefieldRecipeSchema } from '@/utils/gameplay/battlefield/recipe';
+import {
+  battlefieldRecipeSchema,
+  worksRequestSchema,
+} from '@/utils/gameplay/battlefield/recipe';
 import { importedBoardSchema } from '@/utils/gameplay/importedBoard';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
@@ -59,6 +62,7 @@ export const sandboxDraftSchema: z.ZodType<ISandboxSetup> = z.strictObject({
           hills: z.enum(SITE_LEVELS),
         })
         .optional(),
+      works: worksRequestSchema.optional(),
     }),
   ]),
   seed: battleSeedSchema,

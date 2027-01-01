@@ -10,6 +10,7 @@ import type { ArrivalOf } from '@/lib/campaign/readiness/useMissionArrivals';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact } from '@/components/campaign/CampaignRow';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { ReadinessReasonText } from '@/components/campaign/ReadinessReasonText';
 import { Badge, buttonClasses, Checkbox, LoadingState } from '@/components/ui';
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
@@ -105,38 +106,61 @@ export function UnitReadinessReasons({
   unitId,
   reasons,
   actionTestId,
+  dashboard = false,
+  hirePilotHref,
 }: {
   readonly unitId: string;
   readonly reasons: readonly IMissionReadinessReason[];
+  /** Use the dashboard’s short reasons and buttons, respecting the player’s role. */
+  readonly dashboard?: boolean;
+  /** Where the dashboard sends a unit that nobody on the roster can take. */
+  readonly hirePilotHref?: string;
   readonly actionTestId?: (reason: IMissionReadinessReason) => string;
 }): React.ReactElement | null {
+  // Nobody can be assigned to a wreck: its repair stands beside this reason.
+  const wreck = reasons.some(({ code }) => code === 'unit_destroyed');
   return reasons.length > 0 ? (
-    <ul className="mt-2 space-y-1">
-      {reasons.map((reason) => (
-        <li
-          key={`${unitId}-${reason.code}`}
-          // Blockers announce (alert); warnings inform (status) —
-          // and both carry the severity glyph so the message
-          // never reads through color alone.
-          role={reason.severity === 'blocker' ? 'alert' : 'status'}
-          className="flex flex-wrap items-center gap-2 text-xs"
-        >
-          <ReadinessReasonText {...reason} />
-          {reason.actionHref ? (
-            <Link
-              prefetch={false}
-              href={reason.actionHref}
-              className="text-accent hover:text-accent/80 font-semibold underline underline-offset-2"
-              data-testid={
-                actionTestId?.(reason) ??
-                `mission-readiness-action-${unitId}-${reason.code}`
-              }
-            >
-              {reason.actionLabel ?? 'Resolve'}
-            </Link>
-          ) : null}
-        </li>
-      ))}
+    <ul className={dashboard ? 'mt-1 space-y-1' : 'mt-2 space-y-1'}>
+      {reasons.map((reason, index) => {
+        const assign = dashboard && reason.code === 'pilot_unassigned';
+        const hireHref = assign ? hirePilotHref : undefined;
+        // Two reasons can lead to one place: the last of them has the button.
+        const again =
+          dashboard &&
+          reasons
+            .slice(index + 1)
+            .some(({ actionHref }) => actionHref === reason.actionHref);
+        const action = reason.actionHref && !again && (
+          <Link
+            prefetch={false}
+            href={hireHref ?? reason.actionHref}
+            className={
+              dashboard
+                ? buttonClasses('secondary')
+                : 'text-accent hover:text-accent/80 font-semibold underline underline-offset-2'
+            }
+            data-testid={
+              actionTestId?.(reason) ??
+              `mission-readiness-action-${unitId}-${reason.code}`
+            }
+          >
+            {hireHref ? 'Hire Pilot' : (reason.actionLabel ?? 'Resolve')}
+          </Link>
+        );
+        return (
+          <li
+            key={`${unitId}-${reason.code}`}
+            role={reason.severity === 'blocker' ? 'alert' : 'status'}
+            className={`flex flex-wrap items-center ${dashboard ? 'gap-x-3 gap-y-1 [&>span]:text-sm' : 'gap-2 text-xs'}`}
+          >
+            <ReadinessReasonText
+              severity={reason.severity}
+              message={assign ? 'No pilot assigned.' : reason.message}
+            />
+            {assign ? <HostOnly>{!wreck && action}</HostOnly> : action}
+          </li>
+        );
+      })}
     </ul>
   ) : null;
 }
