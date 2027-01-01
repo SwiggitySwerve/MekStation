@@ -360,6 +360,16 @@ describe('start rows where the exact hexes are not known', () => {
     );
   });
 
+  it('names the rows of a long map as its picture lies', () => {
+    show({ serverStarts: 'compass', size: { radius: 19, halfWidth: 11 } });
+    expect(screen.getByTestId('legend-zone-player')).toHaveTextContent(
+      'West Start Row',
+    );
+    expect(screen.getByTestId('legend-zone-opponent')).toHaveTextContent(
+      'East Start Row',
+    );
+  });
+
   it('marks no rows where more than two sides start', () => {
     show({ serverStarts: 'none' });
     expect(startRows('player').count).toBe(0);

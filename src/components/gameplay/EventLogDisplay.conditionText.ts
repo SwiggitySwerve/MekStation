@@ -1,4 +1,6 @@
+import type { MapEdge } from '@/types/gameplay/GameSessionStatusEvents';
 import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
+import type { IBoardSize } from '@/utils/gameplay/boardShape';
 
 import {
   clearedInTheOpen,
@@ -134,6 +136,7 @@ import {
 import { roundLabel } from './battleLog/roundLabel';
 import { humanLocation } from './damageFeedback';
 import { FACING_LABELS } from './FacingPicker.model';
+import { edgeName } from './HexMapDisplay/projection';
 import { rollComparison } from './rollReadout';
 import { turnSideLabel } from './turnSequence/turnPresentation';
 
@@ -177,6 +180,7 @@ interface IConditionText {
     event: IGameEvent,
     unitName: UnitName,
     sides: readonly GameSide[],
+    board?: IBoardSize,
   ) => string;
   /** The payload field naming the unit that acted. */
   readonly actor?: 'unitId' | 'attackerId' | 'defenderId';
@@ -188,6 +192,7 @@ function condition<TPayload>(
     payload: TPayload,
     unitName: UnitName,
     sides: readonly GameSide[],
+    board?: IBoardSize,
   ) => string,
   actor: IConditionText['actor'] = 'unitId',
 ): IConditionText {
@@ -196,8 +201,8 @@ function condition<TPayload>(
     actor,
     text:
       text &&
-      ((event, unitName, sides) =>
-        text(event.payload as TPayload, unitName, sides)),
+      ((event, unitName, sides, board) =>
+        text(event.payload as TPayload, unitName, sides, board)),
   };
 }
 
@@ -226,6 +231,14 @@ function hexShotEffect(p: IHexAttackResolvedPayload): string {
 }
 
 const words = (value: string): string => value.replace(/[_-]/g, ' ');
+
+/** Of an enemy only that it leaves is known, not where to. */
+const withdrawingText = (
+  { edge }: { readonly edge?: MapEdge },
+  _unitName: UnitName,
+  _sides: readonly GameSide[],
+  board?: IBoardSize,
+): string => (edge ? `Withdrawing: ${edgeName(edge, board)}` : 'Withdrawing');
 
 const objectiveSide = (side: ObjectiveSide): string => {
   if (side === 'player') return turnSideLabel(GameSide.Player);
@@ -766,12 +779,11 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.GroundObjectDropped]: condition('Dropped an object'),
   [GameEventType.RetreatTriggered]: condition<IRetreatTriggeredPayload>(
     'Withdrawing',
-    // Of an enemy only that it leaves is known, not where to.
-    (p) => (p.edge ? `Withdrawing: ${p.edge}` : 'Withdrawing'),
+    withdrawingText,
   ),
   [GameEventType.WithdrawalDeclared]: condition<IWithdrawalDeclaredPayload>(
     'Withdrawing',
-    (p) => (p.edge ? `Withdrawing: ${p.edge}` : 'Withdrawing'),
+    withdrawingText,
   ),
   [GameEventType.ForcedWithdrawalTriggered]:
     condition<IForcedWithdrawalTriggeredPayload>(
@@ -799,10 +811,12 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   ),
   [GameEventType.UnitRetreated]: condition<IUnitRetreatedPayload>(
     'Left the battlefield',
-    (p, name) =>
-      p.capturedBy === undefined
-        ? `Left the battlefield by the ${p.retreatEdge} edge`
-        : `Captured: carried off by ${name(p.capturedBy)} over the ${p.retreatEdge} edge`,
+    (p, name, _sides, board) => {
+      const edge = edgeName(p.retreatEdge, board);
+      return p.capturedBy === undefined
+        ? `Left the battlefield by the ${edge} edge`
+        : `Captured: carried off by ${name(p.capturedBy)} over the ${edge} edge`;
+    },
   ),
   [GameEventType.UnitArrived]: condition<IUnitArrivedPayload>(
     'Reinforcement',
@@ -963,6 +977,7 @@ export function formatCondition(
   event: IGameEvent,
   unitName: UnitName,
   sides: readonly GameSide[] = [],
+  board?: IBoardSize,
 ): { readonly text: string; readonly unitId?: string } | undefined {
   const entry = CONDITIONS[event.type];
   if (!entry) return undefined;
@@ -970,7 +985,7 @@ export function formatCondition(
   const actor = entry.actor && payload[entry.actor];
   let text: unknown;
   try {
-    text = entry.text?.(event, unitName, sides);
+    text = entry.text?.(event, unitName, sides, board);
   } catch {
     // A missing nested field; the label still says what happened.
   }

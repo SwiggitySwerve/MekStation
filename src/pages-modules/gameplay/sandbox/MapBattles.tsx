@@ -11,6 +11,7 @@ import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
 import { Button, Select } from '@/components/ui';
 import { battleWords } from '@/lib/sandbox/mapBattleWords';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
+import { sizeOf } from '@/utils/gameplay/boardShape';
 
 const NUMBERS = [100, 400] as const;
 
@@ -156,7 +157,9 @@ export function MapBattles({
             <p>{`Stopped after ${result.battles} of ${battles} battles.`}</p>
           )}
           {result.battles > 0 &&
-            battleWords(result, differ).map((line) => <p key={line}>{line}</p>)}
+            battleWords(result, differ, sizeOf(recipe)).map((line) => (
+              <p key={line}>{line}</p>
+            ))}
         </div>
       )}
     </div>
