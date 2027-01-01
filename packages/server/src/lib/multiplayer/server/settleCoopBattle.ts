@@ -195,6 +195,9 @@ export async function settleCoopBattle(
   if (!(await settlementOfOpenBattle(store, matchId)))
     throw new SettlementRefusal(PLAYED_ON);
   if (registry.isSettling(matchId)) return underWay;
+  // The host may have ended the match while this waited for it.
+  if (host.isClosed())
+    throw new SettlementRefusal('The battle could not be opened.');
 
   const running = {
     state: 'running',
