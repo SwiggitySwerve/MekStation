@@ -13,7 +13,7 @@ import {
 } from '@testing-library/react';
 import React from 'react';
 
-import type { IHexCoordinate, IHexTerrain } from '@/types/gameplay';
+import type { IHexCoordinate, IHexTerrain, IUnitToken } from '@/types/gameplay';
 
 import {
   boardHexes,
@@ -29,11 +29,13 @@ import { HEX_REACH, HEXES_AT_ONCE, useHexesInView } from '../hexesInView';
 import { HexMapDisplay } from '../HexMapDisplay';
 import { hexToPixel } from '../renderHelpers';
 import { createTabletopProjection } from '../tabletopProjection';
+import { makeMapToken } from './mapTokens.test-helpers';
 import { stubSizerFromMount } from './mapViewport.test-helpers';
 
 /** Larger than any board that is always drawn whole. */
 const RADIUS = 20;
 const BOARD = boardHexes(hexagonOf(RADIUS));
+const NO_TOKENS: readonly IUnitToken[] = [];
 const SIZE = { width: 390, height: 700 };
 
 let interaction: MapInteractionState;
@@ -175,6 +177,9 @@ describe('the hexes the map draws', () => {
       const counts = [drawn().length];
       for (let n = 0; n < 40 && drawn().length < all.length; n += 1) {
         nextFrame();
+        // A nearer hex covers the one behind it, whenever it came.
+        const now = new Set(drawn());
+        expect(drawn()).toEqual(all.filter((key) => now.has(key)));
         if (drawn().length !== counts.at(-1)) counts.push(drawn().length);
       }
       expect(drawn()).toEqual(all);
@@ -211,6 +216,97 @@ describe('the hexes the map draws', () => {
       expect(drawn()).toHaveLength(near.length + HEXES_AT_ONCE);
       expect(isDrawn({ q: 0, r: RADIUS })).toBe(false);
       countsUpTo(all);
+    });
+
+    it('start at the middle of the view, wherever on the board that is', () => {
+      openMap();
+      zoom(9);
+      const at = createTabletopProjection(
+        BOARD,
+        new Map(),
+        interaction.isometricRotationStep,
+      );
+      const corner = at.screen({ q: 14, r: 0 });
+      lookAt(corner.x, corner.y);
+      const near = new Set(drawn());
+      act(() => {
+        interaction.setZoom(2.5);
+        interaction.setPan({ x: -corner.x * 2.5, y: -corner.y * 2.5 });
+      });
+      const { x, y, width, height } = view();
+      const away = (key: string) => {
+        const hex = BOARD.find((each) => coordToKey(each) === key)!;
+        const { x: left, y: top } = at.screen(hex);
+        return Math.hypot(left - x - width / 2, top - y - height / 2);
+      };
+      const first = drawn().filter((key) => !near.has(key));
+      expect(first).toHaveLength(HEXES_AT_ONCE);
+      const there = new Set(drawn());
+      const waiting = topsInView().filter((key) => !there.has(key));
+      expect(waiting.length).toBeGreaterThan(0);
+      expect(Math.max(...first.map(away))).toBeLessThanOrEqual(
+        Math.min(...waiting.map(away)) + 0.001,
+      );
+    });
+
+    it('are there at once where the viewer places a unit, and around it', () => {
+      openMap({
+        tokens: [
+          makeMapToken({ unitId: 'seen', position: { q: 19, r: 0 } }),
+          makeMapToken({
+            unitId: 'gone',
+            position: { q: -19, r: 0 },
+            fogStatus: 'lastKnown',
+            lastKnownPosition: { q: 19, r: -19 },
+          }),
+        ],
+      });
+      zoom(3);
+      act(() => interaction.setPan({ x: 0, y: 0 }));
+      const ground = [
+        { q: 19, r: 0 },
+        { q: 19, r: -19 },
+      ].flatMap((hex) => BOARD.filter((other) => hexDistance(hex, other) <= 1));
+      expect(ground.some(isDrawn)).toBe(false);
+      const near = drawn().length;
+      // As far out as the map goes; a reset would go to the units.
+      zoom(0.01);
+      expect(ground.filter((hex) => !isDrawn(hex))).toEqual([]);
+      // No more than that, and nothing tells where the lost one went.
+      expect(drawn()).toHaveLength(near + ground.length);
+      expect(isDrawn({ q: -19, r: 0 })).toBe(false);
+    });
+
+    it('wait again at the next jump', () => {
+      openMap();
+      const all = drawn();
+      zoom(3);
+      act(() => interaction.resetView());
+      countsUpTo(all);
+      zoom(3);
+      const near = drawn();
+      act(() => interaction.resetView());
+      expect(drawn()).toEqual(near);
+    });
+
+    it.each([0, 1])('stop coming when the map closes after %i frames', (n) => {
+      const { unmount } = openMap();
+      zoom(3);
+      act(() => interaction.resetView());
+      if (n) nextFrame();
+      unmount();
+      expect(frames.size).toBe(0);
+    });
+
+    it('are all there in the draw of a pan, however far it goes', () => {
+      openMap();
+      zoom(3);
+      lookAt(-500, 0);
+      const before = new Set(drawn());
+      lookAt(500, 0);
+      const fresh = drawn().filter((key) => !before.has(key));
+      expect(fresh.length).toBeGreaterThan(HEXES_AT_ONCE);
+      expect(drawn()).toEqual(expect.arrayContaining(topsInView()));
     });
 
     it('keep coming while the camera moves on', () => {
@@ -292,7 +388,7 @@ describe('the hexes the map draws', () => {
     zoom(6);
     const { result, rerender } = renderHook(
       ({ hover }: { hover: IHexCoordinate | null }) =>
-        useHexesInView(BOARD, interaction, hover, false),
+        useHexesInView(BOARD, interaction, hover, NO_TOKENS, false),
       { initialProps: { hover: null as IHexCoordinate | null } },
     );
     const first = result.current;
