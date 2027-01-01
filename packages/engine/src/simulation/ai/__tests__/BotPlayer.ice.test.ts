@@ -6,6 +6,7 @@ import { planAuthoritativeAIMovement } from '@/engine/aiMovementPlanning';
 import { toAIUnitState } from '@/engine/GameEngine.helpers';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { Facing, MovementType, TerrainType } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
@@ -145,7 +146,10 @@ describe.each([
 });
 
 it.each([
-  ['a mission edge', { missionGoal: { edge: 'north', mapRadius: RADIUS } }],
+  [
+    'a mission edge',
+    { missionGoal: { edge: 'north', size: hexagonOf(RADIUS) } },
+  ],
   ['a retreat', { isRetreating: true, retreatTargetEdge: 'north' }],
   ['a point', { missionGoal: { hex: { q: 0, r: -7 } } }],
   ['an enemy out of range', {}],
@@ -173,7 +177,7 @@ it('goes round the ice to where it looks for an enemy it cannot see', () => {
 });
 
 describe.each([
-  ['an edge', { missionGoal: { edge: 'north', mapRadius: RADIUS } }],
+  ['an edge', { missionGoal: { edge: 'north', size: hexagonOf(RADIUS) } }],
   ['a retreat', { isRetreating: true, retreatTargetEdge: 'north' }],
   ['a point', { missionGoal: { hex: { q: 0, r: -7 } } }],
 ] as const)('bound for %s', (_name, ai) => {

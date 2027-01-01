@@ -1,9 +1,11 @@
 /**
- * Makes many maps and checks them, one line for each water and radius. Ends with exit code 1 when a returned map
+ * Makes many maps and checks them, one line for each water and size. Ends with exit code 1 when a returned map
  * has a fault or when a seed gives two different maps.
  *
  *   node_modules/.bin/tsx scripts/battlefield/check-maps.ts --landform hills \
  *     --water lake --radius 8,12 --seeds 1000 --from 1 --rows hidden
+ *
+ * `--shape long` checks a rectangle in place of hexagons of a `--radius`.
  *
  * Each seed has its own site, drawn without a planet, of the climate (`--climate frozen`, temperate unless asked) and
  * the landform; the waters are those of the climate that can be made of the landform.
@@ -11,9 +13,9 @@
  * are counted.
  */
 import type {
-  BattlefieldRadius,
   Guarantee,
   MapSide,
+  IBattlefieldSize,
 } from '@/types/battlefield/Battlefield';
 
 import {
@@ -34,14 +36,18 @@ import {
   sizeRefusal,
   worksRefusal,
 } from '@/utils/gameplay/battlefield/pairs';
+import { sizeOf, storedSize } from '@/utils/gameplay/boardShape';
 import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
-import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
+import {
+  RECTANGLE_SIZES,
+  SUPPORTED_MAP_RADII,
+} from '@/utils/gameplay/mapRadii';
 
 interface ICheckArgs {
   readonly landform: Landform;
   readonly climate: SiteClimate;
   readonly waters: readonly SiteWater[];
-  readonly radii: readonly BattlefieldRadius[];
+  readonly sizes: readonly IBattlefieldSize[];
   readonly seeds: number;
   readonly from: number;
   /** The rows of an ordinary battle, or those of one with hidden forces. */
@@ -55,7 +61,9 @@ export function parseArgs(argv: readonly string[]): ICheckArgs {
   let landform: Landform = 'valley';
   let water: string | undefined;
   let climate: SiteClimate = 'temperate';
-  let radii: readonly BattlefieldRadius[] = SUPPORTED_MAP_RADII;
+  let sizes: readonly IBattlefieldSize[] = SUPPORTED_MAP_RADII.map(
+    (radius) => ({ radius }),
+  );
   let seeds = 1000;
   let from = 1;
   let rows: ICheckArgs['rows'] = 'usual';
@@ -78,12 +86,15 @@ export function parseArgs(argv: readonly string[]): ICheckArgs {
       if (!known) throw bad();
       climate = known;
     } else if (name === '--radius')
-      radii = value.split(',').map((text) => {
+      sizes = value.split(',').map((text) => {
         const radius = SUPPORTED_MAP_RADII.find((r) => r === whole(text));
         if (radius === undefined) throw bad();
-        return radius;
+        return { radius };
       });
-    else if (name === '--seeds') {
+    else if (name === '--shape') {
+      if (!(value in RECTANGLE_SIZES)) throw bad();
+      sizes = [RECTANGLE_SIZES[value as keyof typeof RECTANGLE_SIZES]];
+    } else if (name === '--seeds') {
       seeds = whole(value);
       if (seeds === 0) throw bad();
     } else if (name === '--from') from = whole(value);
@@ -103,13 +114,15 @@ export function parseArgs(argv: readonly string[]): ICheckArgs {
     water === undefined ? offered : offered.filter((w) => w === water);
   if (waters.length === 0) throw new Error(`Cannot use --water ${water}`);
   // A size the landform cannot be made on is left out.
-  const made = radii.filter((radius) => !sizeRefusal(landform, radius));
-  if (made.length === 0) throw new Error(sizeRefusal(landform, radii[0]!));
+  const refusal = (size: IBattlefieldSize) =>
+    sizeRefusal(sizeOf(size), { landform, settlement: 'none' });
+  const made = sizes.filter((size) => !refusal(size));
+  if (made.length === 0) throw new Error(refusal(sizes[0]!));
   return {
     landform,
     climate,
     waters,
-    radii: made,
+    sizes: made,
     seeds,
     from,
     rows,
@@ -121,25 +134,28 @@ const byName = (counts: ReadonlyMap<Guarantee, number>): string =>
   Array.from(counts, ([name, n]) => `${name} ${n}`).join(' ') || 'none';
 
 /**
- * Checks one site of a landform at one radius, prints its line and says if it
+ * Checks one site of a landform at one size, prints its line and says if it
  * passed.
  */
-function checkRadius(
+function checkSize(
   { landform, climate, seeds, from, rows: kind, works: holder }: ICheckArgs,
   water: SiteWater,
-  radius: BattlefieldRadius,
+  stored: IBattlefieldSize,
 ): boolean {
-  const refusal = holder && worksRefusal(landform, radius);
+  const size = sizeOf(stored);
+  const { radius, halfWidth } = size;
+  const sizeText = `r${radius}${halfWidth === undefined ? '' : ` half width ${halfWidth}`}`;
+  const refusal = holder && worksRefusal(landform, size);
   if (refusal) {
-    console.log(`${landform} ${water} r${radius}: ${refusal}`);
+    console.log(`${landform} ${water} ${sizeText}: ${refusal}`);
     return true;
   }
   const rows = startRowsOf(
-    radius,
+    size,
     kind === 'hidden' ? hiddenDeployRow(radius) : undefined,
   );
   const siteOf = (seed: number) =>
-    siteProfile(undefined, seed, { climate, landform, water }, radius);
+    siteProfile(undefined, seed, { climate, landform, water }, size);
   const times: number[] = [];
   const failedTries = new Map<Guarantee, number>();
   const returned = new Map<Guarantee, number>();
@@ -161,7 +177,7 @@ function checkRadius(
     const request = {
       site: siteOf(seed),
       seed,
-      radius,
+      ...storedSize(stored),
       ...(holder && { works: { kind: 'ramparts', holder } as const }),
     };
     const started = performance.now();
@@ -186,7 +202,7 @@ function checkRadius(
     tries += result.battlefield.tries;
     if (uneven) unevenMaps++;
     if (result.battlefield.worksDropped) dropped++;
-    const faults = guaranteeFaults(hexes, radius, rows);
+    const faults = guaranteeFaults(hexes, size, rows);
     if (faults.length > 0) {
       wrong = true;
       count(returned, faults);
@@ -197,7 +213,7 @@ function checkRadius(
   const at = (share: number) =>
     Math.round(times[Math.floor((times.length - 1) * share)]!);
   console.log(
-    `${climate} ${landform} ${water} r${radius} rows ${rows.south} seeds ${from}-${from + seeds - 1}: maps ${maps}, ` +
+    `${climate} ${landform} ${water} ${sizeText} rows ${rows.south} seeds ${from}-${from + seeds - 1}: maps ${maps}, ` +
       `no map ${noMap}, uneven ${unevenMaps}, ` +
       (holder ? `works of the ${holder} dropped ${dropped}, ` : '') +
       `average tries ${(tries / Math.max(1, maps)).toFixed(2)}, ` +
@@ -212,7 +228,7 @@ function checkRadius(
 if (process.argv[1]?.endsWith('check-maps.ts')) {
   const args = parseArgs(process.argv.slice(2));
   const passed = args.waters.flatMap((water) =>
-    args.radii.map((radius) => checkRadius(args, water, radius)),
+    args.sizes.map((size) => checkSize(args, water, size)),
   );
   if (passed.includes(false)) process.exitCode = 1;
 }

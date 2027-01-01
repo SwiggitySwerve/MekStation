@@ -30,30 +30,47 @@ export const WHEN_LOST: readonly {
   readonly label: string;
   readonly then?: string;
   readonly says?: string;
+  /** That part for a phone. */
+  readonly short?: string;
 }[] = [
   { value: 'nothing', label: 'Nothing' },
   {
     value: 'respawn',
     label: 'Respawn',
     then: 'It comes back where it started, next round.',
-    says: 'Lost units respawn.',
+    says: 'Respawn on Unit Loss',
+    short: 'Respawn',
   },
   {
     value: 'restart',
     label: 'Start Again',
-    then: 'Same map and units, new dice.',
-    says: 'Starts again after a loss.',
+    then: 'Starts again when any unit is lost. Same map and units, new dice.',
+    says: 'Restart on Unit Loss',
+    short: 'Restart',
   },
 ];
 
-/** The resets that are on in one short line, or that there is none. */
+/** The resets that are on in a few words, or that there is none. */
 export function resetsLine(resets: ISandboxResets | undefined): string {
   const names = PUT_BACK.filter(([key]) => resets?.eachTurn[key]).map(
-    ([, name], at) => (at ? name.toLowerCase() : name),
+    ([, name]) => name,
   );
   const parts = [
-    names.length ? `${listed(names)} restored each round.` : undefined,
+    names.length ? `${listed(names)} Each Round` : undefined,
     WHEN_LOST.find(({ value }) => value === resets?.unitLost)?.says,
   ].filter(Boolean);
-  return parts.join(' ') || 'No automatic resets.';
+  return parts.join(', ') || 'No Resets';
+}
+
+/** The same for a phone's bar: the names alone, and what a loss brings. */
+export function resetsShort(resets: ISandboxResets | undefined): string {
+  const parts = [
+    ...PUT_BACK.filter(([key]) => resets?.eachTurn[key]).map(
+      ([, name]) => name,
+    ),
+    ...WHEN_LOST.filter(({ value }) => value === resets?.unitLost).flatMap(
+      ({ short }) => short ?? [],
+    ),
+  ];
+  return parts.join(', ') || 'No Resets';
 }

@@ -60,6 +60,7 @@ function Form({
   planets,
   locked,
   offersWorks,
+  shapes,
 }: {
   readonly first?: IBattlefieldRecipe;
   readonly place?: IMapPlace;
@@ -67,6 +68,7 @@ function Form({
   readonly planets?: IPlanets;
   readonly locked?: MapLocks;
   readonly offersWorks?: boolean;
+  readonly shapes?: boolean;
 }) {
   const [value, setValue] = useState<IMapChoice>({ recipe: first, place });
   const [open, setOpen] = useState(false);
@@ -81,6 +83,7 @@ function Form({
       planets={planets}
       locked={locked}
       offersWorks={offersWorks}
+      shapes={shapes}
       open={open}
       onOpen={setOpen}
     >
@@ -128,6 +131,75 @@ it('changes the size and keeps the landform and the number', () => {
   choose('Size', '12');
   expect(last()).toMatchObject({ seed: 77, radius: 12 });
   expect(readSite({ recipe: last() })).toEqual(readSite({ recipe: FIRST }));
+});
+
+const LONG = { ...FIRST, radius: 19, halfWidth: 11 } as const;
+const line = (name: string) => screen.getByRole('button', { name });
+
+it('makes the map long and a hexagon again, both numbers at once', () => {
+  render(<Form shapes />);
+  choose('Size', '12');
+  const medium = last();
+  expect(screen.getByText('The forces start 10 hexes apart.')).toBeVisible();
+
+  choose('Map Shape', 'long');
+  expect(last()).toEqual(LONG);
+  expect(screen.getByText('The forces start 34 hexes apart.')).toBeVisible();
+  // There is one long size, so there is nothing to choose.
+  expect(screen.queryByLabelText('Size')).toBeNull();
+  expect(screen.getByText('39 by 23 Hexes')).toBeVisible();
+  expect(line('Valley, River, Long')).toBeInTheDocument();
+  // Another number, woods and water keep the shape.
+  choose('Map Number', '7');
+  choose('Woods', 'more');
+  pick('Water', 'Dry River Bed');
+  expect(last()).toMatchObject({ seed: 7, radius: 19, halfWidth: 11 });
+  choose('Map Number', '1');
+  choose('Woods', 'usual');
+  pick('Water', 'River');
+
+  choose('Map Shape', 'hexagon');
+  expect(recipeText(last())).toBe(recipeText(medium));
+  expect(field('Size')).toHaveValue('12');
+});
+
+it('offers a long map only the landforms it can have, and says why', () => {
+  render(<Form shapes first={LONG} />);
+  const off = entries('Landform').filter(
+    (option) => option.getAttribute('aria-disabled') === 'true',
+  );
+  expect(off.length).toBeGreaterThan(3);
+  for (const option of off)
+    expect(option).toHaveTextContent('A long map can only be a valley so far.');
+  expect(entry('Landform', 'Valley')).not.toHaveAttribute(
+    'aria-disabled',
+    'true',
+  );
+});
+
+it('gives up the landform for a long map and says so', () => {
+  render(<Form shapes first={made({ landform: 'hills' })} />);
+  choose('Map Shape', 'long');
+  expect(last().site.landform).toBe('valley');
+  expect(
+    screen.getByText(
+      'Landform is now Any: a long map can only be a valley so far.',
+    ),
+  ).toBeVisible();
+});
+
+it('offers no shape, and takes no code of a long map, unless the page does', () => {
+  render(<Form />);
+  expect(screen.queryByLabelText('Map Shape')).toBeNull();
+  expect(screen.queryByText(/hexes apart/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'More Map Actions' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Use Map Code' }));
+  choose('Map Code', recipeText(LONG));
+  fireEvent.click(screen.getByRole('button', { name: 'Use Code' }));
+  expect(onChange).not.toHaveBeenCalled();
+  expect(field('Map Code')).toHaveAccessibleDescription(
+    'This map code is of a long map. It cannot be used here.',
+  );
 });
 
 it('builds the site of the woods and hills chosen', () => {
@@ -711,6 +783,19 @@ describe('Works', () => {
     expect(field('Works')).toHaveAccessibleDescription(
       'Ramparts cannot be laid in a canyon yet.',
     );
+  });
+
+  it('has none on a long map, and gives them back to a hexagon', () => {
+    render(<Form offersWorks shapes />);
+    choose('Works', 'ramparts');
+    choose('Map Shape', 'long');
+    expect(last()).not.toHaveProperty('works');
+    expect(field('Works')).toBeDisabled();
+    expect(field('Works')).toHaveAccessibleDescription(
+      'A long map cannot have ramparts yet.',
+    );
+    choose('Map Shape', 'hexagon');
+    expect(last()).toEqual({ ...FIRST, works });
   });
 
   it('keeps the choice when another setting changes, and names it', () => {

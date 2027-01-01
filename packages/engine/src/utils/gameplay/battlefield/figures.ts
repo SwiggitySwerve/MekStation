@@ -9,6 +9,7 @@ import {
   type PerMove,
 } from '@/types/battlefield/Battlefield';
 import { type IHexTerrain, TerrainType } from '@/types/gameplay/TerrainTypes';
+import { type IBoardSize } from '@/utils/gameplay/boardShape';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
 import { maximumBuildingHeight } from '@/utils/gameplay/lineOfSight.terrain';
 
@@ -150,7 +151,7 @@ const turn = (q: number, r: number, sixths: number): [number, number] => {
 function sight(ground: ICrossingGround) {
   const { board, grid } = ground;
   const seen = SIGHT_STEPS.map(() => ({ lines: 0, blocked: 0 }));
-  const pitch = board.radius >= 12 ? 5 : board.radius >= 8 ? 4 : 3;
+  const pitch = board.sizeClass >= 12 ? 5 : board.sizeClass >= 8 ? 4 : 3;
   for (let i = 0; i < board.count; i++) {
     if (board.q[i]! % pitch !== 0 || board.r[i]! % pitch !== 0) continue;
     if (unused(ground, i)) continue;
@@ -189,13 +190,24 @@ function sight(ground: ICrossingGround) {
   return { sightBlocked: lines ? blocked / lines : 0, halfBlockedRange };
 }
 
+/** Share of the pairs of opposing hexes a walker may start in with sight. */
+function startsInSight({ board, grid, moves }: ICrossingGround): number {
+  const { north, south } = moves.walk.starts;
+  let seen = 0;
+  for (const from of north)
+    for (const to of south)
+      if (calculateLOS(coordOf(board, from), coordOf(board, to), grid).hasLOS)
+        seen++;
+  return seen / Math.max(1, north.length * south.length);
+}
+
 /** The figures of a map with the sides on their usual rows, or on `rows`. */
 export function battlefieldFigures(
   hexes: readonly IHexTerrain[],
-  radius: number,
+  size: IBoardSize,
   rows?: StartRows,
 ): IBattlefieldFigures {
-  const ground = crossingGround(hexes, radius, rows);
+  const ground = crossingGround(hexes, size, rows);
   const { board, moves } = ground;
   const { walkBehind, ...walks } = crossings(ground);
   const { coverBehind, heightBehind, ...sides } = sideDifferences(ground);
@@ -213,6 +225,10 @@ export function battlefieldFigures(
     ...walks,
     ...sides,
     ...sight(ground),
+    // Left out of a hexagon, whose figures stay as they were.
+    ...(size.halfWidth !== undefined && {
+      startsInSight: startsInSight(ground),
+    }),
   };
 }
 

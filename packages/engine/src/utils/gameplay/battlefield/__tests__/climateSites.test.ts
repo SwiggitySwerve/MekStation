@@ -6,6 +6,7 @@ import type {
 } from '@/types/battlefield/SiteProfile';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { startRowOf } from '@/utils/gameplay/deployRows';
 
 import { generateBattlefield } from '../generate';
@@ -26,7 +27,7 @@ describe('the pairs that can be made', () => {
     for (const water of waters) {
       expect(canMake(landform as Landform, water)).toBe(true);
       const site = { ...PLAIN, landform: landform as Landform, water };
-      expect(siteRefusal(site, 12)).toBeUndefined();
+      expect(siteRefusal(site, { radius: 12 })).toBeUndefined();
       expect(canMake(landform as Landform, water, 'town')).toBe(false);
     }
   });
@@ -64,7 +65,7 @@ const iced = (
   radius: 8 | 12,
 ): (readonly [number, number])[] => {
   const site = { ...PLAIN, landform, water, celsius: -20, relief: 0.4 };
-  const row = startRowOf('player', radius);
+  const row = startRowOf('player', hexagonOf(radius));
   return Array.from({ length: 60 }, (_, i) => {
     const made = generateBattlefield({ site, seed: i + 1, radius });
     if (!made.ok) throw new Error(`No map for seed ${i + 1}`);

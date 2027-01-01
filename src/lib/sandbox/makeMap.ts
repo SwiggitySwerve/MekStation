@@ -6,6 +6,7 @@ import type {
   BattlefieldResult,
   IBattlefieldRecipe,
 } from '@/types/battlefield/Battlefield';
+import type { IOpeningFigures } from '@/utils/gameplay/battlefield/opening';
 
 import { battlefieldOf } from '@/utils/gameplay/battlefield/generate';
 import { logger } from '@/utils/logger';
@@ -14,8 +15,10 @@ export interface IMadeMap {
   readonly seed: number;
   /** A map that could not be generated at all has no faults. */
   readonly result: BattlefieldResult;
-  /** How long it took, in milliseconds. */
+  /** How long it took, in milliseconds, the check of its start left out. */
   readonly ms: number;
+  /** The figures of the units' opening; absent where it was not checked. */
+  readonly opening?: IOpeningFigures;
 }
 
 /** The map of one recipe. It never throws. */

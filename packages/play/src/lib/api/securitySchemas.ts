@@ -37,6 +37,7 @@ import { oneSideEachRefusal } from '@/utils/gameplay/hiddenInformation';
 import { importedBoardSchema } from '@/utils/gameplay/importedBoard';
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
 import { encounterMissionSchema } from '@/utils/gameplay/objectives/missionCondition';
+import { SANDBOX_ONLY } from '@/utils/gameplay/rectangleDoors';
 
 const ExistingIdentityPassword = z
   .string()
@@ -155,6 +156,7 @@ const MatchUnitBootstrapEntrySchema = UnitPickSchema.extend({
 const MatchConfigSchema = z
   .object({
     mapRadius: battleRadiusSchema,
+    mapHalfWidth: z.never(SANDBOX_ONLY).optional(),
     terrain: z.enum(TerrainPreset).optional(),
     mapNumber: mapNumberSchema.optional(),
     board: importedBoardSchema.optional(),

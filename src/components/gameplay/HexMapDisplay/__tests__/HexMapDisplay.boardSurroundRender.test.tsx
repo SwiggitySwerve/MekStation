@@ -4,6 +4,7 @@ import React from 'react';
 import type { IHexTerrain } from '@/types/gameplay';
 
 import { TerrainType } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import { HexMapDisplay } from '../HexMapDisplay';
 import { generateHexesInRadius } from '../renderHelpers';
@@ -30,7 +31,7 @@ describe.each(['topDown', 'isometric2d'] as const)(
       render(
         <HexMapDisplay
           mapId="surround"
-          radius={RADIUS}
+          size={hexagonOf(RADIUS)}
           tokens={[]}
           selectedHex={null}
           hexTerrain={terrain}

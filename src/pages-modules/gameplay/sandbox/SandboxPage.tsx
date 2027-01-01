@@ -43,7 +43,6 @@ import { MatchActionBar } from '@/components/multiplayer/MatchActionBar';
 import {
   Button,
   Card,
-  Checkbox,
   LoadingState,
   PageLayout,
   Select,
@@ -55,8 +54,10 @@ import {
   FIRST_RECIPE,
   readSandboxDraft,
   SANDBOX_BATTLE_ROUTE,
-  savedMapWasReplaced,
+  sandboxMapChosen,
+  savedMapIsUnread,
   saveSandboxSetup,
+  UNREAD_MAP,
 } from '@/lib/sandbox/sandboxSetup';
 import { fetchBattleValues } from '@/pages-modules/gameplay/forces/detail/ForceDetailPage.helpers';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
@@ -64,12 +65,15 @@ import { TerrainPreset } from '@/types/encounter';
 import { newMapNumber } from '@/types/gameplay/BattleLimits';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
 import { choiceOf } from '@/utils/gameplay/battlefield/siteChoice';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { hasBothSides } from '@/utils/gameplay/sandboxSetup';
 
-import { CHECKING_STARTS, NO_MAP, UNMANNED } from './fightReasons';
+import type { IKeptSheet } from './useSheet';
+
+import { BattleOptions } from './BattleOptions';
+import { CHECKING_STARTS, CHOOSE_MAP, NO_MAP, UNMANNED } from './fightReasons';
 import { GeneratedMapPanel } from './GeneratedMapPanel';
 import { type MapView, MapViewSwitch } from './MapViewSwitch';
-import { ResetsLine } from './ResetsLine';
 import { useStartCheck } from './useStartCheck';
 
 const ManyMaps = lazy(() =>
@@ -137,7 +141,7 @@ export default function SandboxPage(): React.ReactElement {
   });
   const [finishCrippled, setFinishCrippled] = useState(true);
   const [recent, setRecent] = useState<readonly string[]>();
-  /** The stored map could not be drawn and the first one stands in. */
+  /** The stored map could not be drawn; Fight waits until one is chosen. */
   const [mapLost, setMapLost] = useState(false);
   const [view, setView] = useState<MapView>('one');
   const many = kind === 'generated' && view === 'many';
@@ -148,6 +152,12 @@ export default function SandboxPage(): React.ReactElement {
     from: number;
   }>();
   const mapHeading = useRef<HTMLHeadingElement>(null);
+  /** The focus goes to the heading once it names the opened map. */
+  const toHeading = useRef(false);
+  /** A finished sheet, for the way back to it. */
+  const keptSheet = useRef<IKeptSheet>(undefined);
+  /** Where the bar of a phone takes the sheet's count and button. */
+  const [sheetBar, setSheetBar] = useState<HTMLDivElement | null>(null);
   const battlefield = useBattlefield(
     kind === 'generated' && !many ? generated : undefined,
   );
@@ -187,7 +197,7 @@ export default function SandboxPage(): React.ReactElement {
         left = true;
       };
     }
-    setMapLost(savedMapWasReplaced());
+    setMapLost(savedMapIsUnread());
     setPlayer(last.player);
     setOpponent(last.opponent);
     setFinishCrippled(last.finishCrippled !== false);
@@ -221,7 +231,7 @@ export default function SandboxPage(): React.ReactElement {
   // As chosen, so that a reload keeps it.
   useEffect(() => {
     if (chosen.current) saveSandboxSetup(setupOn(map));
-  }, [setupOn, map]);
+  }, [setupOn, map, mapLost]);
 
   // Without an answer no value is shown.
   useEffect(() => {
@@ -230,9 +240,14 @@ export default function SandboxPage(): React.ReactElement {
       .catch(() => {});
   }, []);
 
-  const changeMap = (change: Partial<PresetMap>) => {
+  /** The player has chosen, so a lost map is not waited for any more. */
+  const mapChosen = () => {
     choose();
+    sandboxMapChosen();
     setMapLost(false);
+  };
+  const changeMap = (change: Partial<PresetMap>) => {
+    mapChosen();
     setPreset((now) => ({ ...now, ...change }));
   };
 
@@ -242,14 +257,15 @@ export default function SandboxPage(): React.ReactElement {
     player: player.units,
     opponent: opponent.units,
   });
-  const mapReason = many
-    ? 'Open one map to fight on it.'
-    : drawing
-      ? 'Waiting for the map'
-      : kind === 'generated' && !result?.ok
-        ? NO_MAP
+  const mapReason = drawing
+    ? 'Waiting for the map'
+    : kind === 'generated' && !result?.ok
+      ? NO_MAP
+      : mapLost
+        ? CHOOSE_MAP
         : undefined;
-  const ready = manned && !mapReason;
+  // Many maps are fought on from among the marked ones.
+  const ready = manned && !many && !mapReason;
   const starts = useStartCheck(
     useMemo(
       () =>
@@ -276,13 +292,23 @@ export default function SandboxPage(): React.ReactElement {
   };
 
   const chooseMap = (next: IAskedMap) => {
-    choose();
-    setMapLost(false);
+    mapChosen();
     setGenerated(next);
   };
   /** The sheet starts at the map number, or stands as a map left it. */
   const left = opened?.code === recipeText(recipe) ? opened : undefined;
   const sheet = left?.sheet ?? generated;
+  const options = (className?: string) => (
+    <BattleOptions
+      setup={() => setupOn(map)}
+      finishCrippled={finishCrippled}
+      onFinishCrippled={(on) => {
+        choose();
+        setFinishCrippled(on);
+      }}
+      className={className}
+    />
+  );
   const openMap = (chosen: IMapChoice, from: number) => {
     setOpened({
       code: recipeText(chosen.recipe),
@@ -291,9 +317,14 @@ export default function SandboxPage(): React.ReactElement {
     });
     chooseMap(chosen);
     setView('one');
-    // The sheet is long: the map is brought back into view.
-    mapHeading.current?.focus();
+    toHeading.current = true;
   };
+  // The sheet is long: the map is brought back into view.
+  useEffect(() => {
+    if (view !== 'one' || !toHeading.current) return;
+    toHeading.current = false;
+    mapHeading.current?.focus();
+  }, [view]);
   const fightOn = (chosen: IBattlefieldRecipe) => {
     const at = planets.placeOf(chosen);
     const next = choiceOf({ recipe: chosen, place: at });
@@ -344,7 +375,9 @@ export default function SandboxPage(): React.ReactElement {
               tabIndex={-1}
               className="text-text-theme-primary scroll-mt-4 font-semibold outline-none"
             >
-              Map
+              {kind === 'generated' && !many
+                ? `Map ${generated.recipe.seed}`
+                : 'Map'}
             </h2>
             {/* No taller than the heading's line, so that nothing moves. */}
             {kind === 'generated' && (
@@ -356,10 +389,14 @@ export default function SandboxPage(): React.ReactElement {
             )}
           </div>
           {mapLost && (
-            <p role="status" className="text-text-theme-secondary mb-3 text-sm">
-              Your saved map cannot be drawn by this version, so the first map
-              is shown. Your units are kept.
-            </p>
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <p role="status" className="text-text-theme-secondary text-sm">
+                {`${UNREAD_MAP} Choose a map, or use the one shown. Your units are kept.`}
+              </p>
+              <Button type="button" variant="secondary" onClick={mapChosen}>
+                Use This Map
+              </Button>
+            </div>
           )}
           <Tabs
             idBase="sandbox-map"
@@ -368,8 +405,7 @@ export default function SandboxPage(): React.ReactElement {
             tabs={MAP_KINDS}
             active={kind}
             onChange={(next) => {
-              choose();
-              setMapLost(false);
+              mapChosen();
               setKind(next);
             }}
           />
@@ -392,6 +428,9 @@ export default function SandboxPage(): React.ReactElement {
                   }}
                   fightReason={manned ? undefined : UNMANNED}
                   onFightOn={fightOn}
+                  bar={sheetBar}
+                  kept={keptSheet}
+                  options={options()}
                 />
               </Suspense>
             ) : kind === 'generated' ? (
@@ -401,6 +440,12 @@ export default function SandboxPage(): React.ReactElement {
                 battlefield={battlefield}
                 opening={starts.opening}
                 onChange={chooseMap}
+                forces={{
+                  player: player.units,
+                  opponent: opponent.units,
+                  finishCrippled,
+                }}
+                fightReason={reason}
               />
             ) : (
               <>
@@ -441,7 +486,7 @@ export default function SandboxPage(): React.ReactElement {
                 </div>
                 <div className="max-w-4xl">
                   <DeploymentZonePreview
-                    radius={preset.radius}
+                    size={hexagonOf(preset.radius)}
                     preset={preset.terrain}
                     mapNumber={preset.mapNumber}
                     sandbox
@@ -450,50 +495,47 @@ export default function SandboxPage(): React.ReactElement {
               </>
             )}
           </TabPanel>
-          <Checkbox
-            className="mt-4"
-            label="Computer Finishes Crippled Units"
-            checked={finishCrippled}
-            onChange={(on) => {
-              choose();
-              setFinishCrippled(on);
-            }}
-          />
         </div>
       </Card>
 
       <MatchActionBar docked>
-        {reason && (
+        {/* On a phone the sheet has the bar to itself. */}
+        {many && (
+          <div
+            ref={setSheetBar}
+            className="flex w-full items-center gap-2 md:hidden"
+          />
+        )}
+        {reason && !many && (
           <p
             id="sandbox-fight-reason"
-            // On a phone the sheet keeps the bar to the reason and Fight.
-            className={`text-text-theme-muted text-sm ${many ? 'max-md:min-w-0 max-md:flex-1' : ''}`}
+            className="text-text-theme-muted text-sm"
           >
             {reason}
           </p>
         )}
         {mine !== undefined && theirs !== undefined && (
           <p
-            className={`text-text-theme-secondary text-sm ${many ? 'max-md:hidden' : ''}`}
+            // On a phone each side already shows its own value.
+            className={`text-text-theme-secondary text-sm ${kind === 'generated' ? 'max-md:hidden' : ''}`}
             data-testid="sandbox-battle-values"
           >
             Battle Value {mine.toLocaleString()} against{' '}
             {theirs.toLocaleString()}
           </p>
         )}
-        <ResetsLine
-          setup={() => setupOn(map)}
-          className={many ? 'max-md:hidden' : ''}
-        />
-        <Button
-          variant="primary"
-          className="ml-auto"
-          disabled={!!reason}
-          aria-describedby={reason ? 'sandbox-fight-reason' : undefined}
-          onClick={() => fight(map)}
-        >
-          Fight
-        </Button>
+        {options(many ? 'max-md:hidden' : '')}
+        {!many && (
+          <Button
+            variant="primary"
+            className="ml-auto"
+            disabled={!!reason}
+            aria-describedby={reason ? 'sandbox-fight-reason' : undefined}
+            onClick={() => fight(map)}
+          >
+            Fight
+          </Button>
+        )}
       </MatchActionBar>
     </PageLayout>
   );

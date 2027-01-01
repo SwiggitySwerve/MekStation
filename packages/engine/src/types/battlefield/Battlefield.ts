@@ -5,11 +5,27 @@ import type {
   EncounterMission,
   MissionSide,
 } from '@/types/scenario/BattleMission';
-import type { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
+import type {
+  RECTANGLE_SIZES,
+  SUPPORTED_MAP_RADII,
+} from '@/utils/gameplay/mapRadii';
 
 import type { ISiteProfile } from './SiteProfile';
 
-export type BattlefieldRadius = (typeof SUPPORTED_MAP_RADII)[number];
+/** The radius of any size on offer, hexagon or rectangle. */
+export type BattlefieldRadius =
+  | (typeof SUPPORTED_MAP_RADII)[number]
+  | (typeof RECTANGLE_SIZES)[keyof typeof RECTANGLE_SIZES]['radius'];
+
+/** The size of a map, as a recipe stores it. */
+export interface IBattlefieldSize {
+  readonly radius: BattlefieldRadius;
+  /**
+   * Half the width of a rectangle (`IBoardSize`); absent for a hexagon. A new
+   * size replaces both numbers: `withSize`.
+   */
+  readonly halfWidth?: number;
+}
 
 /** The side of a map's two that starts in the rows below 0, or above. */
 export type MapSide = 'north' | 'south';
@@ -31,11 +47,10 @@ export interface IFieldWorks {
 }
 
 /** All that is needed to make a map. */
-export interface IBattlefieldRequest {
+export interface IBattlefieldRequest extends IBattlefieldSize {
   readonly site: ISiteProfile;
   /** 0 to 4294967295. */
   readonly seed: number;
-  readonly radius: BattlefieldRadius;
   /** Absent: none. */
   readonly works?: IWorksRequest;
 }
@@ -57,6 +72,7 @@ export interface IGeneratorNeeds {
 /** What a battle needs besides its map. */
 export interface IBattlefieldNeeds {
   readonly radius: number;
+  readonly halfWidth?: number;
   readonly mission?: EncounterMission;
   /** Row of each side; hidden deployment and convoys move them. */
   readonly rows: IStartRows;
@@ -65,6 +81,7 @@ export interface IBattlefieldNeeds {
 /** The final grid of a battle, the same for the picture, the setup and the launch. */
 export interface IPreparedBattlefield {
   readonly radius: number;
+  readonly halfWidth?: number;
   readonly hexes: readonly IHexTerrain[];
   /** Faults of a board the player loaded. They warn; a generated map has none. */
   readonly faults: readonly IGuaranteeFault[];
@@ -122,6 +139,11 @@ export interface IBattlefieldFigures {
   /** Shortest range at which half the lines are blocked. 15 when none is. */
   readonly halfBlockedRange: number;
   /**
+   * Share of the pairs of opposing start hexes that see each other, 0 to 1.
+   * Measured on rectangles only.
+   */
+  readonly startsInSight?: number;
+  /**
    * For each warned figure the side it leaves worse off: the longer walk, less
    * cover, lower ground. Says nothing where the figure is 0. On a map with
    * works these three figures are those of the ground without them.
@@ -154,7 +176,7 @@ export interface IBattlefieldOrigin {
 
 export interface IBattlefield {
   readonly recipe: IBattlefieldRecipe;
-  /** Every hex of the hexagon, plain ones too. Lowest dry ground is level 0. */
+  /** Every hex of the board, plain ones too. Lowest dry ground is level 0. */
   readonly hexes: readonly IHexTerrain[];
   readonly figures: IBattlefieldFigures;
   readonly warnings: readonly FigureWarning[];
@@ -166,8 +188,8 @@ export interface IBattlefield {
   readonly settlementDropped: boolean;
   /** The works laid; absent when none were asked for or they were dropped. */
   readonly works?: IFieldWorks;
-  /** The works did not fit, so the ground stands without them. */
-  readonly worksDropped: boolean;
+  /** The works did not fit, so the ground stands without them. Else absent. */
+  readonly worksDropped?: true;
 }
 
 export type BattlefieldResult =

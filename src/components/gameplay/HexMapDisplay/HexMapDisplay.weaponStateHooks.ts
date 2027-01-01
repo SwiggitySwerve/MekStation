@@ -86,15 +86,20 @@ export function useSelectedWeaponMaxRange({
   operationalWeapons,
   selectedUnitPosition,
   attackRange,
-  radius,
+  hexes,
 }: {
   readonly hasConfiguredWeaponList: boolean;
   readonly operationalWeapons: readonly IWeaponStatus[];
   readonly selectedUnitPosition: IHexCoordinate | null;
   readonly attackRange: readonly IHexCoordinate[];
-  readonly radius: number;
+  /** Every hex of the board. */
+  readonly hexes: readonly IHexCoordinate[];
 }): number {
   return useMemo(() => {
+    // The radius of a hexagon; the corners of a rectangle lie further out.
+    const radius = Math.max(
+      ...hexes.map((hex) => hexDistance(hex, { q: 0, r: 0 })),
+    );
     if (hasConfiguredWeaponList) {
       if (operationalWeapons.length === 0) return radius;
       return Math.max(0, ...operationalWeapons.map(reachInHexes));
@@ -111,8 +116,8 @@ export function useSelectedWeaponMaxRange({
   }, [
     attackRange,
     hasConfiguredWeaponList,
+    hexes,
     operationalWeapons,
-    radius,
     selectedUnitPosition,
   ]);
 }

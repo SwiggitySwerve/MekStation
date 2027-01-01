@@ -12,6 +12,7 @@ import { TerrainPreset } from '@/types/encounter';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { TRIAL_SITES } from '@/utils/gameplay/battlefield/__tests__/trialSites';
 import { previewGround } from '@/utils/gameplay/battlefield/previewGround';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
 import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
 
@@ -74,7 +75,9 @@ it('takes the ground of a site from its air and climate', () => {
 // The hash is of the picture as it was before grounds could be chosen.
 it('draws the picture as before without the option, and with grass', () => {
   const picture = pictureOf(grid);
-  expect(identitySeed(JSON.stringify(picture))).toBe(632714236);
+  const { turn, ...drawn } = picture;
+  expect(turn).toBe(0);
+  expect(identitySeed(JSON.stringify(drawn))).toBe(632714236);
   expect(pictureOf(grid, 'grass')).toEqual(picture);
 });
 
@@ -107,7 +110,7 @@ it('keys and draws rock, and grass when not told', () => {
   const at = (ground?: 'rock') => {
     const view = render(
       <DeploymentZonePreview
-        radius={12}
+        size={hexagonOf(12)}
         preset={TerrainPreset.Clear}
         board={board}
         ground={ground}
@@ -177,7 +180,7 @@ it('draws rough at 3 to 1 or more on level ground of every kind', () => {
   for (const ground of GROUNDS) {
     const view = render(
       <DeploymentZonePreview
-        radius={12}
+        size={hexagonOf(12)}
         preset={TerrainPreset.Clear}
         board={roughBoard}
         ground={ground}

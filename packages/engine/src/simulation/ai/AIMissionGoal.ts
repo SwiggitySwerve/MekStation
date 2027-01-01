@@ -10,6 +10,7 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
+import { type IBoardSize, stepsToEdge } from '@/utils/gameplay/boardShape';
 import { coordToKey, hexDistance, keyToCoord } from '@/utils/gameplay/hexMath';
 import {
   canHoldPoint,
@@ -24,7 +25,7 @@ export type MissionGoal =
   | { readonly hex: IHexCoordinate }
   | {
       readonly edge: 'north' | 'south';
-      readonly mapRadius: number;
+      readonly size: IBoardSize;
       /** What each hex is from the edge for this unit; absent, its row counts. */
       readonly way?: WayOut;
     };
@@ -49,8 +50,7 @@ const NO_WAY = 10_000;
 export function goalDistance(goal: MissionGoal, at: IHexCoordinate): number {
   if ('hex' in goal)
     return Math.max(0, hexDistance(at, goal.hex) - CONTROL_RADIUS);
-  const rows =
-    goal.edge === 'north' ? at.r + goal.mapRadius : goal.mapRadius - at.r;
+  const rows = stepsToEdge(goal.size, at, goal.edge);
   if (!goal.way) return rows;
   return goal.way.get(coordToKey(at))?.cost ?? NO_WAY + rows;
 }
@@ -92,11 +92,11 @@ export function missionGoalFor(
   state: Pick<IGameState, 'mission' | 'objectives'>,
   units: Readonly<Record<string, IUnitGameState>>,
   unit: IUnitGameState,
-  mapRadius: number,
+  size: IBoardSize,
 ): MissionGoal | undefined {
   if (!state.mission) return undefined;
   const edge = missionExitEdge(state, unit.id);
-  if (edge) return { edge, mapRadius };
+  if (edge) return { edge, size };
 
   const fit = Object.values(units).filter(canHoldPoint);
   const own = fit.filter(({ side }) => side === unit.side);

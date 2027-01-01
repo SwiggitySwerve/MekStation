@@ -60,7 +60,6 @@ const made = (
     tries: 1,
     uneven: false,
     settlementDropped: false,
-    worksDropped: false,
     ...extra,
   },
 });

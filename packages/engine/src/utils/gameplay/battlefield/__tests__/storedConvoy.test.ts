@@ -8,6 +8,7 @@ import type { IImportedBoard } from '@/types/encounter';
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { importedBoardSchema } from '@/utils/gameplay/importedBoard';
 import {
   createEncounterGrid,
@@ -16,7 +17,7 @@ import {
 
 import { asImportedBoard } from '../asBoard';
 import { GENERATOR_VERSION } from '../generate';
-import { sizeRefusal } from '../pairs';
+import { tooSmallFor } from '../pairs';
 import { mapOf } from './maps';
 import { savedValley } from './savedValley';
 import { TRIAL_SITES } from './trialSites';
@@ -37,7 +38,7 @@ describe.each([5, 8, 12, 17] as const)(
         const mission: EncounterMission = { kind: 'convoy', attacker };
         const changed: number[] = [];
         // A landform too large for this size has no map to store.
-        const sites = SITES.filter((s) => !sizeRefusal(s.landform, radius));
+        const sites = SITES.filter((s) => !tooSmallFor(s.landform, radius));
         for (let seed = 1; seed <= 2 * sites.length; seed++) {
           const recipe = {
             site: sites[seed % sites.length]!,
@@ -54,7 +55,11 @@ describe.each([5, 8, 12, 17] as const)(
           const board = importedBoardSchema.parse(
             JSON.parse(
               JSON.stringify(
-                asImportedBoard(hexTerrainFromGrid(grid), radius, 'Saved'),
+                asImportedBoard(
+                  hexTerrainFromGrid(grid),
+                  hexagonOf(radius),
+                  'Saved',
+                ),
               ),
             ),
           );
@@ -69,12 +74,12 @@ describe.each([5, 8, 12, 17] as const)(
 
 const road = { features: [{ type: TerrainType.Road, level: 1 }] };
 const BOARDS: Record<string, IImportedBoard> = {
-  flat: asImportedBoard(mapOf(12), 12, 'Flat'),
+  flat: asImportedBoard(mapOf(12), hexagonOf(12), 'Flat'),
   hill: asImportedBoard(
     mapOf(12, (q, r) =>
       q === 0 && Math.abs(r) < 4 ? { elevation: 3 } : undefined,
     ),
-    12,
+    hexagonOf(12),
     'Hill',
   ),
   valley: savedValley().board,
@@ -83,13 +88,13 @@ const BOARDS: Record<string, IImportedBoard> = {
     mapOf(12, (_q, r) =>
       Math.abs(r) === 11 ? road : r === 0 ? { elevation: 3 } : undefined,
     ),
-    12,
+    hexagonOf(12),
     'Row and wall',
   ),
   // A road runs across, but the trucks' row is not road.
   wayOnly: asImportedBoard(
     mapOf(12, (q, r) => (q === -Math.trunc(r / 2) ? road : undefined)),
-    12,
+    hexagonOf(12),
     'Way only',
   ),
 };

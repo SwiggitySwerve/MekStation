@@ -10,7 +10,8 @@ import type {
   IHexGridConfig,
 } from '@/types/gameplay';
 
-import { coordToKey, hexesInRange } from './hexMath';
+import { boardHexes, sizeOfGrid } from './boardShape';
+import { coordToKey } from './hexMath';
 
 // Grid Creation
 
@@ -27,24 +28,24 @@ export function createHex(coord: IHexCoordinate): IHex {
 }
 
 /**
- * Create a hexagonal hex grid with the specified radius.
+ * Create a clear grid of the given size: a rectangle when it states a half
+ * width, a hexagon when it does not.
  * Radius 0 = just center hex (1 hex)
  * Radius 1 = center + 6 neighbors (7 hexes)
  * Radius n = 1 + 3*n*(n+1) hexes
  */
 export function createHexGrid(config: IHexGridConfig): IHexGrid {
   const hexes = new Map<string, IHex>();
-  const center: IHexCoordinate = { q: 0, r: 0 };
+  const size = sizeOfGrid({ config });
 
-  const allCoords = hexesInRange(center, config.radius);
-
-  for (const coord of allCoords) {
+  for (const coord of boardHexes(size)) {
     const key = coordToKey(coord);
     hexes.set(key, createHex(coord));
   }
 
   return {
-    config,
+    // A hexagon has no half width at all, so two grids of one size are alike.
+    config: size.halfWidth === undefined ? { radius: size.radius } : size,
     hexes,
   };
 }

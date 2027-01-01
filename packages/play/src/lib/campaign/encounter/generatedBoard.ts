@@ -22,6 +22,7 @@ import {
   originOf,
 } from '@/utils/gameplay/battlefield/origin';
 import { generatorNeeds } from '@/utils/gameplay/battlefield/prepare';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
 import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
 
@@ -55,8 +56,9 @@ export function generatedBoard({
   /** The sides may not see each other, and so start further apart. */
   readonly hidden?: boolean;
 }): IGeneratedBoard | undefined {
+  const size = hexagonOf(radius);
   const rows = startRowsOf(
-    radius,
+    size,
     hidden ? hiddenDeployRow(radius) : convoyDeployRow(mission, radius),
   );
   for (let next = 0; next < NUMBERS; next += 1) {
@@ -67,7 +69,7 @@ export function generatedBoard({
     );
     if (!made.ok) continue;
     const { recipe, hexes } = made.battlefield;
-    const board = asImportedBoard(hexes, radius, generatedMapName(recipe.seed));
+    const board = asImportedBoard(hexes, size, generatedMapName(recipe.seed));
     return { board, origin: { recipe, hexesHash: hashHexes(board) } };
   }
   return undefined;

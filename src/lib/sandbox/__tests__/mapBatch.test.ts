@@ -3,10 +3,23 @@ import {
   GENERATOR_VERSION,
   generateBattlefield,
 } from '@/utils/gameplay/battlefield/generate';
+import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 
 import type { IMadeMap } from '../makeMap';
 
 import { makeMaps } from '../mapBatch';
+import { loadSheetForce, makeSheetMap } from '../sheetMap';
+
+const mockForce = { units: [], designs: [] };
+const FORCE = mockForce;
+jest.mock('../sheetMap', () => ({
+  loadSheetForce: jest.fn(async () => mockForce),
+  makeSheetMap: jest.fn((recipe) => ({
+    seed: recipe.seed,
+    result: {},
+    ms: 1,
+  })),
+}));
 
 const site = trialSite('valley', 'river', { woods: 'usual', hills: 'usual' });
 const SEEDS = [5, 6, 7];
@@ -16,6 +29,7 @@ const RECIPES = SEEDS.map((seed) => ({
   radius: 5 as const,
   generatorVersion: GENERATOR_VERSION,
 }));
+const { long: LONG } = RECTANGLE_SIZES;
 const direct = SEEDS.map((seed) =>
   generateBattlefield({ site, seed, radius: 5 }),
 );
@@ -116,6 +130,19 @@ it('goes on in the page when the worker cannot be used, without a map twice', as
   expect(worker!.terminated).toBe(true);
 });
 
+it.each(['page', 'worker'])('makes long maps on the %s', async (where) => {
+  if (where === 'worker') Object.assign(globalThis, { Worker: FakeWorker });
+  const got: IMadeMap[] = [];
+  makeMaps([{ ...RECIPES[0]!, ...LONG }], (map) => got.push(map));
+  if (where === 'worker') FakeWorker.all[0]!.run();
+  else await settle();
+  expect(results(got)).toEqual([
+    generateBattlefield({ site, seed: 5, ...LONG }),
+  ]);
+  const [made] = results(got);
+  expect(made?.ok && made.battlefield.hexes).toHaveLength(877);
+});
+
 it('ends the worker on stop and tells nothing after it', async () => {
   Object.assign(globalThis, { Worker: FakeWorker });
   const onMap = jest.fn();
@@ -160,4 +187,50 @@ it('makes the maps with the works asked for', async () => {
   expect(results(got)).toEqual([
     generateBattlefield({ site, seed: 5, radius: 8, works }),
   ]);
+});
+
+describe('with units', () => {
+  const forces = { player: [], opponent: [] };
+  const checkedWith = () => jest.mocked(makeSheetMap).mock.calls;
+  beforeEach(() => jest.mocked(makeSheetMap).mockClear());
+
+  it('reads the start of each map, with the units loaded once', async () => {
+    const got: IMadeMap[] = [];
+    makeMaps(RECIPES, (map) => got.push(map), forces);
+    await settle();
+    expect(got.map((map) => map.seed)).toEqual(SEEDS);
+    expect(checkedWith().map((call) => call[1])).toEqual([FORCE, FORCE, FORCE]);
+    expect(loadSheetForce).toHaveBeenCalledWith(forces);
+  });
+
+  it('starts nothing for a sheet stopped while its units load', async () => {
+    Object.assign(globalThis, { Worker: FakeWorker });
+    const onMap = jest.fn();
+    makeMaps(RECIPES, onMap, forces)();
+    await settle();
+    expect(FakeWorker.all).toHaveLength(0);
+    expect(onMap).not.toHaveBeenCalled();
+  });
+
+  it('makes the maps unchecked when the worker cannot load the engine', async () => {
+    const scope = globalThis as unknown as {
+      onmessage: Posted;
+      postMessage: (answer: IMadeMap) => void;
+    };
+    const { onmessage, postMessage } = scope;
+    const got: IMadeMap[] = [];
+    scope.postMessage = (answer) => got.push(answer);
+    jest.resetModules();
+    jest.doMock('../sheetMap', () => {
+      throw new Error('no engine');
+    });
+    require('../mapBatch.worker');
+    scope.onmessage({
+      data: { recipes: RECIPES, force: FORCE },
+    });
+    await settle();
+    scope.onmessage = onmessage;
+    scope.postMessage = postMessage;
+    expect(results(got)).toEqual(direct);
+  });
 });

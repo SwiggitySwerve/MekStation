@@ -133,10 +133,28 @@ export function warningsOf({
 }
 
 /** The warning for units that start lower than the enemy's, if it is due. */
-function heightWarningOf(opening?: IOpeningFigures): readonly string[] {
+export function heightWarningOf(opening?: IOpeningFigures): readonly string[] {
   if (!opening?.lower || opening.heightGap <= OPENING_HEIGHT_LIMIT) return [];
   const { heightGap, lower } = opening;
   return [warningText(START_HEIGHT, heightGap, OPENING_HEIGHT_LIMIT, lower)];
+}
+
+/** A warning of a map in a list, with its sign. */
+export function MapWarning({
+  text,
+}: {
+  readonly text: string;
+}): React.ReactElement {
+  return (
+    <p className="text-text-theme-secondary text-xs">
+      <AppIcon
+        name="warning"
+        size="inline"
+        className="mr-1 inline text-amber-400"
+      />
+      {text}
+    </p>
+  );
 }
 
 /** How much of the two sides is in sight of the other: told, not warned. */
@@ -209,6 +227,12 @@ function Checks({
 export const PRESSED = {
   good: 'aria-pressed:border-green-700 aria-pressed:bg-green-700 aria-pressed:hover:bg-green-700 aria-pressed:text-white',
   bad: 'aria-pressed:border-red-600 aria-pressed:bg-red-600 aria-pressed:hover:bg-red-600 aria-pressed:text-white',
+} as const;
+
+/** The same colour under an icon that is not a button. */
+export const RATED_FILL = {
+  good: 'bg-green-700',
+  bad: 'bg-red-600',
 } as const;
 
 /** Said where the browser did not keep a mark or a note. */

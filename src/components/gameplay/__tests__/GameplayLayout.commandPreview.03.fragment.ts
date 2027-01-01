@@ -1,3 +1,5 @@
+import { hexagonOf } from '@/utils/gameplay/boardShape';
+
 import * as H from './GameplayLayout.commandPreview.test-helpers';
 
 const {
@@ -96,7 +98,7 @@ describe('buildCommandPreviewInputs', () => {
       activeTargetId: null,
       tokens: [],
       unitBindings: [],
-      mapRadius: 3,
+      boardSize: hexagonOf(3),
       grid: createMinimalGrid(3),
       unitWeapons: { a1: [weapon] },
       hitChance: null,

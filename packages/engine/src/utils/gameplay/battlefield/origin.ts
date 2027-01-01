@@ -8,23 +8,24 @@ import type {
 import type { IImportedBoard } from '@/types/encounter';
 
 import { sha256Sync, toCanonicalJson } from '@/utils/events/hashUtils';
+import { storedSize } from '@/utils/gameplay/boardShape';
 
 import { GENERATOR_VERSION } from './generate';
 import { battlefieldRecipeSchema } from './recipe';
+
+/** What makes a stored board the map it is. */
+type MapBoard = Pick<IImportedBoard, 'radius' | 'halfWidth' | 'hexes'>;
 
 /** The name a generated map's board is stored under. */
 export const generatedMapName = (seed: number): string =>
   `Generated Map ${seed}`;
 
 /**
- * Eight hex digits over the radius and the hexes, taken sorted by q, then r,
+ * Eight hex digits over the size and the hexes, taken sorted by q, then r,
  * their features by type, so that neither order nor JSON key order counts.
  */
-export function hashHexes({
-  radius,
-  hexes,
-}: Pick<IImportedBoard, 'radius' | 'hexes'>): string {
-  const sorted = [...hexes]
+export function hashHexes(board: MapBoard): string {
+  const sorted = [...board.hexes]
     .sort(
       (a, b) =>
         a.coordinate.q - b.coordinate.q || a.coordinate.r - b.coordinate.r,
@@ -33,7 +34,9 @@ export function hashHexes({
       ...hex,
       features: [...hex.features].sort((a, b) => a.type.localeCompare(b.type)),
     }));
-  return sha256Sync(toCanonicalJson({ radius, hexes: sorted })).slice(0, 8);
+  return sha256Sync(
+    toCanonicalJson({ ...storedSize(board), hexes: sorted }),
+  ).slice(0, 8);
 }
 
 /**
@@ -64,15 +67,16 @@ export const battlefieldOriginSchema: z.ZodType<IBattlefieldOrigin> =
 
 /**
  * `origin`, or nothing where it cannot be read, its recipe is for another
- * radius than `board`, or `board` has other hexes.
+ * size than `board`, or `board` has other hexes.
  */
 export function originOf(
-  board: Pick<IImportedBoard, 'radius' | 'hexes'>,
+  board: MapBoard,
   origin: unknown,
 ): IBattlefieldOrigin | undefined {
   const { data } = battlefieldOriginSchema.safeParse(origin);
   return data &&
     data.recipe.radius === board.radius &&
+    data.recipe.halfWidth === board.halfWidth &&
     data.hexesHash === hashHexes(board)
     ? data
     : undefined;

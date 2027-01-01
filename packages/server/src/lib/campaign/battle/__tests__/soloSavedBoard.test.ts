@@ -55,15 +55,18 @@ it('keeps board and origin through the review and into the battle', async () => 
   });
 });
 
-it('refuses to launch on a board it cannot read', async () => {
+it.each([
+  ['it cannot read', '$.board.later'],
+  ['that is a long map', '$.board.halfWidth'],
+])('refuses to launch on a board %s', async (_name, field) => {
   const { access, review } = reviewed();
   const id = review.selection.encounterId;
   getEncounterService().updateEncounter(id, { mapConfig: { board } });
   const { request } = requestNow(access);
   const db = getSQLiteService().getDatabase();
   db.prepare(
-    "UPDATE encounters SET map_config_json=json_set(map_config_json,'$.board.later',1) WHERE id=?",
-  ).run(id);
+    'UPDATE encounters SET map_config_json=json_set(map_config_json,?,11) WHERE id=?',
+  ).run(field, id);
   expect(
     getEncounterRepository().getEncounterById(id)!.mapConfig.boardError,
   ).toBeDefined();

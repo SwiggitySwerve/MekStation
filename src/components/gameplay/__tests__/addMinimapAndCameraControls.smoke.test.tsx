@@ -20,13 +20,14 @@ import { Minimap } from '@/components/gameplay/minimap/Minimap';
 import {
   minimapPixelToWorld,
   viewportRectOnMinimap,
-  worldBoundsForRadius,
+  worldBoundsOf,
   worldToMinimapPixel,
   MINIMAP_SIZE,
 } from '@/components/gameplay/minimap/minimapGeometry';
 import { HEX_WIDTH } from '@/constants/hexMap';
 import { useCameraControls } from '@/hooks/useCameraControls';
 import { GameSide, TokenUnitType, type IUnitToken } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 // =============================================================================
 // Helpers
@@ -37,7 +38,7 @@ import { GameSide, TokenUnitType, type IUnitToken } from '@/types/gameplay';
  * jsdom measures 0x0, which would stop the cursor-anchor math.
  */
 function setupInteraction(radius: number) {
-  const result = renderHook(() => useMapInteraction(radius));
+  const result = renderHook(() => useMapInteraction(hexagonOf(radius)));
   if (!result.result.current.viewportSizerRef.current) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.getBoundingClientRect = () => new DOMRect(0, 0, 800, 800);
@@ -310,7 +311,7 @@ describe('Minimap click routes to onCenterAt (task 10.6)', () => {
     const onDragPan = jest.fn();
     const { container } = render(
       <Minimap
-        radius={7}
+        size={hexagonOf(7)}
         tokens={[tokenAt(0, 0), tokenAt(3, -1)]}
         // Zoomed-in so the viewport rect is smaller than the minimap
         // and a corner click lands outside the drag hit-area.
@@ -382,7 +383,7 @@ describe('minimapGeometry', () => {
   const MINIMAP_FRAME = { width: MINIMAP_SIZE, height: MINIMAP_SIZE };
 
   it('round-trips world → pixel → world', () => {
-    const bounds = worldBoundsForRadius(7);
+    const bounds = worldBoundsOf(hexagonOf(7));
     const world = { x: 50, y: -30 };
     const pixel = worldToMinimapPixel(world, bounds, MINIMAP_FRAME);
     const back = minimapPixelToWorld(pixel, bounds, MINIMAP_FRAME);
@@ -391,7 +392,7 @@ describe('minimapGeometry', () => {
   });
 
   it('viewport rect shrinks as zoom increases', () => {
-    const bounds = worldBoundsForRadius(7);
+    const bounds = worldBoundsOf(hexagonOf(7));
     const zoomed = viewportRectOnMinimap(
       { viewBox: bounds, zoom: 2, pan: { x: 0, y: 0 } },
       bounds,

@@ -18,10 +18,12 @@ export const loadPlay = () => import('./QuickGamePlay');
  * alone, which a player who starts at once is waiting for, then the engine, the
  * results and last the battle screen, the largest, which an auto-resolved
  * battle only passes through. A failed fetch is tried again when its stage
- * opens.
+ * opens. A player who left during the setup's fetch gets nothing after it:
+ * the rest would hold up the page they went to.
  */
-export async function preloadQuickGame(): Promise<void> {
+export async function preloadQuickGame(left?: AbortSignal): Promise<void> {
   await Promise.allSettled([loadScreens()]);
+  if (left?.aborted) return;
   await Promise.allSettled([
     loadBattle(),
     loadResults(),

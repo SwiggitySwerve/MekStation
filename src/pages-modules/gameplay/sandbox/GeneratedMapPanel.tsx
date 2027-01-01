@@ -9,6 +9,7 @@ import type {
   IDrawnMap,
 } from '@/components/gameplay/mapPicker/useBattlefield';
 import type { IPlanets } from '@/components/gameplay/mapPicker/usePlanets';
+import type { IBattleForces } from '@/lib/sandbox/mapBattles';
 import type { IMapChoice } from '@/types/battlefield/MapChoice';
 import type { IOpeningFigures } from '@/utils/gameplay/battlefield/opening';
 
@@ -19,6 +20,7 @@ import { newMapNumber } from '@/types/gameplay/BattleLimits';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
 import { numberedMap } from '@/utils/gameplay/battlefield/siteChoice';
 
+import { MapBattles } from './MapBattles';
 import { MapReport } from './MapReport';
 
 /** Whether a rating shows the next map, kept in this browser. */
@@ -50,6 +52,8 @@ export function GeneratedMapPanel({
   planets,
   opening,
   onChange,
+  forces,
+  fightReason,
 }: {
   readonly value: IMapChoice;
   readonly battlefield: IDrawnMap;
@@ -57,6 +61,10 @@ export function GeneratedMapPanel({
   /** The figures of the battle's opening on this map, once checked. */
   readonly opening?: IOpeningFigures;
   readonly onChange: (choice: IAskedMap) => void;
+  /** Who the computer battles are fought with. */
+  readonly forces: IBattleForces;
+  /** Why no battle can be opened on the map. */
+  readonly fightReason?: string;
 }): React.ReactElement {
   const { result, drawing, previous, rewind } = battlefield;
   const { recipe, place } = value;
@@ -88,33 +96,39 @@ export function GeneratedMapPanel({
       battlefield={battlefield}
       planets={planets}
       offersWorks
+      shapes
       open={open}
       onOpen={setOpen}
       beside={
-        result && (
-          <MapReport
-            result={result}
-            opening={opening}
-            drawing={drawing ? recipe.seed : undefined}
-            waiting={waiting}
-            onNewMap={newMap}
-            onPrevious={previous && (() => goBackTo(previous))}
-            onRated={(mark) => {
-              if (!next || waiting) return;
-              setRated({ choice: value, mark });
-              newMap();
-            }}
-            saved={
-              rated && { seed: rated.choice.recipe.seed, mark: rated.mark }
-            }
-            onUndo={() => {
-              if (!rated) return;
-              removeMapMark(recipeText(rated.choice.recipe));
-              setRated(undefined);
-              goBackTo(rated.choice);
-            }}
-          />
-        )
+        <>
+          {result && (
+            <MapReport
+              result={result}
+              opening={opening}
+              drawing={drawing ? recipe.seed : undefined}
+              waiting={waiting}
+              onNewMap={newMap}
+              onPrevious={previous && (() => goBackTo(previous))}
+              onRated={(mark) => {
+                if (!next || waiting) return;
+                setRated({ choice: value, mark });
+                newMap();
+              }}
+              saved={
+                rated && { seed: rated.choice.recipe.seed, mark: rated.mark }
+              }
+              onUndo={() => {
+                if (!rated) return;
+                removeMapMark(recipeText(rated.choice.recipe));
+                setRated(undefined);
+                goBackTo(rated.choice);
+              }}
+            />
+          )}
+          {result?.ok && (
+            <MapBattles recipe={recipe} forces={forces} reason={fightReason} />
+          )}
+        </>
       }
     >
       <Switch label="Next Map After Rating" checked={next} onChange={setNext} />

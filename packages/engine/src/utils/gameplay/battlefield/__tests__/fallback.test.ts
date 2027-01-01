@@ -69,7 +69,7 @@ it('leaves out works before the settlement, and says what it left out', () => {
   expect(both.hexes).toEqual(without.hexes);
   expect(both).not.toHaveProperty('works');
   expect(both.recipe.works).toEqual(works);
-  expect(without.worksDropped).toBe(false);
+  expect(without).not.toHaveProperty('worksDropped');
 });
 
 it('gives no map, but the recipe and the faults, when every try fails', () => {

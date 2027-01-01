@@ -6,6 +6,7 @@ import type {
   MapIsometricRotationStep,
   MapProjectionMode,
 } from '@/types/gameplay';
+import type { IBoardSize } from '@/utils/gameplay/boardShape';
 
 import { TerrainType } from '@/types/gameplay';
 import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
@@ -34,6 +35,15 @@ export function getMapProjectionTransform(
     shear === 0 ? `scale(1 ${depth})` : `matrix(1 0 ${shear} ${depth} 0 0)`;
   return `${plane} rotate(${rotationStep * 60})`;
 }
+
+/**
+ * The heading a board is shown on until the player turns it. The rows of a
+ * rectangle are drawn 30 degrees off level; one turn lays it level, with the
+ * forces at left and right.
+ */
+export const homeHeading = ({
+  halfWidth,
+}: IBoardSize): MapIsometricRotationStep => (halfWidth === undefined ? 0 : 1);
 
 /** Wraps any count of 60-degree turns into the six camera headings. */
 export function normalizeRotationStep(step: number): MapIsometricRotationStep {

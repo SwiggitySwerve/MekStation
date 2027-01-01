@@ -1,7 +1,7 @@
 /** Which pieces of the line become ramparts: banks high enough for a 'Mech. */
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
-import { createGridFromHexTerrain } from '@/utils/gameplay/sessionTerrain';
+import { createGridWithTerrain } from '@/utils/gameplay/sessionTerrain';
 
 import { coordOf, hexGap } from './board';
 import { hexesOf, isWet, range } from './draft';
@@ -63,7 +63,7 @@ export function canRaise(
  */
 export function viewsOf({ draft, ahead }: IFront): (i: number) => number {
   const { board } = draft;
-  const grid = createGridFromHexTerrain(board.radius, hexesOf(draft));
+  const grid = createGridWithTerrain(board.size, hexesOf(draft));
   const views = new Map<number, number>();
   return (i) => {
     const known = views.get(i);

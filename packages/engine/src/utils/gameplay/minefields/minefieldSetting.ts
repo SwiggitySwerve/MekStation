@@ -10,7 +10,8 @@ import type {
   IRepresentedMinefieldState,
 } from '@/types/gameplay';
 
-import { PLAYER_DEPLOY_ROW, rowWithin } from '@/utils/gameplay/deployRows';
+import { sizeOfGrid } from '@/utils/gameplay/boardShape';
+import { rowWithin, startRowOf } from '@/utils/gameplay/deployRows';
 
 import { hexDistance } from '../hexMath';
 import { randomMinefields } from './randomMinefields';
@@ -89,7 +90,7 @@ export function layMinefields(
   grid: IHexGrid,
   seed: number,
   setting: IMinefieldSetting | null | undefined,
-  deployRow = PLAYER_DEPLOY_ROW,
+  deployRow = startRowOf('player', sizeOfGrid(grid)),
   starts?: readonly IHexCoordinate[],
 ): Record<string, IRepresentedMinefieldState> | undefined {
   if (!setting) return undefined;

@@ -11,6 +11,7 @@ import {
 } from '@/components/gameplay/DamageFloater';
 import { REDUCED_MOTION_QUERY } from '@/hooks/useReducedMotion';
 import { TokenUnitType } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import * as H from './HexMapDisplay.movementAnimation.test-helpers';
 
@@ -114,7 +115,7 @@ function frame(events: readonly IGameEvent[], options: IFrame = {}) {
     <DamagePlayheadContext.Provider value={options.playhead ?? null}>
       <HexMapDisplay
         mapId={options.mapId ?? 'battle'}
-        radius={1}
+        size={hexagonOf(1)}
         tokens={[attacker, target]}
         events={events}
         selectedHex={null}
@@ -204,7 +205,7 @@ describe('effects when a battle opens', () => {
       <ComputerDamageContext.Provider value>
         <HexMapDisplay
           projectionMode="tabletop"
-          radius={3}
+          size={hexagonOf(3)}
           selectedHex={null}
           tokens={[attacker, target]}
           events={events}
@@ -255,7 +256,7 @@ describe('effects when a battle opens', () => {
       <ComputerDamageContext.Provider value>
         <HexMapDisplay
           projectionMode="tabletop"
-          radius={3}
+          size={hexagonOf(3)}
           selectedHex={null}
           tokens={[attacker, target]}
           events={events}
@@ -316,7 +317,7 @@ describe('effects when a battle opens', () => {
       <ComputerDamageContext.Provider value>
         <HexMapDisplay
           projectionMode="tabletop"
-          radius={3}
+          size={hexagonOf(3)}
           selectedHex={null}
           tokens={[
             attacker,
@@ -415,7 +416,7 @@ describe('effects when a battle opens', () => {
       <ComputerDamageContext.Provider value>
         <HexMapDisplay
           projectionMode="tabletop"
-          radius={3}
+          size={hexagonOf(3)}
           selectedHex={null}
           tokens={[attacker, target]}
           events={events}
@@ -452,7 +453,7 @@ describe('effects when a battle opens', () => {
       render(
         <HexMapDisplay
           projectionMode={mode}
-          radius={3}
+          size={hexagonOf(3)}
           selectedHex={null}
           tokens={[attacker, { ...target, position, isDestroyed: true }]}
           events={[created, destroyed]}

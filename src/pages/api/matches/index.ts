@@ -26,6 +26,10 @@ import {
   POST_BATTLE_REPORT_VERSION,
   type IPostBattleReport,
 } from '@/utils/gameplay/postBattleReport';
+import {
+  opensOnRectangle,
+  SANDBOX_ONLY,
+} from '@/utils/gameplay/rectangleDoors';
 import { isUnsavedBattle } from '@/utils/gameplay/unsavedBattles';
 
 // =============================================================================
@@ -102,6 +106,10 @@ export default async function handler(
   }
 
   try {
+    if (body.log?.some(opensOnRectangle)) {
+      res.status(400).json({ error: SANDBOX_ONLY });
+      return;
+    }
     const matchId = persistMatchLog(body as IPostBattleReport);
     res.status(201).json({ matchId });
   } catch (error) {

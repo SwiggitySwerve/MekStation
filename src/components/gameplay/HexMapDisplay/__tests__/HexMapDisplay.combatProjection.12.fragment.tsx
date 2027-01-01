@@ -1,3 +1,5 @@
+import { hexagonOf } from '@/utils/gameplay/boardShape';
+
 import * as H from './HexMapDisplay.combatProjection.test-helpers';
 
 const {
@@ -32,7 +34,7 @@ function renderVehicleTarget(
   render(
     <HexMapDisplay
       mapId="combat-map"
-      radius={2}
+      size={hexagonOf(2)}
       tokens={[selected, enemy]}
       selectedHex={null}
       unitWeapons={{ selected: [makeWeapon()] }}
@@ -110,7 +112,7 @@ describe('HexMapDisplay combat projection', () => {
     render(
       <HexMapDisplay
         mapId="combat-map"
-        radius={2}
+        size={hexagonOf(2)}
         tokens={[selected, mechTarget, vehicleTarget]}
         selectedHex={null}
         targetUnitId="vehicle-target"

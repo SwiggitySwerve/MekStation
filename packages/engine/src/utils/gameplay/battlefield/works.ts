@@ -3,10 +3,8 @@
  * the line its holder defends. Only the hexes of these change.
  */
 import type { SeededRandom } from '@/simulation/core/SeededRandom';
-import type {
-  BattlefieldRadius,
-  IWorksRequest,
-} from '@/types/battlefield/Battlefield';
+import type { IWorksRequest } from '@/types/battlefield/Battlefield';
+import type { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
 import { bunkerAt } from '@/utils/terrain/bunker';
 
@@ -15,12 +13,15 @@ import { placeBunkers } from './worksBunkers';
 import { findLine, frontOf, type ILine, mayBuild } from './worksLine';
 import { canRaise, placeRamparts, viewsOf } from './worksRamparts';
 
+/** `worksRefusal` lets only hexagons through. */
+type HexagonRadius = (typeof SUPPORTED_MAP_RADII)[number];
+
 /**
  * How many hexes of the line are held and ways through it left open, the fewest
  * and the most ramparts on it, and its bunkers.
  */
 const AMOUNTS: Record<
-  BattlefieldRadius,
+  HexagonRadius,
   {
     readonly held: number;
     readonly gaps: number;
@@ -54,7 +55,7 @@ export function layWorks(
   random: SeededRandom,
 ): ILaidWorks | undefined {
   const { board, level } = draft;
-  const amounts = AMOUNTS[board.radius as BattlefieldRadius];
+  const amounts = AMOUNTS[board.radius as HexagonRadius];
   const front = frontOf(draft, holder);
   const strip = (i: number) => {
     draft.woods[i] = 0;

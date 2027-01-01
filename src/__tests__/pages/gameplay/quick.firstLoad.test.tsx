@@ -125,6 +125,17 @@ describe('Quick Game first load', () => {
     expect(mockLoaded.slice(-3)).toEqual(['battle', 'results', 'play']);
   });
 
+  it('leaves the later stages alone once the player has gone, until they are back', async () => {
+    const Page = loadPage();
+    const visit = render(<Page />);
+    visit.unmount();
+    await settle();
+    expect([...mockLoaded].sort()).toEqual(['review', 'setup', 'store']);
+    render(<Page />);
+    await settle();
+    expect(mockLoaded.slice(-3)).toEqual(['battle', 'results', 'play']);
+  });
+
   it('needs one Try Again for a battle that lost its screen and its engine', async () => {
     storeGame(QuickGameStep.Playing);
     mockOffline = ['play'];

@@ -11,6 +11,7 @@ import type {
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { startRowOf } from '@/utils/gameplay/deployRows';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
@@ -72,7 +73,9 @@ function siteOf(
 }
 
 const groundsOf = (site: ISiteProfile, radius: number): IBattlefieldDraft[] =>
-  SEEDS.map((seed) => makeGround(site, radius, new SeededRandom(seed)));
+  SEEDS.map((seed) =>
+    makeGround(site, hexagonOf(radius), new SeededRandom(seed)),
+  );
 
 const share = <T>(of: readonly T[], is: (one: T) => boolean): number =>
   of.filter(is).length / of.length;
@@ -109,7 +112,7 @@ describe('the dried stream of a plain', () => {
     for (const seed of SEEDS) {
       const d = newDraft(
         siteOf('airless', 'plain'),
-        12,
+        hexagonOf(12),
         new SeededRandom(seed),
       );
       plain(d);
@@ -160,7 +163,7 @@ describe('the dried stream of a plain', () => {
 
 /** The share of the pairs of start hexes of the two sides that see each other. */
 function seen(site: ISiteProfile, radius: 12 | 17): number[] {
-  const board = boardOf(radius);
+  const board = boardOf(hexagonOf(radius));
   const [north, south] = [-1, 1].map((side) =>
     Array.from({ length: board.count }, (_, i) => i).filter((i) =>
       isStart(board, i, side),
@@ -169,7 +172,10 @@ function seen(site: ISiteProfile, radius: 12 | 17): number[] {
   return SEEDS.slice(0, 24).map((seed) => {
     const result = generateBattlefield({ site, seed, radius });
     if (!result.ok) throw new Error(`No map for seed ${seed}`);
-    const { grid } = crossingGround(result.battlefield.hexes, radius);
+    const { grid } = crossingGround(
+      result.battlefield.hexes,
+      hexagonOf(radius),
+    );
     let clear = 0;
     for (const i of north!)
       for (const j of south!)
@@ -274,7 +280,7 @@ describe('the rise of a bare plain', () => {
     for (const { d, on } of rises())
       for (const i of on)
         expect(Math.abs(d.board.r[i]!)).toBeLessThan(
-          startRowOf('player', R) - 1,
+          startRowOf('player', hexagonOf(R)) - 1,
         );
   });
 });
@@ -293,7 +299,7 @@ describe.each(['plain', 'hills'] as const)(
   'a frozen lake on a %s, radius 17',
   (landform) => {
     const site = siteOf('frozen', landform, 'frozen_lake');
-    const board = boardOf(17);
+    const board = boardOf(hexagonOf(17));
     const middle = [-1, 1].map((side) =>
       Array.from({ length: board.count }, (_, i) => i)
         .filter((i) => isStart(board, i, side))
@@ -320,7 +326,7 @@ describe.each(['plain', 'hills'] as const)(
 
     // A shore that runs along a start row for a dozen hexes looks ruled.
     it('has no straight shore along the start rows', () => {
-      const row = startRowOf('player', 17);
+      const row = startRowOf('player', hexagonOf(17));
       const ruled = groundsOf(site, 17).filter((d) =>
         [-1, 1].some((side) => {
           let run = 0;
@@ -355,7 +361,7 @@ describe('a frozen river in a valley', () => {
     'seldom puts a start hex on ice, radius %i',
     (radius) => {
       const site = siteOf('frozen', 'valley', 'frozen_river');
-      const board = boardOf(radius);
+      const board = boardOf(hexagonOf(radius));
       const rows = Array.from({ length: board.count }, (_, i) => i).filter(
         (i) => isStart(board, i),
       );
