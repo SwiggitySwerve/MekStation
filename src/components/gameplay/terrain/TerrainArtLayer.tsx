@@ -36,7 +36,7 @@ import {
   tabletopDirectionForEdge,
   tabletopHexVertex,
 } from '../tabletop/TabletopTile.model';
-import { surfaceKindFor } from '../tabletop/TabletopTile.surface';
+import { isSnowy, surfaceKindFor } from '../tabletop/TabletopTile.surface';
 import { GroundTexture } from './GroundTexture';
 import {
   TerrainBaseLayer,
@@ -189,7 +189,7 @@ export const TerrainArtLayer = React.memo(function TerrainArtLayer({
       <TerrainReliefWash
         hex={hex}
         pathD={pathD}
-        relief={reliefFor(elevation)}
+        relief={reliefFor(elevation, isSnowy(ground.kind))}
       />
       <TerrainContourLines hex={hex} contours={contours} />
       <TerrainPrintEdge x={x} y={y} />

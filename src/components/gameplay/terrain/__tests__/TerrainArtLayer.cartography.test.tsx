@@ -284,6 +284,18 @@ describe('elevation relief', () => {
     ).toBe('sunken');
   });
 
+  it('washes high snow cool and high grass warm', () => {
+    const wash = (type: TerrainType) => {
+      const view = renderLayer(mk(0, 0, [{ type, level: 1 }], 12));
+      const fill = view.getByTestId('terrain-relief-0-0').getAttribute('fill')!;
+      view.unmount();
+      const red = Number.parseInt(fill.slice(1, 3), 16);
+      return red - Number.parseInt(fill.slice(5, 7), 16);
+    };
+    expect(wash(TerrainType.Snow)).toBeLessThan(25);
+    expect(wash(TerrainType.Clear)).toBeGreaterThan(50);
+  });
+
   it('leaves level ground unwashed', () => {
     const { queryByTestId } = renderLayer(mk(0, 0, [], 0));
     expect(queryByTestId('terrain-relief-0-0')).toBeNull();
