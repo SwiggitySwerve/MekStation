@@ -682,15 +682,15 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
 
     expect(await screen.findByText('Sam')).toBeInTheDocument();
     expect(screen.getByTestId('coop-players')).toBeInTheDocument();
-    // An empty host invites first and sees who came; the rules are the longest.
+    // A waiting guest comes first, then inviting; the rules are the longest.
     const access = within(
       screen.getByRole('region', { name: 'Shared Access' }),
     );
     const blocks = await Promise.all(
       [
+        'Guest Proposals',
         'Home Network',
         'Players',
-        'Guest Proposals',
         'Campaign Battle Rules',
         'Co-op Preview Limits',
       ].map((name) => access.findByRole('heading', { name, level: 3 })),

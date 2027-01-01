@@ -64,6 +64,8 @@ export interface CampaignCoopRouteSurfaceConnectedProps {
   readonly dashboardMount?: boolean;
   /** Called at each frame that can change the session's list of battles. */
   readonly onBattleNews?: () => void;
+  /** Shown below what waits for an answer, and above the long battle rules. */
+  readonly children?: React.ReactNode;
 }
 
 /**
@@ -80,6 +82,7 @@ export function CampaignCoopRouteSurfaceConnected({
   routeId,
   dashboardMount,
   onBattleNews,
+  children,
 }: CampaignCoopRouteSurfaceConnectedProps): React.ReactElement | null {
   const store = useCampaignStore();
   const campaignId = campaign?.id;
@@ -460,6 +463,7 @@ export function CampaignCoopRouteSurfaceConnected({
           : recoveryError}
       </p>
       {surface}
+      {children}
       {dashboardMount && campaignId && matchId && !accessEnded ? (
         <SharedBattleRulesPanelConnected
           campaignId={campaignId}

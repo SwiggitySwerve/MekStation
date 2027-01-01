@@ -533,18 +533,21 @@ export default function CampaignDashboardPage(): React.ReactElement {
             />
           ))}
 
-        {/* Inviting and who came, before the longer panels. The order never
-            depends on who is here: moving a panel would restart it. */}
-        <div className="mb-4 flex flex-wrap gap-4 empty:hidden">
-          <CampaignHomeDoor coopSession={campaign.coopSession} />
-          <CoopPlayersPanel coopSession={campaign.coopSession} />
-        </div>
         <CampaignCoopRouteSurfaceConnected
           campaign={campaign}
           routeId="dashboard"
           dashboardMount
           onBattleNews={readBattles}
-        />
+        >
+          {/* A guest waits for the host's answer, so proposals come first: one
+              line while there are none. Then inviting and who came, before the
+              long rules. The order never depends on who is here: moving a
+              panel would restart it. */}
+          <div className="mb-4 flex flex-wrap gap-4 empty:hidden">
+            <CampaignHomeDoor coopSession={campaign.coopSession} />
+            <CoopPlayersPanel coopSession={campaign.coopSession} />
+          </div>
+        </CampaignCoopRouteSurfaceConnected>
       </CampaignAccessRow>
 
       {!readOnly && dayWarningDialog}

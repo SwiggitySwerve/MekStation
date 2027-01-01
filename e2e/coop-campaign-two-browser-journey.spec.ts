@@ -257,8 +257,9 @@ async function reviewSharedRules(host: Page, guest: Page): Promise<void> {
   const guestPanel = guest.getByTestId('shared-battle-rules');
   const edit = { name: 'Edit Battle Rules' };
   const acknowledge = { name: 'I Have Reviewed These Rules' };
-  const review = async (panel: Locator, last: boolean) => {
-    await panel.getByRole('button', { name: 'Review Rules' }).click();
+  const review = async (panel: Locator, last: boolean, open = false) => {
+    if (!open)
+      await panel.getByRole('button', { name: 'Review Rules' }).click();
     await panel.getByRole('button', acknowledge).click();
     await expect(panel.getByRole('button', acknowledge)).toHaveCount(0);
     await expect(panel).toContainText(
@@ -307,8 +308,9 @@ async function reviewSharedRules(host: Page, guest: Page): Promise<void> {
     );
     await expect(panel.getByRole('button', acknowledge)).toBeEnabled();
   }
-  await review(guestPanel, false);
-  await review(hostPanel, true);
+  // Changed rules are shown at once, with the button below them.
+  await review(guestPanel, false, true);
+  await review(hostPanel, true, true);
 }
 
 /** The guest is on Finances; the host's page leaves the campaign and returns. */

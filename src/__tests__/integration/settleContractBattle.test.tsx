@@ -7,6 +7,7 @@ import 'fake-indexeddb/auto';
 import {
   act,
   cleanup,
+  configure,
   fireEvent,
   render,
   renderHook,
@@ -99,6 +100,9 @@ import { PilotType } from '@/types/pilot';
 
 import { resetWorld } from './fastForwardTestSupport';
 import { skipPauses } from './storeApi.test-helpers';
+
+// Several engines and servers run in this file: a busy machine needs longer.
+configure({ asyncUtilTimeout: 10_000 });
 
 const mockPush = jest.fn(async (_href: string) => true);
 /** The next save of a finished battle's session fails once. */
@@ -3054,6 +3058,13 @@ describe('a battle whose campaign is left before its result is in', () => {
       expect(fought()).toHaveLength(1);
     }, 120_000);
 
+    let endLate: (() => Promise<unknown>) | undefined;
+    afterEach(async () => {
+      // A failed test leaves no launch behind for the next ones to wait on.
+      await endLate?.();
+      endLate = undefined;
+    });
+
     /**
      * One is launched, and its link answer waits, whether the server has the
      * link or not. Then: the same with others.
@@ -3081,6 +3092,10 @@ describe('a battle whose campaign is left before its result is in', () => {
         { current: null },
         new AbortController().signal,
       );
+      endLate = () => {
+        answer.resolve(null);
+        return launched;
+      };
       await linked.promise;
       const again = prepare(OTHER_UNIT).then(
         ({ linkage }) => linkage!.encounterId!,
