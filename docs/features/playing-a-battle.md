@@ -49,7 +49,7 @@ The right edge has three map groups. Choose a group again or press `Esc` to fold
 
 ### Map Layers
 
-Roads meet at hex edges and bridges cross the water. Look for pale banks at the waterline, lines of crops in fields and broken ground around rubble. Grass, sand, ice and snow keep their patterns as you turn the board. In Orbit, trees and buildings leave room around visible units. You can select a hex through the scenery.
+Roads meet at hex edges and bridges cross the water. Look for pale banks at the waterline, lines of crops in fields and broken ground around rubble. Grass, sand, ice and snow keep their patterns as you turn the board. An amber zigzag is a trench: infantry and battle armor in it are harder to hit. Orbit does not draw it yet. In Orbit, trees and buildings leave room around visible units. You can select a hex through the scenery.
 
 The artwork follows the terrain in each hex. Use the terrain layers to check costs, elevation and cover before you commit a move. A patch of grass or a gap between trees has no separate effect on movement or line of sight.
 

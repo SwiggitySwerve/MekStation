@@ -20,6 +20,7 @@ import { isBunker } from '@/utils/terrain/bunker';
 import { homeHeading } from './HexMapDisplay/projection';
 import { mixTabletopColor } from './tabletop/tabletopColor';
 import { tabletopDirectionForEdge } from './tabletop/TabletopTile.model';
+import { hasTrench } from './terrain/TrenchLine';
 
 /** A step down: 1 level, 2 (no vehicle climbs it), 3 or more (no 'Mech walks it). */
 export type EdgeStep = 1 | 2 | 3;
@@ -42,6 +43,8 @@ export interface IPictureHex {
   readonly ice: boolean;
   /** Drawn as ice: nothing stands on the ice. Fill, name and key read this. */
   readonly frozen: boolean;
+  /** A trench is dug here too; its mark is drawn under that of the hex. */
+  readonly trench?: true;
   /** Water of depth 0 with nothing over it. */
   readonly ford: boolean;
   /** The ground a small mark names, where the fill shows the height only. */
@@ -124,6 +127,7 @@ const MARKED_GROUND: ReadonlySet<TerrainType> = new Set([
   TerrainType.Snow,
   TerrainType.Mines,
   TerrainType.Smoke,
+  TerrainType.Trench,
 ]);
 
 const EDGE_LABELS: Readonly<Record<EdgeStep, string>> = {
@@ -187,8 +191,15 @@ function terrainLabel(terrain: TerrainType): string {
   return terrain.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-/** The ground of a hex as words, with the depth of its water. */
+/** The ground of a hex as words, with the depth of its water and its trench. */
 export function hexName(hex: IPictureHex): string {
+  if (!hex.trench) return groundName(hex);
+  return hex.terrain === TerrainType.Clear && !hex.frozen && !hex.works
+    ? terrainLabel(TerrainType.Trench)
+    : `${groundName(hex)}, ${terrainLabel(TerrainType.Trench)}`;
+}
+
+function groundName(hex: IPictureHex): string {
   if (hex.works) return WORKS_LABELS[hex.works];
   if (icedWater(hex)) return `Ice over Water, Depth ${hex.depth}`;
   if (hex.frozen) return terrainLabel(TerrainType.Ice);
@@ -207,9 +218,10 @@ function pictureHexes(
   const { flat } = GROUND_COLORS[ground];
   return Array.from(grid.hexes.values(), (hex) => {
     const features = terrainFeaturesFromString(hex.terrain);
-    const terrain =
+    const main =
       getPrimaryTerrainFeatureFromTerrainTag(hex.terrain)?.type ??
       TerrainType.Clear;
+    const terrain = main === TerrainType.Trench ? TerrainType.Clear : main;
     // Depth and ice come from the whole stack: ice lies over its water.
     const depth = features.find((f) => f.type === TerrainType.Water)?.level;
     const ice = features.some((f) => f.type === TerrainType.Ice);
@@ -257,6 +269,8 @@ function pictureHexes(
       depth,
       ice,
       frozen,
+      // Absent without one, so that such a picture is the one it always was.
+      ...(hasTrench(features) && { trench: true as const }),
       ford: water && depth === 0,
       // Works say what the hex is, so nothing lies under their mark.
       mark: works ? undefined : mark,
@@ -282,9 +296,10 @@ function keyEntries(hexes: readonly IPictureHex[], clear: string): IKeyEntry[] {
   });
   const entries = Object.values(TerrainType).flatMap((type) => {
     // A frozen hex is keyed as ice, whatever lies in it.
-    const here = hexes.filter(
-      (hex) =>
-        !hex.works && (hex.frozen ? TerrainType.Ice : hex.terrain) === type,
+    const here = hexes.filter((hex) =>
+      type === TerrainType.Trench
+        ? hex.trench
+        : !hex.works && (hex.frozen ? TerrainType.Ice : hex.terrain) === type,
     );
     if (type === TerrainType.Water) {
       // Depths of 3 and more are drawn alike and keyed once.

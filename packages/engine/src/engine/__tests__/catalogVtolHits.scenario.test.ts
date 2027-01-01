@@ -3,9 +3,14 @@
  * landings, crashes and sinking (MegaMek 48fcb2f64a1b VTOL.java:208-277,
  * AirborneVehicleCrashHandler.java).
  */
-import type { IGameEvent, IVTOLCrashCheckPayload } from '@/types/gameplay';
+import type {
+  IGameEvent,
+  ITerrainFeature,
+  IVTOLCrashCheckPayload,
+} from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { createVTOLCrashCheckEvent } from '@/utils/gameplay/gameEvents';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { appendEvent } from '@/utils/gameplay/gameSessionCore';
@@ -30,6 +35,7 @@ interface IShot {
   readonly altitude?: number;
   readonly overWater?: boolean;
   readonly overWoods?: boolean;
+  readonly over?: readonly ITerrainFeature[];
   readonly weapon?: RegExp;
   /** The dice of a second shot, after the attack roll. */
   readonly then?: readonly number[];
@@ -42,6 +48,7 @@ function shootAt(
     altitude,
     overWater = false,
     overWoods = false,
+    over,
     weapon = /medium laser/i,
     then,
   }: IShot = {},
@@ -51,6 +58,7 @@ function shootAt(
   const battle = catalogBattle(ATLAS, DISTANCE, target, [], {
     water: overWater ? [home] : [],
     woods: overWoods ? [home] : [],
+    terrain: over ? [{ ...home, features: over }] : [],
   });
   const { attacker, session } = battle;
   expect(session.getSession().currentState.units.target.position).toEqual(home);
@@ -217,6 +225,24 @@ describe('a WiGE in the air', () => {
     expect(flights(events)).toEqual([
       expect.objectContaining({ result: 'crashed', fallDamage: 10 }),
     ]);
+  });
+
+  // A trench is no ground of its own, so what it is dug in decides.
+  it.each([
+    [[TerrainType.Trench], false],
+    [[TerrainType.Road, TerrainType.Trench], false],
+    [[TerrainType.Rough], true],
+    [[TerrainType.Rough, TerrainType.Trench], true],
+  ])('comes down on %j: lost %s', (types, lost) => {
+    const { events, unit, vehicle } = shootAt(WIGE, [2, 2, ...single(6, 6)], {
+      altitude: 1,
+      over: types.map((type) => ({ type, level: 1 })),
+    });
+    expect(flights(events)).toEqual([
+      expect.objectContaining({ result: 'crashed', altitudeAfter: 0 }),
+    ]);
+    expect(vehicle.altitude).toBe(0);
+    expect(unit.destroyed).toBe(lost);
   });
 });
 

@@ -4,10 +4,12 @@
  * the active battle choices and uses bounded deployment placements.
  * Producer 4 adds the chosen first side, alternating activations, early
  * melee and simultaneous shooting for new live battles.
+ * Producer 5 is only for a battlefield that producers 3 and 4 cannot record
+ * (`openingStamp` decides); every other battle still records 3 or 4.
  */
 import { GameEventType } from './GameSessionCoreTypes';
 
-export const CURRENT_REPLAY_FIDELITY_VERSION = 4;
+export const CURRENT_REPLAY_FIDELITY_VERSION = 5;
 export const LEGACY_REPLAY_FIDELITY_VERSION = 1;
 export const REPLAY_FIDELITY_READER_MAX_VERSION =
   CURRENT_REPLAY_FIDELITY_VERSION;
@@ -31,7 +33,7 @@ export const RECORDED_BATTLE_RELEASE = Object.freeze({
 // Live launchers opt in. Historical continuations, simulations and tools
 // that use the six-phase rules continue to write their original release.
 export const LIVE_TURN_RELEASE = Object.freeze({
-  writer: CURRENT_REPLAY_FIDELITY_VERSION,
+  writer: 4,
   rules: Object.freeze({
     ...RECORDED_BATTLE_RELEASE.rules,
     sequencedTurns: Object.freeze({
@@ -41,11 +43,29 @@ export const LIVE_TURN_RELEASE = Object.freeze({
     }),
   }),
 } as const);
+/**
+ * Battles whose battlefield needs more than producers 3 and 4 can record: what
+ * its ground holds or what shape it has, in either order of play. Until this
+ * release is published, a further rule of that kind is added here; after that
+ * it needs the next writer. See ReplayFidelityVersion.RULES.md.
+ */
+export const BATTLEFIELD_RELEASE = Object.freeze({
+  writer: CURRENT_REPLAY_FIDELITY_VERSION,
+  rules: Object.freeze({
+    ...LIVE_TURN_RELEASE.rules,
+    infantryTrenches: Object.freeze({
+      introducedIn: 5,
+      definition:
+        'A hex with the trench terrain is a fortified hex: infantry and battle armor in it are 2 harder to hit except by flamers and area-effect weapons, and a conventional platoon in it is not in the open.',
+    }),
+  }),
+} as const);
 export type ReplayFidelityVersion =
   | 1
   | 2
   | typeof RECORDED_BATTLE_RELEASE.writer
-  | typeof LIVE_TURN_RELEASE.writer;
+  | typeof LIVE_TURN_RELEASE.writer
+  | typeof BATTLEFIELD_RELEASE.writer;
 
 export const REPLAY_FIDELITY_RELOAD_REASON =
   'reload-required: Reload this tab to open this match.';
@@ -181,13 +201,14 @@ export interface IReplayFidelityRelease {
 /** Append named introductions when their semantic PR raises the writer. */
 export const REPLAY_FIDELITY_RULES: Readonly<
   Record<string, IReplayFidelityRule>
-> = LIVE_TURN_RELEASE.rules;
+> = BATTLEFIELD_RELEASE.rules;
 export const REPLAY_FIDELITY_RELEASES: readonly IReplayFidelityRelease[] =
   Object.freeze([
     Object.freeze({ writer: 1, rules: Object.freeze({}) }),
     Object.freeze({ writer: 2, rules: Object.freeze({}) }),
     RECORDED_BATTLE_RELEASE,
     LIVE_TURN_RELEASE,
+    BATTLEFIELD_RELEASE,
   ]);
 
 /** Consumers use the named registry entry instead of ad-hoc numeric guards. */

@@ -27,6 +27,30 @@ export enum TerrainType {
   Mines = 'mines',
   Fire = 'fire',
   Smoke = 'smoke',
+  /**
+   * An infantry trench: MegaMek's fortified hex (48fcb2f64, units/Terrains.java
+   * FORTIFIED). It may share its hex with any other terrain. What it does for
+   * infantry is in `toHit/targetCoverDefense.ts` and `infantry/platoonDamage.ts`.
+   */
+  Trench = 'trench',
+}
+
+/** Terrain that only an opening of producer 5 may record. */
+const FIELD_WORKS: ReadonlySet<TerrainType> = new Set([TerrainType.Trench]);
+
+/** Whether any of the ground needs replay producer 5. */
+export function hasFieldWorks(
+  ground:
+    | readonly {
+        readonly features: readonly { readonly type: TerrainType }[];
+      }[]
+    | undefined,
+): boolean {
+  return (
+    ground?.some(({ features }) =>
+      features.some(({ type }) => FIELD_WORKS.has(type)),
+    ) ?? false
+  );
 }
 
 /**

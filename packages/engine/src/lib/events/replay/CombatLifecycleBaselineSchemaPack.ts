@@ -20,6 +20,7 @@ import { campaignConditionSchema } from '@/types/gameplay/CampaignCondition';
 import { crewFatigueSchema } from '@/types/gameplay/CrewFatigue';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import {
+  BATTLEFIELD_RELEASE,
   LIVE_TURN_RELEASE,
   RECORDED_BATTLE_RELEASE,
   validateReplayFidelityVersion,
@@ -37,6 +38,7 @@ import {
   gamePhaseSchema,
   gameSideSchema,
   gameUnitSchema,
+  groundWithoutFieldWorksSchema,
   hexTerrainSchema,
   battleMissionSchema,
   objectiveMarkerSchema,
@@ -83,7 +85,7 @@ const COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS = {
       badAirGetsIn: z.literal(true).optional(),
       movementHeatWaits: z.literal(true).optional(),
       flightSight: z.literal(true).optional(),
-      hexTerrain: z.array(hexTerrainSchema).optional(),
+      hexTerrain: z.array(groundWithoutFieldWorksSchema).optional(),
       c3Network: c3NetworkStateSchema.optional(),
       encounterMeta: encounterMetaSchema.optional(),
       // Retain the recorded #2134 metadata. Unknown keys still fail closed;
@@ -273,6 +275,13 @@ export const recordedGameCreatedSchema = COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS[
 export const liveGameCreatedSchema = recordedGameCreatedSchema.extend({
   replayFidelityVersion: z.literal(LIVE_TURN_RELEASE.writer),
   turnSequence: z.literal('alternating'),
+});
+
+/** A battlefield of producer 5. It names its order of play, whichever it is. */
+export const battlefieldGameCreatedSchema = recordedGameCreatedSchema.extend({
+  replayFidelityVersion: z.literal(BATTLEFIELD_RELEASE.writer),
+  turnSequence: z.enum(['alternating', 'six-phase']),
+  hexTerrain: z.array(hexTerrainSchema).optional(),
 });
 
 /** The eight runtime discriminant values this pack registers. */

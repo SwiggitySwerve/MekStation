@@ -126,13 +126,14 @@ const SHELTER: ReadonlySet<string> = new Set<string>([
   TerrainType.Rubble,
   TerrainType.Swamp,
   TerrainType.Building,
+  TerrainType.Trench,
 ]);
 
 /**
  * Whether a platoon in this hex counts as in the open (ServerHelper.java:
- * 97-122). Urban guerrillas are also sheltered on pavement and road. MegaMek
- * also excepts fuel tank and fortified hexes and fully dug-in
- * platoons, none of which a battle here can represent.
+ * 97-122). A trench is its fortified hex. Urban guerrillas are also sheltered
+ * on pavement and road. MegaMek also excepts fuel tank hexes and fully dug-in
+ * platoons, neither of which a battle here can represent.
  */
 export function isPlatoonInOpen({
   terrainTypes,

@@ -46,6 +46,7 @@ const TERRAIN_COORDS: readonly IHexCoordinate[] = [
   { q: 0, r: 2 },
   { q: 1, r: 2 },
   { q: 3, r: 0 },
+  { q: 3, r: -1 },
 ];
 
 const TERRAIN_BADGE_BY_TYPE = {
@@ -70,6 +71,7 @@ const TERRAIN_BADGE_BY_TYPE = {
   [TerrainType.Mines]: 'MIN',
   [TerrainType.Fire]: 'FIR',
   [TerrainType.Smoke]: 'SMK',
+  [TerrainType.Trench]: 'TRN',
 } satisfies Record<TerrainType, string>;
 
 function terrainFeatureLevel(type: TerrainType): number {

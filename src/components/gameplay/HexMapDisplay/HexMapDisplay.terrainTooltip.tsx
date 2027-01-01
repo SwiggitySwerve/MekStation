@@ -10,10 +10,12 @@ import {
   losDensityFamily,
 } from '@/utils/gameplay/lineOfSight.terrain';
 import { getPrimaryTerrainFeature } from '@/utils/gameplay/terrainMovementCost';
+import { TRENCH_TO_HIT } from '@/utils/gameplay/toHit/targetCoverDefense';
 
 import type { IsometricTerrainOccluderInfo } from './projection';
 
 import { battleWindowClass } from '../compactBattle/BattleWindow';
+import { hasTrench } from '../terrain/TrenchLine';
 import {
   formatElevationLabel,
   formatTerrainFeaturesLabel,
@@ -143,7 +145,21 @@ export function IsometricOccluderContextRows({
   );
 }
 
-/** The building and cliff-edge rows; the caller names their test ids. */
+/** What a trench does for infantry in it, in every terrain tooltip. */
+function TrenchRow({
+  terrain,
+}: {
+  readonly terrain: IHexTerrain;
+}): React.ReactElement | null {
+  if (!hasTrench(terrain.features)) return null;
+  return (
+    <div data-testid="terrain-trench">
+      Trench: Infantry +{TRENCH_TO_HIT} to Be Hit
+    </div>
+  );
+}
+
+/** The trench, building and cliff-edge rows; the caller names their test ids. */
 function TerrainFeatureRows({
   terrain,
   sourceAttributes,
@@ -160,6 +176,7 @@ function TerrainFeatureRows({
 
   return (
     <>
+      <TrenchRow terrain={terrain} />
       {buildingDetailLabel && (
         <div
           data-testid={buildingTestId}
@@ -348,6 +365,7 @@ export function CompactTerrainRows({
           · Elevation {formatElevationLabel(terrain.elevation)}
         </div>
       )}
+      {terrain && <TrenchRow terrain={terrain} />}
       {building && (
         <div data-testid={`${testIdPrefix}-building-context`}>{building}</div>
       )}

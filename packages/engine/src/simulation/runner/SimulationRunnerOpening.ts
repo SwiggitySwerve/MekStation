@@ -8,8 +8,10 @@ import type {
   IHexTerrain,
 } from '@/types/gameplay';
 
-import { RECORDED_BATTLE_RELEASE } from '@/types/gameplay/ReplayFidelityVersion';
-import { readBattleOpening } from '@/utils/gameplay/battleOpening';
+import {
+  openingStamp,
+  readBattleOpening,
+} from '@/utils/gameplay/battleOpening';
 import { withBattleCoreUnitRules } from '@/utils/gameplay/coreUnitRules';
 import { seedCoreElectronics } from '@/utils/gameplay/electronicWarfare/coreElectronics';
 import { seedGhostTargetsRule } from '@/utils/gameplay/electronicWarfare/ghostTargets';
@@ -50,14 +52,19 @@ export function createRunnerOpening({
   readonly opening: IGameCreatedPayload;
   readonly state: IGameState;
 } {
+  const battleConfig = simulationBattleConfig(config, producerSeed);
   const opening = readBattleOpening({
-    config: simulationBattleConfig(config, producerSeed),
+    config: battleConfig,
     units,
     ...searchlightOpening(config),
     ...badAirOpening(config),
     ...TORSO_LOSS_OPENING,
     minesMetOnTheWay: true,
-    replayFidelityVersion: RECORDED_BATTLE_RELEASE.writer,
+    ...openingStamp({
+      config: battleConfig,
+      hexTerrain: seededHexTerrain,
+      sequencedTurns: false,
+    }),
     // This log has no PhaseChanged or lock events; the fold must be told.
     directResolution: true,
     ...(seededHexTerrain ? { hexTerrain: seededHexTerrain } : {}),

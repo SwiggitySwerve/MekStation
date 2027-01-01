@@ -36,6 +36,7 @@ export const TERRAIN_COLORS: Record<TerrainType, string> = {
   [TerrainType.Mines]: '#525252', // neutral-600
   [TerrainType.Fire]: '#f97316', // orange-500
   [TerrainType.Smoke]: '#737373', // neutral-500
+  [TerrainType.Trench]: '#f59e0b', // amber-500, the line only
 };
 
 // Water Depth Colors
@@ -59,6 +60,8 @@ export const WATER_DEPTH_COLORS: Record<number, string> = {
  * Controls visual layering so water appears under woods, fire on top, etc.
  */
 export const TERRAIN_LAYER_ORDER: Record<TerrainType, number> = {
+  // A line in the ground: whatever else is in the hex is the main terrain.
+  [TerrainType.Trench]: -1,
   [TerrainType.Water]: 0,
   [TerrainType.Clear]: 1,
   [TerrainType.Sand]: 1,

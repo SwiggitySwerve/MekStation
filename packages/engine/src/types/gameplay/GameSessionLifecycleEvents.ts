@@ -57,8 +57,12 @@ export interface IEncounterMeta {
 export interface IGameCreatedPayload {
   /** Producer-rules version; absent historical values read as 1 without backfill. */
   readonly replayFidelityVersion?: ReplayFidelityVersion;
-  /** Required by producer 4. A version edit alone cannot opt an older save in. */
-  readonly turnSequence?: 'alternating';
+  /**
+   * The order of play. Producer 4 requires `alternating` and producer 5 either
+   * name; a producer 3 battle has six phases and cannot carry it. A version
+   * edit alone cannot opt an older save in.
+   */
+  readonly turnSequence?: 'alternating' | 'six-phase';
   /**
    * The producer resolves each declaration as it makes it: its log holds no
    * PhaseChanged and no lock event, and movement heat arrives with the Heat

@@ -88,6 +88,7 @@ const ranged = [
   'Weapon Accuracy',
   'Weapon Specialist',
   'Wind (Missiles)',
+  'Trench',
 ];
 
 it('gives every named ranged source a distinct picture in the compact guide', () => {
