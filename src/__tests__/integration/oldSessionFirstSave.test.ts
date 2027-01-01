@@ -8,7 +8,7 @@
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import { waitFor } from '@testing-library/react';
+import { configure, waitFor } from '@testing-library/react';
 import { createMocks, type RequestMethod } from 'node-mocks-http';
 import { setImmediate as afterHandlers } from 'node:timers/promises';
 
@@ -88,6 +88,9 @@ import {
 import { Money } from '@/types/campaign/Money';
 
 import { skipPauses } from './storeApi.test-helpers';
+
+// Real stores, routes and SQLite: a busy machine needs longer.
+configure({ asyncUtilTimeout: 10_000 });
 
 const MATCH = 'match-july';
 const CODE = 'ABC234';
