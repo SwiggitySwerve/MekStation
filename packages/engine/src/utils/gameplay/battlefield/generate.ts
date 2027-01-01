@@ -13,6 +13,7 @@ import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 import type { IHexTerrain } from '@/types/gameplay/TerrainTypes';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
+import { sizeOf, storedSize } from '@/utils/gameplay/boardShape';
 
 import { boardOf } from './board';
 import { layConvoyRoad } from './convoyWay';
@@ -23,7 +24,7 @@ import { makeGround } from './ground';
 import { guaranteeFaults } from './guarantees';
 import { joinRows, openLanes } from './lanes';
 import { mixSeed } from './mixSeed';
-import { canMake } from './pairs';
+import { canMake, sizeRefusal } from './pairs';
 import { waterFaults } from './water';
 
 /** Raised when a change moves any hex of a map that may have been stored. */
@@ -34,7 +35,7 @@ export interface ITry {
   /** Finished only once `faults` has run. */
   readonly draft: IBattlefieldDraft;
   readonly uneven: boolean;
-  /** A frozen site with ice over water on a start row. */
+  /** A hexagon of a frozen site with ice over water on a start row. */
   readonly iced?: boolean;
   /** Finishes the map and says what it lacks. To be called once. */
   faults(): readonly IGuaranteeFault[];
@@ -75,16 +76,19 @@ export function pickTry(
 /** Try `k` of a site: the ground now, lanes and guarantees when asked. */
 function tryOf(
   site: ISiteProfile,
-  { seed, radius }: IBattlefieldRequest,
+  request: IBattlefieldRequest,
   { rows, convoy }: IGeneratorNeeds,
   k: number,
 ): ITry {
-  const random = new SeededRandom(mixSeed(seed, k));
-  const draft = makeGround(site, radius, random, rows);
+  const size = sizeOf(request);
+  const random = new SeededRandom(mixSeed(request.seed, k));
+  const draft = makeGround(site, size, random, rows);
   return {
     draft,
     uneven: uneven(draft) > 1,
-    iced: icedStarts(draft) > 0,
+    // Down the length of a rectangle a river crosses both start rows in every
+    // try, so there is nothing to choose.
+    iced: size.halfWidth === undefined && icedStarts(draft) > 0,
     faults: () => {
       openLanes(draft);
       joinRows(draft);
@@ -104,7 +108,7 @@ function tryOf(
             ];
       return [
         ...water,
-        ...guaranteeFaults(hexesOf(draft), radius, draft.board.rows),
+        ...guaranteeFaults(hexesOf(draft), size, draft.board.rows),
         ...road,
       ];
     },
@@ -133,23 +137,22 @@ export function generateBattlefield(
   needs: IGeneratorNeeds = {},
   onTry?: (faults: readonly IGuaranteeFault[]) => void,
 ): BattlefieldResult {
-  const { site, seed, radius } = request;
+  const { site, seed } = request;
+  const size = sizeOf(request);
   const recipe: IBattlefieldRecipe = {
     site,
     seed,
-    radius,
+    ...storedSize(request),
     generatorVersion: GENERATOR_VERSION,
   };
-  if (!canMake(site.landform))
+  const refusal = canMake(site.landform)
+    ? sizeRefusal(size, site, needs.convoy !== undefined)
+    : `No ${site.landform} map can be made yet.`;
+  if (refusal !== undefined)
     return {
       ok: false,
       recipe,
-      faults: [
-        {
-          guarantee: 'board_format',
-          text: `No ${site.landform} map can be made yet.`,
-        },
-      ],
+      faults: [{ guarantee: 'board_format', text: refusal }],
     };
   const triesOf = (of: ISiteProfile) =>
     pickTry((k) => {
@@ -174,7 +177,7 @@ export function generateBattlefield(
   if (!picked.found) return { ok: false, recipe, faults: picked.last };
 
   const hexes = hexesFromZero(picked.found.draft);
-  const figures = battlefieldFigures(hexes, radius, needs.rows);
+  const figures = battlefieldFigures(hexes, size, needs.rows);
   return {
     ok: true,
     battlefield: {
@@ -202,7 +205,7 @@ export function battlefieldOf(
 ): BattlefieldResult {
   const ofRecipe = made.get(recipe) ?? new Map<string, BattlefieldResult>();
   made.set(recipe, ofRecipe);
-  const { north, south } = needs?.rows ?? boardOf(recipe.radius).rows;
+  const { north, south } = needs?.rows ?? boardOf(sizeOf(recipe)).rows;
   const key = JSON.stringify([north, south, needs?.convoy]);
   const known = ofRecipe.get(key) ?? generateBattlefield(recipe, needs);
   ofRecipe.set(key, known);

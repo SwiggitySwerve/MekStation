@@ -4,7 +4,6 @@
  */
 import type { SeededRandom } from '@/simulation/core/SeededRandom';
 
-import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { startRowOf } from '@/utils/gameplay/deployRows';
 import { OpenNodeHeap } from '@/utils/gameplay/movement/pathfinding';
 
@@ -20,8 +19,10 @@ import {
   DRY,
   between,
   clamp,
+  isNearEnd,
   isStart,
   pick,
+  range,
 } from '../draft';
 
 /** Along the rows, across them, and 30 degrees to either side of both. */
@@ -36,6 +37,15 @@ export const SIDE_TO_SIDE: readonly Direction[] = [
   [0.5, 0.866],
   [-0.5, 0.866],
 ];
+/**
+ * Down the length of a long board, slanting less than SIDE_TO_SIDE: over so
+ * many rows a stronger slant would cancel the bends.
+ */
+export const DOWN_THE_LENGTH: readonly Direction[] = [
+  [0, 1],
+  [0.2, 0.98],
+  [-0.2, 0.98],
+];
 /** To a flank, turned by at most 15 degrees, so both rows reach the sea. */
 export const FLANKS: readonly Direction[] = [
   [1, 0],
@@ -43,9 +53,38 @@ export const FLANKS: readonly Direction[] = [
   [0.966, -0.259],
 ];
 
+/** How far along a course, 1 at its start and -1 at its end, and how far off. */
+type Turn = readonly [along: number, off: number];
+
 /**
- * A winding line of hexes from edge to edge that passes near the middle.
- * `extra` adds to the price of a hex, so that the line can keep to low ground.
+ * Where a course of `swings` bends turns: `bend` hexes at most to one side and
+ * then to the other, never at the same places. A course of two bends also
+ * passes near the middle, by the `room` to each side of it.
+ */
+function turns(
+  random: SeededRandom,
+  way: number,
+  swings: number,
+  bend: number,
+  room: number,
+): Turn[] {
+  if (swings <= 2)
+    return [
+      [way * between(random, 0.4, 0.6), bend * between(random, 0.5, 1)],
+      [0, between(random, -0.12, 0.12) * room],
+      [-way * between(random, 0.4, 0.6), -bend * between(random, 0.5, 1)],
+    ];
+  return range(swings).map((n) => [
+    // A bend close to an end would leave no rows to come back from it.
+    way * 0.85 * (1 - (2 * (n + between(random, 0.35, 0.65))) / swings),
+    (n % 2 ? -bend : bend) * between(random, 0.6, 1),
+  ]);
+}
+
+/**
+ * A winding line of hexes from edge to edge: with two bends on a hexagon, and
+ * on a rectangle with more the longer it is against its breadth. `extra` adds
+ * to the price of a hex, so that the line can keep to low ground.
  */
 export function course(
   draft: IBattlefieldDraft,
@@ -54,36 +93,32 @@ export function course(
   extra: (i: number) => number = () => 0,
 ): number[] {
   const { board, random } = draft;
-  const R = board.radius;
+  const { halfWide, halfLong } = board;
   const noise = noiseField(board, random, 3);
   const point = (along: number, off: number) =>
-    [along * du * R - dv * off, along * dv * R + du * off] as const;
+    [
+      along * du * halfWide - dv * off,
+      along * dv * halfLong + du * off,
+    ] as const;
   const way = random.next() < 0.5 ? 1 : -1;
-  const bend = (random.next() < 0.5 ? 1 : -1) * wiggle * R;
+  // What a course has to each side of it, and how often that goes into it.
+  const room = Math.min(halfWide, halfLong);
+  const run = Math.abs(dv) > Math.abs(du) ? halfLong : halfWide;
+  const bend = (random.next() < 0.5 ? 1 : -1) * wiggle * room;
   const edge = (along: number) =>
     nearestTo(
       board,
-      ...point(along * 1.2, between(random, -0.3, 0.3) * R),
+      ...point(along * 1.2, between(random, -0.3, 0.3) * room),
       (i) => board.onEdge[i]!,
     );
-  // Bends to one side and then to the other, never at the same places.
   const stops = [
     edge(way),
-    nearestTo(
-      board,
-      ...point(way * between(random, 0.4, 0.6), bend * between(random, 0.5, 1)),
-    ),
-    nearestTo(board, ...point(0, between(random, -0.12, 0.12) * R)),
-    nearestTo(
-      board,
-      ...point(
-        -way * between(random, 0.4, 0.6),
-        -bend * between(random, 0.5, 1),
-      ),
+    ...turns(random, way, Math.round((2 * run) / room), bend, room).map((at) =>
+      nearestTo(board, ...point(...at)),
     ),
     edge(-way),
   ];
-  const finish = stops[4]!;
+  const finish = stops.at(-1)!;
   // Cheap where the noise is low; the edge and the start rows cost more.
   const cost = (_: number, to: number) => {
     const rough = 1 + clamp(noise[to]!, -1, 1);
@@ -92,6 +127,7 @@ export function course(
       rough * rough * 1.5 +
       (board.onEdge[to] && to !== finish ? 6 : 0) +
       (isStart(board, to) ? 1 : 0) +
+      (isNearEnd(board, to) ? 5 : 0) +
       extra(to)
     );
   };
@@ -208,7 +244,7 @@ export function brokenRise(
   may: (i: number) => boolean = () => true,
 ): number[] {
   const { board, random, height } = draft;
-  const row = startRowOf('player', hexagonOf(board.radius));
+  const row = startRowOf('player', board.size);
   const open = (i: number) => Math.abs(board.r[i]!) < row - 1 && may(i);
   const count = Math.round(board.radius * 1.4);
   const axis = pick(random, ACROSS_THE_FIELD);

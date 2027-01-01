@@ -1,11 +1,15 @@
 # Battlefield generator
 
-The same site, seed and radius give the same hexes on every machine.
+The same site, seed and size give the same hexes on every machine.
 
 - Arithmetic is `+ - * /`, `Math.sqrt` and what is exact: `floor`, `abs`, `min`, `max`, `imul` and bit operations. No `sin`, `cos`, `pow` or `exp`: they round differently between machines.
 - Random numbers come only from `simulation/core/SeededRandom.ts`, passed in by the caller. Never the unseeded generator of JavaScript, and not the one in `terrainGeneratorTypes.ts`, which repeats after 10,466 numbers. `mixSeed` makes the seed of each try.
 - The engine imports nothing outside itself: nothing here knows of planets or campaigns. A caller describes the place with an `ISiteProfile`.
 - `board.ts` owns the hexes by index (`at` and `coordOf` turn a coordinate into an index and back), `draft.ts` the map while it is made and the hexes it amounts to.
+- A board is a hexagon or a rectangle (`IBoardSize`). `boardOf` takes the whole size and has one name for each fact: `halfWide` along the rows, `halfLong` across them, `sizeClass` for what goes by area, `rows` for the start rows. On a hexagon the first three are its radius. `board.radius` is for shapes that are made on hexagons only. No hexagon map moves for the sake of a rectangle: a hexagon draws the same random numbers in the same order as before there were rectangles.
+- A rectangle longer than wide has its river down the whole length, with a bend for about every 13 rows, and twice the fords and side streams. Water crosses its start rows and does not run along them (`isNearEnd`). `pairs.ts` (`sizeRefusal`) says what can be made on a rectangle.
+- On a rectangle walkers have two ways across that stay 3 hexes apart, but for the 4 rows next to each start row (`apart.ts`): two ways that share no hex can still run side by side through one gap.
+- A recipe, a label and a stored board carry the half width of a rectangle and nothing of it for a hexagon, whose codes and labels so stay as they were. A new size replaces both numbers (`withSize`).
 - A finished map is walked in `crossing.ts`, which `guarantees.ts` (why a map is refused) and `figures.ts` (what is measured, never refused) both read. Every step is priced by `getMovementStepCostBreakdown` and every start hex judged by `startNeeds`: no second movement rule. A hex closed to a way of moving is no start hex for it either.
 - A battle's needs (`IGeneratorNeeds`) may move the start rows. The draft's `board.rows` then carries them to everything that reads a start hex, and the guarantees are asked with them. Without needs no hex of any seed moves. A recipe code stands for the map of an ordinary battle; the map of a battle with needs is what that battle stores as hexes.
 - `convoyWay.ts` lays the road of a convoy on a generated map after the ground and its ways are finished and before anything else is built, with a bridge over every water hex. A try whose road wheels cannot drive is refused (`wheeled_route`). A preset or loaded board gets `convoy/convoy.ts`'s road, laid over the finished board, unless it is a loaded board that has its road: every hex of the trucks' start row is road or bridge and wheels get from there to the far edge on road and bridge (`hasConvoyRoad`). So a stored generated convoy map opens as it was, without a flag.
@@ -16,5 +20,5 @@ The same site, seed and radius give the same hexes on every machine.
 - What is built lies on top of the ground. `settlement/roads.ts` lays roads, bridges and fords on a finished one and levels the roads; `settlement/site.ts` holds what the builders share.
 - `climate.ts` owns which sites a planet can have (its table in `climateTable.ts`, its rules in `climateRules.ts`). With a planet, only the places nature gives that world exist: a chosen climate picks one of them and moves no temperature. Without a planet a chosen climate draws its temperature from its own range.
 - `pairs.ts` owns which landform, water and settlement can be made (`canMake`). The ground, the recipe, the generator and `siteOptions` ask it, so a new landform or settlement is added there and then appears. It imports no shape, so the climate table loads without the generator. The generator itself asks only for the landform: whoever builds a site from a planet asks `siteRefusal` first.
-- On a frozen site a try with ice over water on a start row is used only when no try without it has a map.
+- On a hexagon of a frozen site a try with ice over water on a start row is used only when no try without it has a map.
 - `scripts/battlefield/check-maps.ts` makes many maps and checks them; a step that changes the generator runs it.

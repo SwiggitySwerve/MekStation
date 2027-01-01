@@ -40,7 +40,7 @@ import {
   readBattleDeployment,
   takesPlace,
 } from './deployPlacement';
-import { PLAYER_DEPLOY_ROW, rowWithin } from './deployRows';
+import { PLAYER_DEPLOY_ROW, rowsFromFront, rowWithin } from './deployRows';
 import { isFoliage } from './foliage';
 import { nearestHex } from './freeForAllPlacement';
 import { createInitialUnitState } from './gameState/initialization';
@@ -228,17 +228,17 @@ function rankHexes(
   const starts = new Map<number, IHexCoordinate>();
   for (const side of [1, -1]) {
     const force = [...placements.keys()].filter(
-      (index) => itemAt(placements, index).position.r * side > 0,
+      (index) => rowsFromFront(side, itemAt(placements, index).position) > 0,
     );
     const rows = force.map((index) => itemAt(placements, index).position.r);
     if (new Set(rows).size <= 1) continue;
-    const depth = ({ r }: IHexCoordinate) => {
-      const behind = r * side - row;
+    const depth = (hex: IHexCoordinate) => {
+      const behind = rowsFromFront(side, hex) - row;
       return behind >= 0 ? behind : size.radius - behind;
     };
     const fromMiddle = ({ q, r }: IHexCoordinate) => Math.abs(q + r / 2);
     const places = board
-      .filter(({ r }) => r * side > 0)
+      .filter((hex) => rowsFromFront(side, hex) > 0)
       .toSorted((a, b) => depth(a) - depth(b) || fromMiddle(a) - fromMiddle(b));
     force.forEach((index, at) => starts.set(index, itemAt(places, at)));
   }

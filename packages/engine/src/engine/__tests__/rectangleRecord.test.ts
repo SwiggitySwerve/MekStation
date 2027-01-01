@@ -2,6 +2,7 @@
  * A battle on a rectangle is recorded and rebuilt hex for hex: from its record,
  * after a recovery, for a side that does not see everything, and for an order.
  */
+import type { IImportedBoard } from '@/types/encounter';
 import type {
   IGameCreatedPayload,
   IGameSession,
@@ -304,6 +305,27 @@ describe('the record of the shape', () => {
   });
 });
 
+it('places a force too wide for its row on hexes of Wide', () => {
+  const units = Array.from({ length: 90 }, (_, i) => ({
+    side: i % 2 ? GameSide.Player : GameSide.Opponent,
+  }));
+  const size = RECTANGLE_SIZES.wide;
+  const placed = deployPlacementsFor(units, size, undefined, 8);
+  expect(placed.filter(({ position }) => !isOnBoard(size, position))).toEqual(
+    [],
+  );
+  expect(
+    new Set(placed.map(({ position: { q, r } }) => `${q},${r}`)).size,
+  ).toBe(90);
+  // Who found no room in the row stands beside its end, where a hexagon of
+  // radius 10 has no hex.
+  const wanted = deployPlacementsFor(units, undefined, undefined, 8);
+  const moved = placed.filter((_, i) => !isOnBoard(size, wanted[i]!.position));
+  expect(moved.length).toBeGreaterThan(0);
+  for (const { position } of moved)
+    expect(isOnBoard(hexagonOf(size.radius), position)).toBe(false);
+});
+
 it('never takes two boards of one radius for each other', () => {
   const hexagon = battleOn(groundOn({ radius: 12 }), 1);
   const rectangle = battleOn(groundOn({ radius: 12, halfWidth: 30 }), 1);
@@ -484,6 +506,13 @@ describe('what a rectangle cannot have yet', () => {
     const hexes = [
       { coordinate: { q: -1, r: 19 }, elevation: 2, features: [] },
     ];
-    expect(made({ board: { hexes } })().hexes.get('-1,19')?.elevation).toBe(2);
+    const board = made({ board: { radius, halfWidth, hexes } })();
+    expect(board.hexes.get('-1,19')?.elevation).toBe(2);
+  });
+
+  it('refuses a board of another shape than the battle', () => {
+    const { radius, halfWidth } = RECTANGLE_SIZES.long;
+    const long = { radius, halfWidth, hexes: [] } as unknown as IImportedBoard;
+    expect(() => createEncounterGrid({ radius, board: long })).toThrow('shape');
   });
 });

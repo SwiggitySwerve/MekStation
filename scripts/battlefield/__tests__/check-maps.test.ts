@@ -6,7 +6,7 @@ it('reads the landforms, radii and seeds', () => {
   ).toEqual({
     landform: 'valley',
     waters: ['river'],
-    radii: [8, 12],
+    sizes: [{ radius: 8 }, { radius: 12 }],
     seeds: 250,
     from: 751,
     rows: 'usual',
@@ -17,11 +17,17 @@ it('reads the rows of hidden forces', () => {
   expect(parseArgs(['--rows', 'hidden']).rows).toBe('hidden');
 });
 
+it('takes a rectangle by its name', () => {
+  expect(parseArgs(['--shape', 'long']).sizes).toEqual([
+    { radius: 19, halfWidth: 11 },
+  ]);
+});
+
 it('has a default for each', () => {
   expect(parseArgs([])).toEqual({
     landform: 'valley',
     waters: ['river'],
-    radii: [5, 8, 12, 17],
+    sizes: [{ radius: 5 }, { radius: 8 }, { radius: 12 }, { radius: 17 }],
     seeds: 1000,
     from: 1,
     rows: 'usual',
@@ -45,6 +51,8 @@ it.each([
   // The valley is offered with a river only.
   ['--water', 'lake'],
   ['--radius', '9'],
+  ['--radius', '19'],
+  ['--shape', 'square'],
   ['--seeds', '0'],
   ['--seeds', 'many'],
   ['--from', '1.5'],

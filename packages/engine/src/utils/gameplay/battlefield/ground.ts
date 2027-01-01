@@ -5,6 +5,7 @@
 import type { SeededRandom } from '@/simulation/core/SeededRandom';
 import type { IStartRows } from '@/types/battlefield/Battlefield';
 import type { ISiteProfile, Landform } from '@/types/battlefield/SiteProfile';
+import type { IBoardSize } from '@/utils/gameplay/boardShape';
 
 import { cover } from './cover';
 import { type IBattlefieldDraft, newDraft } from './draft';
@@ -23,20 +24,20 @@ const SHAPES: Partial<Record<Landform, (draft: IBattlefieldDraft) => void>> = {
 };
 
 /**
- * The ground of a site on a board of this radius. The same site, radius, start
+ * The ground of a site on a board of this size. The same site, size, start
  * rows and state of `random` give the same draft.
  *
  * @throws RangeError for a landform without a shape.
  */
 export function makeGround(
   site: ISiteProfile,
-  radius: number,
+  size: IBoardSize,
   random: SeededRandom,
   rows?: IStartRows,
 ): IBattlefieldDraft {
   const shape = SHAPES[site.landform];
   if (!shape) throw new RangeError(`No ground for landform ${site.landform}`);
-  const draft = newDraft(site, radius, random, rows);
+  const draft = newDraft(site, size, random, rows);
   shape(draft);
   // No height stays below 0.
   const lowest = Math.min(...draft.height);

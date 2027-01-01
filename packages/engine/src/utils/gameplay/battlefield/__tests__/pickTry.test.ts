@@ -1,13 +1,18 @@
 import type { IGuaranteeFault } from '@/types/battlefield/Battlefield';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import { newDraft } from '../draft';
 import { type ITry, pickTry } from '../generate';
 import { TRIAL_SITES } from '../trialSites';
 
 const FAULT: IGuaranteeFault = { guarantee: 'water', text: 'Made up.' };
-const DRAFT = newDraft(TRIAL_SITES.valley!.river!, 5, new SeededRandom(1));
+const DRAFT = newDraft(
+  TRIAL_SITES.valley!.river!,
+  hexagonOf(5),
+  new SeededRandom(1),
+);
 
 /** Tries written as `ok`, `bad`, `uneven` or `uneven bad`; the last repeats. */
 function made(...kinds: readonly string[]) {

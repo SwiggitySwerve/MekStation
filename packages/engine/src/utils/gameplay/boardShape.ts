@@ -24,10 +24,33 @@ export const hexagonOf = (radius: number): IBoardSize => ({
   halfWidth: undefined,
 });
 
-/** The size of a grid. One that states no half width is a hexagon. */
-export const sizeOfGrid = ({
-  config: { radius, halfWidth },
-}: Pick<IHexGrid, 'config'>): IBoardSize => ({ radius, halfWidth });
+/** The size of what stores one. Without a half width it is a hexagon. */
+export const sizeOf = ({
+  radius,
+  halfWidth,
+}: {
+  readonly radius: number;
+  readonly halfWidth?: number;
+}): IBoardSize => ({ radius, halfWidth });
+
+/**
+ * A size as it is stored. The half width stands only with a rectangle, so that
+ * what is written of a hexagon stays as it was before there were any.
+ */
+export const storedSize = <R extends number>({
+  radius,
+  halfWidth,
+}: {
+  readonly radius: R;
+  readonly halfWidth?: number;
+}): { readonly radius: R; readonly halfWidth?: number } => ({
+  radius,
+  ...(halfWidth !== undefined && { halfWidth }),
+});
+
+/** The size of a grid. */
+export const sizeOfGrid = ({ config }: Pick<IHexGrid, 'config'>): IBoardSize =>
+  sizeOf(config);
 
 /** The size of a grid that comes with a radius. Two that disagree are refused. */
 export function agreedSize(

@@ -2,6 +2,7 @@ import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
 
 import { coordOf, spreadFrom } from '../board';
@@ -24,7 +25,7 @@ const RADII = [5, 8, 12, 17];
 const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
 
 const make = (seed: number, radius: number): IBattlefieldDraft =>
-  makeGround(SITE, radius, new SeededRandom(seed));
+  makeGround(SITE, hexagonOf(radius), new SeededRandom(seed));
 
 const made = new Map<number, IBattlefieldDraft[]>();
 
@@ -217,7 +218,7 @@ it('clears the start rows of swamp', () => {
   };
   let elsewhere = 0;
   for (const seed of SEEDS) {
-    const draft = makeGround(marsh, 8, new SeededRandom(seed));
+    const draft = makeGround(marsh, hexagonOf(8), new SeededRandom(seed));
     const swamp = landWith(draft, TerrainType.Swamp);
     expect(swamp.filter((i) => isStart(draft.board, i))).toEqual([]);
     elsewhere += swamp.length;
@@ -227,7 +228,7 @@ it('clears the start rows of swamp', () => {
 
 describe('settle', () => {
   it('does not lower a bank below its water on the way to the hexes behind', () => {
-    const draft = newDraft(SITE, 5, new SeededRandom(1));
+    const draft = newDraft(SITE, hexagonOf(5), new SeededRandom(1));
     const { board, height, limit, depth, level } = draft;
     // Water at level 3, a bank beside it, a low hex and a high hex beside the
     // bank. Only the bank and the high hex are held to a step of one level.
@@ -253,7 +254,11 @@ describe('settle', () => {
 describe('makeGround', () => {
   it('throws for a landform it has no shape for', () => {
     expect(() =>
-      makeGround({ ...SITE, landform: 'canyon' }, 5, new SeededRandom(1)),
+      makeGround(
+        { ...SITE, landform: 'canyon' },
+        hexagonOf(5),
+        new SeededRandom(1),
+      ),
     ).toThrow(RangeError);
   });
 

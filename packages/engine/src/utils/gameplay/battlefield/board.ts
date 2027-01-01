@@ -9,17 +9,25 @@ import {
   AXIAL_DIRECTION_DELTAS,
   type IHexCoordinate,
 } from '@/types/gameplay/HexGridInterfaces';
-import { hexagonOf } from '@/utils/gameplay/boardShape';
+import { boardHexes, type IBoardSize } from '@/utils/gameplay/boardShape';
 import { startRowOf } from '@/utils/gameplay/deployRows';
-import { hexDistance, hexesInRange } from '@/utils/gameplay/hexMath';
+import { hexDistance } from '@/utils/gameplay/hexMath';
 import { OpenNodeHeap } from '@/utils/gameplay/movement/pathfinding';
 
 /**
- * A hexagon of hexes by index. One object for each radius, shared by all maps
+ * The hexes of a board by index. One object for each size, shared by all maps
  * on the usual start rows; a map for other rows copies it with its own `rows`.
  */
 export interface IBattlefieldBoard {
+  readonly size: IBoardSize;
+  /** Of a hexagon. What a rectangle also has is read from the facts below. */
   readonly radius: number;
+  /** Hexes from the middle to the sides, along the rows. */
+  readonly halfWide: number;
+  /** Rows from the middle to the ends. */
+  readonly halfLong: number;
+  /** The radius of the hexagon that has about as many hexes. */
+  readonly sizeClass: number;
   readonly count: number;
   readonly q: readonly number[];
   readonly r: readonly number[];
@@ -40,13 +48,15 @@ export interface IBattlefieldBoard {
   readonly at: (q: number, r: number) => number;
 }
 
-const boards = new Map<number, IBattlefieldBoard>();
+const boards = new Map<string, IBattlefieldBoard>();
 
-/** The board of a radius, built on first use. */
-export function boardOf(radius: number): IBattlefieldBoard {
-  const known = boards.get(radius);
+/** The board of a size, built on first use. */
+export function boardOf(size: IBoardSize): IBattlefieldBoard {
+  const { radius, halfWidth } = size;
+  const key = `${radius} ${halfWidth}`;
+  const known = boards.get(key);
   if (known) return known;
-  const hexes = hexesInRange({ q: 0, r: 0 }, radius);
+  const hexes = boardHexes(size);
   const index = new Map(hexes.map((h, i) => [`${h.q},${h.r}`, i]));
   const at = (q: number, r: number) => index.get(`${q},${r}`) ?? -1;
   const beside = new Int16Array(hexes.length * 6);
@@ -59,7 +69,12 @@ export function boardOf(radius: number): IBattlefieldBoard {
     Array.from(beside.subarray(i * 6, i * 6 + 6)).filter((n) => n >= 0),
   );
   const board: IBattlefieldBoard = {
+    size,
     radius,
+    halfWide: halfWidth ?? radius,
+    halfLong: radius,
+    // A hexagon of radius n has 1 + 3n(n + 1) hexes.
+    sizeClass: Math.round((Math.sqrt(12 * hexes.length - 3) - 3) / 6),
     count: hexes.length,
     q: hexes.map((h) => h.q),
     r: hexes.map((h) => h.r),
@@ -70,11 +85,11 @@ export function boardOf(radius: number): IBattlefieldBoard {
     onEdge: near.map((n) => n.length < 6),
     at,
     rows: {
-      north: startRowOf('opponent', hexagonOf(radius)),
-      south: startRowOf('player', hexagonOf(radius)),
+      north: startRowOf('opponent', size),
+      south: startRowOf('player', size),
     },
   };
-  boards.set(radius, board);
+  boards.set(key, board);
   return board;
 }
 

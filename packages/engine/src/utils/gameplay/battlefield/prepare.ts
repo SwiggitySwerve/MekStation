@@ -11,11 +11,16 @@ import type {
 import type { SandboxMap } from '@/types/battlefield/SandboxSetup';
 import type { IHexTerrain } from '@/types/gameplay/TerrainTypes';
 
+import {
+  type IBoardSize,
+  sizeOf,
+  storedSize,
+} from '@/utils/gameplay/boardShape';
 import { strainsIce } from '@/utils/gameplay/movement/iceStep';
 import {
   createEncounterGrid,
-  createGridFromHexTerrain,
   hexTerrainFromGrid,
+  createGridWithTerrain,
 } from '@/utils/gameplay/sessionTerrain';
 
 import { rowOfSide } from './crossing';
@@ -26,14 +31,20 @@ import { guaranteeFaults, SIDE } from './guarantees';
 export const noMapText = ({ seed }: IBattlefieldRecipe): string =>
   `Map ${seed} could not be made. Try another map number.`;
 
+/** A size in the words of an error. */
+const sizeText = ({ radius, halfWidth }: IBoardSize): string =>
+  halfWidth === undefined
+    ? `radius ${radius}`
+    : `radius ${radius} and half width ${halfWidth}`;
+
 /** The hexes of a recipe's map for a battle. Throws when there is none. */
 function generatedHexes(
   recipe: IBattlefieldRecipe,
-  { radius, mission, rows }: IBattlefieldNeeds,
+  { mission, rows, ...size }: IBattlefieldNeeds,
 ): readonly IHexTerrain[] {
-  if (recipe.radius !== radius)
+  if (recipe.radius !== size.radius || recipe.halfWidth !== size.halfWidth)
     throw new Error(
-      `A map of radius ${recipe.radius} cannot be used for a battle of radius ${radius}.`,
+      `A map of ${sizeText(sizeOf(recipe))} cannot be used for a battle of ${sizeText(sizeOf(size))}.`,
     );
   if (recipe.generatorVersion !== GENERATOR_VERSION)
     throw new Error(
@@ -69,19 +80,23 @@ function thinIceFaults(
 /**
  * The hexes a battle on this map opens with. A generated map is made for the
  * rows and the convoy of the battle and has no faults; a recipe of another
- * radius or generator version is refused. A preset and a loaded board are as
+ * size or generator version is refused. A preset and a loaded board are as
  * `createEncounterGrid` builds them; a loaded board is never
- * refused, its faults are returned as warnings.
+ * refused, its faults are returned as warnings. Only a generated map can be a
+ * rectangle.
  */
 export function prepareBattlefield(
   map: SandboxMap,
   needs: IBattlefieldNeeds,
 ): IPreparedBattlefield {
   const { radius, mission, rows } = needs;
+  const size = sizeOf(needs);
+  if (map.kind !== 'generated' && size.halfWidth !== undefined)
+    throw new Error('Only a generated map can be long or wide.');
   const attacker = mission?.kind === 'convoy' ? mission.attacker : undefined;
   const grid =
     map.kind === 'generated'
-      ? createGridFromHexTerrain(radius, generatedHexes(map.recipe, needs))
+      ? createGridWithTerrain(size, generatedHexes(map.recipe, needs))
       : createEncounterGrid({
           radius,
           mission,
@@ -96,10 +111,7 @@ export function prepareBattlefield(
   const hexes = hexTerrainFromGrid(grid);
   const faults =
     map.kind === 'board'
-      ? [
-          ...thinIceFaults(hexes, needs),
-          ...guaranteeFaults(hexes, radius, rows),
-        ]
+      ? [...thinIceFaults(hexes, needs), ...guaranteeFaults(hexes, size, rows)]
       : [];
-  return { radius, hexes, faults };
+  return { ...storedSize(needs), hexes, faults };
 }

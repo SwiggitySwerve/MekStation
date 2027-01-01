@@ -19,7 +19,11 @@ import {
   isOnBoard,
   type IBoardSize,
 } from './boardShape';
-import { OPPONENT_DEPLOY_ROW, PLAYER_DEPLOY_ROW } from './deployRows';
+import {
+  OPPONENT_DEPLOY_ROW,
+  PLAYER_DEPLOY_ROW,
+  rowsFromFront,
+} from './deployRows';
 import {
   facingMiddle,
   freeForAllPlacements,
@@ -238,7 +242,7 @@ function placeFootprints(
 ): readonly IDeployPlacement[] {
   const candidates = boardHexes(size);
   const inZone = (hex: IHexCoordinate, side: number) =>
-    isOnBoard(size, hex) && hex.r * side > 0;
+    isOnBoard(size, hex) && rowsFromFront(side, hex) > 0;
   const wanted = (index: number) => itemAt(preferred, index).position;
   const sideOf = (index: number) => Math.sign(wanted(index).r);
   const ships = occupancy.flatMap((kind, index) =>
@@ -310,7 +314,7 @@ function placeFootprints(
     const best = nearestHex(
       candidates,
       wanted(index),
-      (hex) => hex.r * side > 0 && free(index, hex),
+      (hex) => rowsFromFront(side, hex) > 0 && free(index, hex),
     );
     if (!best) throw new Error(NO_ROOM);
     placed.set(index, take(index, best));

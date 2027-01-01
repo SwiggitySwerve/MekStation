@@ -1,5 +1,6 @@
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import { crossingGround, routesAcross, stepsOn } from '../crossing';
 import {
@@ -19,7 +20,7 @@ import { waterFaults } from '../water';
 const flat = (radius: number) => {
   const draft = newDraft(
     TRIAL_SITES.valley!.river!,
-    radius,
+    hexagonOf(radius),
     new SeededRandom(1),
   );
   draft.limit.fill(9);
@@ -34,13 +35,19 @@ const onRow = (
 ) => range(draft.board.count).forEach((i) => draft.board.r[i] === r && what(i));
 
 const wheelWays = (draft: IBattlefieldDraft) => {
-  const { board, moves } = crossingGround(hexesOf(draft), draft.board.radius);
+  const { board, moves } = crossingGround(
+    hexesOf(draft),
+    hexagonOf(draft.board.radius),
+  );
   return routesAcross(board, moves.wheeled, 3);
 };
 
 /** Whether each hex of the row at `r` is reached by wheels from the other row. */
 const reached = (draft: IBattlefieldDraft, r: number) => {
-  const { board, moves } = crossingGround(hexesOf(draft), draft.board.radius);
+  const { board, moves } = crossingGround(
+    hexesOf(draft),
+    hexagonOf(draft.board.radius),
+  );
   return range(board.count)
     .filter((i) => board.r[i] === r)
     .filter((i) =>
@@ -143,7 +150,7 @@ describe('the ends of a lane', () => {
 
   it('pay 4 more for a step onto the edge of the board', () => {
     const draft = flat(5);
-    const steps = stepsOn(hexesOf(draft), 5, 'wheeled');
+    const steps = stepsOn(hexesOf(draft), hexagonOf(5), 'wheeled');
     const price = openingPrice(draft, steps);
     const from = draft.board.at(2, -4);
     const inner = price(from, draft.board.at(2, -3));
@@ -154,7 +161,11 @@ describe('the ends of a lane', () => {
 describe('lanes and still water', () => {
   /** A lake on flat ground with a level bottom step from row -2 to row 2. */
   const lakeAcross = (dryFrom: number) => {
-    const draft = newDraft(TRIAL_SITES.plain!.lake!, 8, new SeededRandom(1));
+    const draft = newDraft(
+      TRIAL_SITES.plain!.lake!,
+      hexagonOf(8),
+      new SeededRandom(1),
+    );
     const { board, depth } = draft;
     for (let i = 0; i < board.count; i++)
       if (Math.abs(board.r[i]!) <= 2 && board.u[i]! < dryFrom)

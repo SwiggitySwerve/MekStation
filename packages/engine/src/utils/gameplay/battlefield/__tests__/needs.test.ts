@@ -5,6 +5,7 @@ import type { BattlefieldRadius } from '@/types/battlefield/Battlefield';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
 
 import { crossingGround, startRowsOf } from '../crossing';
@@ -28,7 +29,7 @@ const TREES: ReadonlySet<TerrainType> = new Set([
 ]);
 
 const hiddenRows = (radius: number) =>
-  startRowsOf(radius, hiddenDeployRow(radius));
+  startRowsOf(hexagonOf(radius), hiddenDeployRow(radius));
 
 it('gives 200 seeds the hexes of before when a battle needs nothing', () => {
   const hexes = Array.from({ length: 200 }, (_, n) => {
@@ -58,7 +59,7 @@ describe.each([8, 12, 17] as const)(
           continue;
         }
         const { hexes } = result.battlefield;
-        const faults = guaranteeFaults(hexes, radius, rows);
+        const faults = guaranteeFaults(hexes, hexagonOf(radius), rows);
         if (faults.length > 0) bad.push({ seed, faults });
       }
       expect(bad).toEqual([]);
@@ -85,7 +86,7 @@ describe.each([8, 12, 17] as const)(
           ),
         );
         expect({ seed, stoppers }).toEqual({ seed, stoppers: [] });
-        const { moves } = crossingGround(hexes, radius, rows);
+        const { moves } = crossingGround(hexes, hexagonOf(radius), rows);
         expect(figures.startHexes.south.wheeled).toBe(moves.wheeled.room.south);
         expect(figures.startHexes.north.walk).toBe(moves.walk.room.north);
       }
@@ -94,8 +95,8 @@ describe.each([8, 12, 17] as const)(
 );
 
 it('opens the lanes from one start row of the battle to the other', () => {
-  const rows = startRowsOf(12, 11);
-  const draft = newDraft(SITE, 12, new SeededRandom(1), rows);
+  const rows = startRowsOf(hexagonOf(12), 11);
+  const draft = newDraft(SITE, hexagonOf(12), new SeededRandom(1), rows);
   openLanes(draft);
   expect(draft.lanes.length).toBeGreaterThan(0);
   for (const lane of draft.lanes) {
@@ -106,13 +107,13 @@ it('opens the lanes from one start row of the battle to the other', () => {
 
 it('weighs the sides up to three rows behind the start rows of the battle', () => {
   const hill = (rows?: ReturnType<typeof startRowsOf>) => {
-    const draft = newDraft(SITE, 17, new SeededRandom(1), rows);
+    const draft = newDraft(SITE, hexagonOf(17), new SeededRandom(1), rows);
     for (let i = 0; i < draft.board.count; i++)
       if (draft.board.r[i] === 12) draft.level[i] = 5;
     return uneven(draft);
   };
   expect(hill()).toBe(0);
-  expect(hill(startRowsOf(17, 16))).toBeGreaterThan(0);
+  expect(hill(startRowsOf(hexagonOf(17), 16))).toBeGreaterThan(0);
 });
 
 it('remembers the map of a recipe object for each need apart', () => {
@@ -136,7 +137,7 @@ it.each([
 ] as const)(
   'grows no trees on the rows of the battle or behind them, radius %i',
   (radius, row) => {
-    const rows = startRowsOf(radius, row);
+    const rows = startRowsOf(hexagonOf(radius), row);
     for (let seed = 1; seed <= 5; seed++) {
       const result = generateBattlefield(
         { site: WOODED, seed, radius },
@@ -168,8 +169,8 @@ it('finds a map for hidden forces at radius 8 in more woods', () => {
 it('gives the usual rows, said outright, the map without needs', () => {
   for (let seed = 1; seed <= 20; seed++) {
     const request = { site: WOODED, seed, radius: 8 } as const;
-    expect(generateBattlefield(request, { rows: startRowsOf(8) })).toEqual(
-      generateBattlefield(request),
-    );
+    expect(
+      generateBattlefield(request, { rows: startRowsOf(hexagonOf(8)) }),
+    ).toEqual(generateBattlefield(request));
   }
 });

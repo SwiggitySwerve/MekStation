@@ -13,6 +13,7 @@ import { UnitDesignError } from '@/types/unit/CombatUnitFamily';
 import { AI_FINISHES_CRIPPLED } from '@/utils/gameplay/aiFinishesCrippledId';
 import { battlefieldOf } from '@/utils/gameplay/battlefield/generate';
 import { noMapText } from '@/utils/gameplay/battlefield/prepare';
+import { sizeOf, storedSize } from '@/utils/gameplay/boardShape';
 import { c3RolesForUnit } from '@/utils/gameplay/c3Network/automaticFormation';
 import { createInitialUnitState } from '@/utils/gameplay/gameState/initialization';
 import { withForceLeaders } from '@/utils/gameplay/pilotAbilityProjection';
@@ -20,7 +21,7 @@ import { skirmishGameUnit } from '@/utils/gameplay/preBattleSessionBuilder';
 import { hasBothSides } from '@/utils/gameplay/sandboxSetup';
 import {
   createEncounterGrid,
-  createGridFromHexTerrain,
+  createGridWithTerrain,
 } from '@/utils/gameplay/sessionTerrain';
 import {
   SPARE_ARRIVAL,
@@ -70,8 +71,7 @@ async function loadSandboxUnits(units: readonly IGameUnit[]) {
 /** The grid the battle is fought on. */
 function sandboxGround(map: SandboxMap): IHexGrid {
   if (map.kind === 'board') {
-    const { radius } = map.board;
-    return createEncounterGrid({ radius, board: map.board });
+    return createEncounterGrid({ ...storedSize(map.board), board: map.board });
   }
   if (map.kind === 'preset') {
     const { radius, terrain, mapNumber } = map;
@@ -79,7 +79,7 @@ function sandboxGround(map: SandboxMap): IHexGrid {
   }
   const made = battlefieldOf(map.recipe, undefined);
   if (!made.ok) throw new Error(noMapText(map.recipe));
-  return createGridFromHexTerrain(map.recipe.radius, made.battlefield.hexes);
+  return createGridWithTerrain(sizeOf(map.recipe), made.battlefield.hexes);
 }
 
 /**

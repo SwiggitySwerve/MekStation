@@ -143,6 +143,8 @@ export function createEncounterGrid({
   mission,
   deployRow = convoyDeployRow(mission, radius),
 }: EncounterGridSource): IHexGrid {
+  if (board && board.halfWidth !== halfWidth)
+    throw new Error('The board has another shape than the map of the battle.');
   if (halfWidth !== undefined) {
     const size = { radius, halfWidth };
     assertMissionFits(mission, size);
@@ -153,7 +155,7 @@ export function createEncounterGrid({
   if (recipe && !board) {
     const { hexes } = prepareBattlefield(
       { kind: 'generated', recipe },
-      { radius, mission, rows: startRowsOf(radius, deployRow) },
+      { radius, mission, rows: startRowsOf(hexagonOf(radius), deployRow) },
     );
     return createGridFromHexTerrain(radius, hexes);
   }
@@ -162,7 +164,7 @@ export function createEncounterGrid({
     : createGridFromTerrainPreset(radius, terrain, mapNumber);
   if (mission?.kind !== 'convoy') return grid;
   // A stored map of a generated convoy has its road.
-  const rows = startRowsOf(radius, deployRow);
+  const rows = startRowsOf(hexagonOf(radius), deployRow);
   if (
     board &&
     hasConvoyRoad(

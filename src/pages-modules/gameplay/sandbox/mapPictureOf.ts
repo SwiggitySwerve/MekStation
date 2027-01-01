@@ -5,17 +5,8 @@ import {
   type IMapPicture,
   pictureOf,
 } from '@/components/gameplay/battlefieldPicture.model';
-import { TerrainPreset } from '@/types/encounter';
-import { asImportedBoard } from '@/utils/gameplay/battlefield/asBoard';
-import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
+import { sizeOf } from '@/utils/gameplay/boardShape';
+import { createGridWithTerrain } from '@/utils/gameplay/sessionTerrain';
 
-export function mapPictureOf({ hexes, recipe }: IBattlefield): IMapPicture {
-  const { radius } = recipe;
-  return pictureOf(
-    createEncounterGrid({
-      radius,
-      terrain: TerrainPreset.Clear,
-      board: asImportedBoard(hexes, radius, 'Generated Map'),
-    }),
-  );
-}
+export const mapPictureOf = ({ hexes, recipe }: IBattlefield): IMapPicture =>
+  pictureOf(createGridWithTerrain(sizeOf(recipe), hexes));

@@ -19,6 +19,7 @@ import { newMapNumber } from '@/types/gameplay/BattleLimits';
 import { asImportedBoard } from '@/utils/gameplay/battlefield/asBoard';
 import { battlefieldOf } from '@/utils/gameplay/battlefield/generate';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
+import { sizeOf } from '@/utils/gameplay/boardShape';
 import { logger } from '@/utils/logger';
 
 import { GeneratedMapForm } from './GeneratedMapForm';
@@ -141,7 +142,7 @@ export function GeneratedMapPanel({
       battlefield &&
       asImportedBoard(
         battlefield.hexes,
-        battlefield.recipe.radius,
+        sizeOf(battlefield.recipe),
         'Generated Map',
       ),
     [battlefield],
