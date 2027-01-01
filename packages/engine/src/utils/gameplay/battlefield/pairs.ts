@@ -23,6 +23,7 @@ const PAIRS: Partial<Record<Landform, readonly SiteWater[]>> = {
   plain: OPEN_GROUND,
   hills: OPEN_GROUND,
   valley: ['river', 'dry_bed', 'frozen_river'],
+  canyon: ['dry_bed', 'river'],
 };
 
 /**

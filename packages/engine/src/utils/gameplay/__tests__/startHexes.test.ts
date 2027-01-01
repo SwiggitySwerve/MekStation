@@ -317,6 +317,24 @@ describe('a tank shut in at its start', () => {
   });
 });
 
+describe('a unit on foot shut in at its start', () => {
+  /** The first start hex and its neighbour: too high to climb down from. */
+  const ledge = [FIRST, SECOND].map((hex) =>
+    ground(hex, TerrainType.Clear, 0, 4),
+  );
+
+  it.each<[string, Partial<IGameUnit>]>([
+    ["a 'Mech", mek],
+    ['a squad', squad],
+  ])('moves %s off a ledge of two hexes', (_name, player) => {
+    const session = battle(ledge, player);
+    const start = startOf(session);
+    expect(hexDistance(start, FIRST)).toBe(1);
+    expect(start).not.toEqual(SECOND);
+    expect(startOf(battleFrom(session))).toEqual(start);
+  });
+});
+
 describe('a force too wide for its row', () => {
   const session = (
     radius: number,
