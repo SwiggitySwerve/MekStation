@@ -233,8 +233,9 @@ function journal(): IJournalAuthorityHostHandle {
     d6: () => 3,
     replaceSession: () => {},
     markDivergence: () => {},
-    setLastBroadcastSeq: () => {},
-    publishDurableCombatOutcome: async () => {},
+    adoptCommitted: () => {},
+    deferPublication: () => {},
+    publishDurableCombatOutcome: async () => true,
     recordRecovery: () => {},
   };
 }
@@ -644,7 +645,7 @@ const cases: Case[] = [
     prepare: ({ store }, i) => {
       i.intent = { kind: 'ForfeitMatch' };
       forfeitDue(store);
-      jest.spyOn(store, 'appendEvent').mockRejectedValue(new Error(RAW));
+      jest.spyOn(store, 'appendCommandBatch').mockRejectedValue(new Error(RAW));
     },
   },
 ];
@@ -724,8 +725,7 @@ describe('hosted refusal privacy with two players and a spectator', () => {
         if (key !== sender) expect(socket.frames).toEqual([]);
         expect(JSON.stringify(socket.frames)).not.toContain(RAW);
       }
-      if (name !== 'unjournaled forfeit persistence exception')
-        expect(f.host.getSessionForTests().events.length).toBe(before);
+      expect(f.host.getSessionForTests().events.length).toBe(before);
       expect(logs).toHaveBeenCalledWith(
         '[multiplayer] intent refused',
         expect.objectContaining({

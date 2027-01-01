@@ -28,6 +28,7 @@ const PAIRS: Partial<Record<Landform, readonly SiteWater[]>> = {
   valley: ['river', 'dry_bed', 'frozen_river'],
   canyon: ['dry_bed', 'river'],
   crater_field: ['none'],
+  mountains: ['none', 'river', 'lake'],
   coast: ['sea'],
   islands: ['sea'],
 };

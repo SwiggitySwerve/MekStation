@@ -36,9 +36,8 @@ describe.each([5, 8, 12, 17] as const)(
       (attacker) => {
         const mission: EncounterMission = { kind: 'convoy', attacker };
         const changed: number[] = [];
-        const sites = SITES.filter(
-          ({ landform }) => !sizeRefusal(landform, radius),
-        );
+        // A landform too large for this size has no map to store.
+        const sites = SITES.filter((s) => !sizeRefusal(s.landform, radius));
         for (let seed = 1; seed <= 2 * sites.length; seed++) {
           const recipe = {
             site: sites[seed % sites.length]!,

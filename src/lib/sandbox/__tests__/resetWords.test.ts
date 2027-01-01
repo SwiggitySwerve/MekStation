@@ -9,19 +9,20 @@ const resets = (
   ammo = false,
 ): ISandboxResets => ({ unitLost, eachTurn: { damage, heat, ammo } });
 
-it('says the resets that are on in one line', () => {
+it('says the resets that are on in short words', () => {
   expect(resetsLine(resets('restart', true))).toBe(
-    'Damage restored each round. Starts again after a loss.',
+    'Damage Each Round, Restart on Unit Loss',
   );
   expect(resetsLine(resets('nothing', true, true, true))).toBe(
-    'Damage, heat and ammo restored each round.',
+    'Damage, Heat and Ammo Each Round',
   );
   expect(resetsLine(resets('respawn', false, true, true))).toBe(
-    'Heat and ammo restored each round. Lost units respawn.',
+    'Heat and Ammo Each Round, Respawn on Unit Loss',
   );
+  expect(resetsLine(resets('restart'))).toBe('Restart on Unit Loss');
 });
 
 it('says that there is none where none is on', () => {
-  expect(resetsLine(resets('nothing'))).toBe('No automatic resets.');
-  expect(resetsLine(undefined)).toBe('No automatic resets.');
+  expect(resetsLine(resets('nothing'))).toBe('No Resets');
+  expect(resetsLine(undefined)).toBe('No Resets');
 });

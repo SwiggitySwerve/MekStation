@@ -33,6 +33,7 @@ const show = (landform: Landform, water: SiteWater) => {
         rewind: jest.fn(),
       }}
       onChange={jest.fn()}
+      forces={{ player: [], opponent: [] }}
     />,
   );
   return screen

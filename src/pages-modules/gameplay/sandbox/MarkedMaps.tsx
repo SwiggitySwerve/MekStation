@@ -8,15 +8,23 @@ import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
 
 import { BattlefieldPicture } from '@/components/gameplay/BattlefieldPicture';
 import { Button, Disclosure, Select } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { type IMapMark } from '@/lib/sandbox/mapMarks';
+import { RATINGS } from '@/lib/sandbox/mapRating';
 import { type IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
 import { titleWords } from '@/utils/formatting/titleWords';
 import { battlefieldOf } from '@/utils/gameplay/battlefield/generate';
 import { readRecipe } from '@/utils/gameplay/battlefield/recipe';
 
+import { CopyMarks } from './CopyMarks';
 import { CHECKING_STARTS, NO_MAP } from './fightReasons';
 import { mapPictureOf } from './mapPictureOf';
-import { warningsOf } from './MapReport';
+import {
+  heightWarningOf,
+  MapWarning,
+  RATED_FILL,
+  warningsOf,
+} from './MapReport';
 import { useStartCheck } from './useStartCheck';
 
 /** A mark whose map this version can draw. */
@@ -63,26 +71,33 @@ function ComparedMap({
   const reasonId = `${React.useId()}-reason`;
   return (
     <div data-testid="compared-map" className="flex min-w-0 flex-col gap-1">
-      <p className="text-text-theme-primary text-sm">{nameOf(recipe)}</p>
       {picture && (
         // No taller than leaves the choice and Fight in the window.
         <div className="w-full max-w-[max(16rem,calc((100dvh_-_22rem)*0.87))]">
           <BattlefieldPicture picture={picture} label={nameOf(recipe)} />
         </div>
       )}
-      <p className="text-text-theme-secondary text-sm break-words">
-        {markText(marked)}
+      <p className="text-text-theme-secondary flex items-start gap-1 text-sm">
+        <span
+          className={`rounded-tag flex size-5 shrink-0 items-center justify-center text-white ${RATED_FILL[marked.mark]}`}
+        >
+          <AppIcon
+            name={RATINGS.find((one) => one.mark === marked.mark)!.icon}
+            size="inline"
+          />
+        </span>
+        <span className="min-w-0 break-words">{markText(marked)}</span>
       </p>
       {result.ok &&
-        warningsOf(result.battlefield).map((text) => (
-          <p key={text} className="text-text-theme-secondary text-xs">
-            {text}
-          </p>
-        ))}
+        [
+          ...warningsOf(result.battlefield),
+          ...heightWarningOf(starts.opening),
+        ].map((text) => <MapWarning key={text} text={text} />)}
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
           variant="secondary"
+          className="min-h-11 max-md:w-full max-md:px-1"
           disabled={!!reason}
           aria-describedby={reason ? reasonId : undefined}
           onClick={() => onFightOn(recipe)}
@@ -122,7 +137,7 @@ export function MarkedMaps({
       }),
     [marks],
   );
-  if (marked.length === 0) return null;
+  if (marks.length === 0) return null;
   const landforms = Array.from(
     new Set(marked.map(({ of }) => of.site.landform)),
   ).sort();
@@ -159,11 +174,15 @@ export function MarkedMaps({
           );
         })}
       </ul>
+      <div className="mb-3">
+        <CopyMarks marks={marks} />
+      </div>
       {open && (
-        <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
-          {two.map((one, side) => (
-            <div key={side} className="flex min-w-0 flex-col gap-2">
+        <div className="flex flex-col gap-3">
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-4">
+            {two.map((one, side) => (
               <Select
+                key={side}
                 label={side === 0 ? 'First Map' : 'Second Map'}
                 value={one.recipe}
                 onChange={(event) =>
@@ -178,6 +197,11 @@ export function MarkedMaps({
                   label: `${nameOf(option.of)}, ${titleWords(option.mark)}`,
                 }))}
               />
+            ))}
+          </div>
+          {/* Side by side at every width, on a phone to the card's edges. */}
+          <div className="grid grid-cols-2 items-start gap-2 max-md:-mx-6 md:gap-4">
+            {two.map((one) => (
               <ComparedMap
                 key={one.recipe}
                 marked={one}
@@ -185,8 +209,8 @@ export function MarkedMaps({
                 fightReason={fightReason}
                 onFightOn={onFightOn}
               />
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       )}
     </Disclosure>

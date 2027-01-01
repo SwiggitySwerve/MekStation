@@ -1,20 +1,21 @@
-/**
- * ServerMatchHostOutcomePublisher — the server-side `CombatOutcomeReady`
- * safety net for one `ServerMatchHost`. The engine publishes first
- * (`InteractiveSession.tryFinalizeAndPublish`); this covers a close that
- * bypasses it, such as `closeMatch` on a server shutdown, once per match.
- */
+/** One host announces the ending from its saved row or, for a store
+ * without durable outcomes, from the completed engine session. */
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 
 import {
+  offerCombatOutcome,
   publishCombatOutcome,
+  type CombatOutcomeAnswer,
+  type CombatOutcomeListener,
   type ICombatOutcomeReadyEvent,
 } from '@/engine/combatOutcomeBus';
 import { logger } from '@/utils/logger';
 
 export class ServerMatchHostOutcomePublisher {
-  private hostOutcomePublished = false;
+  private delivery: 'unclaimed' | 'durable' | 'notified' = 'unclaimed';
+  /** Who took the saved result while another listener failed. */
+  private readonly takenBy = new Set<CombatOutcomeListener>();
 
   /**
    * Hold the session so the publisher can re-check the engine's own
@@ -22,13 +23,21 @@ export class ServerMatchHostOutcomePublisher {
    */
   constructor(private readonly session: InteractiveSession) {}
 
-  /**
-   * The journal-authority path publishes from its durable outcome row rather
-   * than this constructor-bound session. Mirror that publication here so a
-   * later `closeMatch` safety-net call cannot emit a second outcome.
-   */
-  markPublishedFromDurableOutbox(): void {
-    this.hostOutcomePublished = true;
+  /** A committed outbox row owns every later attempt, including after a
+   * restart. A close cannot announce it independently of its receipt. */
+  useDurableOutcome(): void {
+    if (this.delivery === 'unclaimed') this.delivery = 'durable';
+  }
+
+  /** A listener may accept the result just before writing the notification
+   * time fails. In this host, repeat only the write. On restart the campaign
+   * still uses the saved battle identity to recognize a repeated result.
+   * After `failed` the next call reaches only who has not taken it. */
+  notifyFromStore(event: ICombatOutcomeReadyEvent): CombatOutcomeAnswer {
+    if (this.delivery === 'notified') return 'taken';
+    const answer = offerCombatOutcome(event, this.takenBy);
+    if (answer === 'taken') this.delivery = 'notified';
+    return answer;
   }
 
   /**
@@ -37,10 +46,10 @@ export class ServerMatchHostOutcomePublisher {
    * propagate (the bus swallows them).
    */
   tryPublish(): void {
-    if (this.hostOutcomePublished) return;
+    if (this.delivery !== 'unclaimed' || this.session.isCommandStaged()) return;
     if (this.session.hasPublishedOutcome()) {
       // Engine already fired; mirror the guard so we don't try again.
-      this.hostOutcomePublished = true;
+      this.delivery = 'notified';
       return;
     }
     if (!this.session.isGameOver()) return;
@@ -61,13 +70,13 @@ export class ServerMatchHostOutcomePublisher {
     // which means by the time it returns the engine guard is set and
     // the bus has fired. Re-check the engine guard so we mirror it.
     if (this.session.hasPublishedOutcome()) {
-      this.hostOutcomePublished = true;
+      this.delivery = 'notified';
       return;
     }
     // Defensive belt: the engine guard didn't trip (shouldn't happen)
     // — publish ourselves. Mark our guard before emitting so a
     // re-entrant subscriber can't loop.
-    this.hostOutcomePublished = true;
+    this.delivery = 'notified';
     const event: ICombatOutcomeReadyEvent = {
       matchId: outcome.matchId,
       outcome,

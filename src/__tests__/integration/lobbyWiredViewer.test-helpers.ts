@@ -115,7 +115,7 @@ export function wireViewer(
   const disconnect = connectMultiplayerSession({
     auth: { playerId, token: 'wired-viewer-token' },
     clientRef: { current: null },
-    setOffersReconnect: () => {},
+    dispatchConnection: ignoreState,
     onOrder: () => {},
     lobbyStateRef: { current: null },
     matchId: host.matchId,
@@ -136,19 +136,15 @@ export function wireViewer(
       },
     },
     url: 'ws://wired-viewer.test/socket',
-    setClosedInfo: ignoreState,
     setWentBackTo: ignoreState,
     setClientLifecycle: lifecycle.set,
-    setError: ignoreState,
     setEvents: cell<readonly unknown[]>([]).set,
     setIntentError: ignoreState,
     setLastSeq: cell(-1).set,
     setLobbyState: ignoreState,
     setMirrorLog: mirrorLog.set,
     setOwnPicks: ignoreState,
-    setPausedInfo: ignoreState,
     setProjectionSignal: ignoreState,
-    setStatus: ignoreState,
   });
   host.attachSocket(serverSocket, playerId);
   const mirror = () => buildMirrorSessionGated(mirrorLog.get());

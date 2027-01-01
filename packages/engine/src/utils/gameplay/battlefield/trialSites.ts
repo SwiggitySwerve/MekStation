@@ -1,4 +1,5 @@
 /** The sites the sandbox offers until a planet can describe its own. */
+import type { BattlefieldRadius } from '@/types/battlefield/Battlefield';
 import type {
   ISiteProfile,
   Landform,
@@ -82,6 +83,17 @@ const ISLANDS: ISiteProfile = {
   groundCover: [{ terrain: TerrainType.Sand, share: 0.25 }],
 };
 
+const MOUNTAINS: ISiteProfile = {
+  ...TEMPERATE,
+  landform: 'mountains',
+  water: 'none',
+  celsius: 5,
+  relief: 0.7,
+  moisture: 0.45,
+  vegetation: 0.25,
+  groundCover: [{ terrain: TerrainType.Rough, share: 0.12 }],
+};
+
 const CANYON: ISiteProfile = {
   ...TEMPERATE,
   landform: 'canyon',
@@ -148,6 +160,11 @@ export const TRIAL_SITES: Partial<
     },
   },
   valley: { river: VALLEY },
+  mountains: {
+    none: MOUNTAINS,
+    river: { ...MOUNTAINS, water: 'river' },
+    lake: { ...MOUNTAINS, water: 'lake' },
+  },
   canyon: { dry_bed: DRY_CANYON, river: CANYON },
   coast: { sea: COAST },
   islands: { sea: ISLANDS },

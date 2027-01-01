@@ -5,6 +5,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
+import type { IBattleForces } from '@/lib/sandbox/mapBattles';
 import type {
   BattlefieldResult,
   IBattlefieldRecipe,
@@ -23,6 +24,7 @@ import { recipeText } from '@/utils/gameplay/battlefield/recipe';
 import { logger } from '@/utils/logger';
 
 import { GeneratedMapForm } from './GeneratedMapForm';
+import { MapBattles } from './MapBattles';
 import { MapReport } from './MapReport';
 
 /** Whether a rating shows the next map, kept in this browser. */
@@ -122,12 +124,18 @@ export function GeneratedMapPanel({
   battlefield: { result, drawing, previous, rewind },
   opening,
   onChange,
+  forces,
+  fightReason,
 }: {
   readonly recipe: IBattlefieldRecipe;
   readonly battlefield: ReturnType<typeof useBattlefield>;
   /** The figures of the battle's opening on this map, once checked. */
   readonly opening?: IOpeningFigures;
   readonly onChange: (choice: IRecipeChoice) => void;
+  /** Who the computer battles are fought with. */
+  readonly forces: IBattleForces;
+  /** Why no battle can be opened on the map. */
+  readonly fightReason?: string;
 }): React.ReactElement {
   const [next, setNext] = useNextAfterRating();
   const [open, setOpen] = useState(false);
@@ -176,6 +184,9 @@ export function GeneratedMapPanel({
             goBackTo(rated.recipe);
           }}
         />
+      )}
+      {board && (
+        <MapBattles recipe={recipe} forces={forces} reason={fightReason} />
       )}
       <GeneratedMapForm
         recipe={recipe}

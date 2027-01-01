@@ -343,6 +343,7 @@ describe('prebuilt standalone server runtime', () => {
       battlesNamed: 'function',
       battlesPutOff: 'function',
       startWithoutMatchServer: 'function',
+      watchTurnedOff: 'function',
     });
     // What it is there to leave out: the match store brings the engine along.
     const soloStart = fs.readFileSync(written[1], 'utf8');
@@ -359,6 +360,7 @@ describe('prebuilt standalone server runtime', () => {
       finishPutOffBattles: 'function',
       getSQLiteService: 'function',
       recoverPutOffBattle: 'function',
+      watchTurnedOff: 'function',
     });
   }, 180_000);
 });

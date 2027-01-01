@@ -143,19 +143,21 @@ export function hiddenBattle(
   );
 }
 
-let recorded: readonly IGameEvent[] | undefined;
+const recorded = new Map<number, readonly IGameEvent[]>();
 
-/** The recording every test here reads. */
-export function fogBattle(): readonly IGameEvent[] {
-  if (recorded) return recorded;
+/** The recording every test here reads, or the battle of another seed. */
+export function fogBattle(seed = 22): readonly IGameEvent[] {
+  const held = recorded.get(seed);
+  if (held) return held;
   const { mine, theirs } = lances();
-  recorded = new GameEngine({
-    seed: 22,
+  const { events } = new GameEngine({
+    seed,
     grid: GRID,
     turnLimit: 12,
     sequencedTurns: true,
-  }).runToCompletion(mine, theirs, [...mine, ...theirs].map(rosterUnit)).events;
-  return recorded;
+  }).runToCompletion(mine, theirs, [...mine, ...theirs].map(rosterUnit));
+  recorded.set(seed, events);
+  return events;
 }
 
 /** A recording as a match with hidden information would hold it. */

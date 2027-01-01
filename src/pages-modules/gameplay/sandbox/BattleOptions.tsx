@@ -1,6 +1,7 @@
 /**
- * The line beside Fight that says which automatic resets are on. A press opens
- * their form over the page; each change is saved at once.
+ * The button beside Fight with the automatic resets that are on. It opens the
+ * battle's options over the page: the resets and whether the computer finishes
+ * crippled units. Each change is saved at once.
  */
 import React, { useEffect, useState } from 'react';
 
@@ -13,7 +14,8 @@ import {
   useResets,
   useResetsForm,
 } from '@/components/gameplay/sandbox/useResetsForm';
-import { Checkbox, Select } from '@/components/ui';
+import { Button, Checkbox, Select } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { Dialog } from '@/components/ui/Dialog';
 import {
   PUT_BACK,
@@ -77,12 +79,34 @@ function ResetsFields({
   );
 }
 
-export function ResetsLine({
+/** A part of the options under its heading. */
+function Part({
+  heading,
+  children,
+}: {
+  readonly heading: string;
+  readonly children: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <section className="flex flex-col gap-2">
+      <h4 className="text-text-theme-primary text-sm font-semibold">
+        {heading}
+      </h4>
+      {children}
+    </section>
+  );
+}
+
+export function BattleOptions({
   setup,
+  finishCrippled,
+  onFinishCrippled,
   className = '',
 }: {
   /** The page's setup, for a first change before any is stored. */
   readonly setup: () => ISandboxSetup;
+  readonly finishCrippled: boolean;
+  readonly onFinishCrippled: (on: boolean) => void;
   readonly className?: string;
 }): React.ReactElement {
   const { resets } = useResets();
@@ -91,28 +115,53 @@ export function ResetsLine({
   // Storage is read after the first draw: the server has none.
   const [read, setRead] = useState(false);
   useEffect(() => setRead(true), []);
+  const shown = read ? resets : undefined;
+  const words = resetsLine(shown);
+  const on =
+    !!shown &&
+    (shown.unitLost !== 'nothing' ||
+      Object.values(shown.eachTurn).some(Boolean));
 
   return (
     <>
-      <button
+      <Button
         type="button"
-        title="Change Automatic Resets"
+        variant="secondary"
+        // The words may be cut short on screen, so they are its name in full.
+        aria-label={words}
+        title="Battle Options"
         aria-haspopup="dialog"
-        className={`text-text-theme-secondary hover:text-text-theme-primary focus-visible:ring-accent rounded-control min-h-8 min-w-0 flex-1 basis-40 cursor-pointer p-0 text-left text-sm underline underline-offset-4 focus-visible:ring-2 focus-visible:outline-none md:flex-none md:basis-auto pointer-coarse:min-h-11 ${className}`}
+        className={`min-w-0 flex-1 basis-0 justify-start! md:flex-none md:basis-auto ${className}`}
         onClick={() => setOpen(true)}
       >
-        {resetsLine(read ? resets : undefined)}
-      </button>
+        <AppIcon
+          name="loop"
+          size="inline"
+          className={`shrink-0 ${on ? 'text-accent' : ''}`}
+        />
+        <span className="truncate">{words}</span>
+      </Button>
       <Dialog
         isOpen={open}
         onClose={() => setOpen(false)}
-        title={RESET_WORDS.title}
+        title="Battle Options"
         className="max-w-md"
       >
-        <ResetsFields
-          resets={resets}
-          onChange={(next) => save(next, setup())}
-        />
+        <div className="flex flex-col gap-6">
+          <Part heading={RESET_WORDS.title}>
+            <ResetsFields
+              resets={resets}
+              onChange={(next) => save(next, setup())}
+            />
+          </Part>
+          <Part heading="Computer Player">
+            <Checkbox
+              label="Computer Finishes Crippled Units"
+              checked={finishCrippled}
+              onChange={onFinishCrippled}
+            />
+          </Part>
+        </div>
       </Dialog>
     </>
   );

@@ -399,10 +399,11 @@ export class MatchHostRegistry {
    * server shutdown.
    */
   closeMatch = async (matchId: string): Promise<void> => {
-    if (this.isSettling(matchId))
-      throw new Error('The server is settling this battle.');
     // A delete/shutdown arriving during bootstrap must close its result.
     await this.inFlight.get(matchId)?.catch(() => null);
+    // Asked last: a settlement can wait for the same bootstrap.
+    if (this.isSettling(matchId))
+      throw new Error('The server is settling this battle.');
     const host = this.hosts.get(matchId);
     if (!host) {
       await this.store.closeMatch(matchId);

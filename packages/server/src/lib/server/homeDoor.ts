@@ -64,7 +64,13 @@ import {
   type IDoorGame,
 } from './homeDoorPolicy';
 import { doorGameInfo, doorRecord } from './homeDoorRecord';
-import { setHomeDoor, type IHomeDoor } from './homeDoorRegistry';
+import {
+  noteTurnedOff,
+  setHomeDoor,
+  TURNED_OFF_MEANWHILE,
+  watchTurnedOff,
+  type IHomeDoor,
+} from './homeDoorRegistry';
 import {
   homeBattleFile,
   previousNetwork,
@@ -127,7 +133,7 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
     options.peerAddress ?? ((req) => req.socket.remoteAddress);
   let door: IOpenDoor | null = null;
   let closedBecause: string | undefined;
-  let opening = false;
+  let opening: ReturnType<IHomeDoor['open']> | null = null;
   let shelf = createDesignShelf();
 
   /** Peer, Host, Origin and fetch site: the checks before anything is read. */
@@ -329,12 +335,16 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
     const at = door;
     if (!at) return;
     door = null;
-    at.seats?.stopWatching();
     closedBecause = reason;
+    await stopListening(at);
+    logger.info(`[home-door] closed${reason ? `: ${reason}` : ''}`);
+  }
+
+  async function stopListening(at: IOpenDoor): Promise<void> {
+    at.seats?.stopWatching();
     const closed = new Promise((resolve) => at.server.close(resolve));
     at.sockets.forEach((socket) => socket.destroy());
     await closed;
-    logger.info(`[home-door] closed${reason ? `: ${reason}` : ''}`);
   }
 
   /** Turned off: the links end too. */
@@ -362,7 +372,18 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
     if (!bound)
       return { ok: false, error: 'That is not a home network address.' };
     if (opening) return { ok: false, error: 'The door is being opened.' };
-    opening = true;
+    opening = startListening(bound, game).finally(() => {
+      opening = null;
+    });
+    return opening;
+  }
+
+  /** The door stays closed when the host turns it off before it listens. */
+  async function startListening(
+    bound: IHomeAddress,
+    game: IDoorGame | undefined,
+  ): ReturnType<IHomeDoor['open']> {
+    const turnedOff = watchTurnedOff();
     let at: IOpenDoor | undefined;
     try {
       if (door) rememberHomeBattle(resumeFile);
@@ -410,6 +431,10 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
       };
       at.server.maxConnections = 128;
       const port = await listen(at);
+      if (turnedOff()) {
+        await stopListening(at);
+        return TURNED_OFF_MEANWHILE;
+      }
       door = Object.assign(at, { port });
       rememberHomeBattle(
         resumeFile,
@@ -425,8 +450,6 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
       at?.seats?.stopWatching();
       shelf = createDesignShelf();
       return { ok: false, error: `Port ${options.port} is not free.` };
-    } finally {
-      opening = false;
     }
   }
 
@@ -506,7 +529,12 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
       if (door && !door.seats && shelf.list().length === 0) await close();
     },
 
-    close: () => close(),
+    async close() {
+      noteTurnedOff();
+      await close();
+      // It ends by itself; then nothing listens and the next one may start.
+      await opening;
+    },
   };
 }
 

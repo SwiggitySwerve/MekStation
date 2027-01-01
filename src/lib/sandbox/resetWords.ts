@@ -36,24 +36,24 @@ export const WHEN_LOST: readonly {
     value: 'respawn',
     label: 'Respawn',
     then: 'It comes back where it started, next round.',
-    says: 'Lost units respawn.',
+    says: 'Respawn on Unit Loss',
   },
   {
     value: 'restart',
     label: 'Start Again',
-    then: 'Same map and units, new dice.',
-    says: 'Starts again after a loss.',
+    then: 'Starts again when any unit is lost. Same map and units, new dice.',
+    says: 'Restart on Unit Loss',
   },
 ];
 
-/** The resets that are on in one short line, or that there is none. */
+/** The resets that are on in a few words, or that there is none. */
 export function resetsLine(resets: ISandboxResets | undefined): string {
   const names = PUT_BACK.filter(([key]) => resets?.eachTurn[key]).map(
-    ([, name], at) => (at ? name.toLowerCase() : name),
+    ([, name]) => name,
   );
   const parts = [
-    names.length ? `${listed(names)} restored each round.` : undefined,
+    names.length ? `${listed(names)} Each Round` : undefined,
     WHEN_LOST.find(({ value }) => value === resets?.unitLost)?.says,
   ].filter(Boolean);
-  return parts.join(' ') || 'No automatic resets.';
+  return parts.join(', ') || 'No Resets';
 }

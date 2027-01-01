@@ -12,7 +12,7 @@ import type { IServerMatchHostIntentContext } from './ServerMatchHostIntent';
 
 import { withoutUndefinedProperties } from './MatchStreamJournalMirror';
 
-type IntentAdmission =
+export type IntentAdmission =
   | { readonly kind: 'fresh'; readonly intentFingerprint?: string }
   | { readonly kind: 'committed'; readonly receipt: IMatchCommandReceipt }
   | {

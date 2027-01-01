@@ -227,7 +227,8 @@ function agreedVote(
 /**
  * Carries out what everybody who decides now agrees on, and forgets answers
  * whose question is settled. An answer that could not be carried out stays,
- * and is tried again with the next count. Null when nothing changed.
+ * and is tried again with the next count. Null when nothing changed, also while
+ * a saved order is held: the answers are then counted once it is out.
  */
 export async function countVotes(ctx: IServerMatchHostLobbyContext): Promise<{
   readonly meta: IMatchMeta;
@@ -245,6 +246,7 @@ export async function countVotes(ctx: IServerMatchHostLobbyContext): Promise<{
       continue;
     }
     const handedOver = await ctx.handOver(slotId, vote.standIn);
+    if (!handedOver) return null;
     for (const message of handedOver)
       if (message.kind === 'Error') throw new Error(message.reason);
     messages.push(...handedOver);

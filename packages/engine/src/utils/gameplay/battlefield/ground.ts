@@ -14,6 +14,7 @@ import { coast } from './shapes/coast';
 import { craterField } from './shapes/craterField';
 import { hills } from './shapes/hills';
 import { islands } from './shapes/islands';
+import { closeRange, mountains } from './shapes/mountains';
 import { plain } from './shapes/plain';
 import { valley } from './shapes/valley';
 import { settle } from './slopes';
@@ -24,6 +25,7 @@ const SHAPES: Partial<Record<Landform, (draft: IBattlefieldDraft) => void>> = {
   plain,
   hills,
   valley,
+  mountains,
   coast,
   islands,
   canyon,
@@ -57,6 +59,7 @@ export function makeGround(
   if (water && isRiver(site)) rivers(draft);
   else draft.rivers.length = 0;
   settle(draft);
+  closeRange(draft);
   cover(draft);
   return draft;
 }

@@ -1,4 +1,5 @@
 {
+  "src/lib/sandbox/__tests__/mapBattles.test.ts": 8000,
   "packages/play/src/lib/starmap/__tests__/starMapSites.test.ts": 35000,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/climateSites.test.ts": 30000,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/climate.test.ts": 13000,
@@ -1596,6 +1597,7 @@
   "src/__tests__/integration/clientAgainstFogServer.integration.test.ts": 1240,
   "packages/server/src/lib/multiplayer/__tests__/mirrorConvergence.integration.test.ts": 820,
   "packages/play/src/lib/multiplayer/__tests__/mirrorMatchSession.aerospaceFog.test.ts": 920,
+  "packages/play/src/lib/multiplayer/__tests__/mirrorMatchSession.everyEvent.test.ts": 12000,
   "packages/play/src/lib/multiplayer/__tests__/mirrorMatchSession.gated.test.ts": 600,
   "packages/play/src/lib/multiplayer/__tests__/mirrorMatchSession.test.ts": 540,
   "packages/server/src/lib/multiplayer/server/__tests__/AcceptedIntentTracker.test.ts": 1050,
@@ -2719,6 +2721,7 @@
   "packages/engine/src/utils/gameplay/battlefield/__tests__/craters.test.ts": 39000,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/generate.test.ts": 18000,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/coastIslands.test.ts": 60000,
+  "packages/engine/src/utils/gameplay/battlefield/__tests__/mountains.test.ts": 90000,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/needs.test.ts": 110000,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/prepare.test.ts": 25000,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/storedConvoy.test.ts": 10000,
