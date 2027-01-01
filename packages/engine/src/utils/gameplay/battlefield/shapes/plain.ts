@@ -4,7 +4,7 @@ import type { SiteClimate } from '@/types/battlefield/SiteProfile';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { startRowOf } from '@/utils/gameplay/deployRows';
 
-import { nearestTo, noiseField } from '../board';
+import { isGreat, nearestTo, noiseField } from '../board';
 import { type IBattlefieldDraft, between, clamp, grows, pick } from '../draft';
 import {
   ACROSS_THE_FIELD,
@@ -232,13 +232,15 @@ function features(draft: IBattlefieldDraft, isBroken: boolean): boolean {
 
 /**
  * Lays broad, shallow noise on the flat ground; a dry plain gets features, and
- * twice as many where it is about twice as long as wide.
+ * twice as many where it is about twice as long as wide or a great board.
  */
 export function plain(draft: IBattlefieldDraft): void {
   addNoise(draft, 6, 0.5 + draft.site.relief);
-  const { halfLong, halfWide } = draft.board;
+  const { board } = draft;
   if (draft.site.water !== 'none') return;
-  const times = Math.max(1, Math.round(halfLong / halfWide));
+  const times = isGreat(board)
+    ? 2
+    : Math.max(1, Math.round(board.halfLong / board.halfWide));
   let isBroken = false;
   for (let n = 0; n < times; n++) isBroken = features(draft, isBroken);
 }

@@ -2,7 +2,12 @@
  * Ways between the start rows for wheels, which the rules stop at more ground
  * than anything else on land. `crossing.ts` says which steps wheels may take.
  */
-import { type IBattlefieldBoard, cheapestWay, spreadFrom } from './board';
+import {
+  type IBattlefieldBoard,
+  cheapestWay,
+  isGreat,
+  spreadFrom,
+} from './board';
 import { clearGround } from './cover';
 import { type StepCosts, stepsOn } from './crossing';
 import {
@@ -45,13 +50,17 @@ const CANYON_WALL = 60;
 export function openingPrice(draft: IBattlefieldDraft, steps: StepCosts) {
   const { board, level, depth, site } = draft;
   const still = isLake(site) || isSea(site);
+  // A way far out on a flank is of no use to a slow force, which stands on the
+  // middle half of its row; on a great wide map that is more than 9 hexes.
+  const flank = Math.max(
+    Math.min(9, board.halfWide * 0.7),
+    isGreat(board) ? board.halfWide / 2 : 0,
+  );
   return (from: number, to: number): number => {
     if (draft.ridge?.crest.has(to)) return Infinity;
     const aside =
       (board.onEdge[to] ? 4 : 0) +
-      // A way far out on a flank is of no use to a slow force.
-      Math.max(0, Math.abs(board.u[to]!) - Math.min(9, board.halfWide * 0.7)) *
-        2;
+      Math.max(0, Math.abs(board.u[to]!) - flank) * 2;
     const k = board.beside.subarray(from * 6, from * 6 + 6).indexOf(to);
     const step = steps[from * 6 + k]!;
     if (step) return step + aside;
