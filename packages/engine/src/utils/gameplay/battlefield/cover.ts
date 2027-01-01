@@ -79,7 +79,7 @@ export function cover(draft: IBattlefieldDraft): void {
       (draft.grove.has(i) ? 10 : 0) +
       groves[i]! +
       nearWater(i) * (1 - site.moisture) -
-      Math.max(0, draft.level[i]! - 4) * 0.35 -
+      (draft.bare?.(i) ?? Math.max(0, draft.level[i]! - 4) * 0.35) -
       Math.max(0, slope[i]! - 1) * 0.3;
     // Only by a sea: the jungle maps of the other landforms stay as they were.
     const bare =

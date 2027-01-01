@@ -27,6 +27,7 @@ import {
 import { plural } from '@/utils/formatting/plural';
 import {
   type IOpeningFigures,
+  isHeightWarned,
   OPENING_HEIGHT_LIMIT,
 } from '@/utils/gameplay/battlefield/opening';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
@@ -133,8 +134,11 @@ export function warningsOf({
 }
 
 /** The warning for units that start lower than the enemy's, if it is due. */
-export function heightWarningOf(opening?: IOpeningFigures): readonly string[] {
-  if (!opening?.lower || opening.heightGap <= OPENING_HEIGHT_LIMIT) return [];
+export function heightWarningOf(
+  battlefield: Pick<IBattlefield, 'recipe'>,
+  opening?: IOpeningFigures,
+): readonly string[] {
+  if (!isHeightWarned(opening, battlefield)) return [];
   const { heightGap, lower } = opening;
   return [warningText(START_HEIGHT, heightGap, OPENING_HEIGHT_LIMIT, lower)];
 }
@@ -157,6 +161,19 @@ export function MapWarning({
   );
 }
 
+/** Of a climb who holds the top and what the way up costs, else nothing. */
+export function climbText({
+  recipe: { site },
+  figures: { crossing, startRise },
+}: IBattlefield): string | undefined {
+  if (startRise === undefined) return undefined;
+  const who =
+    site.high === 'south'
+      ? `You hold the top, ${startRise} levels above the enemy.`
+      : `The enemy holds the top, ${startRise} levels above you.`;
+  return `${who} The way up costs a 'Mech ${crossing.walk} and a wheeled vehicle ${crossing.wheeled} movement points.`;
+}
+
 /** How much of the two sides is in sight of the other: told, not warned. */
 function sightText({ seen, pairs }: IOpeningFigures): string {
   if (seen === 0) return 'No unit sees an enemy at the start.';
@@ -177,7 +194,10 @@ function Checks({
   readonly drawing?: number;
 }): React.ReactElement {
   const warnings = result.ok
-    ? [...warningsOf(result.battlefield), ...heightWarningOf(opening)]
+    ? [
+        ...warningsOf(result.battlefield),
+        ...heightWarningOf(result.battlefield, opening),
+      ]
     : [];
   const fine = result.ok && warnings.length === 0;
   const title = !result.ok
@@ -185,6 +205,7 @@ function Checks({
     : fine
       ? 'Playable: both sides can reach each other on foot, on wheels, on tracks and by hovercraft.'
       : `Playable, ${plural(warnings.length, 'Warning')}`;
+  const climb = result.ok && climbText(result.battlefield);
   const details = result.ok ? warnings : result.faults.map(({ text }) => text);
   const [icon, colour] = !result.ok
     ? (['error', 'text-red-400'] as const)
@@ -208,6 +229,7 @@ function Checks({
           <p className={result.ok ? 'text-text-theme-primary' : colour}>
             {title}
           </p>
+          {climb && <p>{climb}</p>}
           {details.map((text) => (
             <p key={text}>{text}</p>
           ))}

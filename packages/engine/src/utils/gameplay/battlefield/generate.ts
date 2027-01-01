@@ -11,12 +11,14 @@ import type {
   IGuaranteeFault,
   IWorksRequest,
 } from '@/types/battlefield/Battlefield';
+import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 import type { IHexTerrain } from '@/types/gameplay/TerrainTypes';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { sizeOf, storedSize } from '@/utils/gameplay/boardShape';
 
 import { boardOf, coordOf } from './board';
+import { hasClimbRoad, layClimbRoad } from './climbRoad';
 import { layConvoyRoad } from './convoyWay';
 import {
   type IBattlefieldDraft,
@@ -27,13 +29,14 @@ import {
   wetHexes,
 } from './draft';
 import { uneven } from './evenness';
-import { battlefieldFigures, figureWarnings } from './figures';
+import { battlefieldFigures, figureWarnings, startRise } from './figures';
 import { GENERATOR_VERSION } from './generatorVersion';
 import { makeGround } from './ground';
 import { guaranteeFaults } from './guarantees';
 import { joinRows, openLanes } from './lanes';
 import { mixSeed } from './mixSeed';
-import { canMake, sizeRefusal, worksRefusal } from './pairs';
+import { canMake, isClimb, sizeRefusal, worksRefusal } from './pairs';
+import { clearRocks } from './shapes/mountainClimb';
 import { ridgeFaults } from './shapes/mountains';
 import { isLake, waterFaults } from './water';
 import { layWorks } from './works';
@@ -122,7 +125,10 @@ function tryOf(
     faults: () => {
       openLanes(draft);
       joinRows(draft);
-      const drivable = convoy && layConvoyRoad(draft, convoy);
+      const drivable = convoy
+        ? layConvoyRoad(draft, convoy)
+        : hasClimbRoad(draft.site) && layClimbRoad(draft);
+      if (isClimb(draft.site)) clearRocks(draft);
       const unfit = worksFaults(
         draft,
         works,
@@ -142,7 +148,9 @@ function tryOf(
           : [
               {
                 guarantee: 'wheeled_route' as const,
-                text: 'The convoy cannot drive its road.',
+                text: convoy
+                  ? 'The convoy cannot drive its road.'
+                  : 'Wheels cannot drive the road up.',
               },
             ];
       return [
@@ -173,6 +181,21 @@ function hexesFromZero(draft: IBattlefieldDraft): IHexTerrain[] {
     elevation: hex.elevation - lowest,
   }));
 }
+
+/**
+ * The map turned half round where the site has its top in the south: the same
+ * ground with the ends changed, so that two battles on it can be compared.
+ */
+const turned = (hexes: IHexTerrain[], { high }: ISiteProfile): IHexTerrain[] =>
+  high === 'south'
+    ? hexes
+        .map(({ coordinate: { q, r }, ...hex }) => ({
+          // Taken from 0, so that no 0 turns into -0.
+          coordinate: { q: 0 - q, r: 0 - r },
+          ...hex,
+        }))
+        .reverse()
+    : hexes;
 
 /**
  * The figures of a finished map. The three that compare the sides are of the
@@ -276,8 +299,11 @@ export function generateBattlefield(
   if (!picked.found) return { ok: false, recipe, faults: picked.last };
 
   const { draft, uneven } = picked.found;
-  const hexes = hexesFromZero(draft);
-  const figures = figuresOf(draft, hexes, needs.rows);
+  const hexes = turned(hexesFromZero(draft), site);
+  const figures = {
+    ...figuresOf(draft, hexes, needs.rows),
+    ...(isClimb(site) && { startRise: startRise(hexes, draft.board.rows) }),
+  };
   const at = (hexesOfPart: readonly number[]) =>
     hexesOfPart.map((i) => coordOf(draft.board, i));
   return {
@@ -286,7 +312,10 @@ export function generateBattlefield(
       recipe,
       hexes,
       figures,
-      warnings: figureWarnings(figures),
+      // Of a climb the height is the point of the map and told as such.
+      warnings: figureWarnings(figures).filter(
+        (name) => name !== 'heightDifference' || !isClimb(site),
+      ),
       tries,
       uneven,
       settlementDropped: dropped.has('settlement'),

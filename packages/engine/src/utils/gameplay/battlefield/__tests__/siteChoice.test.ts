@@ -572,7 +572,14 @@ describe('a long or wide map', () => {
   });
 
   it('has a reason for each landform it cannot have, in every climate', () => {
-    const can = ['plain', 'hills', 'valley', 'canyon', 'mountain_side'];
+    const can = [
+      'plain',
+      'hills',
+      'valley',
+      'canyon',
+      'mountain_side',
+      'mountain_climb',
+    ];
     for (const size of [LONG, WIDE])
       for (const climate of SITE_CLIMATES)
         for (const { value, reason } of choiceOptions({ climate }, size)
@@ -735,6 +742,95 @@ describe('a canyon on a rectangle', () => {
       { ...wrong[0], site: { ...wrong[0].site, canyonRuns } },
       { ...recipe, site: { ...recipe.site, landform: 'valley' } },
       { ...recipe, site: { ...recipe.site, canyonRuns: 'north' } },
+    ])
+      expect(readRecipe(recipeText(value as typeof recipe))).toHaveProperty(
+        'error',
+      );
+  });
+});
+
+describe('a mountain climb', () => {
+  const { long: LONG, greatWide: GREAT_WIDE } = RECTANGLE_SIZES;
+  const climb = (levels = {}) =>
+    changeSite({ recipe: FIRST }, undefined, {
+      choices: { landform: 'mountain_climb', water: undefined },
+      levels,
+      size: LONG,
+    });
+  const ASKED = {
+    high: 'south',
+    climbHeight: 'low',
+    climbRoad: 'off',
+  } as const;
+  const KEYS = Object.keys(ASKED);
+
+  it('says nothing of what is usual: the foot, high and a road', () => {
+    for (const levels of [
+      {},
+      { high: 'north', climbHeight: 'high', climbRoad: 'on' },
+    ]) {
+      const { site } = climb(levels).recipe;
+      expect(site.landform).toBe('mountain_climb');
+      for (const key of KEYS) expect(site).not.toHaveProperty(key);
+    }
+  });
+
+  it('keeps its choices through a number, a shape, woods and a code', () => {
+    const next = changeSite(numberedMap(climb(ASKED), 9), undefined, {
+      size: GREAT_WIDE,
+      levels: { woods: 'more' },
+    });
+    expect(next.recipe.site).toMatchObject(ASKED);
+    const read = readRecipe(recipeText(next.recipe));
+    if (!('recipe' in read)) throw new Error(read.error);
+    expect(read.recipe).toEqual(next.recipe);
+    expect(readSite(read).levels).toEqual({
+      woods: 'more',
+      hills: 'usual',
+      ...ASKED,
+    });
+    expect(numberedMap(read, 10).recipe.site).toMatchObject(ASKED);
+  });
+
+  it('has them again after another landform, which has none', () => {
+    const plain = changeSite(climb(ASKED), undefined, {
+      choices: { landform: 'plain' },
+    });
+    for (const key of KEYS) expect(plain.recipe.site).not.toHaveProperty(key);
+    const back = changeSite(plain, undefined, {
+      choices: { landform: 'mountain_climb' },
+    });
+    expect(back.recipe.site).toMatchObject(ASKED);
+  });
+
+  it('gives way to a hexagon and says why', () => {
+    const { recipe, dropped } = changeSite(climb(ASKED), undefined, {
+      size: { radius: 12 },
+    });
+    expect(recipe.site.landform).not.toBe('mountain_climb');
+    expect(dropped).toEqual([
+      {
+        key: 'landform',
+        value: 'mountain_climb',
+        reason: 'A mountain climb needs a long or wide map.',
+      },
+    ]);
+  });
+
+  it('is refused in a code of a hexagon, and its choices elsewhere', () => {
+    const { recipe } = climb(ASKED);
+    const elsewhere = KEYS.map((key) => ({
+      ...recipe,
+      site: {
+        ...climb().recipe.site,
+        landform: 'hills',
+        [key]: ASKED[key as keyof typeof ASKED],
+      },
+    }));
+    for (const value of [
+      withSize({ ...recipe, radius: 12 }, { radius: 12 }),
+      { ...recipe, site: { ...recipe.site, high: 'left' } },
+      ...elsewhere,
     ])
       expect(readRecipe(recipeText(value as typeof recipe))).toHaveProperty(
         'error',

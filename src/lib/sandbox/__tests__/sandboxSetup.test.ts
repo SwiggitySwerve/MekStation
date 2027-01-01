@@ -190,9 +190,12 @@ it.each([
   expect(savedMapIsUnread()).toBe(false);
 });
 
-it('gives back the flank kept beside a map of another landform', () => {
+it.each([
+  ['flank', { mountainOn: 'right' }],
+  ['climb', { high: 'south', climbHeight: 'low', climbRoad: 'off' }],
+])('gives back the %s kept beside a map of another landform', (_what, kept) => {
   const stored = withMap({});
-  const levels = { ...USUAL, mountainOn: 'right' } as const;
+  const levels = { ...USUAL, ...kept };
   const map = { ...stored.map, levels };
   localStorage.setItem(KEY, JSON.stringify({ ...stored, map }));
   expect(readSandboxSetup()?.map).toEqual(map);

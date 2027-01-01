@@ -124,7 +124,7 @@ function ComparedMap({
       {result.ok &&
         [
           ...warningsOf(result.battlefield),
-          ...heightWarningOf(starts.opening),
+          ...heightWarningOf(result.battlefield, starts.opening),
         ].map((text) => <MapWarning key={text} text={text} />)}
       <div className="flex flex-wrap items-center gap-2">
         <Button

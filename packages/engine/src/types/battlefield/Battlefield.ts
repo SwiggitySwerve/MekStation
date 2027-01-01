@@ -144,6 +144,11 @@ export interface IBattlefieldFigures {
    */
   readonly startsInSight?: number;
   /**
+   * Levels from the lower start row to the higher one, by the middle hex of each
+   * in order of height. Of a mountain climb only.
+   */
+  readonly startRise?: number;
+  /**
    * For each warned figure the side it leaves worse off: the longer walk, less
    * cover, lower ground. Says nothing where the figure is 0. On a map with
    * works these three figures are those of the ground without them.

@@ -6,6 +6,9 @@ import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
 import {
   CANYON_FLOORS,
   CANYON_RUNS,
+  CLIMB_HEIGHTS,
+  CLIMB_ROADS,
+  MAP_ENDS,
   MOUNTAIN_FLANKS,
 } from '@/types/battlefield/SiteProfile';
 import { TerrainPreset } from '@/types/encounter';
@@ -68,6 +71,9 @@ export const sandboxDraftSchema: z.ZodType<ISandboxSetup> = z.strictObject({
           mountainOn: z.enum(MOUNTAIN_FLANKS).optional(),
           canyonRuns: z.enum(CANYON_RUNS).optional(),
           canyonFloor: z.enum(CANYON_FLOORS).optional(),
+          high: z.enum(MAP_ENDS).optional(),
+          climbHeight: z.enum(CLIMB_HEIGHTS).optional(),
+          climbRoad: z.enum(CLIMB_ROADS).optional(),
         })
         .optional(),
       works: worksRequestSchema.optional(),

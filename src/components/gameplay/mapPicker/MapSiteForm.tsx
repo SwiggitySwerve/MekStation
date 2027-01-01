@@ -24,6 +24,9 @@ import {
   CANYON_FLOORS,
   CANYON_RUNS,
   type CanyonRuns,
+  CLIMB_HEIGHTS,
+  CLIMB_ROADS,
+  type ISiteProfile,
   type Landform,
   MOUNTAIN_FLANKS,
   type MountainFlank,
@@ -37,6 +40,7 @@ import {
 import {
   canyonRunsOn,
   hexagonRefusal,
+  isClimb,
   worksRefusal,
 } from '@/utils/gameplay/battlefield/pairs';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
@@ -239,11 +243,72 @@ function LevelSelect({
   );
 }
 
+/** The side, the height and the road of a mountain climb. */
+function ClimbSelects({
+  site,
+  disabled,
+  onChange,
+}: {
+  readonly site: ISiteProfile;
+  readonly disabled: boolean;
+  /** Without a value the usual one: foot, high, with a road. */
+  readonly onChange: (levels: Partial<ISiteLevels>) => void;
+}): React.ReactElement {
+  return (
+    <>
+      {/* The player starts in the south. */}
+      <Select
+        label="Your Side"
+        value={site.high === 'south' ? 'top' : 'foot'}
+        disabled={disabled}
+        onChange={(event) =>
+          onChange({
+            high: event.target.value === 'top' ? 'south' : undefined,
+          })
+        }
+        options={[
+          { value: 'foot', label: 'Foot' },
+          { value: 'top', label: 'Top' },
+        ]}
+      />
+      <Select
+        label="Height"
+        value={site.climbHeight ?? 'high'}
+        disabled={disabled}
+        onChange={(event) =>
+          onChange({
+            climbHeight: event.target.value === 'low' ? 'low' : undefined,
+          })
+        }
+        options={CLIMB_HEIGHTS.map((height) => ({
+          value: height,
+          label: titleWords(height),
+        }))}
+      />
+      <Select
+        label="Road"
+        value={site.climbRoad ?? 'on'}
+        disabled={disabled}
+        onChange={(event) =>
+          onChange({
+            climbRoad: event.target.value === 'off' ? 'off' : undefined,
+          })
+        }
+        options={CLIMB_ROADS.map((road) => ({
+          value: road,
+          label: titleWords(road),
+        }))}
+      />
+    </>
+  );
+}
+
 /**
  * The settings in one line, e.g. "Valley, River, Small, More Woods". What is
- * usual is left out: woods, hills, no works, the way and the floor of a canyon
- * and a temperate climate without a planet. Of the hills of a mountain side
- * nothing is said: they change nothing on it.
+ * usual is left out: woods, hills, no works, the way and the floor of a canyon,
+ * the side, height and road of a climb and a temperate climate without a planet.
+ * Of the hills of a mountain side or a climb nothing is said: they change
+ * nothing there.
  */
 function summaryOf(
   { recipe: { site, radius, halfWidth, works }, place }: IMapChoice,
@@ -252,7 +317,8 @@ function summaryOf(
   planet: string | undefined,
 ): string {
   const shape = shapeOf({ radius, halfWidth });
-  const mountain = site.landform === 'mountain_side';
+  // The hills change nothing on either.
+  const mountain = site.landform === 'mountain_side' || isClimb(site);
   return [
     planet,
     !place && site.climate === 'temperate'
@@ -266,6 +332,9 @@ function summaryOf(
     site.mountainOn && `Mountain ${flankName(site.mountainOn, shape)}`,
     site.canyonRuns && titleWords(site.canyonRuns),
     site.canyonFloor && `${titleWords(site.canyonFloor)} Floor`,
+    site.high === 'south' && 'Your Side Top',
+    site.climbHeight === 'low' && 'Low Height',
+    site.climbRoad === 'off' && 'No Road',
     ...(levels
       ? (['woods', 'hills'] as const).map((key) =>
           levels[key] === 'usual' || (key === 'hills' && mountain)
@@ -331,6 +400,7 @@ export function MapSiteForm({
   const { site, radius, halfWidth } = recipe;
   const shape = shapeOf(recipe);
   const mountain = site.landform === 'mountain_side';
+  const climb = isClimb(site);
   /** How a canyon runs; nothing where there is no choice of it. */
   const runs =
     site.landform === 'canyon' ? canyonRunsOn(sizeOf(recipe), site) : undefined;
@@ -572,8 +642,14 @@ export function MapSiteForm({
           </p>
         )}
         {level('woods')}
-        {/* The hills change nothing on a mountain side, the flank does. */}
-        {mountain ? (
+        {/* The hills change nothing on a climb or a mountain side. */}
+        {climb ? (
+          <ClimbSelects
+            site={site}
+            disabled={unread}
+            onChange={(levels) => apply({ levels }, place)}
+          />
+        ) : mountain ? (
           <Select
             label="Mountain On"
             value={site.mountainOn ?? ANY}

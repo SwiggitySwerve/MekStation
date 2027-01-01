@@ -414,12 +414,67 @@ describe('a canyon', () => {
   });
 });
 
+describe('a mountain climb', () => {
+  const KEYS = ['high', 'climbHeight', 'climbRoad'];
+
+  it('asks for the side, the height and the road in place of the hills', () => {
+    render(<Form shapes first={LONG} />);
+    expect(screen.queryByLabelText('Your Side')).toBeNull();
+    pick('Landform', 'Mountain Climb');
+    expect(screen.queryByLabelText('Hills')).toBeNull();
+    expect(field('Your Side')).toHaveDisplayValue('Foot');
+    expect(field('Height')).toHaveDisplayValue('High');
+    expect(field('Road')).toHaveDisplayValue('On');
+    for (const key of KEYS) expect(last().site).not.toHaveProperty(key);
+    pick('Landform', 'Hills');
+    for (const label of ['Your Side', 'Height', 'Road'])
+      expect(screen.queryByLabelText(label)).toBeNull();
+  });
+
+  it('hands on what was chosen and what is usual again, and names it', () => {
+    render(<Form shapes first={LONG} />);
+    pick('Landform', 'Mountain Climb');
+    choose('Your Side', 'top');
+    choose('Height', 'low');
+    choose('Road', 'off');
+    // The player starts in the south.
+    expect(last().site).toMatchObject({
+      high: 'south',
+      climbHeight: 'low',
+      climbRoad: 'off',
+    });
+    expect(
+      screen.getByRole('button', {
+        name: /^Mountain Climb, .*Long, Your Side Top, Low Height, No Road$/,
+      }),
+    ).toBeInTheDocument();
+    choose('Your Side', 'foot');
+    choose('Height', 'high');
+    choose('Road', 'on');
+    for (const key of KEYS) expect(last().site).not.toHaveProperty(key);
+  });
+
+  it('has its reason on a hexagon, and is no entry without the shapes', () => {
+    const { unmount } = render(<Form shapes />);
+    expect(entry('Landform', 'Mountain Climb')).toHaveTextContent(
+      'A mountain climb needs a long or wide map.',
+    );
+    unmount();
+    render(<Form />);
+    expect(entry('Landform', 'Mountain Climb')).toBeUndefined();
+  });
+});
+
 it('offers no shape, and takes no code of a rectangle, unless the page does', () => {
   render(<Form />);
   expect(screen.queryByLabelText('Map Shape')).toBeNull();
   expect(screen.queryByText(/hexes apart/)).toBeNull();
   for (const shape of ['long', 'wide', 'greatLong', 'greatWide'] as const)
-    for (const landform of ['valley', 'mountain_side'] as const) {
+    for (const landform of [
+      'valley',
+      'mountain_side',
+      'mountain_climb',
+    ] as const) {
       const size = RECTANGLE_SIZES[shape];
       const { recipe } = changeSite({ recipe: FIRST }, undefined, {
         choices: { landform, water: undefined },

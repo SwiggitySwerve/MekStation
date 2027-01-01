@@ -237,3 +237,21 @@ export const figureWarnings = (figures: IBattlefieldFigures): FigureWarning[] =>
   (Object.keys(FIGURE_WARNINGS) as FigureWarning[]).filter(
     (name) => figures[name] > FIGURE_WARNINGS[name],
   );
+
+/**
+ * Levels from the lower start row to the higher one, by the middle hex of each
+ * in order of height.
+ */
+export function startRise(
+  hexes: readonly IHexTerrain[],
+  { north, south }: StartRows,
+): number {
+  const middle = (row: number): number => {
+    const levels = hexes
+      .filter(({ coordinate }) => coordinate.r === row)
+      .map(({ elevation }) => elevation)
+      .toSorted((a, b) => a - b);
+    return levels[levels.length >> 1]!;
+  };
+  return Math.abs(middle(north) - middle(south));
+}

@@ -499,6 +499,44 @@ it('names the enemy where its units stand lower', () => {
   );
 });
 
+it('says of a climb who holds the top and its price, and warns of no height', () => {
+  const crossing = { ...moves, walk: 46, wheeled: 58 };
+  const climb = (high?: 'south') =>
+    made(
+      { crossing, startRise: 12, walkDifference: 0.6 },
+      {
+        recipe: {
+          ...recipe,
+          site: {
+            ...recipe.site,
+            landform: 'mountain_climb',
+            ...(high && { high }),
+          },
+        },
+      },
+    );
+  const price =
+    "The way up costs a 'Mech 46 and a wheeled vehicle 58 movement points.";
+  const view = render(
+    <Report
+      result={climb()}
+      opening={opening({ heightGap: 12, lower: 'south' })}
+    />,
+  );
+  expect(checks()).toHaveTextContent(
+    `The enemy holds the top, 12 levels above you. ${price}`,
+  );
+  // Of the height nothing, of a longer walk as on any map.
+  expect(checks()).toHaveTextContent('Playable, 1 Warning');
+  expect(checks()).not.toHaveTextContent('levels lower');
+  view.rerender(<Report result={climb('south')} />);
+  expect(checks()).toHaveTextContent(
+    `You hold the top, 12 levels above the enemy. ${price}`,
+  );
+  view.rerender(<Report result={made()} />);
+  expect(checks()).not.toHaveTextContent('The way up');
+});
+
 it('keeps the opening out of sight while the next map is drawn', () => {
   render(<Report result={made()} drawing={5} opening={opening()} />);
   expect(

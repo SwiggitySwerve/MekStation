@@ -11,8 +11,11 @@ import {
   BUILDING_STYLES,
   CANYON_FLOORS,
   CANYON_RUNS,
+  CLIMB_HEIGHTS,
+  CLIMB_ROADS,
   LANDFORMS,
   LATITUDES,
+  MAP_ENDS,
   MOUNTAIN_FLANKS,
   SETTLEMENTS,
   SITE_CLIMATES,
@@ -56,6 +59,9 @@ const siteValues = {
   mountainOn: z.enum(MOUNTAIN_FLANKS).optional(),
   canyonRuns: z.enum(CANYON_RUNS).optional(),
   canyonFloor: z.enum(CANYON_FLOORS).optional(),
+  high: z.enum(MAP_ENDS).optional(),
+  climbHeight: z.enum(CLIMB_HEIGHTS).optional(),
+  climbRoad: z.enum(CLIMB_ROADS).optional(),
   settlement: z.enum(SETTLEMENTS),
   style: z.enum(BUILDING_STYLES),
   airless: z.boolean(),
@@ -80,6 +86,12 @@ export const siteProfileSchema: z.ZodType<ISiteProfile> = z
     ({ canyonRuns, canyonFloor, landform }) =>
       (canyonRuns === undefined && canyonFloor === undefined) ||
       landform === 'canyon',
+  )
+  // And only a climb a top at one end, a height and a road.
+  .refine(
+    ({ high, climbHeight, climbRoad, landform }) =>
+      (high ?? climbHeight ?? climbRoad) === undefined ||
+      landform === 'mountain_climb',
   );
 
 /** The map number: an unsigned 32-bit integer. */

@@ -57,6 +57,25 @@ export function hasConvoyRoad(
   return Array.from(reached).some((i) => board.r[i] === far);
 }
 
+/** What the roads of `settlement/roads.ts` are laid with, on ground without a place. */
+export const roadWork = (
+  draft: IBattlefieldDraft,
+  from: number,
+): ISettlementWork => ({
+  draft,
+  random: draft.random,
+  use: new Uint8Array(draft.board.count).fill(Use.Free),
+  links: [],
+  centre: from,
+  reach: 0,
+});
+
+/** Whether wheels can take every step of the roads laid, both ways. */
+export function isDrivable({ draft, links }: ISettlementWork): boolean {
+  const taken = wheelsTake(hexesOf(draft), draft.board);
+  return links.every(([a, b]) => taken(a, b) && taken(b, a));
+}
+
 /**
  * Lays a paved road along the whole row the trucks start on and from its middle
  * to the far edge, with a bridge over every water hex, and grades it. It is the
@@ -76,23 +95,12 @@ export function layConvoyRoad(
     .filter(onRow)
     .toSorted((a, b) => board.q[a]! - board.q[b]!);
   const middle = nearestTo(board, 0, board.v[along[0]!]!, onRow);
-  const work: ISettlementWork = {
-    draft,
-    random: draft.random,
-    use: new Uint8Array(board.count).fill(Use.Free),
-    links: [],
-    centre: middle,
-    reach: 0,
-  };
+  const work = roadWork(draft, middle);
   layRoad(work, along, ROAD_LEVEL_PAVED);
   const far = -Math.sign(row) * board.radius;
   const way = route(work, middle, (i) => (board.r[i] === far ? 0 : Infinity));
   layRoad(work, way, ROAD_LEVEL_PAVED);
   grade(work);
 
-  return () => {
-    if (way.length === 0) return false;
-    const taken = wheelsTake(hexesOf(draft), board);
-    return work.links.every(([a, b]) => taken(a, b) && taken(b, a));
-  };
+  return () => way.length > 0 && isDrivable(work);
 }
