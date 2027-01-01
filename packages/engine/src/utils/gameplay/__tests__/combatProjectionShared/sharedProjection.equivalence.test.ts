@@ -223,7 +223,6 @@ describe('shared whole-map combat projection (perf P5)', () => {
               currentState: state,
               selectedUnitId: 'attacker',
               tokens,
-              mapRadius: RADIUS,
               grid,
               unitWeapons: { attacker: unitWeapons },
               selectedWeaponIds,

@@ -41,8 +41,14 @@ import type { VehicleArmorLocation } from './VehicleCombatInterfaces';
 export interface IGameConfig {
   /** Required only for development producer 3. Historical logs have no block. */
   readonly houseRules?: RecordedHouseRules;
-  /** Map size (radius) */
+  /** Map size (radius); of a rectangle the rows from its middle to an end. */
   readonly mapRadius: number;
+  /**
+   * Hexes from the middle to a side, written only for a rectangle; read both
+   * numbers through `boardOfBattle`. An open change to what a replay may
+   * contain: agreed for building, not yet for merging.
+   */
+  readonly mapHalfWidth?: number;
   /** Turn limit (0 = no limit) */
   readonly turnLimit: number;
   /** Victory conditions */

@@ -36,14 +36,16 @@ export function createHex(coord: IHexCoordinate): IHex {
  */
 export function createHexGrid(config: IHexGridConfig): IHexGrid {
   const hexes = new Map<string, IHex>();
+  const size = sizeOfGrid({ config });
 
-  for (const coord of boardHexes(sizeOfGrid({ config }))) {
+  for (const coord of boardHexes(size)) {
     const key = coordToKey(coord);
     hexes.set(key, createHex(coord));
   }
 
   return {
-    config,
+    // A hexagon has no half width at all, so two grids of one size are alike.
+    config: size.halfWidth === undefined ? { radius: size.radius } : size,
     hexes,
   };
 }

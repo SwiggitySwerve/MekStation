@@ -29,8 +29,10 @@ import {
   battleRuleEnabled,
   type IBattleContinuation,
 } from './battleOpening';
+import { boardOfBattle } from './boardShape';
 import { convoyDeployRow } from './convoy/convoy';
 import { demolitionSitsOutPhase } from './demolitionState';
+import { startRowOf } from './deployRows';
 import { choosesGhostTarget } from './electronicWarfare/ghostTargets';
 import {
   createAttackLockedEvent,
@@ -53,7 +55,10 @@ import {
 import { appendAttackRevealIfReady } from './gameSessionAttackReveal';
 import { projectRevealedLocks } from './gameSessionBroadcast';
 import { vehiclesSweepingINarcPods } from './iNarcPodSweep';
-import { recordedMission } from './objectives/missionCondition';
+import {
+  assertMissionFits,
+  recordedMission,
+} from './objectives/missionCondition';
 import { phaseOfMeleeOrder } from './physicalTiming';
 import { spotRefusal } from './spotRefusal';
 import {
@@ -115,12 +120,14 @@ export function createGameSession(
 ): IGameSession {
   const id = options.id ?? generateUUID();
   const now = options.createdAt ?? new Date().toISOString();
+  const size = boardOfBattle(config);
+  const mission = recordedMission(config.victoryConditions);
+  assertMissionFits(options.mission ?? mission, size);
   const deployRow =
     config.deployRow ??
-    convoyDeployRow(
-      recordedMission(config.victoryConditions),
-      config.mapRadius,
-    );
+    convoyDeployRow(mission, size.radius) ??
+    // The usual row goes without saying on a hexagon only.
+    (size.halfWidth === undefined ? undefined : startRowOf('player', size));
 
   const stamped = stampReplayBvTotal(
     createGameCreatedEvent({

@@ -9,7 +9,7 @@ import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 
 import type { IOrderLog } from './orderLog';
 
-import { createGridFromHexTerrain } from './sessionTerrain';
+import { openingGrid } from './sessionTerrain';
 import { applyTerrainOverridesToGrid } from './terrainState';
 import { getUnitOperability } from './unitOperability';
 import { buildVisibilityState, canPlayerSeeUnit } from './visibility';
@@ -26,9 +26,9 @@ export function openingOf({
 /** The board as it stands now. */
 export function boardOf(
   { currentState }: IOrderLog,
-  { config, hexTerrain }: IGameCreatedPayload,
+  opening: IGameCreatedPayload,
 ): IHexGrid {
-  const board = createGridFromHexTerrain(config.mapRadius, hexTerrain ?? []);
+  const board = openingGrid(opening);
   return currentState.terrainOverrides
     ? applyTerrainOverridesToGrid(board, currentState.terrainOverrides)
     : board;

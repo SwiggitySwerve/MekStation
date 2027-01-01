@@ -264,7 +264,7 @@ export function missionExitEdge(
     : undefined;
 }
 
-/** The hexes a way out leaves from. */
+/** The hexes a way out leaves from, on a hexagon: no other board has a mission. */
 export function missionExitHexes(
   edge: 'north' | 'south',
   radius: number,

@@ -5,11 +5,20 @@ import type {
 } from '@/types/gameplay';
 
 import { Facing, GameSide } from '@/types/gameplay';
-import { battleRadiusSchema } from '@/types/gameplay/BattleLimits';
+import {
+  battleHalfWidthSchema,
+  battleRadiusSchema,
+} from '@/types/gameplay/BattleLimits';
 import { itemAt } from '@/utils/indexed';
 
 import { battleRuleEnabled, readBattleOpening } from './battleOpening';
 import { battleSides, isFreeForAll } from './battleSides';
+import {
+  boardHexes,
+  boardOfBattle,
+  isOnBoard,
+  type IBoardSize,
+} from './boardShape';
 import { OPPONENT_DEPLOY_ROW, PLAYER_DEPLOY_ROW } from './deployRows';
 import {
   facingMiddle,
@@ -17,7 +26,7 @@ import {
   nearestHex,
 } from './freeForAllPlacement';
 import { createInitialUnitState } from './gameState/initialization';
-import { coordToKey, hexDistance, hexesInRange } from './hexMath';
+import { coordToKey } from './hexMath';
 import {
   isGroundedDropShipOccupant,
   isMovementOccupant,
@@ -49,7 +58,7 @@ export function readBattleDeployment(input: IGameCreatedPayload): {
   const placements = deployPlacementsFor(
     payload.units,
     campaignDeployment || isFreeForAll(battleSides(payload.units))
-      ? payload.config.mapRadius
+      ? boardOfBattle(payload.config)
       : undefined,
     deployOccupancyFor(payload),
     payload.config?.deployRow,
@@ -92,7 +101,7 @@ export function deployOccupancyFor(
  * on row PLAYER_DEPLOY_ROW (+5) facing North, every other side on row
  * OPPONENT_DEPLOY_ROW (-5) facing South, and q = the unit's index among
  * the units of its own side so far, minus 2. Development battles keep
- * every legal placement and fit overflow on the same half of the board.
+ * every legal placement and fit overflow on the same half of the `board` given.
  * More than two sides stand on a ring instead (`freeForAllPlacements`).
  * With `deployRow`
  * (recorded when a match hides information, see `hiddenDeployRow`) the sides
@@ -107,7 +116,7 @@ export function deployOccupancyFor(
 export function deployPlacementsFor(
   units: readonly (Pick<IGameUnit, 'side' | 'startHex'> &
     Partial<Pick<IGameUnit, 'id' | 'aboard' | 'arrivesOnTurn'>>)[],
-  fitRadius?: number,
+  board?: IBoardSize,
   occupancy?: readonly DeployOccupancy[],
   deployRow?: number,
 ): readonly IDeployPlacement[] {
@@ -115,7 +124,7 @@ export function deployPlacementsFor(
   if (standing.length < units.length) {
     const placed = deployPlacementsFor(
       standing,
-      fitRadius,
+      board,
       occupancy?.filter((_, index) => takesPlace(itemAt(units, index))),
       deployRow,
     );
@@ -127,7 +136,7 @@ export function deployPlacementsFor(
       return itemAt(placed, at.get(holder)!);
     });
   }
-  const usual = usualPlacements(units, fitRadius, occupancy, deployRow);
+  const usual = usualPlacements(units, board, occupancy, deployRow);
   if (units.every(({ startHex }) => startHex === undefined)) return usual;
   const ring = isFreeForAll(battleSides(units));
   return usual.map((placement, index) => {
@@ -151,17 +160,20 @@ export function takesPlace({
 /** The start hexes by side and order alone, whatever the ground is. */
 function usualPlacements(
   units: readonly Pick<IGameUnit, 'side'>[],
-  fitRadius?: number,
+  board?: IBoardSize,
   occupancy?: readonly DeployOccupancy[],
   deployRow?: number,
 ): readonly IDeployPlacement[] {
-  if (isFreeForAll(battleSides(units)))
+  if (isFreeForAll(battleSides(units))) {
+    if (board?.halfWidth !== undefined)
+      throw new Error('More than two sides need a hexagonal map.');
     return freeForAllPlacements(
       units,
-      battleRadiusSchema.parse(fitRadius),
+      battleRadiusSchema.parse(board?.radius),
       occupancy,
       deployRow,
     );
+  }
   let playerIndex = 0;
   let opponentIndex = 0;
   const preferred = units.map((unit) => {
@@ -176,18 +188,19 @@ function usualPlacements(
       facing: isPlayer ? Facing.North : Facing.South,
     };
   });
-  if (fitRadius === undefined) return preferred;
-  const radius = battleRadiusSchema.parse(fitRadius);
+  if (board === undefined) return preferred;
+  const size = {
+    radius: battleRadiusSchema.parse(board.radius),
+    halfWidth: battleHalfWidthSchema.optional().parse(board.halfWidth),
+  };
   if (occupancy?.includes('footprint'))
-    return placeFootprints(preferred, radius, occupancy);
-  const center = { q: 0, r: 0 };
-  const onBoard = ({ position }: IDeployPlacement) =>
-    hexDistance(position, center) <= radius;
+    return placeFootprints(preferred, size, occupancy);
+  const onBoard = ({ position }: IDeployPlacement) => isOnBoard(size, position);
   if (preferred.every(onBoard)) return preferred;
   const occupied = new Set(
     preferred.filter(onBoard).map(({ position }) => coordToKey(position)),
   );
-  const candidates = hexesInRange(center, radius);
+  const candidates = boardHexes(size);
   return preferred.map((placement) => {
     if (onBoard(placement)) return placement;
     const best = nearestHex(
@@ -220,13 +233,12 @@ const NO_ROOM = 'Force does not fit its deployment zone';
  */
 function placeFootprints(
   preferred: readonly IDeployPlacement[],
-  radius: number,
+  size: IBoardSize,
   occupancy: readonly DeployOccupancy[],
 ): readonly IDeployPlacement[] {
-  const center = { q: 0, r: 0 };
-  const candidates = hexesInRange(center, radius);
+  const candidates = boardHexes(size);
   const inZone = (hex: IHexCoordinate, side: number) =>
-    hexDistance(hex, center) <= radius && hex.r * side > 0;
+    isOnBoard(size, hex) && hex.r * side > 0;
   const wanted = (index: number) => itemAt(preferred, index).position;
   const sideOf = (index: number) => Math.sign(wanted(index).r);
   const ships = occupancy.flatMap((kind, index) =>

@@ -3,7 +3,7 @@
  * a hexagon, or a rectangle whose north and south ends are rows of equal `r`,
  * as the start rows are. Code that has a grid asks the grid which hexes exist.
  */
-import type { IHexCoordinate, IHexGrid } from '@/types/gameplay';
+import type { IGameConfig, IHexCoordinate, IHexGrid } from '@/types/gameplay';
 
 import { hexDistance, hexesInRange } from './hexMath';
 
@@ -29,6 +29,39 @@ export const hexagonOf = (radius: number): IBoardSize => ({
 export const sizeOfGrid = ({
   config: { radius, halfWidth },
 }: Pick<IHexGrid, 'config'>): IBoardSize => ({ radius, halfWidth });
+
+/** The size of a grid that comes with a radius. Two that disagree are refused. */
+export function agreedSize(
+  radius: number,
+  grid: Pick<IHexGrid, 'config'>,
+): IBoardSize {
+  const size = sizeOfGrid(grid);
+  if (size.radius !== radius)
+    throw new Error(
+      `A battle of radius ${radius} was given a map of radius ${size.radius}.`,
+    );
+  return size;
+}
+
+type RecordedSize = Pick<IGameConfig, 'mapRadius' | 'mapHalfWidth'>;
+
+/** The board of a recorded battle. The one reader of the two recorded numbers. */
+export const boardOfBattle = ({
+  mapRadius,
+  mapHalfWidth,
+}: RecordedSize): IBoardSize => ({
+  radius: mapRadius,
+  halfWidth: mapHalfWidth,
+});
+
+/** A size as a battle records it; a hexagon records no half width. */
+export const recordOfSize = ({
+  radius,
+  halfWidth,
+}: IBoardSize): RecordedSize => ({
+  mapRadius: radius,
+  ...(halfWidth !== undefined && { mapHalfWidth: halfWidth }),
+});
 
 /** How far a hex lies east of the middle, whatever its row. */
 const eastOfMiddle = ({ q, r }: IHexCoordinate): number => q + r / 2;

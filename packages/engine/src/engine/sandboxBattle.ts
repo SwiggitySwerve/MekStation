@@ -67,26 +67,19 @@ async function loadSandboxUnits(units: readonly IGameUnit[]) {
   return designs.flatMap((design) => design ?? []);
 }
 
-/** The radius of a setup's map and the grid the battle is fought on. */
-function sandboxGround(map: SandboxMap): { radius: number; grid: IHexGrid } {
+/** The grid the battle is fought on. */
+function sandboxGround(map: SandboxMap): IHexGrid {
   if (map.kind === 'board') {
     const { radius } = map.board;
-    return { radius, grid: createEncounterGrid({ radius, board: map.board }) };
+    return createEncounterGrid({ radius, board: map.board });
   }
   if (map.kind === 'preset') {
     const { radius, terrain, mapNumber } = map;
-    return {
-      radius,
-      grid: createEncounterGrid({ radius, terrain, mapNumber }),
-    };
+    return createEncounterGrid({ radius, terrain, mapNumber });
   }
   const made = battlefieldOf(map.recipe, undefined);
   if (!made.ok) throw new Error(noMapText(map.recipe));
-  const { radius } = map.recipe;
-  return {
-    radius,
-    grid: createGridFromHexTerrain(radius, made.battlefield.hexes),
-  };
+  return createGridFromHexTerrain(map.recipe.radius, made.battlefield.hexes);
 }
 
 /**
@@ -132,12 +125,10 @@ export async function createSandboxBattle(
     ),
   ]);
   const designs = await loadSandboxUnits(gameUnits);
-  const { radius, grid } = sandboxGround(setup.map);
   const engine = createLiveBattleEngine({
     seed: setup.seed,
-    mapRadius: radius,
     turnLimit: 0,
-    grid,
+    grid: sandboxGround(setup.map),
     // On unless the setup says not to.
     optionalRules: setup.finishCrippled === false ? [] : [AI_FINISHES_CRIPPLED],
     // A generated map has water and woods on its start rows as anywhere else.

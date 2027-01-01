@@ -34,6 +34,7 @@ import { itemAt } from '@/utils/indexed';
 import type { IMovementCostContext } from './movement/costContext';
 
 import { isFreeForAll, battleSides } from './battleSides';
+import { boardHexes, boardOfBattle, type IBoardSize } from './boardShape';
 import {
   type IDeployPlacement,
   readBattleDeployment,
@@ -44,7 +45,7 @@ import { isFoliage } from './foliage';
 import { nearestHex } from './freeForAllPlacement';
 import { createInitialUnitState } from './gameState/initialization';
 import { getHex } from './hexGrid';
-import { coordToKey, hexDistance, hexesInRange, hexNeighbors } from './hexMath';
+import { coordToKey, hexDistance, hexNeighbors } from './hexMath';
 import { maximumBuildingHeight } from './lineOfSight.terrain';
 import { getMovementStepCostBreakdown } from './movement/calculations';
 import {
@@ -54,7 +55,7 @@ import {
 import { terrainFeaturesFromTag } from './movement/terrainFeatureQueries';
 import { isWaterDepthCostExemptMotive } from './movement/terrainRules';
 import { vehicleTerrainFacts } from './movement/vehicleTerrain';
-import { createGridFromHexTerrain } from './sessionTerrain';
+import { openingGrid } from './sessionTerrain';
 import { groundedDropShipFootprint, isDropShipUnit } from './unitFootprint';
 import { DEFAULT_SENSOR_RANGE } from './visibility';
 
@@ -219,11 +220,11 @@ export function startNeeds(
  */
 function rankHexes(
   placements: readonly IDeployPlacement[],
-  mapRadius: number,
+  size: IBoardSize,
   deployRow = PLAYER_DEPLOY_ROW,
 ): ReadonlyMap<number, IHexCoordinate> {
-  const board = hexesInRange({ q: 0, r: 0 }, mapRadius);
-  const row = rowWithin(deployRow, mapRadius);
+  const board = boardHexes(size);
+  const row = rowWithin(deployRow, size.radius);
   const starts = new Map<number, IHexCoordinate>();
   for (const side of [1, -1]) {
     const force = [...placements.keys()].filter(
@@ -233,7 +234,7 @@ function rankHexes(
     if (new Set(rows).size <= 1) continue;
     const depth = ({ r }: IHexCoordinate) => {
       const behind = r * side - row;
-      return behind >= 0 ? behind : mapRadius - behind;
+      return behind >= 0 ? behind : size.radius - behind;
     };
     const fromMiddle = ({ q, r }: IHexCoordinate) => Math.abs(q + r / 2);
     const places = board
@@ -262,7 +263,7 @@ function ranks(
   );
   const hexes = rankHexes(
     present.map((index) => itemAt(placements, index)),
-    payload.config.mapRadius,
+    boardOfBattle(payload.config),
     payload.config.deployRow,
   );
   const starts = new Map(
@@ -302,8 +303,7 @@ export function withStartHexes(
   );
   if (!payload.hexTerrain?.length) return units;
 
-  const { mapRadius } = payload.config;
-  const grid = createGridFromHexTerrain(mapRadius, payload.hexTerrain);
+  const grid = openingGrid(payload);
   const { placements } = readBattleDeployment({ ...payload, units });
   // Vehicles that move alike share one search of the map.
   const searched = new Map<string, ReturnType<typeof waysOut>>();
@@ -357,7 +357,7 @@ export function withStartHexes(
   facts.forEach(({ position, possible }, index) => {
     if (possible || !misplaced.includes(index)) hold(index, position);
   });
-  const board = hexesInRange({ q: 0, r: 0 }, mapRadius);
+  const board = boardHexes(boardOfBattle(payload.config));
   const halves = !isFreeForAll(battleSides(units));
   const nearestStart = (hex: IHexCoordinate, of: readonly number[]) =>
     Math.min(
@@ -444,10 +444,7 @@ export function withStartHexes(
 export function unitsWithoutStart(
   payload: IGameCreatedPayload,
 ): readonly IGameUnit[] {
-  const grid = createGridFromHexTerrain(
-    payload.config.mapRadius,
-    payload.hexTerrain ?? [],
-  );
+  const grid = openingGrid(payload);
   const { placements } = readBattleDeployment(payload);
   return payload.units.filter((unit, index) => {
     if (unit.aboard || unit.arrivesOnTurn) return false;

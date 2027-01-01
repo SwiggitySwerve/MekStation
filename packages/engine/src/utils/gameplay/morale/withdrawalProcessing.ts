@@ -9,7 +9,7 @@ import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import { resolveEdge } from '@/simulation/ai/RetreatAI';
 import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
-import { hexagonOf } from '@/utils/gameplay/boardShape';
+import { boardOfBattle } from '@/utils/gameplay/boardShape';
 import { isHeldInGrapple } from '@/utils/gameplay/chainWhipHold';
 import {
   createForcedWithdrawalTriggeredEvent,
@@ -172,7 +172,7 @@ export function applyWithdrawalEdgeExits<Log extends ICombatLog>(
       !hasReachedEdge(
         unit.position,
         unit.retreatTargetEdge,
-        hexagonOf(updated.config.mapRadius),
+        boardOfBattle(updated.config),
       )
     ) {
       continue;
@@ -208,7 +208,7 @@ function nearestEdge(session: ICombatLog, unit: IUnitGameState) {
   return resolveEdge(
     { retreatEdge: 'nearest' },
     unit.position,
-    hexagonOf(session.config.mapRadius),
+    boardOfBattle(session.config),
   );
 }
 
@@ -227,7 +227,7 @@ export function applyMissionExits<Log extends ICombatLog>(session: Log): Log {
       !canLeaveByEdge(unit) ||
       unit.isWithdrawing ||
       unit.isRetreating ||
-      !hasReachedEdge(unit.position, edge, hexagonOf(updated.config.mapRadius))
+      !hasReachedEdge(unit.position, edge, boardOfBattle(updated.config))
     )
       continue;
     updated = appendWithdrawalDeclared(updated, unitId, edge, 'player');

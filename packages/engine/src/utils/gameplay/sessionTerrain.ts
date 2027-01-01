@@ -1,5 +1,5 @@
 import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
-import type { TerrainPreset, IImportedBoard } from '@/types/encounter';
+import type { IImportedBoard } from '@/types/encounter';
 import type {
   IGameCreatedPayload,
   IGameSession,
@@ -9,6 +9,7 @@ import type {
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 
+import { TerrainPreset } from '@/types/encounter';
 import { GameEventType } from '@/types/gameplay';
 import {
   TerrainType,
@@ -19,9 +20,11 @@ import {
 import { hasConvoyRoad } from './battlefield/convoyWay';
 import { rowOfSide, startRowsOf } from './battlefield/crossing';
 import { prepareBattlefield } from './battlefield/prepare';
+import { boardOfBattle, hexagonOf, type IBoardSize } from './boardShape';
 import { convoyDeployRow, convoyRoad } from './convoy/convoy';
 import { createHexGrid } from './hexGrid';
 import { coordToKey } from './hexMath';
+import { assertMissionFits } from './objectives/missionCondition';
 import { presetGround } from './presetGround';
 import {
   hasFeatureMetadata,
@@ -30,13 +33,13 @@ import {
 } from './terrainEncoding';
 import { applyTerrainOverridesToGrid } from './terrainState';
 
-/** Rebuild the same board for a restored match and for detached projections. */
+/** A hexagon of plain ground. */
 export function createMinimalGrid(radius: number): IHexGrid {
   return createHexGrid({ radius });
 }
 
 /**
- * The board of a preset, the same for each radius and map number. Only a new
+ * The hexagon of a preset, the same for each radius and map number. Only a new
  * battle and its preview call this; a battle that has opened reads its record.
  */
 export function createGridFromTerrainPreset(
@@ -63,11 +66,28 @@ export function createGridFromTerrainPreset(
   };
 }
 
-export function createGridFromHexTerrain(
+/** `createGridWithTerrain` for a place that knows no board but the hexagon. */
+export const createGridFromHexTerrain = (
   radius: number,
   terrain: readonly IHexTerrain[],
+): IHexGrid => createGridWithTerrain(hexagonOf(radius), terrain);
+
+/**
+ * The board a battle recorded, as it was when the battle opened. A battle that
+ * is restored and every detached projection rebuild it here.
+ */
+export const openingGrid = ({
+  config,
+  hexTerrain,
+}: Pick<IGameCreatedPayload, 'config' | 'hexTerrain'>): IHexGrid =>
+  createGridWithTerrain(boardOfBattle(config), hexTerrain ?? []);
+
+/** Plain ground of this size with the tiles laid on it. Tiles off it are left out. */
+export function createGridWithTerrain(
+  size: IBoardSize,
+  terrain: readonly IHexTerrain[],
 ): IHexGrid {
-  const grid = createMinimalGrid(radius);
+  const grid = createHexGrid(size);
   for (const tile of terrain) {
     const key = coordToKey(tile.coordinate);
     const existing = grid.hexes.get(key);
@@ -84,6 +104,8 @@ export function createGridFromHexTerrain(
 /** What `createEncounterGrid` makes a grid from. */
 type EncounterGridSource = {
   readonly radius: number;
+  /** Hexes from the middle to a side; absent for a hexagon. */
+  readonly halfWidth?: number;
   readonly terrain?: string | TerrainPreset;
   readonly mapNumber?: number;
   readonly board?: IImportedBoard | null;
@@ -108,10 +130,12 @@ type EncounterGridSource = {
  * The grid an encounter is fought on: its loaded board, else the generated map
  * of its recipe, else its preset. A generated map is made with the convoy's
  * road, and a board that has that road already keeps it. Any other board or
- * preset has the road laid over it.
+ * preset has the road laid over it. A rectangle is a loaded board or plain
+ * ground: a preset, a generated map or a convoy on one is refused.
  */
 export function createEncounterGrid({
   radius,
+  halfWidth,
   terrain,
   mapNumber,
   board,
@@ -119,6 +143,13 @@ export function createEncounterGrid({
   mission,
   deployRow = convoyDeployRow(mission, radius),
 }: EncounterGridSource): IHexGrid {
+  if (halfWidth !== undefined) {
+    const size = { radius, halfWidth };
+    assertMissionFits(mission, size);
+    if (!board && (recipe || (terrain && terrain !== TerrainPreset.Clear)))
+      throw new Error('This terrain needs a hexagonal map.');
+    return createGridWithTerrain(size, board?.hexes ?? []);
+  }
   if (recipe && !board) {
     const { hexes } = prepareBattlefield(
       { kind: 'generated', recipe },
@@ -167,25 +198,28 @@ export function initialSessionTerrain(
 
 export function createRecoveredGridFromSession(session: ICombatLog): IHexGrid {
   return applyTerrainOverridesToGrid(
-    createGridFromHexTerrain(
-      session.config.mapRadius,
-      initialSessionTerrain(session) ?? [],
-    ),
+    openingGrid({
+      config: session.config,
+      hexTerrain: initialSessionTerrain(session),
+    }),
     session.currentState.terrainOverrides,
   );
 }
 
 /**
- * A detached board can be recovered only when the session recorded terrain.
+ * A detached board can be recovered only when the session recorded terrain or
+ * the half width of a rectangle, whose plain ground is recorded without terrain.
  * Older boardless callers keep their limited forecast. Fogged matches must
  * still supply the authoritative grid before visibility can be established.
  */
 export function recordedSessionGrid(session: ICombatLog): IHexGrid | undefined {
-  const radius = session.config?.mapRadius;
-  if (session.config?.fogOfWar || !Number.isSafeInteger(radius) || radius < 0) {
+  if (!session.config) return undefined;
+  const { radius, halfWidth } = boardOfBattle(session.config);
+  if (session.config.fogOfWar || !Number.isSafeInteger(radius) || radius < 0) {
     return undefined;
   }
   if (
+    halfWidth === undefined &&
     !initialSessionTerrain(session)?.length &&
     !Object.keys(session.currentState.terrainOverrides ?? {}).length
   ) {

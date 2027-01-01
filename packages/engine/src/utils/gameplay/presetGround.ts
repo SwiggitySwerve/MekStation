@@ -81,7 +81,10 @@ const UNEVEN_SHARE = 0.05;
 /** The height of a hex row, with hex centres one apart. */
 const ROW_HEIGHT = 0.866;
 
-/** The two rows the sides deploy on, or the edges of a smaller board. */
+/**
+ * The two rows the sides deploy on, or the edges of a smaller board. Always of a
+ * hexagon: `createEncounterGrid` refuses a preset on a rectangle.
+ */
 const isStartRow = ({ r }: IHexCoordinate, radius: number) =>
   Math.abs(r) === startRowOf('player', hexagonOf(radius));
 

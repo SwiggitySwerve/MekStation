@@ -257,7 +257,6 @@ function deriveSelectableWeaponTargetIds(
       storeState.session,
       selectedUnitId,
     ),
-    mapRadius: config?.mapRadius ?? grid.config.radius,
     optionalRules: config?.optionalRules,
     environmentalConditions: config?.environmentalConditions,
     grid,

@@ -15,6 +15,7 @@ import { battleRadiusSchema } from '@/types/gameplay/BattleLimits';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { battleRuleEnabled } from '../battleOpening';
+import { hexagonOf } from '../boardShape';
 import { deployPlacementsFor, readBattleDeployment } from '../deployPlacement';
 import { createGameSession } from '../gameSessionCore';
 import { coordToKey, hexDistance } from '../hexMath';
@@ -33,7 +34,7 @@ describe('the rows of a battle with hidden information', () => {
         );
         const hexes = deployPlacementsFor(
           units,
-          radius,
+          hexagonOf(radius),
           undefined,
           hiddenDeployRow(radius),
         ).map(({ position }) => position);
@@ -114,8 +115,8 @@ describe('deployPlacementsFor', () => {
         },
       }).placements,
     ).toEqual(historical);
-    expect(deployPlacementsFor(units, 8)).toEqual(historical);
-    const placements = deployPlacementsFor(units, 1);
+    expect(deployPlacementsFor(units, hexagonOf(8))).toEqual(historical);
+    const placements = deployPlacementsFor(units, hexagonOf(1));
     expect(new Set(placements.map((p) => coordToKey(p.position))).size).toBe(
       units.length,
     );
@@ -123,9 +124,9 @@ describe('deployPlacementsFor', () => {
       expect(hexDistance(position, { q: 0, r: 0 })).toBeLessThanOrEqual(1);
       expect(Math.sign(position.r)).toBe(sides[i] === GameSide.Player ? 1 : -1);
     });
-    expect(() => deployPlacementsFor([...units, ...units], 1)).toThrow(
-      /deployment/,
-    );
+    expect(() =>
+      deployPlacementsFor([...units, ...units], hexagonOf(1)),
+    ).toThrow(/deployment/);
   });
 });
 
@@ -218,7 +219,7 @@ describe('grounded DropShip deployment footprints (producer 4 sequenced turns)',
       );
     });
     // Single-hex units that a footprint never needed keep their hex.
-    const historical = deployPlacementsFor(mixed, 8);
+    const historical = deployPlacementsFor(mixed, hexagonOf(8));
     [0, 2, 3, 5].forEach((index) =>
       expect(placements[index]).toEqual(historical[index]),
     );
@@ -227,7 +228,7 @@ describe('grounded DropShip deployment footprints (producer 4 sequenced turns)',
   it('leaves producer 3 placements exactly as recorded, overlap included', () => {
     const opening = openingOf(launch(mixed, 8, false));
     expect(battleRuleEnabled(opening, 'sequencedTurns')).toBe(false);
-    const historical = deployPlacementsFor(mixed, 8);
+    const historical = deployPlacementsFor(mixed, hexagonOf(8));
     expect(readBattleDeployment(opening).placements).toEqual(historical);
     expect(
       groundedDropShipFootprint(historical[1].position).map(coordToKey),
@@ -238,7 +239,7 @@ describe('grounded DropShip deployment footprints (producer 4 sequenced turns)',
     const singles = mixed.map(({ unitType: _unitType, ...unit }) => unit);
     expect(
       readBattleDeployment(openingOf(launch(singles, 8))).placements,
-    ).toEqual(deployPlacementsFor(singles, 8));
+    ).toEqual(deployPlacementsFor(singles, hexagonOf(8)));
     const airborne = mixed.map((unit) =>
       unit.unitType === UnitType.DROPSHIP
         ? { ...unit, isAirborne: true }
@@ -246,10 +247,10 @@ describe('grounded DropShip deployment footprints (producer 4 sequenced turns)',
     );
     expect(
       readBattleDeployment(openingOf(launch(airborne, 8))).placements,
-    ).toEqual(deployPlacementsFor(airborne, 8));
+    ).toEqual(deployPlacementsFor(airborne, hexagonOf(8)));
     expect(
       readBattleDeployment(openingOf(launch(singles, 7))).placements,
-    ).toEqual(deployPlacementsFor(singles, 7));
+    ).toEqual(deployPlacementsFor(singles, hexagonOf(7)));
   });
 
   it('fits narrow maps or refuses with the deployment-zone error', () => {
@@ -282,8 +283,8 @@ describe('grounded DropShip deployment footprints (producer 4 sequenced turns)',
       'footprint',
     ] as const;
     const units = occupancy.map(() => ({ side: GameSide.Player }));
-    const historical = deployPlacementsFor(units, 6);
-    const placements = deployPlacementsFor(units, 6, occupancy);
+    const historical = deployPlacementsFor(units, hexagonOf(6));
+    const placements = deployPlacementsFor(units, hexagonOf(6), occupancy);
     expect(placements[1].position).not.toEqual(historical[1].position);
     const cells = placements.flatMap(({ position }, index) =>
       occupancy[index] === 'footprint'
@@ -300,7 +301,7 @@ describe('grounded DropShip deployment footprints (producer 4 sequenced turns)',
   it('lets a unit off the ground share an outer footprint hex, never the centre', () => {
     const units = [{ side: GameSide.Player }, { side: GameSide.Player }];
     expect(
-      deployPlacementsFor(units, 8, ['footprint', 'clear']).map(
+      deployPlacementsFor(units, hexagonOf(8), ['footprint', 'clear']).map(
         ({ position }) => position,
       ),
     ).toEqual([
@@ -317,7 +318,10 @@ describe('grounded DropShip deployment footprints (producer 4 sequenced turns)',
       { q: -2, r: 5 },
       { q: -1, r: 5 },
     ]);
-    const grounded = deployPlacementsFor(units, 8, ['footprint', 'ground']);
+    const grounded = deployPlacementsFor(units, hexagonOf(8), [
+      'footprint',
+      'ground',
+    ]);
     expect(
       groundedDropShipFootprint(grounded[0].position).map(coordToKey),
     ).not.toContain(coordToKey(grounded[1].position));
