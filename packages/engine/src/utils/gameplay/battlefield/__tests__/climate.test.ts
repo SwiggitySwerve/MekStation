@@ -90,6 +90,8 @@ describe('which entries are listed', () => {
       'mountains',
       'valley',
       'canyon',
+      'coast',
+      'islands',
       'crater_field',
       // On a hexagon it has its reason.
       'mountain_side',
@@ -99,6 +101,7 @@ describe('which entries are listed', () => {
       'dry_bed',
       'lake',
       'river',
+      'sea',
       'frozen_lake',
       'frozen_river',
     ]);

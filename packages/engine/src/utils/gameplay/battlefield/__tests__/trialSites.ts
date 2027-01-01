@@ -58,6 +58,33 @@ const HILLS: ISiteProfile = {
   groundCover: [{ terrain: TerrainType.Rough, share: 0.05 }],
 };
 
+const COAST: ISiteProfile = {
+  ...TEMPERATE,
+  landform: 'coast',
+  water: 'sea',
+  relief: 0.3,
+  moisture: 0.5,
+  vegetation: 0.2,
+  groundCover: [
+    { terrain: TerrainType.Sand, share: 0.16 },
+    { terrain: TerrainType.Rough, share: 0.05 },
+  ],
+};
+
+const ISLANDS: ISiteProfile = {
+  ...TEMPERATE,
+  climate: 'tropical',
+  latitude: 'tropical',
+  celsius: 28,
+  plants: 'jungle',
+  landform: 'islands',
+  water: 'sea',
+  relief: 0.35,
+  moisture: 0.7,
+  vegetation: 0.35,
+  groundCover: [{ terrain: TerrainType.Sand, share: 0.25 }],
+};
+
 const MOUNTAINS: ISiteProfile = {
   ...TEMPERATE,
   landform: 'mountains',
@@ -151,6 +178,8 @@ export const TRIAL_SITES: Partial<
     lake: { ...MOUNTAINS, water: 'lake' },
   },
   canyon: { dry_bed: DRY_CANYON, river: CANYON },
+  coast: { sea: COAST },
+  islands: { sea: ISLANDS },
   crater_field: { none: CRATER_FIELD },
   mountain_side: { none: MOUNTAIN_SIDE },
 };

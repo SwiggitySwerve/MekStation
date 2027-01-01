@@ -24,6 +24,8 @@ describe('the pairs that can be made', () => {
     hills: ['none', 'dry_bed', 'river', 'lake', 'frozen_river', 'frozen_lake'],
     valley: ['river', 'dry_bed', 'frozen_river'],
     mountain_side: ['none'],
+    coast: ['sea'],
+    islands: ['sea'],
   };
   it.each(Object.entries(made))('%s', (landform, waters) => {
     for (const water of waters) {
@@ -47,7 +49,7 @@ describe('the pairs that can be made', () => {
   it('makes no other', () => {
     expect(canMake('valley', 'lake')).toBe(false);
     expect(canMake('plain', 'sea')).toBe(false);
-    expect(canMake('coast', 'sea')).toBe(false);
+    expect(canMake('coast', 'frozen_sea')).toBe(false);
   });
 
   it('reads the code of a site with ice on its ground', () => {

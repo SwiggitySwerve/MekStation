@@ -99,12 +99,11 @@ it('keeps a setup with an empty side, which is no battle yet', () => {
   expect(readSandboxSetup()).toBeNull();
 });
 
+const USUAL = { woods: 'usual', hills: 'usual' } as const;
+
 /** A stored setup whose generated map this version cannot draw. */
 const withMap = (change: object) => {
-  const site = trialSite('valley', 'river', {
-    woods: 'usual',
-    hills: 'usual',
-  });
+  const site = trialSite('valley', 'river', USUAL);
   const recipe = { ...FIRST_RECIPE, site, seed: 9, radius: 12 };
   return {
     ...setup,
@@ -115,9 +114,8 @@ const siteOf = () => withMap({}).map.recipe.site;
 
 const LONG = { radius: 19, halfWidth: 11 };
 const WIDE = { radius: 10, halfWidth: 20 };
-const usual = { woods: 'usual', hills: 'usual' } as const;
 const MOUNTAIN = {
-  ...trialSite('mountain_side', 'none', usual),
+  ...trialSite('mountain_side', 'none', USUAL),
   mountainOn: 'left',
 } as const;
 
@@ -128,9 +126,13 @@ it.each([
   ['a rectangle not offered', { radius: 10, halfWidth: 11 }],
   [
     'a canyon on a wide board',
-    { ...WIDE, site: trialSite('canyon', 'river', usual) },
+    { ...WIDE, site: trialSite('canyon', 'river', USUAL) },
   ],
   ['a mountain side on a hexagon', { site: MOUNTAIN }],
+  [
+    'islands too small to draw',
+    { site: trialSite('islands', 'sea', USUAL), radius: 5 },
+  ],
 ])('makes no battle of %s until a map is chosen', (_what, change) => {
   const stored = withMap(change);
   localStorage.setItem(KEY, JSON.stringify(stored));
@@ -164,7 +166,7 @@ it.each([
   ['a long river valley', LONG],
   [
     'hills on a long board',
-    { ...LONG, site: trialSite('hills', 'none', usual) },
+    { ...LONG, site: trialSite('hills', 'none', USUAL) },
   ],
   ['a wide mountain side with its flank', { ...WIDE, site: MOUNTAIN }],
 ])('gives back %s as it was stored', (_what, change) => {
@@ -176,7 +178,7 @@ it.each([
 
 it('gives back the flank kept beside a map of another landform', () => {
   const stored = withMap({});
-  const levels = { ...usual, mountainOn: 'right' } as const;
+  const levels = { ...USUAL, mountainOn: 'right' } as const;
   const map = { ...stored.map, levels };
   localStorage.setItem(KEY, JSON.stringify({ ...stored, map }));
   expect(readSandboxSetup()?.map).toEqual(map);

@@ -411,6 +411,32 @@ describe('a site that is kept as it is', () => {
   });
 });
 
+describe('a landform that needs room', () => {
+  it.each([
+    ['coast', 'A coast needs a map of radius 8 or more.'],
+    ['islands', 'Islands need a map of radius 8 or more.'],
+  ] as const)(
+    'gives up %s for a tiny map, and says why',
+    (landform, reason) => {
+      const recipe = firstRecipe({ landform, water: 'sea' });
+      const { recipe: tiny, dropped } = changeSite({ recipe }, undefined, {
+        size: { radius: 5 },
+      });
+      expect(tiny.radius).toBe(5);
+      expect(tiny.site.landform).not.toBe(landform);
+      expect(dropped).toContainEqual({
+        key: 'landform',
+        value: landform,
+        reason,
+      });
+      const offered = choiceOptions({}, 5).landform;
+      expect(offered.find(({ value }) => value === landform)?.reason).toBe(
+        reason,
+      );
+    },
+  );
+});
+
 describe('a long or wide map', () => {
   const { long: LONG, wide: WIDE } = RECTANGLE_SIZES;
   const NO_CANYON = 'A long or wide map cannot be a canyon yet.';

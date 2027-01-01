@@ -380,6 +380,29 @@ describe('the choices of a mountain side', () => {
       }
   });
 
+  it('leaves coasts and islands to the hexagons, and has no beach', () => {
+    for (const shape of SHAPES) {
+      const size = RECTANGLE_SIZES[shape];
+      const reasonOf = (landform: string) =>
+        siteOptions({}, size).landform.find(({ value }) => value === landform)
+          ?.reason;
+      expect(reasonOf('coast')).toBe(
+        'A long or wide map cannot be a coast yet.',
+      );
+      expect(reasonOf('islands')).toBe(
+        'A long or wide map cannot be islands yet.',
+      );
+      const ground = (landform: 'mountain_side' | 'hills') =>
+        siteProfile(undefined, 1, { climate: 'temperate', landform }, size)
+          .groundCover;
+      expect(ground('mountain_side')).toEqual(ground('hills'));
+    }
+    for (const seed of seeds(200))
+      expect(['coast', 'islands']).not.toContain(
+        siteProfile(undefined, seed, {}, RECTANGLE_SIZES.wide).landform,
+      );
+  });
+
   it('may be drawn on a rectangle', () => {
     const drawn = seeds(100).map(
       (seed) => siteProfile(undefined, seed, {}, RECTANGLE_SIZES.long).landform,

@@ -297,6 +297,28 @@ function waterlessCover(
   ];
 }
 
+/** The least share of the land of a coast or of islands that is beach. */
+const BEACH: Partial<Record<Landform, number>> = { coast: 0.16, islands: 0.25 };
+
+/**
+ * The ground of a climate, on a coast and on islands with a beach before all
+ * else: `cover` lays sand there only within 2 hexes of the sea.
+ */
+function withBeach(
+  ground: ISiteProfile['groundCover'],
+  landform: Landform,
+): ISiteProfile['groundCover'] {
+  const least = BEACH[landform];
+  if (least === undefined) return ground;
+  const isSand = ({ terrain }: { readonly terrain: TerrainType }) =>
+    terrain === TerrainType.Sand;
+  const share = Math.max(least, ground.find(isSand)?.share ?? 0);
+  return [
+    { terrain: TerrainType.Sand, share },
+    ...ground.filter((cover) => !isSand(cover)),
+  ];
+}
+
 /**
  * Site number `site` of a world, or without `facts` of no world, on a map of
  * `size`. The same world, number, choices and size always give the same
@@ -446,7 +468,10 @@ export function siteProfile(
     moisture: moisture / 100,
     plants: vegetation ? row.plants : 'none',
     vegetation,
-    groundCover: facts?.water === 0 ? waterlessCover(row.ground) : row.ground,
+    groundCover:
+      facts?.water === 0
+        ? waterlessCover(row.ground)
+        : withBeach(row.ground, landform),
     settlement,
     style:
       airless || climate === 'toxic'

@@ -34,6 +34,8 @@ const PAIRS: Partial<Record<Landform, readonly SiteWater[]>> = {
   crater_field: ['none'],
   mountains: ['none', 'river', 'lake'],
   mountain_side: ['none'],
+  coast: ['sea'],
+  islands: ['sea'],
 };
 /** The landforms a rectangle can be. */
 const ON_RECTANGLES: ReadonlySet<Landform> = new Set([
@@ -53,6 +55,8 @@ export const hexagonRefusal = (landform: Landform): string | undefined =>
 
 /** The smallest map radius of a landform; absent means any size. */
 export const LEAST_RADIUS: Partial<Record<Landform, BattlefieldRadius>> = {
+  coast: 8,
+  islands: 8,
   mountains: 8,
 };
 
