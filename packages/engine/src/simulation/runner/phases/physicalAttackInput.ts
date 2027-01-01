@@ -182,8 +182,6 @@ export function buildPhysicalAttackInput(options: {
       targetDisplacementAttackTargetId: target.displacementAttackTargetId,
       targetedByDisplacementAttackerId: target.targetedByDisplacementAttackerId,
       attackerJumpMP: selection.movement.attackerJumpMP,
-      attackerOccupiedBuildingId: unit.occupiedBuildingId,
-      targetOccupiedBuildingId: target.occupiedBuildingId,
       targetIsSelf: unit.id === target.id,
       targetIsFriendly: unit.side === target.side,
       targetDistance: hexDistance(unit.position, target.position),

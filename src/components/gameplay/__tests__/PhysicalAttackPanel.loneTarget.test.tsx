@@ -143,10 +143,11 @@ describe('a lone melee target in the local panel', () => {
     );
     show(buildSession([AHEAD]), grid);
 
+    expect(screen.getAllByText('Target is inside a building')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: /not possible/ }));
     expect(
-      screen.getAllByText(/Target is inside a building/).length,
-    ).toBeGreaterThan(0);
+      screen.getAllByText('Target is inside a building').length,
+    ).toBeGreaterThan(1);
     fireEvent.click(screen.getByTestId(PUNCH));
     expect(screen.queryByTestId(CONFIRM)).toBeNull();
   });

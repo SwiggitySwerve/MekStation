@@ -189,8 +189,6 @@ export function buildEligibilityBaseInput(options: {
     targetDisplacementAttackTargetId: target.displacementAttackTargetId,
     targetedByDisplacementAttackerId: target.targetedByDisplacementAttackerId,
     attackerJumpMP: context.attackerJumpMP,
-    attackerOccupiedBuildingId: attacker.occupiedBuildingId,
-    targetOccupiedBuildingId: target.occupiedBuildingId,
     targetIsSelf: attacker.id === target.id,
     targetIsFriendly: attacker.side === target.side,
     targetDistance,

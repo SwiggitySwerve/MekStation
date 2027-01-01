@@ -51,12 +51,16 @@ construction factor (CF) does any of this.
   `ProtoMekPhysicalAttackAction.java:116-202`,
   `ComputeToHitIsImpossible.java:1744-1774`). A unit locked in a grapple may
   always break free (`PhysicalAttackAction.java:142-145`,
-  `BreakGrappleAttackAction.java:96-99`). To hurt whoever is inside, strike the
-  building itself.
+  `BreakGrappleAttackAction.java:96-99`). Striking the building itself harms
+  only the infantry inside. 'Mechs and vehicles there are hurt by shots, by melee
+  from inside the same building, or when it falls.
 - Orders, forecasts, the computer and the automatic simulator read the same
   checks. They are made again when a shot or blow resolves, an indirect shot from
   its bound spotter (`indirectShotReachesInside`), for an order left open in a
-  battle saved before the rule.
+  battle saved before the rule. A blow asks the building where both units stood
+  when it was declared (`withBuildingsAsDeclared`): MegaMek takes every to-hit
+  before any blow lands (`TWGameManager.java:12233-12240`), so a target that an
+  earlier push sent inside is still struck.
 - An attack on the building itself, by fire or in melee, also reaches each infantry unit inside: 75,
   50, 25 and 0 percent for light, medium, heavy and hardened
   (`IBuilding.java:349-371`, `BuildingOccupantDamageHandler.java:88-200`). The
@@ -125,7 +129,9 @@ The board records no building armor and no hangar, fortress or gun
 emplacement, so no armor and no damage scaling (`IBuilding.java:304-321`,
 `TWGameManager.java:29040`). It records no basements,
 and battles record no floor a unit stands on, so everyone but a flying vehicle
-or a hovering AirMek is on the ground floor and nobody falls with the building. The rest of a building never follows its fallen hexes. A roof
+or a hovering AirMek is on the ground floor and nobody falls with the building. So a unit on a roof
+counts as inside, as does a squad that flies above a one-story building, and no
+melee from outside reaches them; in MegaMek it does (`Compute.java:6450-6490`). The rest of a building never follows its fallen hexes. A roof
 is checked only when a unit jumps or skids onto it, against its own weight:
 others on the roof do not count, a roof weakened later holds, and so does one a
 vehicle is forced to land on. Shoved

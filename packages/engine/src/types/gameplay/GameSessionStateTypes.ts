@@ -400,9 +400,8 @@ export interface IUnitGameState {
    */
   readonly isAirborne?: boolean;
   /**
-   * Optional building occupancy identifier for shared physical legality.
-   * Explicit ids allow physical attacks only when attacker and target occupy
-   * the same building.
+   * The building the unit is in, which only stacking reads. No battle sets it:
+   * who stands inside follows from the board (`buildingShelter.ts`).
    */
   readonly occupiedBuildingId?: string;
   /**

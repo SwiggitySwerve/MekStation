@@ -178,11 +178,7 @@ function buildingKeepsOut(input: IPhysicalAttackInput): boolean {
 function targetRelationshipRestriction(
   input: IPhysicalAttackInput,
 ): IPhysicalAttackRestriction | undefined {
-  if (
-    (input.targetOccupiedBuildingId &&
-      input.targetOccupiedBuildingId !== input.attackerOccupiedBuildingId) ||
-    buildingKeepsOut(input)
-  ) {
+  if (buildingKeepsOut(input)) {
     return blocked(
       'Physical attacks cannot target units inside a building',
       'TargetInsideBuilding',

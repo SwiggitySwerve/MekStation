@@ -11,13 +11,23 @@ import {
 } from '@/lib/battle-session/planning/physicalAttackOptions';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { GameEventType, GameSide } from '@/types/gameplay';
+import {
+  declareRunnerPhysicalAttack,
+  type IRunnerPhysicalTurnOptions,
+  resolveRunnerPhysicalAttack,
+} from '@/simulation/runner/phases/physicalAttackTurn';
+import {
+  Facing,
+  GameEventType,
+  GameSide,
+  type IGameEvent,
+} from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
 import { shouldAIDodge } from '../aiPhysicalAttack';
-import { place } from './catalogBattle';
+import { changeUnit, place } from './catalogBattle';
 import { expectReplay, of } from './catalogSupport.test-helpers';
 import {
   closeQuarters,
@@ -33,12 +43,23 @@ const at = ({ session }: MeleeBattle, id: string): IHexCoordinate =>
   session.getSession().currentState.units[id]!.position;
 
 /** One building on the hexes of `ids`. */
-function build(battle: MeleeBattle, ids: readonly string[], level = 2): void {
+const build = (battle: MeleeBattle, ids: readonly string[], level = 2): void =>
+  buildOn(
+    battle,
+    ids.map((id) => at(battle, id)),
+    level,
+  );
+
+function buildOn(
+  battle: MeleeBattle,
+  places: readonly IHexCoordinate[],
+  level = 2,
+): void {
   const hexes = battle.session.getGrid().hexes as Map<
     string,
     { terrain: string }
   >;
-  for (const key of ids.map((id) => coordToKey(at(battle, id))))
+  for (const key of places.map(coordToKey))
     hexes.set(key, {
       ...hexes.get(key)!,
       terrain: terrainStringFromFeatures([
@@ -53,11 +74,13 @@ function build(battle: MeleeBattle, ids: readonly string[], level = 2): void {
 }
 
 /** How each blow ended: the reason it was refused, or whether it hit. */
-const outcomes = ({ session }: MeleeBattle) =>
+const endings = (events: readonly IGameEvent[]) =>
   of<IPhysicalAttackResolvedPayload>(
-    session.getSession().events,
+    events,
     GameEventType.PhysicalAttackResolved,
   ).map(({ hit, location }) => (hit ? 'hit' : location));
+const outcomes = ({ session }: MeleeBattle) =>
+  endings(session.getSession().events);
 
 const offered = ({ session }: MeleeBattle) =>
   legalPhysicalOptions(
@@ -119,6 +142,89 @@ it("lets a 'Mech in a one-story building stamp on the platoon beside it", () => 
   battle.load([6, 6, 3]);
   battle.session.advancePhase();
   expect(outcomes(battle)).toEqual(['hit']);
+});
+
+/** MegaMek takes every to-hit before a blow lands (TWGameManager.java:12233-12240). */
+describe('a push earlier in the phase', () => {
+  /** The attacker pushes the target north; the friend stands next to both hexes. */
+  function besideThePush(): MeleeBattle {
+    const battle = closeQuarters(ATLAS, ATLAS, { friend: ATLAS });
+    const { q, r } = at(battle, 'target');
+    place(battle.session, { friend: { q: q - 1, r } });
+    changeUnit(battle.session, 'friend', () => ({ facing: Facing.Northeast }));
+    return battle;
+  }
+  /** One building: where the units of `inside` stand, and `north` of the target. */
+  function raise(battle: MeleeBattle, inside: readonly string[]): void {
+    const { q, r } = at(battle, 'target');
+    buildOn(
+      battle,
+      inside.map((id) => (id === 'north' ? { q, r: r - 1 } : at(battle, id))),
+    );
+  }
+
+  function inBattle(
+    inside: readonly string[],
+    raisedAfterTheOrders: readonly string[] = [],
+  ): MeleeBattle {
+    const battle = besideThePush();
+    const { session } = battle;
+    raise(battle, inside);
+    session.completePhysicalAttack('target');
+    session.applyPhysicalAttack('attacker', 'target', 'push');
+    session.applyPhysicalAttack('friend', 'target', 'kick', 'rightLeg');
+    raise(battle, raisedAfterTheOrders);
+    battle.load(Array<number>(60).fill(6));
+    session.advancePhase();
+    return battle;
+  }
+
+  function inSimulator(inside: readonly string[]) {
+    const battle = besideThePush();
+    raise(battle, inside);
+    const { session } = battle;
+    const events: IGameEvent[] = [];
+    const options = (
+      unitId: string,
+      attackType: 'push' | 'kick',
+    ): IRunnerPhysicalTurnOptions => ({
+      currentState: session.getSession().currentState,
+      unitId,
+      botPlayer: new BotPlayer(new SeededRandom(1)),
+      events,
+      gameId: 'simulated',
+      d6Roller: () => 6,
+      grid: session.getGrid(),
+      attackTypes: [attackType],
+    });
+    const turns = [options('attacker', 'push'), options('friend', 'kick')];
+    const blows = turns.flatMap(declareRunnerPhysicalAttack);
+    let { currentState, grid } = turns[0]!;
+    blows.forEach((blow, index) => {
+      const next = { ...turns[index]!, currentState, grid };
+      ({ state: currentState, grid } = resolveRunnerPhysicalAttack(next, blow));
+    });
+    return endings(events);
+  }
+
+  it.each([
+    ['a battle', (inside: string[]) => outcomes(inBattle(inside))],
+    ['the simulator', inSimulator],
+  ])(
+    'does not take a declared kick from the next unit in %s',
+    (_name, play) => {
+      expect(play([])).toEqual(['hit', 'hit']);
+      expect(play(['north'])).toEqual(['hit', 'hit']);
+    },
+  );
+
+  it('opens no building to a kick that an older save left open', () => {
+    const indoors = ['attacker', 'target', 'north'];
+    expect(outcomes(inBattle([], indoors))).toEqual([
+      'hit',
+      'TargetInsideBuilding',
+    ]);
+  });
 });
 
 describe('the computer, in a battle and in the simulator', () => {
