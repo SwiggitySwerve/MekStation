@@ -13,7 +13,7 @@ import {
   generateBattlefield,
 } from '@/utils/gameplay/battlefield/generate';
 
-import { mapPictureOf } from '../mapPictureOf';
+import { mapPictureOf, startZonesOf } from '../mapPictureOf';
 
 it.each([
   [{ radius: 8 }, 217],
@@ -23,6 +23,15 @@ it.each([
   const result = generateBattlefield({ site, seed: 3, ...size });
   if (!result.ok) throw new Error('no map');
   expect(mapPictureOf(result.battlefield).hexes).toHaveLength(count);
+  // A whole row on each side, as far apart as the forces start.
+  const { player, opponent } = startZonesOf(result.battlefield);
+  const row = (zone: typeof player) =>
+    new Set(Array.from(zone.hexes, (key) => key.split(',')[1]));
+  const start = size.radius === 19 ? 17 : 5;
+  expect([row(player), row(opponent)]).toEqual([
+    new Set([`${start}`]),
+    new Set([`${-start}`]),
+  ]);
 });
 
 const flatOf = (picture: IMapPicture) =>

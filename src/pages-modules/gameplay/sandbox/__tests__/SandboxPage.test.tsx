@@ -369,6 +369,26 @@ describe('generated maps', () => {
     expect(screen.getByTestId('map-checks')).toHaveTextContent('Playable');
   });
 
+  it('offers computer battles under the report, off while Fight is off', async () => {
+    mockIndex = [];
+    render(<SandboxPage />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Generated Maps' }));
+    const test = await screen.findByRole(
+      'button',
+      { name: 'Test With Computer Battles' },
+      { timeout: 8000 },
+    );
+    expect(test).toBeDisabled();
+    expect(test).toHaveAccessibleDescription(REASON);
+    add('Your Units');
+    add('Enemy Units');
+    expect(test).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Many Maps' }));
+    expect(
+      screen.queryByRole('button', { name: 'Test With Computer Battles' }),
+    ).toBeNull();
+  }, 20_000);
+
   it('fights on the recipe shown, and keeps it over a reload', async () => {
     const first = render(<SandboxPage />);
     await drawn();
@@ -416,7 +436,10 @@ describe('generated maps', () => {
     fireEvent.focus(planet());
     await drawn();
     fireEvent.change(planet(), { target: { value: 'Tharkad' } });
-    fireEvent.click(screen.getAllByRole('option')[0]!);
+    // The planet's own list: the battle count is a list of options too.
+    fireEvent.click(
+      within(screen.getByRole('listbox')).getAllByRole('option')[0]!,
+    );
     await drawn();
     fireEvent.change(screen.getByLabelText('Woods'), {
       target: { value: 'more' },
@@ -734,6 +757,18 @@ describe('generated maps', () => {
   });
 });
 
+it('takes no choice before the first map, whose picture makes the form anew', async () => {
+  jest.useFakeTimers();
+  render(<SandboxPage />);
+  fireEvent.click(screen.getByRole('tab', { name: 'Generated Maps' }));
+  const held = () => screen.getByLabelText('Landform').closest('[inert]');
+  expect(held()).not.toBeNull();
+  await drawn();
+  expect(screen.getByRole('img', { name: 'Map preview' })).toBeVisible();
+  expect(held()).toBeNull();
+  jest.useRealTimers();
+});
+
 it('keeps the settings of a map open when the first map appears', async () => {
   jest.useFakeTimers();
   render(<SandboxPage />);
@@ -808,6 +843,16 @@ it('sets the two Battle Values against each other beside Fight', () => {
   stored(1000);
   render(<SandboxPage />);
   expect(values()).toHaveTextContent('Battle Value 1,041 against 945');
+});
+
+it('leaves them out of the bar of a phone beside one generated map', () => {
+  stored(1000);
+  render(<SandboxPage />);
+  expect(values()).not.toHaveClass('max-md:hidden');
+  fireEvent.click(screen.getByRole('tab', { name: 'Generated Maps' }));
+  expect(values()).toHaveClass('max-md:hidden');
+  // The heading names the map shown.
+  expect(screen.getByRole('heading', { name: 'Map 2' })).toBeInTheDocument();
 });
 
 it('says nothing there while a value is missing', () => {
@@ -923,23 +968,32 @@ it('keeps the last eight designs fought with and offers them to both sides', () 
     );
 });
 
+const crippled = () =>
+  within(screen.getByRole('dialog', { name: 'Battle Options' })).getByRole(
+    'checkbox',
+    { name: 'Computer Finishes Crippled Units' },
+  );
+
 it('lets the computer finish crippled units unless it is switched off', () => {
   render(<SandboxPage />);
   add('Your Units');
   add('Enemy Units');
-  const box = screen.getByRole('checkbox', {
-    name: 'Computer Finishes Crippled Units',
-  });
-  expect(box).toBeChecked();
-  fireEvent.click(box);
+  expect(
+    screen.queryByRole('checkbox', {
+      name: 'Computer Finishes Crippled Units',
+    }),
+  ).toBeNull();
+  fireEvent.click(resetsButton());
+  expect(crippled()).toBeChecked();
+  fireEvent.click(crippled());
   expect(readSandboxSetup()?.finishCrippled).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
   fireEvent.click(fight());
   expect(readSandboxSetup()?.finishCrippled).toBe(false);
   cleanup();
   render(<SandboxPage />);
-  expect(
-    screen.getByRole('checkbox', { name: 'Computer Finishes Crippled Units' }),
-  ).not.toBeChecked();
+  fireEvent.click(resetsButton());
+  expect(crippled()).not.toBeChecked();
 });
 
 /** Opens the sheet of many maps of the generated kind. */
@@ -960,13 +1014,14 @@ it('offers One Map and Many Maps for generated maps alone', () => {
   expect(screen.queryByTestId('many-maps')).toBeNull();
 });
 
-it('holds Fight while many maps are shown, and says what to do', async () => {
+it('offers no Fight under many maps, only the options', async () => {
   render(<SandboxPage />);
   add('Your Units');
   add('Enemy Units');
   await openMany();
-  expect(fight()).toBeDisabled();
-  expect(screen.getByText('Open one map to fight on it.')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Fight' })).toBeNull();
+  expect(screen.queryByText('Open one map to fight on it.')).toBeNull();
+  expect(resetsButton()).toBeInTheDocument();
 });
 
 it('shows in One Map the mark set in the sheet, and keeps it over a reload', async () => {
@@ -1000,6 +1055,7 @@ it('opens the pressed map, and returns to the same sheet', async () => {
     ),
   );
   expect(await screen.findByLabelText('Map Number')).toHaveValue('3');
+  expect(screen.getByRole('heading', { name: 'Map 3' })).toHaveFocus();
   expect(readSandboxDraft()?.map).toMatchObject({
     kind: 'generated',
     recipe: { seed: 3 },
@@ -1031,12 +1087,15 @@ const RESETS = {
   unitLost: 'restart',
   eachTurn: { damage: true, heat: false, ammo: false },
 };
-const LINE = 'Damage restored each round. Starts again after a loss.';
+const LINE = 'Options: Damage Each Round, Restart on Unit Loss';
 
-const NONE = 'No automatic resets.';
+const NONE = 'Options: No Resets';
 const resetsButton = (name: string = NONE) =>
   screen.getByRole('button', { name });
-const form = () => screen.queryByRole('dialog', { name: 'Automatic Resets' });
+const form = () => screen.queryByRole('dialog', { name: 'Battle Options' });
+/** Whether the repeat sign of a button is yellow. */
+const signed = (button: HTMLElement) =>
+  button.querySelector('[data-icon-name="loop"]')!.getAttribute('class')!;
 const box = (name: string) => within(form()!).getByRole('checkbox', { name });
 const whenLost = () =>
   within(form()!).getByLabelText('When Any Unit Is Destroyed or Ejects');
@@ -1046,6 +1105,13 @@ it('says beside Fight which resets are on, and starts nothing when pressed', () 
   render(<SandboxPage />);
   const line = resetsButton(LINE);
   expect(fight().parentElement).toContainElement(line);
+  // A phone shows short words, each of them in the name.
+  expect(line.querySelector('.md\\:hidden')).toHaveTextContent(
+    'Options: Damage, Restart',
+  );
+  expect(line.querySelector('.max-md\\:hidden')).toHaveTextContent(LINE);
+  expect(line).not.toHaveClass('underline');
+  expect(signed(line)).toContain('text-accent');
   expect(form()).toBeNull();
   fireEvent.click(line);
   expect(form()).not.toBeNull();
@@ -1054,7 +1120,13 @@ it('says beside Fight which resets are on, and starts nothing when pressed', () 
   expect(box('Ammo')).not.toBeChecked();
   expect(whenLost()).toHaveValue('restart');
   expect(form()).toHaveTextContent('Lost torsos and some critical hits stay.');
-  expect(form()).toHaveTextContent('Same map and units, new dice.');
+  expect(form()).toHaveTextContent(
+    'Starts again when any unit is lost. Same map and units, new dice.',
+  );
+  for (const heading of ['Automatic Resets', 'Computer Player'])
+    expect(
+      within(form()!).getByRole('heading', { name: heading }),
+    ).toBeInTheDocument();
   expect(mockPush).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
   expect(form()).toBeNull();
@@ -1064,6 +1136,7 @@ it('saves a reset changed on the setup page at once, for the battle', () => {
   render(<SandboxPage />);
   add('Your Units');
   add('Enemy Units');
+  expect(signed(resetsButton())).not.toContain('text-accent');
   fireEvent.click(resetsButton());
   fireEvent.click(box('Heat'));
   expect(readSandboxSetup()?.resets?.eachTurn.heat).toBe(true);
@@ -1078,7 +1151,7 @@ it('saves a reset changed on the setup page at once, for the battle', () => {
   expect(readSandboxSetup()?.resets).toEqual(chosen);
   fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
   expect(
-    resetsButton('Heat restored each round. Lost units respawn.'),
+    resetsButton('Options: Heat Each Round, Respawn on Unit Loss'),
   ).toBeInTheDocument();
   // Another choice and Fight keep it.
   fireEvent.change(screen.getByLabelText('Size'), { target: { value: '12' } });
@@ -1096,7 +1169,7 @@ it('takes a reset while Fight is off, before anything else is chosen', () => {
   cleanup();
   forgetHeldSandboxSetup();
   render(<SandboxPage />);
-  expect(resetsButton('Ammo restored each round.')).toBeInTheDocument();
+  expect(resetsButton('Options: Ammo Each Round')).toBeInTheDocument();
 });
 
 it('shows on the setup page a reset changed in the battle', () => {
@@ -1105,7 +1178,7 @@ it('shows on the setup page a reset changed in the battle', () => {
   fireEvent.click(screen.getByRole('checkbox', { name: 'Damage' }));
   battle.unmount();
   render(<SandboxPage />);
-  expect(resetsButton('Starts again after a loss.')).toBeInTheDocument();
+  expect(resetsButton('Options: Restart on Unit Loss')).toBeInTheDocument();
 });
 
 it('takes a reset in Many Maps', async () => {
@@ -1117,3 +1190,22 @@ it('takes a reset in Many Maps', async () => {
   fireEvent.click(box('Heat'));
   expect(readSandboxSetup()?.resets?.eachTurn.heat).toBe(true);
 });
+
+it('has the options once more among the marked maps, for a phone', async () => {
+  render(<SandboxPage />);
+  await openMany();
+  fireEvent.click(
+    await screen.findByRole(
+      'button',
+      { name: 'Good, Map 2' },
+      { timeout: 8000 },
+    ),
+  );
+  const list = screen.getByTestId('marked-maps') as HTMLDetailsElement;
+  act(() => {
+    list.open = true;
+    fireEvent(list, new Event('toggle'));
+  });
+  const options = within(list).getByRole('button', { name: NONE });
+  expect(options.closest('.md\\:hidden')).not.toBeNull();
+}, 20_000);
