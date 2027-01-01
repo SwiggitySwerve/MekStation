@@ -24,6 +24,7 @@ import {
   type ITacticalCommand,
   type IUnitToken,
 } from '@/types/gameplay';
+import { INFANTRY_PROTECTED } from '@/utils/gameplay/attackRefusal';
 import { hexEquals } from '@/utils/gameplay/hexMath';
 
 import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
@@ -203,7 +204,9 @@ function useBoardItems(
     orders.push({
       id: 'target',
       label: 'Choose as Target',
-      detail: enemy.attackInfeasibleReason,
+      detail: shooting.sheltered.has(enemy.unitId)
+        ? INFANTRY_PROTECTED
+        : enemy.attackInfeasibleReason,
       run: () => shooting.selectTarget(enemy.unitId),
     });
   if (

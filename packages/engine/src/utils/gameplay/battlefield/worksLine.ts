@@ -74,14 +74,20 @@ export function frontOf(draft: IBattlefieldDraft, holder: MapSide): IFront {
 export const isWet = ({ depth, bed }: IBattlefieldDraft, i: number): boolean =>
   depth[i] !== DRY || bed[i] === 1;
 
+/** Ground nothing is built on: it does not hold, or cannot be dug. */
+const UNFIT: ReadonlySet<TerrainType | undefined> = new Set([
+  TerrainType.Swamp,
+  TerrainType.Ice,
+]);
+
 /**
- * Whether works may be built here: dry firm ground that the holder reaches, off
- * lanes, roads and start rows.
+ * Whether works may be built here: dry firm ground without ice that the holder
+ * reaches, off lanes, roads and start rows.
  */
 export const mayBuild = ({ draft, kept, land }: IFront, i: number): boolean =>
   land.has(i) &&
   !isWet(draft, i) &&
-  draft.ground[i] !== TerrainType.Swamp &&
+  !UNFIT.has(draft.ground[i]) &&
   !kept.has(i) &&
   !isStart(draft.board, i);
 
@@ -122,7 +128,7 @@ function groundPrice(
     const wish = 1.5 + bow * (1 - aside * aside) + lean * aside;
     let cost = 3 + Math.abs(rows - wish) * 0.9 + ragged[i]! * 1.3;
     if (wet(i)) cost += 5;
-    else if (draft.ground[i] === TerrainType.Swamp) cost += 3;
+    else if (UNFIT.has(draft.ground[i])) cost += 3;
     else if (kept.has(i)) cost += 1.5;
     if (board.onEdge[i]) cost += 3;
 

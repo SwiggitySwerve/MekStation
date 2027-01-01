@@ -18,6 +18,7 @@ import { TerrainPreset } from '@/types/encounter';
 import { newMapNumber } from '@/types/gameplay/BattleLimits';
 import { asImportedBoard } from '@/utils/gameplay/battlefield/asBoard';
 import { battlefieldOf } from '@/utils/gameplay/battlefield/generate';
+import { previewGround } from '@/utils/gameplay/battlefield/previewGround';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
 import { logger } from '@/utils/logger';
 
@@ -214,6 +215,13 @@ export function GeneratedMapPanel({
         foldKey
         sandbox
         stale={drawing}
+        // The site of the map drawn, not of the choice still being drawn.
+        ground={previewGround(battlefield!.recipe.site)}
+        note={
+          battlefield!.recipe.site.airless
+            ? 'The battle is fought in normal air.'
+            : undefined
+        }
       />
     </div>
   );

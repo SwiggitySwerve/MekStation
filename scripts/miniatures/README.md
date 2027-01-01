@@ -43,7 +43,7 @@ Keep the contents of [public/miniatures](../../public/miniatures) together. The 
 
 - In Quick Game choose **Browse 3D models**. In the skirmish picker turn on **3D models only**. Add the actual stock design and choose its **Battle miniature**. Selecting a different print changes the appearance of copies of that design on this device.
 - In the [Miniature Workshop](../../src/pages/gameplay/miniatures.tsx) choose **3D models**. Search for a chassis or model code. **Compare current map** loads the board mesh alongside the studio mesh. The maker, terms and both downloads appear under the model.
-- **Automatic** uses the unarmed default for the matching chassis, layout and tonnage when available. Otherwise it prefers a maker model code match, then the reviewed default. You can still choose a specific print. An appearance supplies no weapons, firing arcs, battle value or damage data.
+- **Automatic** uses the matching profile's unarmed default or the alternate armor assigned to the exact stock ID. Otherwise it prefers a maker model code match, then the reviewed default. You can still choose a specific print. An appearance supplies no weapons, firing arcs, battle value or damage data.
 - A game must disclose the unit and its weapon roster before a stock print can appear. Hidden units and last-known contacts cannot authorize a print. An explicitly empty list matches only a stock profile with no combat weapons. See the [viewer boundary](../../src/components/gameplay/battleMiniatures/requests.ts).
 
 ### Try the prepared weapon mounts
@@ -61,7 +61,7 @@ npm run miniatures:prepare-gallery -- --out ../gallery-review --variants jenner-
 npm run miniatures:prepare-gallery -- --out ../gallery-review --variants jenner-jr7-d,jenner-jr7-f,locust-lct-1v --workers 3 --views --check
 ```
 
-Use `--variants` for a fixed list of stock IDs. The command checks both full manifests, recipes and approvals first, then limits the loadouts and possible source prints to the selection. Include the design of each group's default print, or its Workshop reference ID when the print has no design label. A missing default, unknown ID, repeated option or duplicate stock ID stops the run. The command never silently adds another design.
+Use `--variants` for a fixed list of stock IDs. The command checks both full manifests, recipes and approvals first, then limits the loadouts and possible source prints to the selection. Include the design of each group's default print. If preparation falls back to an unlabelled print, include its Workshop reference ID or a design that has its own labelled print in the selection. A missing default, unknown ID, repeated option or duplicate stock ID stops the run. The command never silently adds another design.
 
 For whole Workshop groups, use `--bodies` with comma-separated reference IDs instead of `--variants`. Omitting both selectors processes every unprepared group. The batch command skips entire groups with reviewed mounts, including their other variants. For the classic roster, keep the exact selection in the [dated checklist](../../docs/audits/2026-12-20-classic-miniatures.md).
 
@@ -157,9 +157,12 @@ Run from the repository root using its existing dependencies. The verification c
 
 ```sh
 npm run miniatures:verify
+node --import tsx scripts/miniatures/undrawnWeapons.ts --check
 npm run miniatures:build -- --check "/path/to/local/prints" "/path/to/individual.stl"
 npm run miniatures:build -- --out "/path/to/staged/miniatures" "/path/to/local/prints" "/path/to/individual.stl"
 ```
+
+The picker shows **No Guns Shown** when a stock design has no visible gun models. A design that carries only targeting equipment can still have a nonempty combat roster. The [picker list](undrawnWeapons.ts) records those exceptions separately so they never grant access to hidden equipment. After changing the gallery or stock weapons, run the second command without `--check` to update the list.
 
 The last two commands need all pinned inputs. Pass files or directories. The converter recursively finds local STL files by SHA-256 and verifies them again at conversion. Filenames may differ from the recorded originals. It never downloads sources, extracts archives or executes artist code. The default destination is `public/miniatures`. Use `--check` to regenerate in memory and compare every byte without writing. A normal build prepares and reads back the complete result in a temporary sibling before replacing the destination. An unrelated or obsolete file prevents a replacement. Use a fresh output directory when retiring models and review the old files separately.
 
@@ -265,7 +268,7 @@ To add a chassis, add `bodies/<chassis>/`, import the shared helpers, and add on
 
 A recipe model with `bare` set is a finished body that the game shows with no guns on it. The installed manifest marks it `unarmed`, and the model picker calls it "No guns shown". A source with `"licenseCovers": "changes"` is an adaptation whose licence covers only MekStation's changes; its `note` states the source's own terms, and the game shows both.
 
-For an original Sculta chassis, `stockArmor` pins the SHA-256 of `armor.json` beside the body STL. That plan pins `parts.json`, the scale, the reduction budgets for the frame and two closed armor plates, and the section cuts. The manifest stores the plan hash as `armorHash`. Automatic uses this unarmed default across its stock profile. Players can still select an older print or approved mount. Only the board file carries the damage table, with no joints or weapon hardpoints.
+For an original Sculta chassis, `stockArmor` pins the SHA-256 of `armor.json` beside the body STL. That plan pins `parts.json`, the scale, the reduction budgets for the frame and two closed armor plates, and the section cuts. The manifest stores the plan hash as `armorHash`. A profile with a shared stock armor default may also have alternate stock armor for different arm or cockpit layouts. Give each alternate a nonempty `automaticFor` list of exact stock IDs from that profile. Each ID may appear only once across all rows. Leave the field off the default, which must keep at least one stock ID after all alternate assignments. Players can still select an older print or approved mount. Only the board file carries the damage table, with no joints or weapon hardpoints.
 
 A source whose `author` is `MekStation` is MekStation's own work, not an adaptation. It needs a `note`, and its files end their credit with that note instead of the sentence about adaptations.
 

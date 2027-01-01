@@ -11,6 +11,7 @@ import type { classifyLOS } from '@/utils/overlays/losClassifier';
 
 import { entryAt } from '@/utils/indexed';
 
+import { sightOfShot } from './buildingShelter';
 import { lineOfSightBlockedDetails } from './combatProjection.targeting';
 import {
   calculateOccupiedLOS,
@@ -60,6 +61,7 @@ export function resolveSessionCombatLineOfSightContext(
   });
 }
 
+/** The line a direct shot of the attacker has. */
 export function sessionAttackLineOfSight(
   session: IGameSession,
   grid: IHexGrid,
@@ -67,14 +69,21 @@ export function sessionAttackLineOfSight(
   targetId: string,
   targetPosition: IHexCoordinate,
 ): ReturnType<typeof calculateOccupiedLOS> {
-  const { units } = session.currentState;
-  return calculateOccupiedLOS(
-    resolveSessionCombatLineOfSightContext(session, grid),
-    entryAt(units, attackerId).position,
-    targetPosition,
-    attackerId,
-    targetId,
-    units,
+  const { phase, turn, units } = session.currentState;
+  const attacker = entryAt(units, attackerId);
+  const target = units[targetId];
+  return sightOfShot(
+    calculateOccupiedLOS(
+      resolveSessionCombatLineOfSightContext(session, grid),
+      attacker.position,
+      targetPosition,
+      attackerId,
+      targetId,
+      units,
+    ),
+    { events: session.events, turn, phase, board: grid },
+    attacker,
+    target && { ...target, position: targetPosition },
   );
 }
 

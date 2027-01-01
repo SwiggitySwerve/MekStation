@@ -663,7 +663,7 @@ async function resolveJoinViewer(
  * Typed Close for join viewer-resolution failure. No baseline or replay
  * frames are sent on this path (fail closed).
  */
-function sendJoinClose(
+export function sendJoinClose(
   ctx: IServerMatchHostReplayContext,
   socket: IMatchSocket,
   resolution: JoinViewerResolution,

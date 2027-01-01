@@ -4,7 +4,7 @@ import type {
   IBattlefield,
   MapSide,
 } from '@/types/battlefield/Battlefield';
-import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
+import type { ISiteProfile, Landform } from '@/types/battlefield/SiteProfile';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { type IHexTerrain, TerrainType } from '@/types/gameplay/TerrainTypes';
@@ -19,7 +19,7 @@ import { isBunker } from '@/utils/terrain/bunker';
 import { boardOf, coordOf } from '../board';
 import { type IBattlefieldDraft, DRY, hexesOf, range } from '../draft';
 import { figureWarnings } from '../figures';
-import { generateBattlefield } from '../generate';
+import { GENERATOR_VERSION, generateBattlefield } from '../generate';
 import { makeGround } from '../ground';
 import { guaranteeFaults } from '../guarantees';
 import { joinRows, openLanes } from '../lanes';
@@ -30,11 +30,13 @@ import { TRIAL_SITES } from '../trialSites';
 import { layWorks } from '../works';
 import { findLine, frontOf, mayBuild } from '../worksLine';
 
-const SITES = Object.entries(TRIAL_SITES).flatMap(([landform, waters]) =>
-  Object.entries(waters).map(
-    ([water, site]) => [`${landform} ${water}`, site] as const,
-  ),
-);
+const SITES = Object.entries(TRIAL_SITES)
+  .filter(([landform]) => canHaveWorks(landform as Landform))
+  .flatMap(([landform, waters]) =>
+    Object.entries(waters).map(
+      ([water, site]) => [`${landform} ${water}`, site] as const,
+    ),
+  );
 const ramparts = (holder: MapSide) => ({ kind: 'ramparts', holder }) as const;
 
 const make = (
@@ -578,7 +580,7 @@ describe('the recipe', () => {
     site: SITES[0]![1],
     seed: 3,
     radius: 8,
-    generatorVersion: 1,
+    generatorVersion: GENERATOR_VERSION,
   } as const;
 
   it('carries the works, and says nothing when there are none', () => {
@@ -632,7 +634,7 @@ it('warns of the ground only, not of the works', () => {
 });
 
 it.each([
-  ['plain none', [2324127770, 962179148]],
+  ['plain none', [3092093419, 2806224253]],
   ['hills none', [3437118066, 3692415626]],
   ['valley river', [1699043271, 3274298677]],
 ])('lays the pinned ramparts on %s', (name, hashes) => {

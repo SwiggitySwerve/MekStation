@@ -5,6 +5,7 @@ import {
   type IHexGrid,
 } from '@/types/gameplay';
 
+import { INFANTRY_PROTECTED } from './attackRefusal';
 import { sessionAttackLineOfSight } from './combatProjection.los';
 import { isRepresentedSpotterOperational } from './indirectFireSpotters';
 import { effectiveSessionGrid } from './sessionTerrain';
@@ -58,9 +59,14 @@ export function spotRefusal(
     return 'That target is beyond this unit’s sensors.';
   }
   const board = effectiveSessionGrid(session, grid ?? undefined);
-  return !board ||
-    sessionAttackLineOfSight(session, board, unitId, targetId, target.position)
-      .hasLOS
-    ? null
-    : 'No line of sight to that target.';
+  if (!board) return null;
+  const line = sessionAttackLineOfSight(
+    session,
+    board,
+    unitId,
+    targetId,
+    target.position,
+  );
+  if (line.infantryProtected) return `${INFANTRY_PROTECTED}.`;
+  return line.hasLOS ? null : 'No line of sight to that target.';
 }

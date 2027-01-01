@@ -256,7 +256,7 @@ describe('field works', () => {
     tile(1, 0, 0, bunker),
     tile(-1, 0, 0, { type: TerrainType.Building, level: 1 }),
   ]);
-  const drawn = pictureOf(grid, [{ q: 0, r: 0 }]);
+  const drawn = pictureOf(grid, 'grass', [{ q: 0, r: 0 }]);
 
   it('marks and names the ramparts it is told of and every bunker', () => {
     expect(hexAt(drawn, 0, 0).works).toBe('rampart');

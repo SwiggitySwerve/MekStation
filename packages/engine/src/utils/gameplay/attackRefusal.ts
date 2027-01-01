@@ -2,6 +2,9 @@ import type { IAttackInvalidPayload } from '@/types/gameplay/GameSessionAttackEv
 
 export const NO_VALID_WEAPONS = 'No valid weapons selected for this attack';
 
+export const INFANTRY_PROTECTED =
+  'Infantry inside a building cannot be shot from outside; shoot at the building';
+
 export function attackRefusalReason(
   reason: IAttackInvalidPayload['reason'] | undefined,
 ): string {
@@ -11,12 +14,13 @@ export function attackRefusalReason(
 }
 
 /** A reason the viewer was allowed to receive. Details can include hidden
- * coordinates and unit ids, so only the fixed selection error may be shown. */
+ * coordinates and unit ids, so only these fixed errors may be shown. */
 export function attackRefusal({
   reason,
   details,
 }: Partial<IAttackInvalidPayload>): string {
-  if (details === NO_VALID_WEAPONS) return NO_VALID_WEAPONS + '.';
+  if (details === NO_VALID_WEAPONS || details === INFANTRY_PROTECTED)
+    return details + '.';
   if (typeof reason !== 'string' || !reason)
     return 'That attack was not possible.';
   return `Attack refused: ${attackRefusalReason(reason)}.`;

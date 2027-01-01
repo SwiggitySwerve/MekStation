@@ -10,6 +10,7 @@ import {
 } from '@/constants/terrain';
 import { type IHexCoordinate, type IHexGrid } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { type PreviewGround } from '@/utils/gameplay/battlefield/previewGround';
 import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 import { getPrimaryTerrainFeatureFromTerrainTag } from '@/utils/gameplay/terrainMovementCost';
@@ -78,12 +79,24 @@ export interface IMapPicture {
   }[];
 }
 
-const HIGH_GROUND = '#8a6a38';
 /**
- * How far toward `HIGH_GROUND` clear ground lies at levels 0 to 4, where each
- * step is at least 1.3 times as dark as the one below it. A map with higher
- * ground spreads the same shades over its levels: a darker brown would hide
- * the edge lines.
+ * The colour of clear ground at level 0 on each kind of ground, and the colour
+ * it is shaded toward above that. The four differ from each other at every
+ * level from 0 up; snow and rough hexes are marks on the ground's own colour.
+ */
+export const GROUND_COLORS: Readonly<
+  Record<PreviewGround, { readonly flat: string; readonly high: string }>
+> = {
+  grass: { flat: TERRAIN_COLORS[TerrainType.Clear], high: '#8a6a38' },
+  sand: { flat: '#fcf1d3', high: '#b98732' },
+  snow: { flat: '#e3e6fa', high: '#667091' },
+  rock: { flat: '#cdcbc7', high: '#6f6a64' },
+};
+
+/**
+ * How far toward the ground's high colour clear ground lies at levels 0 to 4.
+ * A map with higher ground spreads the same shades over its levels: a darker
+ * colour would hide the edge lines.
  */
 const HIGH_SHADES = [0, 0.25, 0.45, 0.65, 0.85] as const;
 const SHADED_LEVELS = HIGH_SHADES.length - 1;
@@ -121,7 +134,10 @@ const EDGE_LABELS: Readonly<Record<EdgeStep, string>> = {
 export const edgeStep = (drop: number): EdgeStep =>
   drop >= 3 ? 3 : drop === 2 ? 2 : 1;
 
-/** The share of `HIGH_GROUND` at `level` on a map whose highest is `top`. */
+/**
+ * How far toward its ground's high colour clear ground lies at `level`, on a
+ * map whose highest level is `top`.
+ */
 function highShade(level: number, top: number): number {
   const at = (level * SHADED_LEVELS) / Math.max(top, SHADED_LEVELS);
   const below = Math.floor(at);
@@ -130,16 +146,22 @@ function highShade(level: number, top: number): number {
 }
 
 /**
- * `color` as it looks at `level`: browner above level 0, darkest at the map's
- * highest level `top`, and dark grey below.
+ * `color` as it looks at `level` on a ground: toward the ground's high colour
+ * above level 0, most at the map's highest level `top`, and dark grey below.
  */
-function shaded(color: string, level: number, top: number): string {
+function shaded(
+  color: string,
+  level: number,
+  top: number,
+  ground: PreviewGround,
+): string {
   if (level === 0) return color;
-  const clear = color === TERRAIN_COLORS[TerrainType.Clear];
+  const { flat, high } = GROUND_COLORS[ground];
+  const clear = color === flat;
   return level > 0
     ? mixTabletopColor(
         color,
-        HIGH_GROUND,
+        high,
         clear
           ? highShade(level, top)
           : (MOST_SHADE * level) / Math.max(top, SHADED_LEVELS),
@@ -175,8 +197,10 @@ export function hexName(hex: IPictureHex): string {
 function pictureHexes(
   grid: IHexGrid,
   top: number,
+  ground: PreviewGround,
   ramparts: ReadonlySet<string>,
 ): IPictureHex[] {
+  const { flat } = GROUND_COLORS[ground];
   return Array.from(grid.hexes.values(), (hex) => {
     const features = terrainFeaturesFromString(hex.terrain);
     const terrain =
@@ -201,7 +225,7 @@ function pictureHexes(
       : ramparts.has(coordToKey(hex.coord))
         ? 'rampart'
         : undefined;
-    const ground = frozen
+    const mark = frozen
       ? TerrainType.Ice
       : MARKED_GROUND.has(terrain)
         ? terrain
@@ -210,14 +234,17 @@ function pictureHexes(
     // marked ground as clear ground.
     const fill = frozen
       ? depth === undefined
-        ? shaded(TERRAIN_COLORS[TerrainType.Ice], level, top)
+        ? shaded(TERRAIN_COLORS[TerrainType.Ice], level, top, ground)
         : TERRAIN_COLORS[TerrainType.Ice]
       : water
         ? WATER_DEPTH_COLORS[Math.max(0, Math.min(depth ?? 1, 3))]!
         : shaded(
-            TERRAIN_COLORS[ground ? TerrainType.Clear : terrain],
+            mark || terrain === TerrainType.Clear
+              ? flat
+              : TERRAIN_COLORS[terrain],
             level,
             top,
+            ground,
           );
     return {
       ...hex.coord,
@@ -228,7 +255,7 @@ function pictureHexes(
       frozen,
       ford: water && depth === 0,
       // Works say what the hex is, so nothing lies under their mark.
-      mark: works ? undefined : ground,
+      mark: works ? undefined : mark,
       works,
       fill,
       drops,
@@ -237,8 +264,8 @@ function pictureHexes(
 }
 
 /** One entry for each look on this map: ground by type, water by depth, then the steps. */
-function keyEntries(hexes: readonly IPictureHex[]): IKeyEntry[] {
-  const ground = (
+function keyEntries(hexes: readonly IPictureHex[], clear: string): IKeyEntry[] {
+  const entry = (
     id: string,
     label: string,
     color: string,
@@ -261,8 +288,8 @@ function keyEntries(hexes: readonly IPictureHex[]): IKeyEntry[] {
         .sort((a, b) => a - b)
         .map((depth) =>
           depth === 0
-            ? ground('ford', 'Ford', WATER_DEPTH_COLORS[0]!, 'ford')
-            : ground(
+            ? entry('ford', 'Ford', WATER_DEPTH_COLORS[0]!, 'ford')
+            : entry(
                 // Plain `water` is depth 1 and keeps the id it always had.
                 depth === 1 ? 'terrain-water' : `terrain-water-${depth}`,
                 `Water, Depth ${depth}`,
@@ -272,11 +299,13 @@ function keyEntries(hexes: readonly IPictureHex[]): IKeyEntry[] {
     }
     return here.some((hex) => !icedWater(hex))
       ? [
-          ground(
+          entry(
             `terrain-${type}`,
             terrainLabel(type),
             // Marked ground is drawn as clear ground with its mark.
-            TERRAIN_COLORS[MARKED_GROUND.has(type) ? TerrainType.Clear : type],
+            MARKED_GROUND.has(type) || type === TerrainType.Clear
+              ? clear
+              : TERRAIN_COLORS[type],
             'ground',
             MARKED_GROUND.has(type) || type === TerrainType.Ice
               ? type
@@ -287,7 +316,7 @@ function keyEntries(hexes: readonly IPictureHex[]): IKeyEntry[] {
   });
   if (hexes.some(icedWater)) {
     entries.push(
-      ground(
+      entry(
         'ice-over-water',
         'Ice over Water',
         TERRAIN_COLORS[TerrainType.Ice],
@@ -303,7 +332,7 @@ function keyEntries(hexes: readonly IPictureHex[]): IKeyEntry[] {
       label: WORKS_LABELS[works],
       swatch: {
         kind: 'works',
-        color: TERRAIN_COLORS[TerrainType.Clear],
+        color: clear,
         works,
       },
     });
@@ -323,20 +352,28 @@ function keyEntries(hexes: readonly IPictureHex[]): IKeyEntry[] {
 
 /**
  * The hexes of `grid` as they are drawn, with the key and the levels present.
- * The grid knows a rampart as height only, so the caller says where one lies.
+ * `ground` colours clear and marked hexes; it changes no hex. The grid knows a
+ * rampart as height only, so the caller says where one lies.
  */
 export function pictureOf(
   grid: IHexGrid,
+  ground: PreviewGround = 'grass',
   ramparts: readonly IHexCoordinate[] = [],
 ): IMapPicture {
   const present = Array.from(
     new Set(Array.from(grid.hexes.values(), (hex) => hex.elevation)),
   ).sort((a, b) => a - b);
   const top = present.at(-1) ?? 0;
-  const hexes = pictureHexes(grid, top, new Set(ramparts.map(coordToKey)));
+  const { flat } = GROUND_COLORS[ground];
+  const hexes = pictureHexes(
+    grid,
+    top,
+    ground,
+    new Set(ramparts.map(coordToKey)),
+  );
   const levels = present.map((level) => ({
     level,
-    fill: shaded(TERRAIN_COLORS[TerrainType.Clear], level, top),
+    fill: shaded(flat, level, top, ground),
   }));
-  return { hexes, key: keyEntries(hexes), levels };
+  return { hexes, key: keyEntries(hexes, flat), levels };
 }

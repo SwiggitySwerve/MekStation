@@ -195,6 +195,8 @@ function joinLobbyGuest(
   if (state.guestPeerId && state.guestPeerId !== peerId) {
     return rejectLobbyIntent(runtime, 'lobby:joinGuest', 'lobby-full');
   }
+  // The launch settled what both players were ready for.
+  if (state.matchId) return { ok: true, state };
 
   return writeLobbyState(runtime, {
     ...state,

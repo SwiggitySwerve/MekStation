@@ -114,13 +114,14 @@ export type SampleSwatch =
 /** The small hex beside a key entry, drawn as the map draws it. */
 export function KeySample({
   swatch,
+  clear = TERRAIN_COLORS[TerrainType.Clear],
 }: {
   swatch: SampleSwatch;
+  /** Clear ground, under the sample of a step or a start. */
+  clear?: string;
 }): React.ReactElement {
   const ground =
-    swatch.kind === 'edge' || swatch.kind === 'start'
-      ? TERRAIN_COLORS[TerrainType.Clear]
-      : swatch.color;
+    swatch.kind === 'edge' || swatch.kind === 'start' ? clear : swatch.color;
   return (
     <svg
       viewBox="-15 -13.5 30 27"
@@ -154,7 +155,7 @@ export function KeySample({
         </>
       )}
       {'mark' in swatch && swatch.mark && (
-        <GroundMark mark={swatch.mark} x={0} y={0} />
+        <GroundMark mark={swatch.mark} x={0} y={0} under={ground} />
       )}
       {swatch.kind === 'works' && (
         <WorksMark works={swatch.works} x={0} y={0} />
@@ -386,6 +387,7 @@ export const BattlefieldPicture = memo(function BattlefieldPicture({
                   x={x}
                   y={y}
                   level={hex.level}
+                  under={hex.fill}
                 />
               ),
           )}

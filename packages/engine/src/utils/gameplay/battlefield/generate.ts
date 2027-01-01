@@ -17,19 +17,26 @@ import { SeededRandom } from '@/simulation/core/SeededRandom';
 
 import { boardOf, coordOf } from './board';
 import { layConvoyRoad } from './convoyWay';
-import { type IBattlefieldDraft, DRY, hexesOf, icedStarts } from './draft';
+import {
+  type IBattlefieldDraft,
+  DRY,
+  hexesOf,
+  icedStarts,
+  wetHexes,
+} from './draft';
 import { uneven } from './evenness';
 import { battlefieldFigures, figureWarnings } from './figures';
+import { GENERATOR_VERSION } from './generatorVersion';
 import { makeGround } from './ground';
 import { guaranteeFaults } from './guarantees';
 import { joinRows, openLanes } from './lanes';
 import { mixSeed } from './mixSeed';
-import { canMake } from './pairs';
-import { waterFaults } from './water';
+import { canMake, sizeRefusal } from './pairs';
+import { ridgeFaults } from './shapes/mountains';
+import { isLake, waterFaults } from './water';
 import { layWorks } from './works';
 
-/** Raised when a change moves any hex of a map that may have been stored. */
-export const GENERATOR_VERSION = 1;
+export { GENERATOR_VERSION };
 
 /** One attempt at a map. */
 export interface ITry {
@@ -120,6 +127,9 @@ function tryOf(
         guarantee: 'water' as const,
         text: `The water breaks a rule of nature: ${what}.`,
       }));
+      // Beside a range there may be no room: then this try gives no lake.
+      const dry =
+        draft.ridge && isLake(draft.site) && wetHexes(draft).length === 0;
       const road =
         !drivable || drivable()
           ? []
@@ -131,6 +141,15 @@ function tryOf(
             ];
       return [
         ...water,
+        ...(dry
+          ? [
+              {
+                guarantee: 'water' as const,
+                text: 'There is no room for a lake.',
+              },
+            ]
+          : []),
+        ...ridgeFaults(draft),
         ...guaranteeFaults(hexesOf(draft), radius, draft.board.rows),
         ...road,
       ];
@@ -198,6 +217,9 @@ const LEAVE_OUT = [
  * too.
  * The same request and needs give the same answer. `onTry` hears the faults of
  * each try that was finished.
+ *
+ * @throws RangeError for a map below the smallest of a landform that can be
+ * made.
  */
 export function generateBattlefield(
   request: IBattlefieldRequest,
@@ -223,6 +245,8 @@ export function generateBattlefield(
         },
       ],
     };
+  const tooSmall = sizeRefusal(site.landform, radius);
+  if (tooSmall) throw new RangeError(tooSmall);
   const triesOf = (of: IBattlefieldRequest) =>
     pickTry(
       (k) => {

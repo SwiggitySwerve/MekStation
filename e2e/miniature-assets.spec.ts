@@ -946,7 +946,16 @@ for (const { title, prefix, expected } of [
         .fill(query);
       await page.getByTestId('player-catalog-' + id).click();
       await expect(page.getByTestId('player-catalog-' + id)).toBeEnabled();
-      if (
+      if (prefix === 'frames') {
+        // The rigid prints remain selectable after Automatic starts fitting
+        // stock weapons to the new bodies.
+        const appearance = page
+          .getByRole('combobox', { name: /^Battle Miniature For / })
+          .filter({ has: page.locator(`option[value="${model}"]`) });
+        await expect(appearance).toHaveValue('');
+        await appearance.selectOption(model);
+        await expect(appearance).toHaveValue(model);
+      } else if (
         prefix === 'mixed' &&
         (id === 'mad-cat-prime' || id === 'vulture-prime')
       ) {
@@ -963,11 +972,6 @@ for (const { title, prefix, expected } of [
         await appearance.selectOption(model);
         await expect(appearance).toHaveValue(model);
       }
-    }
-    if (prefix === 'frames') {
-      await page
-        .getByRole('combobox', { name: /Battle Miniature For Duan Gung/ })
-        .selectOption('duan-gung-short-bow-stride');
     }
     const units = await enterBattle(page);
     expect(units.map((u) => u.ref).sort()).toEqual(

@@ -2,6 +2,7 @@ import * as Y from 'yjs';
 
 import {
   LOBBY_MAP_NAME,
+  LOBBY_STATE_KEY,
   createLobbyChannel,
   readLobbyState,
 } from '../lobbyChannel';
@@ -136,5 +137,50 @@ describe('lobbyChannel', () => {
     ).toBe('match-started');
     expect(guest.setReady('guest-peer', false).reason).toBe('match-started');
     expect(host.getState()?.hostLoadout.units[0]?.unitId).toBe('host-1');
+  });
+
+  it('keeps a launched lobby as it is when its guest joins again', () => {
+    const { host, guest } = seedReadyLobby(lobbyMap);
+    host.launch('match-1');
+    const launched = host.getState();
+    const seen = jest.fn();
+    host.onStateChange(seen);
+
+    expect(guest.joinGuest()).toEqual({ ok: true, state: launched });
+    expect(guest.joinGuest()).toEqual({ ok: true, state: launched });
+
+    expect(host.getState()).toEqual(launched);
+    expect(launched?.guestReady).toBe(true);
+    expect(seen).not.toHaveBeenCalled();
+  });
+
+  it('still refuses another player after the launch', () => {
+    const { host } = seedReadyLobby(lobbyMap);
+    host.launch('match-1');
+    const other = createLobbyChannel({ localPeerId: 'other-peer', lobbyMap });
+
+    expect(other.joinGuest().reason).toBe('lobby-full');
+    expect(host.getState()?.guestPeerId).toBe('guest-peer');
+  });
+
+  it('takes ready back when the guest joins again before the launch', () => {
+    const { host, guest } = seedReadyLobby(lobbyMap);
+
+    expect(guest.joinGuest().ok).toBe(true);
+
+    expect(host.getState()).toMatchObject({
+      guestPeerId: 'guest-peer',
+      guestReady: false,
+      hostReady: true,
+    });
+    expect(host.launch('match-1').reason).toBe('not-ready');
+  });
+
+  it('refuses a guest who joins a launched lobby that was closed', () => {
+    const { host, guest } = seedReadyLobby(lobbyMap);
+    host.launch('match-1');
+    lobbyMap.set(LOBBY_STATE_KEY, { ...host.getState(), closed: true });
+
+    expect(guest.joinGuest().reason).toBe('lobby-closed');
   });
 });
