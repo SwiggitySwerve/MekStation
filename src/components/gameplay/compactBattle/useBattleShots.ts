@@ -15,7 +15,11 @@ import {
 import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
 
 import { attackFacing } from '../AttackIntentComposer/attackFacing';
-import { menuReach, type IMenuReach } from '../AttackIntentComposer/weaponMenu';
+import {
+  menuReach,
+  shelteredEnemies,
+  type IMenuReach,
+} from '../AttackIntentComposer/weaponMenu';
 import { visibleVolley, type IShotResult } from '../turnSequence/TurnReadout';
 import {
   battleAim,
@@ -37,7 +41,9 @@ export interface ICompactShooting extends IBattleShooter {
   readonly browsedTarget?: string;
   readonly browseTarget?: (id?: string) => void;
   readonly previewWeapon: (id: string | null) => void;
+  /** Choose the enemy, or the building around one that it protects. */
   readonly selectTarget: (id: string) => void;
+  readonly sheltered: ReadonlySet<string>;
   readonly choices: ReadonlyMap<string, IWeaponTarget>;
   readonly targetNumbers: ReadonlyMap<string, number>;
   readonly torso?: Facing;
@@ -152,6 +158,10 @@ export function useBattleShots(
       ),
     };
   }, [shooter, intent]);
+  const sheltered = useMemo(
+    () => shelteredEnemies(shooter, reach),
+    [shooter, reach],
+  );
   const preview = useMemo(
     () =>
       shooter && pickedId && pickedId !== initial?.weaponId
@@ -194,6 +204,7 @@ export function useBattleShots(
           ...preview,
           targetNumbers,
           reach,
+          sheltered,
           facing,
           facingStep,
           previewWeapon,
@@ -201,7 +212,11 @@ export function useBattleShots(
           browsedTarget: candidate?.key === key ? candidate.id : undefined,
           chooseWeapon: (id: string) => pick({ key, weaponId: id }),
           selectTarget: (id: string) => {
-            if (!facingStep?.pending) view.controls.handleTokenClick(id);
+            if (facingStep?.pending) return;
+            const building =
+              sheltered.has(id) && session.currentState.units[id]?.position;
+            if (building) view.controls.handleHexClick(building);
+            else view.controls.handleTokenClick(id);
           },
           // A turreted vehicle's sight follows its turret, as a torso's does.
           torso:

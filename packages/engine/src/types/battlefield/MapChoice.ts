@@ -1,7 +1,7 @@
 /** The value of the map picker: a map, and the planet it was chosen on. */
 import type { SiteLevel } from '@/utils/gameplay/battlefield/levels';
 
-import type { IBattlefieldRecipe } from './Battlefield';
+import type { IBattlefieldRecipe, IWorksRequest } from './Battlefield';
 
 /** A planet on a day. */
 export interface IMapPlace {
@@ -32,4 +32,9 @@ export interface IMapChoice {
    * usual, or read from the site.
    */
   readonly levels?: ISiteLevels;
+  /**
+   * Works asked for where the map can have none, so that they come back with a
+   * map that can. Elsewhere they are in the recipe.
+   */
+  readonly works?: IWorksRequest;
 }

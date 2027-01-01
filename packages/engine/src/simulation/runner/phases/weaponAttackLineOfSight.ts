@@ -12,6 +12,7 @@ import {
 import { needsIndirectAskedFor } from '@/utils/gameplay/indirectFire';
 import {
   calculateLOS,
+  formatLOSBlockedDetails,
   type ILOSResult,
   type ILOSCalculationOptions,
 } from '@/utils/gameplay/lineOfSight';
@@ -142,6 +143,9 @@ export function validateLineOfSightForAttack(
       reason: sight.invalidTrajectory ? 'InvalidTarget' : 'NoLineOfSight',
       details:
         sight.invalidTrajectory ??
+        (sight.directLosResult?.infantryProtected
+          ? formatLOSBlockedDetails(sight.directLosResult)
+          : undefined) ??
         sight.indirectFireResolution?.reason ??
         `Line of sight blocked at ${blockedBy?.q ?? '?'}:${blockedBy?.r ?? '?'}`,
     });

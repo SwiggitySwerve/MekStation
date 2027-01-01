@@ -466,7 +466,6 @@ describe('the computer against infantry in a building', () => {
   it.each([
     ['a platoon in the open', PLATOON, 0],
     ['a BattleMech inside, which such an attack does not reach', ATLAS, 40],
-    ['a hardened building, which lets nothing through', PLATOON, 120],
   ])('leaves the hex alone for %s', (_name, target, constructionFactor) => {
     const battle = catalogBattle(ATLAS, 3, target);
     if (constructionFactor > 0)

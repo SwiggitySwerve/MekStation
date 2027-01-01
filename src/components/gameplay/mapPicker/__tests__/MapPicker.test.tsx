@@ -278,3 +278,11 @@ it('keeps the last map when one cannot be made, and makes it on Try Again', asyn
   expect(screen.queryByRole('alert')).toBeNull();
   expect(value.recipe.seed).toBe(5);
 });
+
+it('marks the ramparts of the map in its picture', async () => {
+  const works = { kind: 'ramparts', holder: 'south' } as const;
+  render(<Picker first={{ recipe: { ...FIRST, works } }} />);
+  await drawn();
+  const { ramparts } = mockPictured.mock.lastCall![0];
+  expect(ramparts.length).toBeGreaterThan(1);
+});

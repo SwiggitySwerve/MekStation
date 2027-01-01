@@ -2733,6 +2733,7 @@
   "packages/engine/src/utils/gameplay/battlefield/__tests__/needs.test.ts": 110000,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/prepare.test.ts": 25000,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/storedConvoy.test.ts": 10000,
+  "packages/engine/src/utils/gameplay/battlefield/__tests__/works.test.ts": 110000,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/canyon.test.ts": 70000,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/plainHillsLakes.test.ts": 76000,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/longMaps.test.ts": 3300,

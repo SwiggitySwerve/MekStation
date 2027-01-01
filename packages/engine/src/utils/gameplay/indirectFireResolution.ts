@@ -15,10 +15,12 @@
 
 import type {
   IGameState,
+  IGameEvent,
   IGameUnit,
   IHexCoordinate,
   IHexGrid,
   IIndirectFireResolution,
+  IUnitGameState,
 } from '@/types/gameplay';
 
 import type { IIndirectFireResult } from './indirectFire';
@@ -26,6 +28,8 @@ import type { ILOSCalculationOptions, ILOSResult } from './lineOfSight';
 import type { IWeaponEquipmentFlags } from './specialWeaponMechanics';
 
 import { INDIRECT_FIRE_AIRBORNE_TARGET_REJECTION } from './aerospace/groundToAir';
+import { resolveEventsForState } from './attackResolutionLifecycle';
+import { isProtectedInfantry, sightOfShot } from './buildingShelter';
 import {
   isIndirectFireCapable,
   rejectedIndirectResult,
@@ -64,6 +68,8 @@ export interface IResolveRepresentedIndirectFireInput {
   readonly directLosBlocked?: boolean;
   readonly directLosResult?: ILOSResult;
   readonly semiGuidedEquipment?: IWeaponEquipmentFlags;
+  /** The log behind `gameState`, for the buildings the phase began with. */
+  readonly events?: readonly IGameEvent[];
 }
 
 export interface IRepresentedIndirectFireEvaluation {
@@ -184,17 +190,32 @@ export function resolveRepresentedIndirectFire(
     });
   }
 
+  const scene = {
+    events: resolveEventsForState(gameState, input.events),
+    turn: gameState.turn,
+    phase: gameState.phase,
+    board: grid,
+  };
+  const targetHere = targetUnit && { ...targetUnit, position: targetHex };
+  const protectedFrom = (unit: IUnitGameState | undefined): boolean =>
+    !!unit && !!targetHere && isProtectedInfantry(scene, unit, targetHere);
+
   let effectiveDirectLos = directLosResult;
   if (directLosBlocked === undefined) {
     effectiveDirectLos =
       directLosResult ??
-      calculateOccupiedLOS(
-        resolvedLosContext,
-        attackerUnit.position,
-        targetHex,
-        attackerId,
-        targetEntityId,
-        gameState.units,
+      sightOfShot(
+        calculateOccupiedLOS(
+          resolvedLosContext,
+          attackerUnit.position,
+          targetHex,
+          attackerId,
+          targetEntityId,
+          gameState.units,
+        ),
+        scene,
+        attackerUnit,
+        targetHere,
       );
     if (effectiveDirectLos.hasLOS) {
       return directPassThroughEvaluation({
@@ -230,7 +251,7 @@ export function resolveRepresentedIndirectFire(
     gameState,
     pilotSpasByUnitId,
     input.attackingUnitIds,
-  );
+  ).filter(({ entityId }) => !protectedFrom(gameState.units[entityId]));
   const result = resolveIndirectFireWithSemiGuided(
     {
       attackerEntityId: attackerId,
@@ -243,6 +264,7 @@ export function resolveRepresentedIndirectFire(
       targetOffMap,
       attackerAirborne,
       targetAirborne,
+      targetProtected: protectedFrom(attackerUnit),
       attackerPilotSpas:
         pilotSpasByUnitId?.[attackerId] ??
         attackerUnit.pilotSpas ??

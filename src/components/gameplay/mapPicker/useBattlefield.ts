@@ -62,6 +62,7 @@ export function useBattlefield(
   const recipe = choice?.recipe;
   const place = choice?.place;
   const levels = choice?.levels;
+  const works = choice?.works;
   const delay = choice?.typed ? TYPING_MS : AT_ONCE_MS;
 
   useEffect(() => {
@@ -77,7 +78,7 @@ export function useBattlefield(
       }
       setMade({ of: recipe, needs, attempt, result });
       if (result.ok) setShown(result.battlefield);
-      const now = choiceOf({ recipe, place, levels });
+      const now = choiceOf({ recipe, place, levels, works });
       setDrawn((all) => {
         const last = all.at(-1);
         return last && isSameMap(last, now)
@@ -86,7 +87,7 @@ export function useBattlefield(
       });
     }, delay);
     return () => clearTimeout(timer);
-  }, [recipe, place, levels, needs, delay, attempt]);
+  }, [recipe, place, levels, works, needs, delay, attempt]);
 
   const rewind = useCallback((to: IMapChoice) => {
     setDrawn((all) => {

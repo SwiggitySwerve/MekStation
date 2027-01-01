@@ -13,6 +13,8 @@ import {
   type ISceneryProp,
 } from '../tabletop/sceneryModel';
 import {
+  SCENERY_BUNKER,
+  SCENERY_BUNKER_EDGE,
   SCENERY_CONCRETE,
   SCENERY_GLASS,
   SCENERY_ROCK,
@@ -195,6 +197,30 @@ function addProp(
       break;
     }
     case SceneryPropKind.Block:
+      if (prop.bunker) {
+        const { wall, slit, edge, roof } = SCENERY_BUNKER;
+        const inset = 2 * SCENERY_BUNKER_EDGE;
+        const layer = (
+          colour: string,
+          base: number,
+          rise: number,
+          narrower: number,
+        ) =>
+          part(
+            OrbitShape.Box,
+            colour,
+            height * base,
+            height * rise,
+            prop.width - narrower,
+            prop.depth - narrower,
+          );
+        layer(wall, 0, 0.45, 0);
+        // Set back a little, the slit is a shadow all round.
+        layer(slit, 0.45, 0.2, 0.8);
+        layer(edge, 0.65, 0.3, 0);
+        layer(roof, 0.95, 0.05, inset);
+        break;
+      }
       part(
         OrbitShape.Box,
         SCENERY_CONCRETE[prop.tone],

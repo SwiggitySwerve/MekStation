@@ -4,6 +4,7 @@ import { HEX6_LABELS } from '@/lib/battle-session/facingRules';
 import { Facing, TerrainType } from '@/types/gameplay';
 import { isFacing } from '@/utils/gameplay/hexMath';
 import { getFacingName } from '@/utils/gameplay/unitPosition';
+import { isBunker } from '@/utils/terrain/bunker';
 
 type TerrainFeature = IHexTerrain['features'][number];
 
@@ -62,17 +63,20 @@ function formatTerrainBuildingDetail(feature: TerrainFeature): string {
     parts.push(`CF ${feature.constructionFactor}`);
   }
 
+  // The id of a bunker says only where it stands.
+  if (isBunker(feature)) return parts.join(', ');
   const label = feature.buildingId ?? 'unidentified';
   return `${label} (${parts.join(', ')})`;
 }
 
+/** "Building: " or "Bunker: " and what is known of it. */
 export function terrainBuildingDetailLabel(
   terrain: IHexTerrain | undefined,
 ): string | undefined {
-  const details = terrainBuildingFeaturesForTerrain(terrain).map(
-    formatTerrainBuildingDetail,
-  );
-  return details.length > 0 ? details.join('; ') : undefined;
+  const buildings = terrainBuildingFeaturesForTerrain(terrain);
+  if (buildings.length === 0) return undefined;
+  const name = buildings.some(isBunker) ? 'Bunker' : 'Building';
+  return `${name}: ${buildings.map(formatTerrainBuildingDetail).join('; ')}`;
 }
 
 function terrainCliffExitDirectionsForFeatures(
