@@ -35,6 +35,7 @@ import {
   readServerCustomCombatDefinitionVersion,
 } from '@/services/units/serverCustomCombatDefinition';
 import { SeededD6Roller, SeededRandom } from '@/simulation/core';
+import { MEKSTATION_TUNNELS } from '@/types/battlefield/Tunnel';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing } from '@/types/gameplay/HexGridInterfaces';
 import {
@@ -283,6 +284,8 @@ export async function buildMatchHostBootstrapFromMeta(
     meta.config.environmentalConditions,
   );
   const optionalRules = copyAuthorizedOptionalRules(meta.config.optionalRules);
+  if (optionalRules.includes(MEKSTATION_TUNNELS))
+    throw new TypeError('A hosted match cannot be played with tunnels yet.');
   const houseRules = parseBoundHouseRules(meta.config, optionalRules);
   const entries = meta.unitBootstrap ?? [];
   // Admission records points for every player unit of a fatigue campaign.

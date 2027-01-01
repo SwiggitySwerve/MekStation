@@ -7,6 +7,7 @@ import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
+import { MEKSTATION_TUNNELS } from '@/types/battlefield/Tunnel';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import {
@@ -65,6 +66,16 @@ function withBoundRules(overrides: Partial<IMatchMeta>): IMatchMeta {
 }
 
 describe('R4a server host bootstrap config preservation and trust boundary', () => {
+  it('refuses a match with infantry tunnels', async () => {
+    const meta = makeMatchMeta();
+    await expect(
+      buildMatchHostBootstrapFromMeta({
+        ...meta,
+        config: { ...meta.config, optionalRules: [MEKSTATION_TUNNELS] },
+      }),
+    ).rejects.toThrow('cannot be played with tunnels yet');
+  });
+
   it('preserves authorized optionalRules and linkage from meta through bootstrap and GameCreated', async () => {
     const meta = withBoundRules({
       coopMission: {

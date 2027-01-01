@@ -36,6 +36,8 @@ import type {
   IUnitArrivedPayload,
   IUnitBoardedPayload,
   IUnitGotOffPayload,
+  IUnitCameUpPayload,
+  IUnitWentBelowPayload,
   IUnitDestroyedPayload,
   IUnitEjectedPayload,
   IUnitFellPayload,
@@ -137,6 +139,23 @@ export const UNIT_RULES = {
       escapeRoll: { unit: 'exact' },
     } satisfies Record<keyof IUnitGotOffPayload, Field>,
   ),
+  // Whoever saw it go in knows that it did, and not where or when it comes up.
+  [GameEventType.UnitWentBelow]: {
+    ...unitRule({
+      unitId: 'contact',
+      tunnelId: 'contact',
+      entrance: 'contact',
+      exit: 'owner',
+      due: 'owner',
+    } satisfies Record<keyof IUnitWentBelowPayload, Field>),
+    leaves: () => true,
+  },
+  [GameEventType.UnitCameUp]: unitRule({
+    unitId: 'contact',
+    position: 'contact',
+    facing: 'contact',
+    turn: 'contact',
+  } satisfies Record<keyof IUnitCameUpPayload, Field>),
   [GameEventType.UnitEjected]: unitRule({
     unitId: 'contact',
     turn: 'contact',

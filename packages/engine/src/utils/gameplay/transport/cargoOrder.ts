@@ -9,8 +9,6 @@ import type {
   IGameSession,
   IGameState,
   IHexCoordinate,
-  IHexGrid,
-  IMovementCapability,
   IUnitGameState,
 } from '@/types/gameplay';
 import type { ICargoOrder } from '@/types/gameplay/CargoOrder';
@@ -27,16 +25,10 @@ import { createEventBase } from '../gameEvents/base';
 import { appendEvent } from '../gameSessionEvents';
 import { applyUnitBoarded, applyUnitGotOff } from '../gameState/passengerState';
 import { hexDistance } from '../hexMath';
-import {
-  getMaxMP,
-  getMovementStepCostBreakdown,
-  movementCostContextForCapability,
-} from '../movement/calculations';
-import { pilotMovementFacts } from '../movement/costContext';
-import { movementModeForPath } from '../movement/mode';
-import { gridForForcedMovement } from '../movement/occupancy';
+import { getMaxMP } from '../movement/calculations';
 import { resolveRuntimeMovementCapability } from '../movement/runtimeCapability';
 import { isLargeSupportTank, unitSightLevel } from '../movement/stacking';
+import { standRefusal, type IStandField } from '../movement/standRoom';
 import { getUnitOperability } from '../unitOperability';
 import { carriesNobody } from './carrier';
 import { passengersOf } from './passengers';
@@ -45,13 +37,7 @@ import { freeRoomFor } from './troopRoom';
 const NOT_ON_BOARD = 'That unit is not on the board';
 
 /** What the rules of an order read beside the state. */
-export interface ICargoField {
-  readonly grid: IHexGrid;
-  readonly movementByUnit: Pick<
-    ReadonlyMap<string, IMovementCapability>,
-    'get'
-  >;
-}
+export type ICargoField = IStandField;
 
 /** Why no unit gets on or off this carrier now, whoever it is. */
 function carrierRefusal(carrier: IUnitGameState): string | undefined {
@@ -103,32 +89,15 @@ export function getOffRefusal(
   state: IGameState,
   carrier: IUnitGameState,
   unitId: string,
-  { grid, movementByUnit }: ICargoField,
+  field: ICargoField,
 ): string | undefined {
   const passenger = state.passengers?.[unitId];
   if (passenger?.carrierId !== carrier.id) return 'That unit is not aboard';
-  const { position } = carrier;
-  const unit = { ...passenger.unit, position };
-  const capability = movementByUnit.get(unitId);
-  if (
-    capability &&
-    getMovementStepCostBreakdown(
-      grid,
-      position,
-      movementModeForPath(MovementType.Walk, capability),
-      undefined,
-      {
-        ...movementCostContextForCapability(MovementType.Walk, capability),
-        ...pilotMovementFacts(unit),
-      },
-    ).blockedReason !== undefined
-  )
-    return 'That unit cannot stand in this hex';
-  const full = gridForForcedMovement(grid, {
-    ...state.units,
-    [unitId]: unit,
-  }).stackingViolator(unitId, position, new Set());
-  return full === undefined ? undefined : 'This hex is full';
+  return standRefusal(
+    state.units,
+    { ...passenger.unit, position: carrier.position },
+    field,
+  );
 }
 
 /** One unit getting on or off, as its event records it. */
