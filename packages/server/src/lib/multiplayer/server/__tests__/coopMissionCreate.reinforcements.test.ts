@@ -11,7 +11,10 @@ import type {
 } from '@/types/campaign/ContractBattle';
 import type { IContract } from '@/types/campaign/Mission';
 
-import { newContractRules } from '@/lib/campaign/contracts/contractCompletion';
+import {
+  newContractRules,
+  recordContractResult,
+} from '@/lib/campaign/contracts/contractCompletion';
 import {
   readCampaign,
   saveCampaign,
@@ -34,6 +37,7 @@ import {
   openRevisionFixture,
   post,
 } from './coopMissionCreate.revisionFixture';
+import { saveMission } from './saveMission.test-helpers';
 
 const GUEST_FORCE = 'force-guest';
 
@@ -223,6 +227,28 @@ it('rolls once, saves the result and opens the battle on the next launch', async
   const again = await opened(await post(request, fixture!.host));
   expect(again.matchId).toBe(matchId);
   expect(savedBattles()[0].reinforcements).toEqual(rolled.reinforcements);
+});
+
+it('rolls nothing for a battle that is fought under an earlier number', async () => {
+  const { id } = await openBattle('late');
+  // The first launch starts every force on the map, so it rolls nothing.
+  await opened(await launch(id, false));
+  const contract = savedBody().body.missions.find(
+    ([mission]) => mission === 'mission-1',
+  )?.[1] as IContract;
+  saveMission(
+    fixture!.campaignId,
+    recordContractResult(contract, {
+      matchId: 'fought-alone',
+      appliedOn: '3025-07-05T12:00:00.000Z',
+      result: 'victory',
+    }),
+  );
+  expect(await launch(id)).toMatchObject({
+    status: 409,
+    body: { code: 'COOP_MISSION_BATTLE_RUNNING' },
+  });
+  expect(savedBattles()[0].reinforcements).toBeUndefined();
 });
 
 it('answers two launches at once with one roll', async () => {

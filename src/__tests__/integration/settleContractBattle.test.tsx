@@ -2083,7 +2083,12 @@ describe('a contract battle launched again before it was fought', () => {
 
       // The old page still holds everything it needs to launch.
       expect(await launch(old)).toEqual([
-        expect.stringMatching(/^This battle was launched again/),
+        // The pilot's new seat is noticed before the server is asked.
+        expect.stringMatching(
+          change === 'pilot'
+            ? /or its pilot changed since this battle was prepared/
+            : /^This battle was launched again/,
+        ),
       ]);
       expect(mockPush).not.toHaveBeenCalled();
       expect(await onServer(old)).toMatchObject({ status: 'ready' });

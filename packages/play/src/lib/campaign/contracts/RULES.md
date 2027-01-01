@@ -35,7 +35,9 @@ CampaignNewDayManager.java:2230-2258).
 
 ## A staged contract
 
-- **Battles** only add a result to the contract, once per match. It stays
+- **Battles** only add a result to the contract, once per match. A weekly battle
+  scores by the first result counted: a hosted match that ends after the battle
+  was decided alone adds an `unscored` one (`applyContractDelta`). It stays
   active, and each battle gets its own encounter and shared match
   (`contractBattleIds`).
 - **Monthly payments** are floor(base/N) C-bills for months 1 to N-1 of the
@@ -63,9 +65,29 @@ CampaignNewDayManager.java:2230-2258).
   links it keeps the old id in `replacedEncounterIds` (`linkBattleEncounter`).
   The server starts nothing in a replaced encounter (`readEncounterRules`), a
   battle begun in one ends without a result, as when it is settled, and no
-  engagement of the player's own reuses it. A contract that ends
-  without any battle fought is a partial success at best. MekHQ would call it a
-  success; full pay for no fighting is what the option is there to end.
+  engagement of the player's own reuses it. In a co-op session a battle has one
+  open match (`coopBattleMatches.ts`). The id of a hosted match follows how many
+  battles the contract counts, so the server also looks for the battle itself:
+  until its result is counted, only the request that started it gets that match
+  again, and once a result is counted or waits it cannot be launched. The
+  engagements of the player's own on a contract count as one battle here: the
+  next one starts after the last is counted. Another battle of the contract can
+  start once any result has been counted since the last launch; until then both
+  would have the same id. A match closed without a result, or one whose result
+  was withdrawn, leaves the battle free. A weekly battle begun in single-player
+  is not launched in a session (`COOP_MISSION_BATTLE_BEGUN_ALONE`), because both
+  games would count. It is free again when that game is on the campaign without
+  deciding the battle, or when the battle gets another encounter, launched
+  alone after the session has ended. An engagement of the player's own begun
+  alone holds nothing up: each of those is a fight of its own. The session's
+  list of battles (`coopBattlesRoute.ts`) looks for them the same way: its
+  members find every battle that is being fought, or whose result still waits,
+  once, however many the contract counted since and also after the contract
+  ended. A result the server could not count is recorded by the host's page under
+  its own match id, never as the mission's current battle, and one the game
+  master withdrew is not counted there either. A contract that ends without any battle fought is a partial success at
+  best. MekHQ would call it a success; full pay for no fighting is what the
+  option is there to end.
 - **The enemy** is sized at launch: the saved percentage of the units that
   start on the map, or of the battle's own lance when those of its units that are
   fit to fight are worth more, sent or not (`forceToAnswer`). Units that arrive

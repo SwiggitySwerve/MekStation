@@ -528,7 +528,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
               sessionId={getCoopMatchId(campaign.coopSession)}
               battle={battle}
               isHost={campaign.coopSession?.mode === 'host'}
-              missionName={campaign.missions.get(battle.missionId)?.name}
+              name={campaign.missions.get(battle.missionId)?.name}
               onRecorded={readBattles}
             />
           ))}

@@ -18,7 +18,13 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 import type { IEncounter } from '@/types/encounter';
 import type { HiddenInformation } from '@/utils/gameplay/hiddenInformation';
 
-import { openBattles } from '@/lib/campaign/contracts/contractBattles';
+import {
+  ALREADY_FOUGHT,
+  encountersOf,
+  isSameBattle,
+  openBattles,
+  waitingResult,
+} from '@/lib/campaign/contracts/contractBattles';
 import { composeCoopEncounter } from '@/lib/campaign/coop/composeCoopEncounter';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import {
@@ -363,8 +369,19 @@ interface IStartedCoopMission {
  * The match this mission's next battle already has on the server, asked for by
  * its deterministic id, or null when none was started, and the ids of matches
  * closed without a result. A reloaded page holds no receipt of its own launch.
+ *
+ * The id follows how many battles the contract counts. A battle that runs since
+ * before another one was counted has the id of an earlier number, so those are
+ * asked for one after another. The next match is the answer when none of them
+ * is of the battle picked.
  */
-async function readStartedCoopMission(mission: CoopMissionIdentity): Promise<{
+async function readStartedCoopMission(
+  mission: CoopMissionIdentity,
+  /** Whether a match with this scenario id is of the battle picked. */
+  isPicked: (scenarioId: string | null | undefined) => boolean,
+  /** Matches the contract counts; under an earlier number they are not read. */
+  counted: readonly string[],
+): Promise<{
   readonly started: IStartedCoopMission | null;
   readonly closed: readonly string[];
 }> {
@@ -385,26 +402,44 @@ async function readStartedCoopMission(mission: CoopMissionIdentity): Promise<{
     if (!reply.meta) throw new Error('The match could not be read.');
     return { meta: reply.meta, hasResult: reply.outcome !== undefined };
   };
-  const { matchId, match, closed } = await currentCoopMissionMatch(
-    mission,
-    read,
-    ({ meta, hasResult }) => meta.status === 'completed' && !hasResult,
-  ).catch(() => {
-    throw new Error(
-      'Could not read whether this mission already started. Try again.',
-    );
-  });
-  const receipt = match?.meta.coopMission;
-  return {
-    started:
+  const battlesFought = mission.battlesFought ?? 0;
+  const startedAt = async (number: number) => {
+    const { matchId, match, closed } = await currentCoopMissionMatch(
+      { ...mission, battlesFought: number },
+      async (id) =>
+        number < battlesFought && counted.includes(id) ? null : read(id),
+      ({ meta, hasResult }) => meta.status === 'completed' && !hasResult,
+    ).catch(() => {
+      throw new Error(
+        'Could not read whether this mission already started. Try again.',
+      );
+    });
+    const receipt = match?.meta.coopMission;
+    const started: IStartedCoopMission | null =
       match &&
       receipt?.campaignId === mission.campaignId &&
       receipt.sessionId === mission.sessionId &&
       receipt.missionId === mission.missionId
         ? { matchId, status: match.meta.status, config: match.meta.config }
-        : null,
-    closed,
+        : null;
+    return { started, closed };
   };
+  const next = await startedAt(battlesFought);
+  const closed = [...next.closed];
+  let picked =
+    next.started && isPicked(next.started.config.scenarioId)
+      ? next.started
+      : null;
+  for (let number = battlesFought - 1; number >= 0; number--) {
+    const earlier = await startedAt(number);
+    closed.push(...earlier.closed);
+    if (
+      earlier.started?.status === 'active' &&
+      isPicked(earlier.started.config.scenarioId)
+    )
+      picked ??= earlier.started;
+  }
+  return { started: picked ?? next.started, closed };
 }
 
 /** The encounter already linked to a match, if any. */
@@ -567,6 +602,10 @@ interface IPrepareCoopMissionLaunchInput {
   };
   readonly hidden?: HiddenInformation;
   readonly forcesArriveLater?: boolean;
+  /** Results the page holds that the campaign does not count yet. */
+  readonly waitingResults: () => readonly {
+    readonly scenarioId: string | null;
+  }[];
   readonly beforeLaunch: () => void;
   readonly launch: typeof launchCoopMission;
 }
@@ -582,6 +621,7 @@ export async function prepareCoopMissionLaunch({
   roster,
   hidden,
   forcesArriveLater,
+  waitingResults,
   beforeLaunch,
   launch,
 }: IPrepareCoopMissionLaunchInput): Promise<CoopMissionLaunchOperation> {
@@ -597,23 +637,28 @@ export async function prepareCoopMissionLaunch({
     ...(battlesFought > 0 ? { battlesFought } : {}),
     ...(lostBattles.length > 0 ? { lostBattles } : {}),
   };
-  const { started, closed } = await readStartedCoopMission(identity);
+  const battle = openBattles(mission).find(
+    ({ id }) => id === encounter.campaignMeta?.scenarioId,
+  );
+  const isPicked = (scenarioId: string | null | undefined) =>
+    isSameBattle(mission, scenarioId, encounter.campaignMeta?.scenarioId);
+  const { started, closed } = await readStartedCoopMission(
+    identity,
+    isPicked,
+    contractBattleIds(mission),
+  );
   // The match id does not name the battle, and the page saves the encounter
-  // under the battle picked. Without contract battles the scenario id is a
-  // placeholder that moves once an encounter is recorded, so it is not compared.
-  if (
-    started &&
-    openBattles(mission).length > 0 &&
-    started.config.scenarioId !== encounter.campaignMeta?.scenarioId
-  )
+  // under the battle picked.
+  if (started && !isPicked(started.config.scenarioId))
     return async () => ({
       ok: false as const,
       retryable: false,
       error:
         'Another battle of this contract has already started. Finish it first.',
     });
+  // Another battle of the contract can run now in an encounter of its own.
   const recorded = await readRecordedCoopEncounter(
-    mission?.scenarioIds ?? [],
+    encountersOf(mission, battle),
     undefined,
     [...contractBattleIds(mission), ...lostBattles, ...closed],
   );
@@ -670,6 +715,11 @@ export async function prepareCoopMissionLaunch({
     );
     if (blocker) throw new Error(blocker.message);
   }
+
+  // Read last: a single-player battle can end while the page prepares. The
+  // server knows only the results saved on its campaign.
+  if (battle && waitingResult(battle, waitingResults()))
+    throw new Error(ALREADY_FOUGHT);
 
   const revision = launchHead.kind === 'head' ? launchHead.revision : undefined;
   return () => {

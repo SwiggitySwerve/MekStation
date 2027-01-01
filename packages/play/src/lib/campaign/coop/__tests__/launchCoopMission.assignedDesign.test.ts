@@ -139,6 +139,7 @@ async function prepare(
       },
     ],
     roster: { units: [deleted], pilots: [pilot] },
+    waitingResults: () => [],
     beforeLaunch: jest.fn(),
     launch,
   });

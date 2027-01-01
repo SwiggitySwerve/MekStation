@@ -70,16 +70,23 @@ async function saveBattle(
   return true;
 }
 
+/** Whether the game master withdrew the battle's result. Then it is not counted. */
+export const isWithdrawnBattle = (
+  campaignId: string,
+  matchId: string,
+): boolean =>
+  readDurableCampaignArtifactUse(campaignStreamRef(campaignId), {
+    artifactKind: 'salvage',
+    artifactId: matchId,
+  }) !== null;
+
 async function settle(
   entry: ICampaignHostRegistryEntry,
   outcome: ICombatOutcome,
 ): Promise<boolean> {
   const { campaignId, host } = entry;
   const isSealed = (): boolean =>
-    readDurableCampaignArtifactUse(campaignStreamRef(campaignId), {
-      artifactKind: 'salvage',
-      artifactId: outcome.matchId,
-    }) !== null;
+    isWithdrawnBattle(campaignId, outcome.matchId);
   if (isSealed()) return false;
   return host.adoptSavedCheckpoint(
     // Again under the lock: it can be sealed while this waits.

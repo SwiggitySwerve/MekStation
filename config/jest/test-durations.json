@@ -1695,6 +1695,8 @@
   "packages/server/src/lib/multiplayer/server/__tests__/coopMissionCreate.assignedDesign.test.ts": 10910,
   "packages/server/src/lib/multiplayer/server/__tests__/coopMissionCreate.customRevision.test.ts": 5500,
   "packages/server/src/lib/multiplayer/server/__tests__/coopMissionCreate.smallUnits.test.ts": 1450,
+  "packages/server/src/lib/multiplayer/server/__tests__/coopMissionCreate.begunAlone.test.ts": 5000,
+  "packages/server/src/lib/multiplayer/server/__tests__/coopMissionCreate.oneBattle.test.ts": 9000,
   "packages/server/src/lib/multiplayer/server/__tests__/coopMissionCreate.refusals.test.ts": 7170,
   "packages/server/src/lib/multiplayer/server/__tests__/coopMissionCreate.pilotAbilities.test.ts": 1800,
   "packages/server/src/lib/multiplayer/server/__tests__/coopMissionCreate.test.ts": 8590,

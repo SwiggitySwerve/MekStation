@@ -12,6 +12,7 @@ import type { IForce } from '@/types/campaign/Force';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { IEncounter } from '@/types/encounter';
 
+import { coopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { launchCoopMission } from '@/lib/campaign/coop/launchCoopMission';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
 import {
@@ -36,6 +37,8 @@ import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
+
+const HOSTED = coopMissionMatchId('campaign', 'match-1', 'mission');
 
 // Stored copies have their own suite (*.assignedDesign.test.ts); these
 // units are unbound, so launch keeps the catalog rules this suite pins.
@@ -772,7 +775,7 @@ describe('launchMissionFromPage', () => {
         return {
           status: 200,
           body: {
-            encounter: { id: 'host-encounter', gameSessionId: 'host-session' },
+            encounter: { id: 'host-encounter', gameSessionId: HOSTED },
           },
         };
       });
@@ -785,7 +788,7 @@ describe('launchMissionFromPage', () => {
     globalThis.fetch = fetchAnswering(() => ({
       status: 200,
       body: {
-        encounter: { id: 'host-encounter', gameSessionId: 'host-session' },
+        encounter: { id: 'host-encounter', gameSessionId: HOSTED },
       },
     }));
     const input = coopInput();

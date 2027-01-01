@@ -32,7 +32,10 @@ import {
   BATTLE_NOT_RECORDED,
   getCampaignHostRegistry,
 } from '@/lib/multiplayer/server/CampaignHostRegistry';
-import { settleCoopMission } from '@/lib/multiplayer/server/coopBattleSettlement';
+import {
+  isWithdrawnBattle,
+  settleCoopMission,
+} from '@/lib/multiplayer/server/coopBattleSettlement';
 import { readCoopMissionOutcome } from '@/lib/multiplayer/server/coopMissionOutcome';
 import { matchMetaFor } from '@/lib/multiplayer/server/fogMatchMeta';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
@@ -55,6 +58,8 @@ interface IGetMatchResponse {
   outcome?: ICombatOutcome;
   /** Whether the campaign record already counts the outcome. */
   onCampaign?: boolean;
+  /** The game master withdrew the outcome, so nobody may count it. */
+  withdrawn?: true;
 }
 
 interface IDeleteMatchResponse {
@@ -112,6 +117,12 @@ async function handler(
       res.status(200).json({
         meta: matchMetaFor(meta, auth.playerId),
         ...(outcome ? { outcome, onCampaign } : {}),
+        ...(outcome &&
+        !onCampaign &&
+        meta.coopMission &&
+        isWithdrawnBattle(meta.coopMission.campaignId, id)
+          ? { withdrawn: true }
+          : {}),
       });
       return;
     } catch (e) {

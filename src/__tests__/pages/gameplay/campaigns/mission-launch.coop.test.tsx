@@ -64,6 +64,8 @@ let mockRosterUnits: IRosterUnitProjection[] = [
 
 let mockReadinessAuthority: ReadinessAuthority = { kind: 'snapshot' };
 let mockDayAdvanceInFlight = false;
+/** The battle the link to this page names, if any. */
+let mockBattleKey: string | undefined;
 // Stored copies have their own suite (*.assignedDesign.test.ts); these
 // units are unbound, so launch keeps the catalog rules this suite pins.
 jest.mock('@/lib/campaign/fetchAssignedDesign', () => ({
@@ -80,7 +82,7 @@ jest.mock('@/lib/campaign/readiness/useReadinessAuthority', () => ({
 jest.mock('next/router', () => ({
   useRouter: () => ({
     push: mockRouterPush,
-    query: { missionId: 'mission-alpha' },
+    query: { missionId: 'mission-alpha', battle: mockBattleKey },
     asPath: '/gameplay/campaigns/campaign-coop-1/missions/mission-alpha/launch',
   }),
 }));
@@ -179,6 +181,7 @@ const mockGetCampaign = jest.fn();
 let mockCampaignStoreApi = {
   getState: () => ({
     campaign: mockGetCampaign(),
+    pendingBattleOutcomes: [],
     getCampaign: mockGetCampaign,
     updateCampaign: mockUpdateCampaign,
     switchCampaign: mockUpdateCampaign,
@@ -529,7 +532,10 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
         ok: true,
         status: 200,
         json: async () => ({
-          encounter: { id: 'recorded-encounter', gameSessionId: 'session-1' },
+          encounter: {
+            id: 'recorded-encounter',
+            gameSessionId: `coop-${'a'.repeat(64)}`,
+          },
         }),
       } as Response);
       try {
@@ -2380,6 +2386,152 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     } finally {
       fetchMock.mockRestore();
     }
+  });
+
+  describe('while several battles of the contract run', () => {
+    const running = (number: number) => ({
+      matchId: `battle-${number}`,
+      missionId: 'mission-alpha',
+      scenarioId: `scn-${number}`,
+      encounterId: `enc-${number}`,
+      state: 'fighting',
+    });
+    const contract = makeTravelCampaign().missions.get('mission-alpha')!;
+    const [first] = contract.battles!;
+    const missions = new Map([
+      [
+        contract.id,
+        {
+          ...contract,
+          scenarioIds: ['enc-2', 'enc-1'],
+          battles: [
+            { ...first, encounterId: 'enc-1' },
+            {
+              ...first,
+              id: 'scn-2',
+              scenarioType: 'probe',
+              dueOn: '3025-06-26',
+              encounterId: 'enc-2',
+            },
+          ],
+        },
+      ],
+    ]);
+    let battles: readonly object[];
+    let fetchMock: jest.SpyInstance;
+
+    beforeEach(() => {
+      battles = [running(2)];
+      fetchMock = jest.spyOn(global, 'fetch').mockImplementation(
+        async (url) =>
+          ({
+            ok: true,
+            status: 200,
+            json: async () =>
+              String(url).endsWith(`/matches/${MATCH}/battles`)
+                ? { battles }
+                : {
+                    encounter: {
+                      id: String(url).split('/').at(-1),
+                      gameSessionId: `coop-${'a'.repeat(64)}`,
+                    },
+                  },
+          }) as Response,
+      );
+      storeGuestToken();
+      mockGetCampaign.mockReturnValue({
+        ...makeTravelCampaign(),
+        missions,
+        coopSession: createGuestCoopSession(MATCH, 'ABC234'),
+      });
+    });
+    afterEach(() => {
+      mockBattleKey = undefined;
+      fetchMock.mockRestore();
+    });
+
+    const mount = async () => {
+      await act(async () => render(<CoopMissionLaunchPage />));
+      sockets[0].open();
+      await settle();
+    };
+    const hostLaunches = async () => {
+      await act(async () =>
+        sockets[0].inject({
+          kind: 'CampaignEvent',
+          matchId: MATCH,
+          ts: TS,
+          event: {
+            type: 'CampaignMissionLaunched',
+            sequence: 7,
+            campaignId: CAMPAIGN,
+            ts: TS,
+            authorPlayerId: 'pid-gm-1',
+            scope: 'campaign',
+            payload: { missionId: 'mission-alpha' },
+          },
+        }),
+      );
+      await settle();
+    };
+    const openBattle = () =>
+      screen.queryByRole('link', { name: 'Open Battle' });
+
+    it('shows a guest only the battle they picked', async () => {
+      mockBattleKey = 'scn-1';
+      await mount();
+      expect(openBattle()).toBeNull();
+      expect(screen.getByTestId('coop-join-mission')).toBeVisible();
+
+      battles = [running(2), running(1)];
+      await hostLaunches();
+      expect(openBattle()).toHaveAttribute(
+        'href',
+        expect.stringContaining('/gameplay/encounters/enc-1?'),
+      );
+      expect(screen.getByText('Battle in Progress')).toBeVisible();
+      expect(screen.queryByTestId('coop-join-mission')).toBeNull();
+    });
+
+    it('names another battle to a guest who picked none, and still lets them join', async () => {
+      await mount();
+      expect(
+        screen.getByText('Probe · Force force-host: Battle in Progress'),
+      ).toBeVisible();
+      expect(openBattle()).toHaveAttribute(
+        'href',
+        expect.stringContaining('/gameplay/encounters/enc-2?'),
+      );
+      expect(screen.getByTestId('coop-join-mission')).toBeVisible();
+    });
+
+    it('takes an extra battle, which no id ties to the page, for the one shown', async () => {
+      battles = [{ ...running(1), scenarioId: 'placeholder' }];
+      mockGetCampaign.mockReturnValue({
+        ...makeTravelCampaign(),
+        missions: new Map([[contract.id, { ...contract, battles: [] }]]),
+        coopSession: createGuestCoopSession(MATCH, 'ABC234'),
+      });
+      await mount();
+      expect(screen.getByText('Battle in Progress')).toBeVisible();
+      expect(screen.queryByTestId('coop-join-mission')).toBeNull();
+    });
+
+    it.each([
+      ['scn-1', 'enc-1'],
+      ['scn-2', 'enc-2'],
+    ])('joins the battle of this page (%s)', async (key, encounterId) => {
+      mockBattleKey = key;
+      battles = [];
+      await mount();
+      await act(async () => sockets[0].inject(ownPick('force-host', 'deploy')));
+      await act(async () => screen.getByTestId('participation-deploy').click());
+      await act(async () => screen.getByTestId('coop-join-mission').click());
+      await settle();
+      expect(mockRouterPush).toHaveBeenLastCalledWith(
+        `/gameplay/encounters/${encounterId}?campaignId=campaign-coop-1&missionId=mission-alpha`,
+      );
+    });
   });
 
   it('forgets a removed player, so nobody waits for them', async () => {

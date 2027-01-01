@@ -19,6 +19,12 @@ const COOP_MISSION_REFUSAL_WORDS: Readonly<Record<string, string>> = {
   COOP_MISSION_DUPLICATE_UNIT: 'The same unit is deployed twice.',
   COOP_MISSION_STALE_HEAD: `The campaign changed while you were starting the mission. ${RELOAD}`,
   COOP_MISSION_IDENTITY_CONFLICT: `This mission was already started with different choices. ${RELOAD}`,
+  COOP_MISSION_BATTLE_RUNNING:
+    'This battle is already being fought. Reload the page to open it.',
+  COOP_MISSION_BATTLE_DECIDED:
+    'This battle was already fought. Reload the page before you start another one.',
+  COOP_MISSION_BATTLE_BEGUN_ALONE:
+    'This battle was already started in single-player. End the co-op session to finish it there or to launch it again.',
   COOP_MISSION_RULES_REVIEW_REQUIRED:
     'Read and accept the shared battle rules on the campaign dashboard first.',
   COOP_MISSION_HOUSE_RULES_UNSUPPORTED:

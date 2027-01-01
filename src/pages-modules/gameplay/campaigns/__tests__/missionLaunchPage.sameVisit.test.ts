@@ -149,7 +149,10 @@ afterEach(() => {
 });
 
 /** Launches `war`; `meanwhile` happens while the server prepares the battle. */
-async function launch(meanwhile: () => void = () => undefined) {
+async function launch(
+  meanwhile: () => void = () => undefined,
+  hosted: { readonly matchId?: string; readonly contributions?: [] } = {},
+) {
   materialize.mockImplementationOnce(async () => {
     meanwhile();
     return {
@@ -167,6 +170,7 @@ async function launch(meanwhile: () => void = () => undefined) {
     missionKey: 'war',
     battleKey: 'war-1',
     matchId: null,
+    ...hosted,
     localChoice: 'deploy',
     readinessProjection: {
       canLaunch: true,
@@ -491,4 +495,21 @@ describe('a listener that acts on the first write', () => {
     });
     expect(mission().name).toBe('Renamed');
   });
+});
+
+it('launches no hosted battle whose result waits to be applied', async () => {
+  open(WEEKLY, { coopSession: createHostCoopSession('ROOM1', 'match-1') });
+  store.setState({
+    pendingBattleOutcomes: [
+      { matchId: 'alone', scenarioId: 'war-1' } as ICombatOutcome,
+    ],
+  });
+  const { router, setLaunchError } = await launch(undefined, {
+    matchId: 'match-1',
+    contributions: [],
+  });
+  expect(setLaunchError).toHaveBeenLastCalledWith(
+    expect.stringContaining(ALREADY_FOUGHT),
+  );
+  expect(router.push).not.toHaveBeenCalled();
 });

@@ -1,7 +1,7 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IForce } from '@/types/campaign/Force';
-import type { IContract } from '@/types/campaign/Mission';
+import type { IContract, IMission } from '@/types/campaign/Mission';
 
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
@@ -22,6 +22,7 @@ import { employerKeepsClanSalvage } from '@/lib/campaign/salvage/clanSalvageClau
 import { resolveSalvagePercent } from '@/lib/campaign/salvage/salvageEngine.allocation';
 import { INTERDICTION } from '@/lib/quick-game/quickGameScenarios';
 import { hasContractLifecycleRule } from '@/types/campaign/ContractLifecycleRules';
+import { isContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 import { calculateTotalPayout } from '@/types/campaign/PaymentTerms';
 import {
@@ -121,6 +122,28 @@ function battleGoalLabel(battle: IContractBattle): string {
               : 'Destroy All',
     )
     .join(' · ');
+}
+
+/**
+ * What tells a launched battle from the others of its mission. Undefined for a
+ * mission without weekly battles, which has one at a time.
+ */
+export function launchedBattleName(
+  mission: IMission | undefined,
+  scenarioId: string | undefined,
+  forces: ReadonlyMap<string, Pick<IForce, 'name'>>,
+): string | undefined {
+  if (!scenarioId || !mission || !isContract(mission) || !mission.battles)
+    return undefined;
+  const battle = mission.battles.find(({ id }) => id === scenarioId);
+  return battle
+    ? [
+        formatScenarioType(battle.scenarioType),
+        forces.get(battle.forceId)?.name,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : 'Extra Battle';
 }
 
 /** What the player knows about an open battle before fighting it. */

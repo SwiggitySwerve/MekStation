@@ -3,6 +3,7 @@ import type {
   CoopMissionLaunchOperation,
 } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 
+import { encountersOf } from '@/lib/campaign/contracts/contractBattles';
 import { readRecordedCoopEncounter } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
@@ -10,7 +11,7 @@ import { whileStaying } from '@/stores/campaign/campaignVisit';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { lostBattleIds } from '@/types/campaign/BattleCorrection';
-import { contractBattleIds } from '@/types/campaign/Mission';
+import { contractBattleIds, isContract } from '@/types/campaign/Mission';
 import { hiddenInformationOf } from '@/utils/gameplay/hiddenInformation';
 
 import type {
@@ -39,13 +40,14 @@ export function coopDestination(
   });
 }
 
-/** A guest opens the battle the host recorded. A failure is shown, not thrown. */
+/** A guest opens the battle of this page that the host recorded. A failure is shown, not thrown. */
 export async function joinRecordedCoopMission(
   input: ILaunchMissionInput,
 ): Promise<void> {
   const {
     campaign,
     missionKey,
+    battleKey,
     store,
     router,
     localChoice,
@@ -74,15 +76,18 @@ export async function joinRecordedCoopMission(
         'The campaign session changed. Reopen this mission to join.',
       );
     }
+    const mission = current.missions.get(missionKey);
+    // Counted meanwhile, it is over, and no other battle takes its place.
+    const battle =
+      mission && isContract(mission)
+        ? mission.battles?.find(({ id }) => id === battleKey)
+        : undefined;
     const encounterId =
       localChoice === 'deploy'
         ? await readRecordedCoopEncounter(
-            current.missions.get(missionKey)?.scenarioIds ?? [],
+            encountersOf(mission, battle),
             undefined,
-            [
-              ...contractBattleIds(current.missions.get(missionKey)),
-              ...lostBattleIds(current),
-            ],
+            [...contractBattleIds(mission), ...lostBattleIds(current)],
           )
         : null;
     if (!isHere() || input.left.aborted) return;
@@ -128,6 +133,7 @@ export async function prepareCoopMission(
     selectedUnits: roster.units,
     roster,
     launch: launchCoopMission,
+    waitingResults: () => store.getState().pendingBattleOutcomes,
     forcesArriveLater: input.forcesArriveLater,
     ...(input.hidden && { hidden: hiddenInformationOf(input.hidden) }),
     beforeLaunch: () => {

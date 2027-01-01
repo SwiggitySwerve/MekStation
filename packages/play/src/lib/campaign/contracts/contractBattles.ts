@@ -224,6 +224,32 @@ export const ownEncounters = (
 };
 
 /**
+ * Whether two launches of the mission are of the same battle. The scenario id of
+ * an engagement of the player's own is a placeholder that moves once an
+ * encounter is saved, so all launches that name no weekly battle are the same.
+ */
+export const isSameBattle = (
+  mission: IMission | undefined,
+  one: string | null | undefined,
+  other: string | null | undefined,
+): boolean =>
+  one === other ||
+  !mission ||
+  !isContract(mission) ||
+  !mission.battles?.some(({ id }) => id === one || id === other);
+
+/** The encounters in which this battle, or else the player's own, is fought. */
+export const encountersOf = (
+  mission: IMission | undefined,
+  battle: Pick<IContractBattle, 'encounterId'> | undefined,
+): readonly string[] =>
+  battle
+    ? battle.encounterId
+      ? [battle.encounterId]
+      : []
+    : ownEncounters(mission);
+
+/**
  * Whether the mission still waits for the battle fought in this encounter: it
  * is active, and a battle the contract offered was neither declined nor
  * counted, nor launched again in another encounter. One whose week passed

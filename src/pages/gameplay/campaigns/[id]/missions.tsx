@@ -14,7 +14,6 @@ import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact } from '@/components/campaign/CampaignRow';
 import { WaitingContractStart } from '@/components/campaign/ContractStart';
 import { CampaignCoopRouteSurfaceConnected } from '@/components/campaign/coop/CampaignCoopRouteSurfaceConnected';
-import { CoopBattleNotice } from '@/components/campaign/coop/CoopBattleNotice';
 import { LastBattleResult } from '@/components/campaign/coop/LastBattleResult';
 import { useCoopBattles } from '@/components/campaign/coop/useCoopBattles';
 import {
@@ -37,6 +36,7 @@ import {
 import { ContractBattleList } from '@/pages-modules/gameplay/campaigns/ContractBattleList';
 import { EndContractButton } from '@/pages-modules/gameplay/campaigns/EndContractButton';
 import { InterdictConvoyButton } from '@/pages-modules/gameplay/campaigns/InterdictConvoyButton';
+import { MissionBattleNotices } from '@/pages-modules/gameplay/campaigns/MissionBattleNotices';
 import {
   contractProgress,
   contractPayTotals,
@@ -50,7 +50,6 @@ import {
   contractInertReason,
   hasContractStarted,
 } from '@/types/campaign/ContractLifecycleRules';
-import { getCoopMatchId } from '@/types/campaign/CoopSession';
 import { MissionStatus } from '@/types/campaign/enums';
 import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { IMission, IContract } from '@/types/campaign/Mission';
@@ -100,9 +99,9 @@ interface MissionCardProps {
   campaign?: ICampaign;
   /** The mission to go on with: its button is the main one of the page. */
   next?: boolean;
-  /** What the page knows of the mission's shared battle. */
+  /** What the page knows of the mission's shared battles. */
   notice?: React.ReactNode;
-  /** Whether that battle has to be counted before the next one starts. */
+  /** Whether one of them has to be counted before the next one starts. */
   battleOpen?: boolean;
   /** Given while nobody can tell whether a shared battle runs; asks again. */
   onRetryBattles?: () => void;
@@ -389,10 +388,12 @@ export default function MissionsPage(): React.ReactElement {
             ) : (
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {filteredMissions.map((mission) => {
-                  const battle = battles.find(
+                  const launched = battles.filter(
                     ({ missionId }) => missionId === mission.id,
                   );
-                  const battleOpen = !!battle && battle.state !== 'no-result';
+                  const battleOpen = launched.some(
+                    ({ state }) => state !== 'no-result',
+                  );
                   return (
                     <MissionCard
                       key={`${campaign.id}-${mission.id}`}
@@ -402,15 +403,16 @@ export default function MissionsPage(): React.ReactElement {
                       next={mission === nextMission && !battleOpen}
                       battleOpen={battleOpen}
                       onRetryBattles={
-                        unchecked && !battle ? () => void refresh() : undefined
+                        unchecked && launched.length === 0
+                          ? () => void refresh()
+                          : undefined
                       }
                       notice={
-                        battle ? (
-                          <CoopBattleNotice
-                            campaignId={campaign.id}
-                            sessionId={getCoopMatchId(session)}
-                            battle={battle}
-                            isHost={session?.mode === 'host'}
+                        launched.length > 0 ? (
+                          <MissionBattleNotices
+                            campaign={campaign}
+                            mission={mission}
+                            battles={launched}
                             onRecorded={refresh}
                           />
                         ) : session ? (

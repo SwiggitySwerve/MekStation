@@ -2,9 +2,10 @@
  * How a hosted co-op battle reaches the campaign host's page. The server puts
  * a finished battle on the saved campaign itself, so the page only opens the
  * new record. When the server could not (a campaign without a shared log), the
- * page applies the outcome and saves it. One mission is one match id, and a
- * match already on the campaign is never recorded again.
+ * page applies the outcome and saves it. A match already on the campaign is
+ * never recorded again, and one the game master withdrew is never recorded.
  */
+import type { CoopBattle } from '@/lib/campaign/coop/coopBattles';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IAppliedCombatOutcome } from '@/types/combat/CombatOutcome';
 
@@ -27,25 +28,44 @@ export type CoopMissionRecordResult =
   | 'recorded'
   | 'not-finished'
   /** This browser does not host the campaign, or the battle is on it already. */
-  | 'nothing-to-record';
+  | 'nothing-to-record'
+  /** The game master withdrew the result: it counts for nothing. */
+  | 'withdrawn';
 
 interface IMissionReply {
   /** Whether the match is over, with or without a result. */
   readonly over: boolean;
   readonly outcome?: IAppliedCombatOutcome;
   readonly onCampaign: boolean;
+  readonly withdrawn: boolean;
+  /** The mission the match was launched for. */
+  readonly mission?: {
+    readonly campaignId: string;
+    readonly sessionId: string;
+    readonly missionId: string;
+  };
+}
+
+/** The live campaign, while this browser hosts it. */
+function hostedCampaign(campaignId: string): ICampaign | null {
+  const { campaign } = getCampaignStore().getState();
+  return campaign?.id === campaignId && campaign.coopSession?.mode === 'host'
+    ? campaign
+    : null;
 }
 
 async function readMission(
+  sessionId: string,
   matchId: string,
-  wireToken: string,
   fetchImpl: typeof fetch,
 ): Promise<IMissionReply | null> {
+  const token = readCoopCampaignToken(sessionId);
+  if (!token) throw new Error('Your co-op sign-in is missing or has expired.');
   const response = await fetchImpl(
     `/api/multiplayer/matches/${encodeURIComponent(matchId)}`,
     {
       cache: 'no-store',
-      headers: { Authorization: `Bearer ${wireToken}` },
+      headers: { Authorization: `Bearer ${token.wireToken}` },
     },
   );
   // The mission was planned but never launched as a hosted battle.
@@ -58,29 +78,97 @@ async function readMission(
     meta,
     outcome,
     onCampaign = false,
+    withdrawn = false,
   } = (await response.json()) as {
-    readonly meta?: { readonly status?: string };
+    readonly meta?: {
+      readonly status?: string;
+      readonly coopMission?: IMissionReply['mission'];
+    };
     readonly outcome?: IAppliedCombatOutcome;
     readonly onCampaign?: boolean;
+    readonly withdrawn?: boolean;
   };
   if (outcome) assertCombatOutcomeCurrent(outcome);
-  return { over: meta?.status === 'completed', outcome, onCampaign };
+  return {
+    over: meta?.status === 'completed',
+    outcome,
+    onCampaign,
+    withdrawn,
+    mission: meta?.coopMission,
+  };
 }
 
-/** Brings one finished hosted mission onto the live campaign. */
+/** Brings a battle's result onto the campaign hosted in `sessionId`. */
+async function putOnCampaign(
+  campaignId: string,
+  sessionId: string,
+  { outcome, onCampaign, withdrawn }: IMissionReply,
+): Promise<CoopMissionRecordResult> {
+  if (!outcome) return 'not-finished';
+  const store = getCampaignStore();
+  // The player may have opened another campaign while the server answered.
+  const campaign = hostedCampaign(campaignId);
+  if (!campaign || getCoopMatchId(campaign.coopSession) !== sessionId)
+    return 'nothing-to-record';
+  const applied = isOutcomeApplied(store.getState(), campaign, outcome.matchId);
+  if (onCampaign) {
+    if (applied) return 'nothing-to-record';
+    // Without that read the battle is not on this page's campaign.
+    if (isOpeningAnother(campaignId)) throw new Error(CAMPAIGN_LEFT);
+    if (
+      !(await useCampaignPersistenceStore.getState().loadCampaign(campaignId))
+    )
+      throw new Error('The updated campaign could not be opened.');
+    return 'recorded';
+  }
+  if (withdrawn) return 'withdrawn';
+  // One applied here before, whose save failed, is only saved again.
+  if (!applied) {
+    store.getState().enqueueOutcome(withRosterUnits(outcome));
+    await settleQueuedBattles();
+    if (!hostedCampaign(campaignId)) throw new Error(CAMPAIGN_LEFT);
+  }
+  // The next launch reads the campaign the server holds, not this browser's.
+  const saved = await store.getState().saveCampaign();
+  if (!saved.committed)
+    throw new Error(saved.reason ?? 'The campaign could not be saved.');
+  return 'recorded';
+}
+
+/**
+ * Brings exactly this battle's result onto the live campaign. The match id of a
+ * mission's current battle follows how many the contract counts, so an older
+ * battle is found only by its own id.
+ */
+export async function recordCoopBattle(
+  campaignId: string,
+  { missionId, matchId }: Pick<CoopBattle, 'missionId' | 'matchId'>,
+  fetchImpl: typeof fetch = (...args) => fetch(...args),
+): Promise<CoopMissionRecordResult> {
+  const sessionId = getCoopMatchId(hostedCampaign(campaignId)?.coopSession);
+  if (!sessionId) return 'nothing-to-record';
+  const reply = await readMission(sessionId, matchId, fetchImpl);
+  if (!reply?.outcome) return 'not-finished';
+  const { mission, outcome } = reply;
+  if (
+    outcome.matchId !== matchId ||
+    mission?.campaignId !== campaignId ||
+    mission.sessionId !== sessionId ||
+    mission.missionId !== missionId
+  )
+    throw new Error(
+      'The server returned the result of another battle. Load the page again.',
+    );
+  return putOnCampaign(campaignId, sessionId, reply);
+}
+
+/** Brings a mission's current battle, once finished, onto the live campaign. */
 export async function recordCoopMissionOutcome(
   campaignId: string,
   missionId: string,
   fetchImpl: typeof fetch = (...args) => fetch(...args),
 ): Promise<CoopMissionRecordResult> {
-  const store = getCampaignStore();
-  const hosted = (): ICampaign | null => {
-    const { campaign } = store.getState();
-    return campaign?.id === campaignId && campaign.coopSession?.mode === 'host'
-      ? campaign
-      : null;
-  };
-  const campaign = hosted();
+  const campaign = hostedCampaign(campaignId);
   const sessionId = getCoopMatchId(campaign?.coopSession);
   if (!campaign || !sessionId) return 'nothing-to-record';
   const applied = Symbol('applied');
@@ -94,37 +182,14 @@ export async function recordCoopMissionOutcome(
       battlesFought: contractBattleIds(campaign.missions.get(missionId)).length,
       lostBattles: lostBattleIds(campaign),
     },
-    async (matchId) => {
-      if (isOutcomeApplied(store.getState(), campaign, matchId)) return applied;
-      const token = readCoopCampaignToken(sessionId);
-      if (!token)
-        throw new Error('Your co-op sign-in is missing or has expired.');
-      return readMission(matchId, token.wireToken, fetchImpl);
-    },
+    async (matchId) =>
+      isOutcomeApplied(getCampaignStore().getState(), campaign, matchId)
+        ? applied
+        : readMission(sessionId, matchId, fetchImpl),
     (reply) => reply !== applied && reply.over && !reply.outcome,
   );
   if (match === applied) return 'nothing-to-record';
-  if (!match?.outcome) return 'not-finished';
-  const { outcome, onCampaign } = match;
-  // The player may have opened another campaign while the server answered.
-  if (!hosted()) return 'nothing-to-record';
-  if (onCampaign) {
-    // Without that read the battle is not on this page's campaign.
-    if (isOpeningAnother(campaignId)) throw new Error(CAMPAIGN_LEFT);
-    if (
-      !(await useCampaignPersistenceStore.getState().loadCampaign(campaignId))
-    )
-      throw new Error('The updated campaign could not be opened.');
-    return 'recorded';
-  }
-  store.getState().enqueueOutcome(withRosterUnits(outcome));
-  await settleQueuedBattles();
-  if (!hosted()) throw new Error(CAMPAIGN_LEFT);
-  // The next launch reads the campaign the server holds, not this browser's.
-  const saved = await store.getState().saveCampaign();
-  if (!saved.committed)
-    throw new Error(saved.reason ?? 'The campaign could not be saved.');
-  return 'recorded';
+  return match ? putOnCampaign(campaignId, sessionId, match) : 'not-finished';
 }
 
 /**

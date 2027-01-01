@@ -61,7 +61,7 @@ jest.mock('@/pages-modules/multiplayer/useHostedMovementCapabilities', () => ({
 
 const recordOutcome = jest.fn(async (..._args: unknown[]) => 'recorded');
 jest.mock('@/stores/campaign/coopMissionOutcomes', () => ({
-  recordCoopMissionOutcome: (...args: unknown[]) => recordOutcome(...args),
+  recordCoopBattle: (...args: unknown[]) => recordOutcome(...args),
 }));
 
 jest.mock('@/hooks/useMultiplayerSession', () => ({
@@ -614,7 +614,7 @@ describe('CoopMissionTacticalPanel', () => {
     await waitFor(() =>
       expect(recordOutcome).toHaveBeenCalledWith(
         'campaign-1',
-        'mission-1',
+        { missionId: 'mission-1', matchId: MATCH_ID },
         p.fetchImpl,
       ),
     );
@@ -670,6 +670,10 @@ describe('CoopMissionTacticalPanel', () => {
     renderPanel({ ports: p });
     expect(await screen.findByTestId('coop-mission-completed')).toBeVisible();
     await waitFor(() => expect(recordOutcome).toHaveBeenCalledTimes(1));
+    expect(recordOutcome.mock.calls[0][1]).toEqual({
+      missionId: 'mission-1',
+      matchId: MATCH_ID,
+    });
   });
 });
 
