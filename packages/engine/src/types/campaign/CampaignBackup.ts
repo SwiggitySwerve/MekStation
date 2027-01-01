@@ -19,3 +19,10 @@ export interface ICampaignBackupResponse {
 
 /** Response header of a campaign that can get a shared log. */
 export const NO_SHARED_LOG_HEADER = 'X-Campaign-Without-Log';
+
+/**
+ * Response header of a campaign whose save and log both stay as they are, and
+ * whose room is closed for that. One that can still get a log has only the
+ * header above.
+ */
+export const APART_FROM_LOG_HEADER = 'X-Campaign-Apart-From-Log';

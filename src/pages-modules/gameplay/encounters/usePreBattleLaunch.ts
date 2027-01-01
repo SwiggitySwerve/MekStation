@@ -2,7 +2,6 @@ import type { NextRouter } from 'next/router';
 
 import { useCallback, useRef } from 'react';
 
-import type { ToastConfig } from '@/components/shared/Toast';
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { SpectatorMode } from '@/stores/useGameplayStore';
 import type { IMapConfiguration } from '@/types/encounter';
@@ -21,6 +20,7 @@ import {
   reviewedEncounterRules,
   type EncounterRulePreview,
 } from '@/services/encounter/encounterRulePreview';
+import { deliverKeptBattles } from '@/stores/campaign/campaignKeptBattles';
 import { whyResultHasNoPlace } from '@/stores/campaign/campaignResultKeeping';
 import { logger } from '@/utils/logger';
 
@@ -28,7 +28,8 @@ import {
   buildGameSessionRoute,
   type IPreBattleLaunchLinkage,
 } from './gameSessionRoute';
-import { battleFailureToast } from './openCampaignConflict';
+import { launchBeingStored, storeLaunch } from './launchesBeingStored';
+import { battleFailureToast, type IBattleToast } from './openCampaignConflict';
 import {
   createBattleLaunchCommit,
   type BattleMode,
@@ -44,7 +45,7 @@ export interface ILaunchRetry {
 }
 interface IUnfinishedLaunch extends ILaunchRetry {
   readonly key: string;
-  readonly resume: () => Promise<void>;
+  readonly resume: ReturnType<typeof createBattleLaunchCommit>;
 }
 
 /** The launch that started and has not finished opening, for a retry. */
@@ -72,12 +73,7 @@ export interface IPreBattleLaunchOptions {
   setInteractiveSession: (session: InteractiveSession) => void;
   setSpectatorMode: (session: InteractiveSession, mode: SpectatorMode) => void;
   setIsResolving: (isResolving: boolean) => void;
-  showToast: (toast: {
-    message: string;
-    variant: 'success' | 'error';
-    duration?: number;
-    action?: ToastConfig['action'];
-  }) => void;
+  showToast: (toast: IBattleToast) => void;
   /** Dice seed: the debug `?seed=N` from the page, or else the clock. */
   seedOverride?: number;
 }
@@ -89,9 +85,48 @@ const LAUNCH_ERROR_MESSAGES: Record<BattleMode, string> = {
 };
 
 /**
+ * Opens the battle already fought in a campaign's encounter instead of a second
+ * one: finishes one kept for the campaign, or joins one still being stored.
+ * False when there is none.
+ */
+export async function openFoughtBattle(
+  linkage: IPreBattleLaunchLinkage | undefined,
+  {
+    router,
+    setSession,
+    showToast,
+  }: Pick<IPreBattleLaunchOptions, 'router' | 'setSession' | 'showToast'>,
+  left: AbortSignal,
+): Promise<boolean> {
+  if (!linkage?.campaignId || !linkage.encounterId) return false;
+  const [session] = await deliverKeptBattles(
+    linkage.campaignId,
+    linkage.encounterId,
+  );
+  if (!session) {
+    const resume = launchBeingStored(linkage);
+    if (!resume) return false;
+    await resume(left);
+    return true;
+  }
+  if (left.aborted) return true;
+  setSession(session);
+  showToast({
+    message: 'Battle resolved! Reviewing results...',
+    variant: 'success',
+  });
+  await router.push(buildGameSessionRoute(session.id, linkage));
+  return true;
+}
+
+/**
  * Prepares, fights or opens, saves and publishes one battle. Failures are
- * reported through `showToast`, never thrown. Aborting `left` gives up an
- * automatic battle that is still being played; once it is over it is saved.
+ * reported through `showToast`, never thrown.
+ *
+ * Aborting `left` ends the visit the launch was asked in. A battle that is not
+ * yet being stored is given up. One that is gets stored to the end, but is not
+ * shown, opened or reported: another battle or page may have taken its place.
+ * `pending` then keeps it, so a retry on a later visit opens the same battle.
  */
 export async function launchPreBattle(
   mode: BattleMode,
@@ -125,6 +160,14 @@ export async function launchPreBattle(
     return;
   }
 
+  // The page offers a retry for exactly the launch that is kept.
+  const offerRetry = () =>
+    onRetryChange?.(
+      pending.current && {
+        encounterId: pending.current.encounterId,
+        mode: pending.current.mode,
+      },
+    );
   setIsResolving(true);
   try {
     const resolvedCampaign = resolveLaunchCampaign(
@@ -143,20 +186,33 @@ export async function launchPreBattle(
       linkage?.scenarioId,
       linkage?.missionId,
     ]);
-    const finish = async (resume: () => Promise<void>) => {
-      await resume();
-      pending.current = null;
-      onRetryChange?.(null);
+    const finish = async (
+      resume: IUnfinishedLaunch['resume'],
+      launch: IUnfinishedLaunch | null,
+    ) => {
+      const opened =
+        mode === 'auto' && sessionLinkage
+          ? await storeLaunch(sessionLinkage, resume, left)
+          : await resume(left);
+      pending.current = opened ? null : launch;
+      offerRetry();
     };
     if (pending.current?.key === key) {
       if (pending.current.mode !== mode)
         throw new Error(
           'Retry the original launch before starting another battle.',
         );
-      await finish(pending.current.resume);
+      await finish(pending.current.resume, pending.current);
       return;
     }
-    pending.current = null;
+    if (
+      await openFoughtBattle(
+        sessionLinkage,
+        { router, setSession, showToast },
+        left,
+      )
+    )
+      return;
     const { prepared, engineConfig } = await prepareEncounterBattle({
       playerForce,
       opponentForce,
@@ -169,6 +225,7 @@ export async function launchPreBattle(
       reviewedRules: (id) =>
         reviewedEncounterRules(reviewedRules, id, linkage?.encounterId),
     });
+    if (left.aborted) return;
     const {
       playerAdapted,
       opponentAdapted,
@@ -257,24 +314,21 @@ export async function launchPreBattle(
         if (navigated === false) throw new Error(LAUNCH_ERROR_MESSAGES[mode]);
       },
     );
-    if (campaignId && linkage?.encounterId)
-      pending.current = {
-        key,
-        mode,
-        encounterId: linkage.encounterId,
-        resume,
-      };
-    await finish(resume);
+    const launch = linkage?.encounterId
+      ? { key, mode, encounterId: linkage.encounterId, resume }
+      : null;
+    // After a failure, a battle outside a campaign is started anew instead.
+    if (campaignId && launch) pending.current = launch;
+    await finish(resume, launch);
   } catch (err) {
     logger.error(`Launch failed (${mode}):`, err);
-    if (err instanceof EncounterSessionRefused) {
+    const refused = err instanceof EncounterSessionRefused;
+    // Another encounter's launch may be the one that is kept.
+    if (refused && pending.current?.encounterId === linkage?.encounterId)
       pending.current = null;
-      onRetryChange?.(null);
-      if (reviewedRules) refreshReview?.();
-    } else if (pending.current) {
-      const { encounterId, mode: original } = pending.current;
-      onRetryChange?.({ encounterId, mode: original });
-    }
+    offerRetry();
+    if (left.aborted) return;
+    if (refused && reviewedRules) refreshReview?.();
     showToast(battleFailureToast(err, LAUNCH_ERROR_MESSAGES[mode], router));
   } finally {
     setIsResolving(false);

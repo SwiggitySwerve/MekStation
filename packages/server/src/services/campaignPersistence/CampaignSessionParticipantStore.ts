@@ -250,6 +250,27 @@ export function isActiveCampaignSeat(
   return row !== undefined;
 }
 
+/**
+ * Whether the host of a live session may still write its campaign: while they
+ * hold its `gm` seat. A host can register before the first seat is bound, so
+ * one without a seat passes until anybody has one. A revocation, or a session
+ * whose other players are seated, is never such a new registration.
+ */
+export function hostMayWrite(session: {
+  readonly campaignId: string;
+  readonly matchId: string;
+  readonly hostPlayerId: string;
+}): boolean {
+  const { campaignId, matchId, hostPlayerId } = session;
+  const key = [campaignId, matchId, hostPlayerId] as const;
+  const seat = activeCampaignSessionMembership(...key);
+  if (seat) return seat.seat === 'gm';
+  return (
+    !isRevokedCampaignSessionParticipant(...key) &&
+    listActiveCampaignSessionParticipants(campaignId, matchId).length === 0
+  );
+}
+
 /** Every active membership for a session, GM first then seat order. */
 export function listActiveCampaignSessionParticipants(
   campaignId: string,
@@ -264,6 +285,20 @@ export function listActiveCampaignSessionParticipants(
          ORDER BY seat, bound_at, participant_id`,
       )
       .all(campaignId, sessionId) as IRow[]
+  ).map(toMembership);
+}
+
+/** Every seat given on a campaign in any of its sessions, revoked too. */
+export function listCampaignSeats(
+  campaignId: string,
+): readonly ICampaignSessionMembership[] {
+  return (
+    getSQLiteService()
+      .getDatabase()
+      .prepare(
+        `SELECT * FROM campaign_session_participant WHERE campaign_id = ?`,
+      )
+      .all(campaignId) as IRow[]
   ).map(toMembership);
 }
 

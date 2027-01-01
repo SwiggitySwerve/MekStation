@@ -13,6 +13,7 @@ import {
   storedParts,
 } from '@/lib/campaign/markets/partSale';
 import { orderedPartPrice } from '@/lib/campaign/repair/supplyPrice';
+import { acknowledgeTradeSave } from '@/stores/campaign/__tests__/acknowledgeTradeSave.test-helpers';
 import { sellParts } from '@/stores/campaign/partSaleActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -72,7 +73,7 @@ beforeEach(() => {
   useCampaignRosterStore.getState().initRoster(id);
   jest
     .spyOn(useCampaignPersistenceStore.getState(), 'saveCampaign')
-    .mockResolvedValue({ status: 'saved' } as never);
+    .mockImplementation(acknowledgeTradeSave);
 });
 
 afterEach(() => {

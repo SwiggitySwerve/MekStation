@@ -225,7 +225,7 @@ it('draws the stored map of a hidden convoy, with the starts of hidden rows', as
 it('keeps every way to start, and why it is off, in the bar in view', async () => {
   setUp(QuickGameStep.Review, { battlefield: {} });
   render(<QuickGameReview />);
-  const bar = screen.getByTestId('quick-game-start-bar');
+  const bar = screen.getByTestId('quick-game-actions');
   expect(bar).toHaveAttribute('data-action-bar');
   for (const button of play()) expect(bar).toContainElement(button);
   expect(bar).toHaveTextContent('Waiting for the map.');

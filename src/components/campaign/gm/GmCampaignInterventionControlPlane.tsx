@@ -72,16 +72,19 @@ type MissingPreview =
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
+/**
+ * What became of an approval: a string is why it was refused with nothing
+ * applied, `unconfirmed` is what to do while nobody knows, and anything else
+ * says that it was applied.
+ */
+type GmApplyAnswer = string | null | void | { readonly unconfirmed: string };
+
 interface GmCampaignInterventionControlPlaneProps {
   readonly campaign: ICampaign;
-  /**
-   * Applies an approval's campaign update. Resolving to a string reports that
-   * the update was refused and nothing was applied (the string is the reason);
-   * resolving to anything else reports it applied.
-   */
+  /** Applies an approval's campaign update. */
   readonly onApplyCampaignUpdate: (
     updates: GmCampaignUpdate,
-  ) => void | Promise<string | null | void>;
+  ) => void | Promise<GmApplyAnswer>;
   readonly now?: () => string;
 }
 
@@ -220,7 +223,7 @@ export function GmCampaignInterventionControlPlane({
    * preparation is reported; otherwise `approve-started` must be accepted
    * (a duplicate or stale approve is refused here, before anything is
    * applied), `apply` makes the change, and only once it
-   * applied does `record` run. A refusal, or a throw anywhere, is answered
+   * applied does `record` run. Any other answer, or a throw anywhere, is told
    * under the same token, so nothing escapes the click. Answers whether the
    * approval was applied.
    */
@@ -229,7 +232,7 @@ export function GmCampaignInterventionControlPlane({
     prepare: () => GmCascadeApprovalPreparation<TState>,
     apply: (
       approved: IGmCascadePreparedApproval<TState>,
-    ) => void | string | null | Promise<string | null | void>,
+    ) => GmApplyAnswer | Promise<GmApplyAnswer>,
     record: (applied: IGmCascadePreparedApproval<TState>) => void,
   ): Promise<boolean> => {
     let prepared: GmCascadeApprovalPreparation<TState>;
@@ -245,9 +248,14 @@ export function GmCampaignInterventionControlPlane({
     }
     if (!dispatch({ type: 'approve-started', token })) return false;
     try {
-      const refusal = await apply(prepared);
-      if (typeof refusal === 'string') {
-        dispatch({ type: 'approve-refused', token, reason: refusal });
+      const answer = await apply(prepared);
+      if (typeof answer === 'string') {
+        dispatch({ type: 'approve-refused', token, reason: answer });
+        return false;
+      }
+      if (answer) {
+        const reason = answer.unconfirmed;
+        dispatch({ type: 'approve-unconfirmed', token, reason });
         return false;
       }
       record(prepared);

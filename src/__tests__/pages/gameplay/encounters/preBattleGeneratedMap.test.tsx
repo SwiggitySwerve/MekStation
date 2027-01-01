@@ -302,9 +302,6 @@ it('offers the three kinds with the presets first, and saves nothing unasked', a
     'terrain-preset-select',
   );
   expect(presets.options).toHaveLength(5);
-  expect(
-    screen.getByText('Review forces and terrain before launch.'),
-  ).toBeVisible();
   expect(made).not.toHaveBeenCalled();
   expect(saves).toEqual([]);
 
@@ -685,11 +682,12 @@ describe('set forces', () => {
       opponentForce: reference('Lance B'),
     };
     render(<PreBattlePage />);
-    return screen.findByTestId('launch-battle-btn', undefined, SLOW);
+    return screen.findByTestId('play-manually-btn', undefined, SLOW);
   };
 
   it('launch on the stored map, with the opening told before', async () => {
     const button = await open('atlas-as7-d');
+    await waitFor(() => expect(button).toBeEnabled(), SLOW);
     await waitFor(
       () => expect(screen.getByTestId('opening-figures')).toBeVisible(),
       SLOW,
@@ -720,10 +718,7 @@ describe('set forces', () => {
       ...dryMap(),
       hiddenInformation: 'exact',
     });
-    await waitFor(
-      () => expect(button).toHaveAccessibleDescription(/needs water/),
-      SLOW,
-    );
+    await waitFor(() => expect(button).toHaveTextContent(/needs water/), SLOW);
     expect(button).toBeDisabled();
     expect(screen.getByTestId('auto-resolve-btn')).toBeEnabled();
   });

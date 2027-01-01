@@ -9,6 +9,7 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import { CAMPAIGN_SAVE_MAX_BYTES } from '@/lib/campaign/persistence/campaignSaveLimit';
 import { hasRoomFor } from '@/stores/utils/clientSafeStorage';
 
+import { reportsRefusedWrites } from './campaignOnlyHere';
 import {
   battleNotFought,
   toastResultLeftBehind,
@@ -16,28 +17,44 @@ import {
   toastResultOnServerOnly,
 } from './campaignStorageFull';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
+import { whileOpen } from './campaignVisit';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 
-/** The battles whose result a record the server returned to this page holds. */
-const onServer = new Set<string>();
-/** The results on their way: null once the server has it, else why it does not. */
-const sending = new Map<string, Promise<string | null>>();
-/** Where the player was last told a result is, so that a repeat is silent. */
-const told = new Map<string, 'server' | 'nowhere'>();
+/**
+ * A result belongs to one visit. The first offer and a retry after a refusal
+ * start one send. Repeated offers share its answer. Only that send may settle
+ * the result, and only a record that holds it confirms it.
+ */
+type ResultDelivery =
+  | { readonly phase: 'sending'; readonly answer: Promise<string | null> }
+  | { readonly phase: 'confirmed' | 'refused' };
+
+interface IResultVisit {
+  readonly here: () => boolean;
+  readonly results: Map<string, ResultDelivery>;
+}
+
+let visit: IResultVisit | undefined;
+
+function currentVisit(): IResultVisit {
+  if (!visit?.here()) visit = { here: whileOpen(), results: new Map() };
+  return visit;
+}
 
 export function resetResultKeeping(): void {
-  onServer.clear();
-  sending.clear();
-  told.clear();
+  visit = undefined;
 }
 
 export const isResultOnServer = (matchId: string): boolean =>
-  onServer.has(matchId);
+  currentVisit().results.get(matchId)?.phase === 'confirmed';
 
 /** The result on its way to the server, or undefined when it is not. */
-export const resultBeingSent = (
+export function resultBeingSent(
   matchId: string,
-): Promise<string | null> | undefined => sending.get(matchId);
+): Promise<string | null> | undefined {
+  const result = currentVisit().results.get(matchId);
+  return result?.phase === 'sending' ? result.answer : undefined;
+}
 
 const OTHER_CAMPAIGN = 'another campaign was opened meanwhile';
 
@@ -73,6 +90,7 @@ export function openCampaignFromServer(): Promise<string | null> | null {
  */
 export async function saveOpenCampaign(
   opened: () => void = () => undefined,
+  current: () => boolean = whileOpen(),
 ): Promise<{ readonly record: SerializedCampaign } | string> {
   const campaign = openCampaign();
   if (!campaign) return 'no campaign is open';
@@ -81,7 +99,7 @@ export async function saveOpenCampaign(
   const opening = openCampaignFromServer();
   if (opening) {
     const reason = await opening;
-    if (openCampaign()?.id !== campaign.id) return OTHER_CAMPAIGN;
+    if (!current() || openCampaign()?.id !== campaign.id) return OTHER_CAMPAIGN;
     if (reason !== null) return reason;
     opened();
   }
@@ -127,15 +145,20 @@ const holds = ({ body }: SerializedCampaign, matchId: string): boolean =>
 async function send(
   matchId: string,
   queueAgain: () => void,
+  current: () => boolean,
 ): Promise<string | null> {
   const id = openCampaign()?.id;
   for (let tries = 0; tries < 2; tries += 1) {
-    const saved = await saveOpenCampaign(queueAgain);
-    if (typeof saved !== 'string' && holds(saved.record, matchId)) {
-      onServer.add(matchId);
+    if (!current()) return OTHER_CAMPAIGN;
+    const saved = await saveOpenCampaign(queueAgain, current);
+    if (
+      typeof saved !== 'string' &&
+      saved.record.campaignId === id &&
+      holds(saved.record, matchId)
+    ) {
       return null;
     }
-    if (openCampaign()?.id !== id) return OTHER_CAMPAIGN;
+    if (!current()) return OTHER_CAMPAIGN;
     // A refused co-op save puts the campaign back to the one without it.
     queueAgain();
     if (typeof saved === 'string') return saved;
@@ -153,19 +176,37 @@ export function sendResultToServer(
   queueAgain: () => void,
   isApplied: () => boolean,
 ): void {
-  if (sending.has(matchId)) return;
-  const sent = send(matchId, queueAgain)
+  const owner = currentVisit();
+  const previous = owner.results.get(matchId);
+  if (previous?.phase === 'sending' || previous?.phase === 'confirmed') return;
+  const id = openCampaign()?.id;
+  const current = (): boolean =>
+    owner === visit && owner.here() && owner.results.get(matchId) === attempt;
+  // Register before a save can notify another subscriber. Start the save in
+  // the same turn so a manual Save can wait for it.
+  let finish!: (reason: string | null) => void;
+  const answer = new Promise<string | null>((resolve) => {
+    finish = resolve;
+  });
+  const attempt: ResultDelivery = { phase: 'sending', answer };
+  const reported = reportsRefusedWrites();
+  owner.results.set(matchId, attempt);
+  void send(matchId, queueAgain, current)
     .catch((error: unknown) => String(error))
     .then((reason) => {
-      sending.delete(matchId);
-      const where = reason === null ? 'server' : 'nowhere';
-      if (told.get(matchId) !== where && !isApplied()) {
+      finish(reason);
+      if (!current()) {
+        if (reason !== null && openCampaign()?.id !== id)
+          toastResultLeftBehind();
+        reported();
+        return;
+      }
+      const phase = reason === null ? 'confirmed' : 'refused';
+      owner.results.set(matchId, { phase });
+      if (previous?.phase !== phase && !isApplied()) {
         if (reason === null) toastResultOnServerOnly();
-        else if (reason === OTHER_CAMPAIGN) toastResultLeftBehind();
         else toastResultNotStored(reason);
       }
-      told.set(matchId, where);
-      return reason;
+      reported(reason !== null);
     });
-  sending.set(matchId, sent);
 }

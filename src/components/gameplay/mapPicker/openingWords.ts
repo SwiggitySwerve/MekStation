@@ -60,3 +60,7 @@ export function sightText({ seen, pairs }: IOpeningFigures): string {
   if (seen === 0) return 'No unit sees an enemy at the start.';
   return `At the start ${seen} of ${plural(pairs, 'pair')} of units ${seen === 1 ? 'sees' : 'see'} each other.`;
 }
+
+/** What a player is told of the opening before the battle is launched. */
+export const openingText = (opening?: IOpeningFigures): string | undefined =>
+  opening && [...heightWarningOf(opening), sightText(opening)].join(' ');

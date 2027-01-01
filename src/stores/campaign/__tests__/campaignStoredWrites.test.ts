@@ -6,6 +6,7 @@
  */
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { restoreTradeCampaign } from '@/stores/campaign/restoreTradeCampaign';
 import { noteServerRoster } from '@/stores/campaign/storedRosterCopy';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
@@ -13,6 +14,7 @@ import {
   useCampaignStore as getCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
 import { createMissionsStore } from '@/stores/campaign/useMissionsStore';
+import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { createMission } from '@/types/campaign/Mission';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
@@ -205,3 +207,60 @@ it('writes that the stored roster is behind, and that it is not any more, althou
   reopened.setState({});
   expect(count(KEY)).toBe(before);
 });
+
+it.each([
+  { reason: 'an earlier edit', dirty: true },
+  { reason: 'a campaign with no server copy', baseVersion: 0 },
+  { reason: 'a campaign awaiting adoption', legacyUnadopted: true },
+  { reason: 'another campaign', otherCampaign: true },
+  { reason: 'another window', otherWindow: true },
+])(
+  'keeps the stored copy of $reason when a trade rollback will not fit',
+  ({
+    dirty = false,
+    baseVersion = 1,
+    legacyUnadopted = false,
+    otherCampaign = false,
+    otherWindow = false,
+  }) => {
+    const { store } = storedCampaign();
+    const campaign = store.getState().campaign!;
+    const id = campaign.id;
+    const marker = { campaignId: id, baseVersion, editSeq: 1 };
+    store.setState({
+      campaign: { ...campaign, name: 'Edited before the trade' },
+      cachedCampaignKey: baseVersion
+        ? { instanceId: 'host', revision: baseVersion }
+        : null,
+      pendingWrite: marker,
+    });
+    const writerKey = 'open-campaign-writer';
+    if (otherWindow) {
+      const writer = JSON.parse(localStorage.getItem(writerKey)!);
+      localStorage.setItem(
+        writerKey,
+        JSON.stringify({ ...writer, window: 'other', stamp: 'new' }),
+      );
+    }
+    const text = localStorage.getItem(KEY);
+    const writer = localStorage.getItem(writerKey);
+    expect(JSON.parse(text!).state.pendingWrite).toEqual(marker);
+
+    restoreTradeCampaign(
+      id,
+      {
+        campaignId: otherCampaign ? 'other' : id,
+        baseVersion,
+        dirty,
+        legacyUnadopted,
+      },
+      () => clientSafeStorage.setItem(KEY, 'x'.repeat(5_000_000)),
+    );
+
+    expect(JSON.parse(localStorage.getItem(KEY)!).state.pendingWrite).toEqual(
+      marker,
+    );
+    expect(localStorage.getItem(KEY)).toBe(text);
+    expect(localStorage.getItem(writerKey)).toBe(writer);
+  },
+);

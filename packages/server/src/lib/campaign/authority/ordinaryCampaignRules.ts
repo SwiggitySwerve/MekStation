@@ -60,8 +60,8 @@ export function readOrdinaryCampaignSource(
 export function readOrdinaryCampaignRules(
   db: Database.Database,
   campaignId: string,
+  record = readOrdinaryCampaignSource(db, campaignId),
 ): IHouseRuleReview {
-  const record = readOrdinaryCampaignSource(db, campaignId);
   try {
     campaignRuleNotice(db, record);
   } catch (error) {

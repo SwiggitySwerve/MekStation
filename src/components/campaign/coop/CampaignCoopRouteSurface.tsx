@@ -16,6 +16,8 @@ import type {
   GuestProposalResult,
 } from '@/types/campaign/CoopCampaign';
 
+import { CampaignDashboardLink } from '@/components/campaign/dashboard/CampaignDashboardLink';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 import {
   campaignRefusalFromServerErrorCode,
@@ -28,12 +30,12 @@ import { buildCoopCampaignAuthorityProjection } from '@/lib/command-screen';
 import { INVALID_CAMPAIGN_INTENT } from '@/types/campaign/CampaignSync';
 import { formatCBills, wholeCBills } from '@/types/campaign/Money';
 
-import { CampaignSyncStateBanner } from './CampaignSyncStateBanner';
 import { GmScopeAuditList } from './GmScopeAuditList';
 import {
   GuestProposalSurface,
   type IGuestActionDescriptor,
 } from './GuestProposalSurface';
+import { GuestSharedStatus } from './GuestSharedStatus';
 import { HostGmReviewSurface } from './HostGmReviewSurface';
 import { unitCountText } from './unitCountText';
 import { useGuestProposals } from './useGuestProposals';
@@ -196,8 +198,11 @@ export interface CampaignCoopRouteSurfaceProps {
   readonly guestMirrorSummary?: {
     readonly status:
       | 'connecting'
+      | 'behind'
+      | 'unconfirmed'
       | 'synced'
       | 'missing-token'
+      | 'closed'
       | 'reconnecting'
       | 'paused'
       | 'access-ended';
@@ -331,14 +336,15 @@ export function CampaignCoopRouteSurface(
           authorityProjection={authorityProjection}
           lifecycle={gmLifecycle}
           onClearLifecycleRefusal={onClearRefusal}
-        />
-        {/*
-          Per-event scope audit (task 3.6). The GM sees the full stream
-          WITH the scope each event was stamped with at emission, so a
-          misclassification - which every downstream filter would then
-          faithfully obey - is discoverable by a human.
-        */}
-        <GmScopeAuditList events={auditEvents} />
+        >
+          {/*
+            Per-event scope audit (task 3.6). The GM sees the full stream
+            WITH the scope each event was stamped with at emission, so a
+            misclassification - which every downstream filter would then
+            faithfully obey - is discoverable by a human.
+          */}
+          <GmScopeAuditList events={auditEvents} />
+        </HostGmReviewSurface>
       </div>
     );
   }
@@ -350,66 +356,90 @@ export function CampaignCoopRouteSurface(
     if (dashboardMount) {
       // What a guest can see and do here no longer holds then.
       const accessEnded = guestMirrorSummary?.status === 'access-ended';
+      // Nothing arrived, and nothing is on its way.
+      const nothingComes =
+        guestLifecycle?.state === 'blocked' &&
+        guestMirrorSummary?.balance === undefined;
+      const base = `/gameplay/campaigns/${encodeURIComponent(campaign.id)}`;
       return (
-        <div
-          data-testid="campaign-coop-route-surface-guest-dashboard-banner"
-          className="rounded-box mb-6 border border-sky-700 bg-sky-900/30 p-4 text-sm text-sky-200"
-        >
-          {guestLifecycle && (
-            <CampaignSyncStateBanner posture={guestLifecycle} />
-          )}
-          {/*
-            Scoped-perspective label (task 3.6). A guest view legitimately
-            omits events outside its grant, and a view that omits silently
-            is indistinguishable from a quiet campaign - so the partial
-            nature is stated outright. It deliberately reports NO count or
-            marker of what was withheld: that would rebuild exactly the
-            inference channel the scoped projection and snapshot proofs
-            exist to close.
-          */}
+        <GuestSharedStatus posture={guestLifecycle}>
           {!accessEnded && (
-            <p>
-              Only the host changes this campaign. You can propose spending
-              under Finances & Loans and salvage in the Mech Bay.{' '}
-              <span data-testid="guest-scoped-perspective-label">
-                Some of what the host does is private and not shown to you.
-              </span>
-            </p>
+            <>
+              {/* Nothing a guest is sent tells of the host's unsaved edits, so
+                  this says whom to ask, and why. A live view is not a save. */}
+              <div data-testid="guest-save-owner" className="min-w-0">
+                <p className="text-text-theme-primary text-card flex items-center gap-2">
+                  <AppIcon
+                    name="lock"
+                    size="inline"
+                    className="text-text-theme-secondary shrink-0"
+                  />
+                  Ask the host to save before you leave.
+                </p>
+                <p className="text-text-theme-secondary mt-0.5 text-pretty">
+                  Only the host changes and saves this campaign. You can’t see
+                  whether they have unsaved changes.
+                </p>
+              </div>
+              <div className="col-span-full flex flex-wrap items-center gap-x-6 gap-y-1 max-sm:gap-x-4">
+                {guestLifecycle?.commandsEnabled && (
+                  <>
+                    <CampaignDashboardLink href={`${base}/finances`}>
+                      Propose Spending
+                    </CampaignDashboardLink>
+                    <CampaignDashboardLink href={`${base}/mech-bay`}>
+                      Propose Salvage
+                    </CampaignDashboardLink>
+                  </>
+                )}
+                {/* Finances shows the shared balance. The Roster total does not
+                    count destroyed units apart, as this one does. */}
+                {guestMirrorSummary && !nothingComes && (
+                  <dl
+                    className="flex flex-wrap gap-x-4 tabular-nums"
+                    data-testid="guest-mirror-sync-summary"
+                  >
+                    <div className="flex gap-2">
+                      <dt className="text-text-theme-secondary">Salvage</dt>
+                      <dd data-testid="guest-mirror-salvage">
+                        {guestMirrorSummary.salvagePool === undefined
+                          ? 'Loading'
+                          : wholeCBills(guestMirrorSummary.salvagePool)}
+                      </dd>
+                    </div>
+                    <div className="flex gap-2">
+                      <dt className="text-text-theme-secondary">Units</dt>
+                      <dd data-testid="guest-mirror-unit-count">
+                        {guestMirrorSummary.balance === undefined
+                          ? 'Loading'
+                          : unitCountText(
+                              guestMirrorSummary.rosterUnitCount ?? 0,
+                              guestMirrorSummary.destroyedUnitCount ?? 0,
+                              true,
+                            )}
+                      </dd>
+                    </div>
+                  </dl>
+                )}
+                {/*
+                  Scoped-perspective label (task 3.6). A guest view legitimately
+                  omits events outside its grant, and a view that omits silently
+                  is indistinguishable from a quiet campaign - so the partial
+                  nature is stated outright. It deliberately reports NO count or
+                  marker of what was withheld: that would rebuild exactly the
+                  inference channel the scoped projection and snapshot proofs
+                  exist to close.
+                */}
+                <p
+                  className="text-text-theme-secondary"
+                  data-testid="guest-scoped-perspective-label"
+                >
+                  Some host actions are private and not shown to you.
+                </p>
+              </div>
+            </>
           )}
-          {guestMirrorSummary && !accessEnded ? (
-            <dl
-              className="mt-3 grid grid-cols-3 gap-x-4 gap-y-1 text-xs"
-              data-testid="guest-mirror-sync-summary"
-            >
-              <div>
-                <dt className="text-sky-300/80">Balance</dt>
-                <dd data-testid="guest-mirror-balance">
-                  {guestMirrorSummary.balance === undefined
-                    ? 'Loading'
-                    : wholeCBills(guestMirrorSummary.balance)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-sky-300/80">Salvage</dt>
-                <dd data-testid="guest-mirror-salvage">
-                  {guestMirrorSummary.salvagePool === undefined
-                    ? 'Loading'
-                    : wholeCBills(guestMirrorSummary.salvagePool)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-sky-300/80">Units</dt>
-                <dd data-testid="guest-mirror-unit-count">
-                  {unitCountText(
-                    guestMirrorSummary.rosterUnitCount ?? 0,
-                    guestMirrorSummary.destroyedUnitCount ?? 0,
-                    true,
-                  )}
-                </dd>
-              </div>
-            </dl>
-          ) : null}
-        </div>
+        </GuestSharedStatus>
       );
     }
     return (

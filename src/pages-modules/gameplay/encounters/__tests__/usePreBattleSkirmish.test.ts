@@ -323,6 +323,96 @@ describe('usePreBattleSkirmish recovery persistence', () => {
     },
   );
 
+  describe('leaving a skirmish that is being launched', () => {
+    /** Holds one step of the launch, and goes away or stays meanwhile. */
+    async function leaveDuring(
+      step: 'prepare' | 'store' | 'link',
+      how: string,
+    ) {
+      const answer = Promise.withResolvers<void>();
+      if (step === 'link')
+        mockLinkEncounterSession.mockReturnValueOnce(answer.promise);
+      else if (step === 'store')
+        mockPersistInteractiveLaunchRecoveryLog.mockReturnValueOnce(
+          answer.promise,
+        );
+      else
+        mockAdaptUnit.mockImplementationOnce(
+          async (unitRef: string, { side }: { side: GameSide }) => {
+            await answer.promise;
+            return makeAdaptedUnit(unitRef, side);
+          },
+        );
+      const push = jest.fn(async () => true);
+      const setInteractiveSession = jest.fn();
+      const showToast = jest.fn();
+      const encounter = makeEncounter();
+      const { result, rerender, unmount } = renderHook(
+        (shown: IEncounter) =>
+          usePreBattleSkirmish({
+            encounter: shown,
+            router: { push } as unknown as NextRouter,
+            setInteractiveSession,
+            showToast,
+          }),
+        { initialProps: encounter },
+      );
+      let launch!: Promise<void>;
+      await act(async () => {
+        launch = result.current.launchSkirmish(makeConfig());
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(result.current.isLaunching).toBe(true);
+      expect(push).not.toHaveBeenCalled();
+      if (how === 'closes') unmount();
+      else rerender({ ...encounter, ...(how === 'stays' ? {} : { id: 'b' }) });
+      const end = (settle: () => void) =>
+        act(async () => {
+          settle();
+          await launch;
+        });
+      return { answer, end, push, result, setInteractiveSession, showToast };
+    }
+
+    it.each([
+      ['prepare', 'stays', 1],
+      ['store', 'stays', 1],
+      ['link', 'stays', 1],
+      ['prepare', 'closes', 0],
+      ['store', 'closes', 1],
+      ['link', 'closes', 1],
+      ['prepare', 'shows another encounter', 0],
+      ['store', 'shows another encounter', 1],
+      ['link', 'shows another encounter', 1],
+    ] as const)(
+      'during the %s, when the page %s',
+      async (step, how, stored) => {
+        const skirmish = await leaveDuring(step, how);
+        await skirmish.end(skirmish.answer.resolve);
+        const opened = how === 'stays' ? 1 : 0;
+        expect(mockPersistInteractiveLaunchRecoveryLog).toHaveBeenCalledTimes(
+          stored,
+        );
+        expect(mockLinkEncounterSession).toHaveBeenCalledTimes(stored);
+        expect(skirmish.setInteractiveSession).toHaveBeenCalledTimes(opened);
+        expect(skirmish.showToast).toHaveBeenCalledTimes(opened);
+        expect(skirmish.push).toHaveBeenCalledTimes(opened);
+        if (how !== 'closes')
+          expect(skirmish.result.current.isLaunching).toBe(false);
+      },
+    );
+
+    it.each([
+      ['stays', 1],
+      ['shows another encounter', 0],
+    ] as const)('and failing, when the page %s', async (how, toasts) => {
+      const skirmish = await leaveDuring('link', how);
+      await skirmish.end(() => skirmish.answer.reject(new Error('Lost')));
+      expect(skirmish.showToast).toHaveBeenCalledTimes(toasts);
+      expect(skirmish.push).not.toHaveBeenCalled();
+    });
+  });
+
   it('persists the launch recovery log before navigating to the game page', async () => {
     const calls: string[] = [];
     mockPersistInteractiveLaunchRecoveryLog.mockImplementation(async () => {

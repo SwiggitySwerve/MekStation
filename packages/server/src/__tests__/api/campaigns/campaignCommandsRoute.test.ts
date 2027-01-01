@@ -310,7 +310,7 @@ describe('campaign commands route', () => {
       expect(result.json).toMatchObject({ reason: 'malformed-intent' });
       const probe = await post(
         { intent: spend(1), commandId: `cmd-after-rules-${role}` },
-        caller.wire,
+        holder.wire,
       );
       expect(probe.status).toBe(200);
       expect(probe.json.state).not.toHaveProperty('houseRules');
@@ -357,6 +357,14 @@ describe('campaign commands route', () => {
         personnelMarket: [
           OFFER,
         ] as unknown as SerializedCampaign['body']['personnelMarket'],
+        rosterProjection: {
+          campaignId: CAMPAIGN_ID,
+          units: [],
+          pilots: [],
+          missions: [],
+          activeMissionId: null,
+          missionCount: 0,
+        },
       });
     });
 

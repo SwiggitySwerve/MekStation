@@ -14,6 +14,7 @@ import {
   type ICampaignEventStore,
   type ICampaignOutcomeVersionConflict,
 } from '@/lib/campaign/sync/ICampaignEventStore';
+import { SourceCommandPrefix } from '@/lib/events/journal/SourceCommandIds';
 import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
@@ -28,11 +29,13 @@ export type CampaignOutcomeConsequenceResult =
 type OutcomeInboxHost = ICampaignBatchCommitHost & {
   readonly hostPlayerId: string;
   readonly eventStore: ICampaignEventStore;
+  readonly isClosed: () => boolean;
 };
 
 export async function commitCampaignOutcomeConsequences(
   host: OutcomeInboxHost,
   consequences: ICoopBattleConsequences,
+  refused?: () => boolean,
 ): Promise<CampaignOutcomeConsequenceResult> {
   const appendCombatOutcomeBatch = host.eventStore.appendCombatOutcomeBatch;
   if (!appendCombatOutcomeBatch) {
@@ -43,14 +46,22 @@ export async function commitCampaignOutcomeConsequences(
   }
 
   const outcomeVersion = consequences.outcomeVersion ?? 1;
-  const commandId = `campaign-outcome:${host.campaignId}:${consequences.matchId}:${outcomeVersion}`;
+  const commandId = `${SourceCommandPrefix.Outcome}${host.campaignId}:${consequences.matchId}:${outcomeVersion}`;
   // A redelivery is answered from the log: its debit is already in the
   // balance, so judging it again could refuse it as unaffordable.
   const accepted = await host.eventStore.getCommandReceipt?.(
     host.campaignId,
     commandId,
   );
-  if (accepted) return { kind: 'duplicate', events: [] };
+  if (accepted) {
+    await host.catchUp(accepted);
+    return { kind: 'duplicate', events: [] };
+  }
+  await host.catchUp();
+  // Closing the session prevents a new debit. An existing receipt still
+  // answers a retry, including one that waited for the previous result.
+  if (host.isClosed()) return { kind: 'rejected', reason: 'session-closed' };
+  if (refused?.()) return { kind: 'rejected', reason: 'refused-in-turn' };
 
   const derived = deriveCombatOutcomeConsequences(host, consequences);
   if (derived.kind === 'rejected') return derived;
@@ -58,7 +69,7 @@ export async function commitCampaignOutcomeConsequences(
     return { kind: 'rejected', reason: 'empty-outcome-consequences' };
   }
 
-  const base = await host.nextSequence();
+  const base = host.stateSequence();
   const sequenced = derived.events.map((unsequenced, index) =>
     freezeCampaignEvent({
       ...unsequenced,
@@ -74,9 +85,13 @@ export async function commitCampaignOutcomeConsequences(
     events: sequenced,
     expectedPostStateDigest: expectedDigest,
   });
-  if (appended.kind === 'duplicate') return { kind: 'duplicate', events: [] };
+  if (appended.kind === 'duplicate') {
+    await host.catchUp(appended.receipt);
+    return { kind: 'duplicate', events: [] };
+  }
   if (appended.kind === 'outcome-version-conflict') return appended;
   if (appended.kind !== 'committed') {
+    await host.catchUp().catch(() => undefined);
     throw new CampaignEventSequenceCollisionError(host.campaignId, base);
   }
 
@@ -84,14 +99,14 @@ export async function commitCampaignOutcomeConsequences(
   const appliedDigest = computeCampaignStateDigest(applied);
   if (appliedDigest !== expectedDigest) {
     host.markDivergence();
-    host.writeState(await host.rebuildState());
+    host.writeState(await host.rebuildState(), base + sequenced.length);
     throw new CampaignProjectionDivergenceError(
       host.campaignId,
       expectedDigest,
       appliedDigest,
     );
   }
-  host.writeState(applied);
+  host.writeState(applied, base + sequenced.length);
   sequenced.forEach(host.publish);
   return { kind: 'committed', events: sequenced };
 }

@@ -8,23 +8,19 @@ export const ENDED_MATCH_DELAYS_MS = [0, 1_000, 2_000, 4_000, 8_000];
 
 async function recordWithRetries(
   campaignId: string,
-  missionId: string,
+  battle: { readonly missionId: string; readonly matchId: string },
   fetchImpl: typeof fetch,
   isCancelled: () => boolean,
 ): Promise<void> {
   // Loaded on demand, like the campaign stores in `useCoopMissionEntry`.
-  const { recordCoopMissionOutcome } =
+  const { recordCoopBattle } =
     await import('@/stores/campaign/coopMissionOutcomes');
   let failure: unknown = null;
   for (const delay of ENDED_MATCH_DELAYS_MS) {
     await new Promise((resolve) => setTimeout(resolve, delay));
     if (isCancelled()) return;
     try {
-      const result = await recordCoopMissionOutcome(
-        campaignId,
-        missionId,
-        fetchImpl,
-      );
+      const result = await recordCoopBattle(campaignId, battle, fetchImpl);
       if (result !== 'not-finished') return;
       failure = null;
     } catch (error) {
@@ -50,19 +46,26 @@ export function useRecordCoopMissionOutcome({
   finished,
   campaignId,
   missionId,
+  matchId,
   fetchImpl,
 }: {
   readonly finished: boolean;
   readonly campaignId: string | null;
   readonly missionId: string | null;
+  readonly matchId: string | null | undefined;
   readonly fetchImpl: typeof fetch;
 }): void {
   useEffect(() => {
-    if (!finished || !campaignId || !missionId) return;
+    if (!finished || !campaignId || !missionId || !matchId) return;
     let cancelled = false;
-    void recordWithRetries(campaignId, missionId, fetchImpl, () => cancelled);
+    void recordWithRetries(
+      campaignId,
+      { missionId, matchId },
+      fetchImpl,
+      () => cancelled,
+    );
     return () => {
       cancelled = true;
     };
-  }, [finished, campaignId, missionId, fetchImpl]);
+  }, [finished, campaignId, missionId, matchId, fetchImpl]);
 }

@@ -971,6 +971,106 @@ describe('P2CG1B borrowed append, prewrite guard and actual-commit signal (real 
     db.close();
   });
 
+  /** Runs `other` once the store has found no receipt, before it appends. */
+  function commitAfterLookup(
+    store: JournalCampaignEventStore,
+    other: () => Promise<unknown>,
+  ): void {
+    const lookup = store.getCommandReceipt;
+    jest
+      .spyOn(store, 'getCommandReceipt')
+      .mockImplementationOnce(async (...asked) => {
+        const found = await lookup(...asked);
+        await other();
+        return found;
+      });
+  }
+
+  it.each([
+    ['at the same time', NOW, 'with hooks', true],
+    ['at another time', '3025-01-03T00:00:09.000Z', 'with hooks', true],
+    ['at the same time', NOW, 'without hooks', false],
+    ['at another time', '3025-01-03T00:00:09.000Z', 'without hooks', false],
+  ])(
+    'answers an order another writer saved %s (%s) after the last lookup from that save, %s',
+    async (_when, ts, _hooks, hooked) => {
+      const { db, journal } = openFile('late-retry.sqlite');
+      const other = openFile('late-retry.sqlite', false);
+      const store = new JournalCampaignEventStore(journal);
+      const input = commandInput('command-late-retry');
+      const ran: string[] = [];
+      if (hooked) store.rewriteRecordAfterCommand = () => ran.push('rewrite');
+      const controls = {
+        guard: () => {
+          ran.push('guard');
+          return null;
+        },
+        onCommitted: () => ran.push('committed'),
+        onNotCommitted: () => ran.push('not-committed'),
+      };
+      commitAfterLookup(store, () =>
+        new JournalCampaignEventStore(other.journal).appendCommandBatch(
+          'campaign-journal',
+          input,
+        ),
+      );
+      const retry = () =>
+        store.appendControlledCommandBatch(
+          'campaign-journal',
+          { ...input, events: input.events.map((event) => ({ ...event, ts })) },
+          hooked ? controls : {},
+        );
+      const answer = {
+        kind: 'duplicate-command',
+        receipt: {
+          commandId: input.commandId,
+          intentFingerprint: input.intentFingerprint,
+          events: input.events,
+        },
+      };
+
+      expect(await retry()).toEqual(answer);
+      // Exact batches already carry a verified receipt from SQLite.
+      // No second history read should be needed to recover that receipt.
+      if (ts === NOW) expect(store.getCommandReceipt).toHaveBeenCalledTimes(1);
+      expect(await retry()).toEqual(answer);
+      expect(ran).toEqual([]);
+      expect(durableCounts(db)).toMatchObject({ batches: 1, events: 1 });
+      db.close();
+      other.db.close();
+    },
+  );
+
+  it.each([
+    ['other work', 'campaign-journal', 'other-work-fingerprint'],
+    ['another campaign', 'campaign-other', undefined],
+  ])(
+    'refuses an id another writer saved for %s after the last lookup',
+    async (_name, campaignId, intentFingerprint) => {
+      const { db, journal } = openFile('late-reuse.sqlite');
+      const other = openFile('late-reuse.sqlite', false);
+      const store = new JournalCampaignEventStore(journal);
+      const input = commandInput('command-late-reuse');
+      commitAfterLookup(store, () =>
+        new JournalCampaignEventStore(other.journal).appendCommandBatch(
+          campaignId,
+          {
+            ...input,
+            intentFingerprint: intentFingerprint ?? input.intentFingerprint,
+            events: input.events.map((event) => ({ ...event, campaignId })),
+          },
+        ),
+      );
+
+      expect(await store.appendCommandBatch('campaign-journal', input)).toEqual(
+        { kind: 'command-identity-conflict', commandId: input.commandId },
+      );
+      expect(durableCounts(db)).toMatchObject({ batches: 1, events: 1 });
+      db.close();
+      other.db.close();
+    },
+  );
+
   it('a throwing guard, a thenable guard result and a throwing saved-record extension all roll back with no notification', async () => {
     const { db, journal } = openFile('guard-rollback.sqlite');
     const store = new JournalCampaignEventStore(journal);

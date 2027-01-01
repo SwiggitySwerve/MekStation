@@ -45,6 +45,7 @@ export function SlotArrival({
           min={1}
           max={LAST_ARRIVAL_TURN}
           emptyValue={1}
+          placeholder="1"
           onValue={(next) => {
             const { [slotId]: _old, ...others } = arrivals ?? {};
             onArrivals(next > 1 ? { ...others, [slotId]: next } : others);

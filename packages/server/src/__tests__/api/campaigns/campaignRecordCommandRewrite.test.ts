@@ -64,11 +64,11 @@ describe('U35e record rewrite and checkpoint guards', () => {
   useTempCampaignDatabase('u35e-guards-');
 
   it('(g) a genesis carries no journal state, even beside a campaign whose journal holds a pilot', async () => {
-    const other = await createJournalNative('u35e-g-other');
-    const host = await openCoopHost(
-      other.record,
-      marketOf([fixtureOffer('offer-g', 'Elsewhere')]),
-    );
+    const recruits = [fixtureOffer('offer-g', 'Elsewhere')];
+    const other = await createJournalNative('u35e-g-other', {
+      personnelMarket: recruits,
+    });
+    const host = await openCoopHost(other.record, marketOf(recruits));
     const hire = await host.applyHostIntent(
       intentOf('u35e-g-other', 'intent-g', 'HireOffer', { offerId: 'offer-g' }),
     );
@@ -229,11 +229,11 @@ describe('U35e record rewrite and checkpoint guards', () => {
 
   it('(t) a record rewrite that fails rolls the co-op command append back', async () => {
     const id = 'u35e-atomic';
-    const { record } = await createJournalNative(id);
-    const host = await openCoopHost(
-      record,
-      marketOf([fixtureOffer('offer-t', 'Rolled Back')]),
-    );
+    const recruits = [fixtureOffer('offer-t', 'Rolled Back')];
+    const { record } = await createJournalNative(id, {
+      personnelMarket: recruits,
+    });
+    const host = await openCoopHost(record, marketOf(recruits));
     const typesBefore = eventTypes(id);
     const rowBefore = storedRow(id);
     jest.spyOn(campaignRecordRow, 'write').mockImplementation(() => {
@@ -304,10 +304,21 @@ describe('U35e record rewrite and checkpoint guards', () => {
     };
     await flushMeasurements('guards', measurements);
 
-    expect(results.map((result) => result.kind)).toEqual([
+    // Either store can win. Both callers must see the same payment, and only
+    // the winner can report a new commit.
+    expect(results.map((result) => result.kind).sort()).toEqual([
       'committed',
-      'committed',
+      'duplicate-command',
     ]);
+    for (const result of results) {
+      expect(result).toMatchObject({
+        receipt: {
+          commandId: input.commandId,
+          intentFingerprint: input.intentFingerprint,
+          events,
+        },
+      });
+    }
     expect(eventTypes(id).filter((type) => type === 'FundsChanged')).toEqual([
       'FundsChanged',
     ]);

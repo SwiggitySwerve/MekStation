@@ -65,11 +65,15 @@ const NO_BODY_CALLS: Record<string, readonly string[]> = {
     '/battle-value`',
   ],
   // The index reads summaries only.
-  'pages/gameplay/campaigns/index.tsx': ["'/api/campaigns',"],
+  'pages/gameplay/campaigns/index.tsx': [
+    "sendRequest(NO_LIST, '/api/campaigns')",
+  ],
   // Counted battles or the backup's facts out, a correction or restore in.
   'stores/campaign/correctCountedBattle.ts': ['/${route}`'],
   // Asks for the shared log; the backup's path comes back.
   'stores/campaign/campaignSharedLog.ts': ['/shared-log`'],
+  // Settle write IDs against their source. Only the IDs and decision come back.
+  'stores/campaign/campaignWriteReceipt.ts': ["method: 'PATCH'"],
   'components/campaign/CampaignRepair.tsx': ["method: 'DELETE'"],
   // The last good save's facts in, a new campaign's id back.
   'stores/campaign/campaignRepair.ts': ['/repair`'],
@@ -131,6 +135,10 @@ describe('reader gate census', () => {
     // unfinished battles also send the header. Keep them distinct from the
     // four calls that exchange serialized campaign bodies.
     expect(perSite).toEqual({
+      'stores/campaign/campaignChanges.ts': {
+        fetches: 1,
+        headers: 1,
+      },
       'stores/campaign/useCampaignPersistenceStore.ts': {
         fetches: 4,
         headers: 4,

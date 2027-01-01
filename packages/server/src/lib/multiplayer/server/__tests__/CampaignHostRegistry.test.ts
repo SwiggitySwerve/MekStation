@@ -21,6 +21,7 @@ import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
 import type { ICampaignHostRegistryEntry } from '../CampaignHostRegistry';
 
+import { seedJournalCampaign } from '../../../../__tests__/api/campaigns/campaignRouteFixture';
 import {
   _resetCampaignHostRegistry,
   CampaignHostRegistry,
@@ -51,11 +52,21 @@ function snapshot() {
   };
 }
 
+const ROW_RECRUIT = {
+  id: 'offer-row',
+  name: 'Row Recruit',
+  role: 'Pilot',
+  experienceLevel: 'regular',
+  skills: {},
+  hireCost: 90_000,
+  expirationDate: '3025-01-31',
+};
+
 /**
  * Store the campaign's saved row holding a personnel offer and two contract
  * offers (one declined), as the host's whole-envelope save leaves it.
  */
-function seedMarketRow(): void {
+function seedMarketRow(recruits = [ROW_RECRUIT]): void {
   const body = {
     id: 'campaign-registry',
     factionStandings: {},
@@ -66,17 +77,15 @@ function seedMarketRow(): void {
     currentDate: '3025-01-03T00:00:00.000Z',
     finances: { balance: 1_000_000, transactions: [] },
     missions: [],
-    personnelMarket: [
-      {
-        id: 'offer-row',
-        name: 'Row Recruit',
-        role: 'Pilot',
-        experienceLevel: 'regular',
-        skills: {},
-        hireCost: 90_000,
-        expirationDate: '3025-01-31',
-      },
-    ],
+    rosterProjection: {
+      campaignId: 'campaign-registry',
+      units: [],
+      pilots: [],
+      missions: [],
+      activeMissionId: null,
+      missionCount: 0,
+    },
+    personnelMarket: recruits,
     contractMarket: {
       offers: ['contract-row', 'contract-declined'].map((id) => ({
         id,
@@ -635,9 +644,14 @@ describe('CampaignHostRegistry', () => {
     });
 
     // K14b PR3: the server co-op host reads the market from the campaign's
-    // saved row AT COMMAND TIME - the row is seeded after registration -
+    // saved row AT COMMAND TIME - the offer is added after registration -
     // and takes the recruit, the price and the contract from it.
     it('binds the co-op host to the market the saved campaign row holds', async () => {
+      await seedJournalCampaign(
+        'campaign-registry',
+        '3025-01-03T00:00:00.000Z',
+      );
+      seedMarketRow([]);
       const registry = new CampaignHostRegistry();
       const entry = await registry.register('match-campaign', snapshot());
       seedMarketRow();

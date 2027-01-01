@@ -26,6 +26,7 @@ import type {
 import { applyCampaignEvent } from '@/lib/campaign/sync/applyCampaignEvent';
 import { parseCampaignCoopSnapshot } from '@/types/campaign/campaignCoopSnapshot';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
+import { sha256Sync } from '@/utils/events/hashUtils';
 
 /** A viewer's held authoritative state plus the cursor it holds it at. */
 export interface ICampaignAuthoritativeFold {
@@ -41,20 +42,59 @@ export const EMPTY_CAMPAIGN_AUTHORITATIVE_FOLD: ICampaignAuthoritativeFold = {
   lastSequence: -1,
 };
 
+/** Enough of a fold to tell later whether its history was replaced. */
+export interface ICampaignFoldMark {
+  readonly lastSequence: number;
+  readonly digest: string;
+}
+
+const digests = new WeakMap<ICampaignAuthoritativeState, string>();
+
+function digestOf(state: ICampaignAuthoritativeState): string {
+  const digest = digests.get(state) ?? sha256Sync(JSON.stringify(state));
+  digests.set(state, digest);
+  return digest;
+}
+
+/** The mark of a fold, or none before its first accepted frame. */
+export function markCampaignFold({
+  state,
+  lastSequence,
+}: ICampaignAuthoritativeFold): ICampaignFoldMark | undefined {
+  return state ? { lastSequence, digest: digestOf(state) } : undefined;
+}
+
+/** A snapshot that would undo or change a revision already installed. */
+export function replacesCampaignHistory(
+  current: ICampaignAuthoritativeFold | ICampaignFoldMark,
+  next: ICampaignAuthoritativeFold,
+): boolean {
+  if ('state' in current && current.state === null) return false;
+  if (next.lastSequence !== current.lastSequence)
+    return next.lastSequence < current.lastSequence;
+  return 'digest' in current
+    ? next.state === null || digestOf(next.state) !== current.digest
+    : JSON.stringify(current.state) !== JSON.stringify(next.state);
+}
+
 /**
  * Adopt a `CampaignSnapshotPublished` baseline. The snapshot REPLACES
  * whatever state the fold held, so it is also the large-gap resync path.
  *
- * `resumeSequence` is the cursor the caller wants the snapshot adopted
- * at — the live stream's next sequence minus one — when the snapshot's
- * own revision is not it. Returns `null` when the frame is not an
- * adoptable baseline: wrong type, unparseable, older than what is held,
- * or a same-revision snapshot that disagrees with the held state.
+ * It is adopted at the log revision it includes, else at its own sequence:
+ * a framing baseline carries `sequence: -1`, so one that names no revision
+ * claims to hold no event. Events up to there are ignored afterwards.
+ *
+ * Returns `null` when the frame is not an adoptable baseline: wrong type,
+ * unparseable, older than what is held, or a same-revision snapshot that
+ * disagrees with the held state. `repairs` says it is the opening of a
+ * freshly verified connection: that is where the source stands now, also
+ * when its history was restored to an earlier revision.
  */
 export function foldCampaignSnapshot(
   fold: ICampaignAuthoritativeFold,
   snapshot: ICampaignEvent,
-  resumeSequence?: number,
+  repairs = false,
 ): ICampaignAuthoritativeFold | null {
   if (snapshot.type !== 'CampaignSnapshotPublished') {
     return null;
@@ -68,19 +108,11 @@ export function foldCampaignSnapshot(
   if (!parsed.ok) {
     return null;
   }
-  const adopted =
-    resumeSequence ?? snapshot.payload.revision ?? snapshot.sequence;
-  if (fold.state !== null && adopted < fold.lastSequence) {
-    return null;
-  }
-  if (
-    fold.state !== null &&
-    adopted === fold.lastSequence &&
-    JSON.stringify(fold.state) !== JSON.stringify(parsed.snapshot.state)
-  ) {
-    return null;
-  }
-  return { state: parsed.snapshot.state, lastSequence: adopted };
+  const next = {
+    state: parsed.snapshot.state,
+    lastSequence: snapshot.payload.revision ?? snapshot.sequence,
+  };
+  return !repairs && replacesCampaignHistory(fold, next) ? null : next;
 }
 
 /**
@@ -109,11 +141,8 @@ export function foldCampaignEvent(
 }
 
 /**
- * Fold one frame off the live stream, dispatching on its type exactly as
- * the guest surface does: a baseline is adopted (a framing baseline
- * carries `sequence: -1`, so it is adopted at cursor 0 and the log
- * events that follow all pass the ordering guard), anything else is
- * applied as an event. A rejected frame returns the fold UNCHANGED — by
+ * Fold one frame off the host's stream: a baseline is adopted, anything else
+ * is applied as an event. A rejected frame returns the fold UNCHANGED — by
  * reference — so a caller can cheaply skip re-projecting.
  */
 export function foldCampaignFrame(
@@ -122,7 +151,7 @@ export function foldCampaignFrame(
 ): ICampaignAuthoritativeFold {
   const next =
     event.type === 'CampaignSnapshotPublished'
-      ? foldCampaignSnapshot(fold, event, event.sequence < 0 ? 0 : undefined)
+      ? foldCampaignSnapshot(fold, event)
       : foldCampaignEvent(fold, event);
   return next ?? fold;
 }

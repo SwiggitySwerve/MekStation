@@ -34,6 +34,7 @@ import {
   decideMissionForce,
   missionForcesOf,
 } from '@/lib/campaign/coop/missionForces';
+import { SourceCommandPrefix } from '@/lib/events/journal/SourceCommandIds';
 import {
   CampaignIntentIdentityConflictError,
   INTENT_IDENTITY_CONFLICT,
@@ -45,7 +46,10 @@ import { loadStarMap } from '@/lib/starmap/starMap';
 import { INVALID_CAMPAIGN_INTENT } from '@/types/campaign/CampaignSync';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
-import type { CampaignCommitOutcome } from './campaignHostBatchCommit';
+import type {
+  CampaignCommitOutcome,
+  ICampaignBatchCommitHost,
+} from './campaignHostBatchCommit';
 
 import { resultOfCommit, throwCommitFailure } from './campaignHostBatchCommit';
 
@@ -62,6 +66,12 @@ export interface ICampaignMatchHostLockedContext {
   readonly recoverExistingState: () => Promise<void>;
   readonly readState: () => ICampaignAuthoritativeState;
   readonly nextSequence: () => Promise<number>;
+  /**
+   * Take over and publish what another writer added to the log, before anything
+   * is judged by `readState`. The host can close meanwhile, and a seat can go:
+   * ask about both afterwards.
+   */
+  readonly catchUp: ICampaignBatchCommitHost['catchUp'];
   readonly commitEvents: (
     events: readonly UnsequencedCampaignEvent[],
     identity?: ICampaignIntentCommandIdentity,
@@ -127,7 +137,8 @@ export async function openLocked(
       payload: { state: host.readState() },
     },
   ]);
-  // A failure rethrows and a lost race is ignored, as before.
+  // A failure rethrows. After a lost race the host has the other writer's
+  // opening instead of its own, or reads it before its first command.
   if (outcome.kind !== 'committed' && outcome.kind !== 'lost-race') {
     throwCommitFailure(outcome);
   }
@@ -158,13 +169,19 @@ export async function applyHostIntentLocked(
   intent: CampaignHostCommand,
 ): Promise<CampaignDoorOutcome> {
   if (host.isClosed()) return answered(refused('session-closed'));
+  await host.catchUp();
   const retry = await replayCommittedIntent(
     host.campaignId,
     host.eventStore,
     intent,
   );
-  if (retry) return answered(retry);
+  if (retry) {
+    if (retry.ok) await host.catchUp(retry);
+    return answered(retry);
+  }
   await loadStarMapFor(intent);
+  // The host can have closed during any of these waits.
+  if (host.isClosed()) return answered(refused('session-closed'));
   const validation = validateCampaignIntent(
     intent,
     host.readState(),
@@ -186,6 +203,7 @@ export async function creditSalvagePoolLocked(
   host: ICampaignMatchHostLockedContext,
   value: number,
 ): Promise<CampaignIntentResult> {
+  await host.catchUp();
   if (host.isClosed()) return refused('session-closed');
   if (!(value > 0) || !Number.isFinite(value)) {
     return refused('malformed-intent');
@@ -214,6 +232,7 @@ export async function applyRosterUnitChangeLocked(
   change: CampaignRosterChangeKind,
   unit: ICampaignRosterUnitChange,
 ): Promise<CampaignIntentResult> {
+  await host.catchUp();
   if (host.isClosed()) return refused('session-closed');
   if (campaignId !== host.campaignId) {
     return refused('campaign-mismatch');
@@ -256,10 +275,12 @@ export async function chooseMissionForceLocked(
     readonly unitStaysHome?: (unitId: string) => boolean;
   },
 ): Promise<MissionForceResult> {
+  await host.catchUp();
+  const picks = missionForcesOf(await readEvents());
   if (host.isClosed()) return { ok: false, reason: 'session-closed' };
   const decided = decideMissionForce({
     ...input,
-    picks: missionForcesOf(await readEvents()),
+    picks,
     forceUnits: host.readState().forceUnits ?? {},
     gameMasterId: host.hostPlayerId,
   });
@@ -296,6 +317,7 @@ export async function announceMissionLaunchedLocked(
   host: ICampaignMatchHostLockedContext,
   meta: IMatchMeta,
 ): Promise<readonly ICampaignEvent[]> {
+  await host.catchUp();
   const receipt = meta.coopMission;
   if (host.isClosed() || receipt?.campaignId !== host.campaignId) {
     throw new CampaignMissionLaunchRefusal('COOP_MISSION_INVALID_SESSION');
@@ -320,7 +342,7 @@ export async function announceMissionLaunchedLocked(
       },
     ],
     {
-      commandId: `campaign-mission-launched:${host.campaignId}:${meta.matchId}`,
+      commandId: `${SourceCommandPrefix.Launch}${host.campaignId}:${meta.matchId}`,
       intentFingerprint: receipt.requestFingerprint,
     },
   );

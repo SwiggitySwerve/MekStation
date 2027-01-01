@@ -35,6 +35,7 @@ import {
 } from '@/lib/campaign/coop/campaignAuthoritativeState';
 import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
 import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
+import { SourceCommandPrefix } from '@/lib/events/journal/SourceCommandIds';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
 import {
@@ -188,8 +189,8 @@ export function campaignSnapshotCommand(input: {
     kind: 'ready',
     campaignId,
     commandId: genesis
-      ? `campaign-genesis:${campaignId}`
-      : `campaign-checkpoint:${campaignId}:${input.sequence}`,
+      ? `${SourceCommandPrefix.Genesis}${campaignId}`
+      : `${SourceCommandPrefix.Checkpoint}${campaignId}:${input.sequence}`,
     events: [snapshotEvent],
     expectedPostStateDigest: computeCampaignStateDigest(state),
     principal: {

@@ -6,8 +6,9 @@ import { MissionStatus } from '@/types/campaign/enums';
 import { isContract } from '@/types/campaign/Mission';
 
 import type { ICommandActionResult } from './campaignCommandActions';
+import type { MaybePromise } from './useCampaignStore.types';
 
-import { applyHostChoice } from './contractBattleActions';
+import { saveHostChoice } from './contractBattleActions';
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
 
 /**
@@ -15,8 +16,10 @@ import { useCampaignStore as getCampaignStore } from './useCampaignStore';
  * more is paid, and the employer's regard falls as for any breach. The status
  * is final, so a second request is refused.
  */
-export function endContract(contractId: string): ICommandActionResult {
-  return applyHostChoice((campaign) => {
+export function endContract(
+  contractId: string,
+): MaybePromise<ICommandActionResult> {
+  return saveHostChoice((campaign) => {
     const contract = campaign.missions.get(contractId);
     if (
       !contract ||

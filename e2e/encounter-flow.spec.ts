@@ -600,12 +600,7 @@ for (const [width, height, hasTouch] of [
         await expect(
           page.getByRole('tab', { name: 'Preset Maps' }),
         ).toHaveAttribute('aria-selected', 'true');
-        const launch = page.getByRole('button', {
-          name: 'Launch Battle',
-          exact: true,
-        });
-        // In view from the start, and with all the settings open.
-        await expect(launch).toBeInViewport({ ratio: 1 });
+        const launch = page.getByTestId('play-manually-btn');
         await expect(launch).toBeEnabled();
 
         await page.getByRole('tab', { name: 'Generated Maps' }).click();
@@ -622,6 +617,8 @@ for (const [width, height, hasTouch] of [
           /^Map \d+ was made anew for the new size\.$/,
         );
         await expect(launch).toBeEnabled();
+        // One press from the top, past all the settings.
+        await page.getByRole('button', { name: 'Choose Battle Mode' }).click();
         await expect(launch).toBeInViewport({ ratio: 1 });
         // The page does not scroll sideways.
         expect(

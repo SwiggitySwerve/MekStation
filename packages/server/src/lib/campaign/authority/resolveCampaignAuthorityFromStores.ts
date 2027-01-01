@@ -279,20 +279,31 @@ function authorityOf(
   });
 }
 
-/** The same decision on a borrowed SQLite handle, without yielding between check and write. */
+/** A missing stream here means the read succeeded. Storage failures propagate. */
+export function readStoredCampaignAuthority(
+  db: Database.Database,
+  campaignId: string,
+  read: CampaignMarkerRead,
+): CampaignAuthorityMode {
+  return authorityOf(
+    read,
+    read.kind === 'ok' && read.marker.state === 'journal'
+      ? checkStoredLog(db, campaignId)
+      : { hasStream: false },
+  );
+}
+
+/** Routes and writers also block a log they could not read. */
 export function resolveStoredCampaignAuthority(
   db: Database.Database,
   campaignId: string,
   read: CampaignMarkerRead,
 ): CampaignAuthorityMode {
-  if (read.kind === 'ok' && read.marker.state === 'journal') {
-    try {
-      return authorityOf(read, checkStoredLog(db, campaignId));
-    } catch {
-      // An unreadable journal is blocked like a missing stream.
-    }
+  try {
+    return readStoredCampaignAuthority(db, campaignId, read);
+  } catch {
+    return authorityOf(read, { hasStream: false });
   }
-  return authorityOf(read, { hasStream: false });
 }
 
 /**

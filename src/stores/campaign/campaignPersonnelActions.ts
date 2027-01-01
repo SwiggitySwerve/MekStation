@@ -18,7 +18,6 @@ import {
 import { secondJobsFor } from '@/lib/campaign/personnel/supportSkills';
 import {
   keptSkills,
-  learnedSkills,
   tradeSkillStep,
 } from '@/lib/campaign/personnel/tradeSkills';
 import { learnableTrades } from '@/lib/campaign/personnel/tradeTraining';
@@ -37,6 +36,15 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 import type { ICommandActionResult } from './campaignCommandActions';
 
 import { rosterRefusal } from './campaignPilotAssignment';
+import { whileOpen } from './campaignVisit';
+import {
+  forgetTraining,
+  grantTraining,
+  keepTraining,
+  paymentRequest,
+  type Training,
+  type TrainingTerms,
+} from './pendingPilotTraining';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
@@ -224,7 +232,6 @@ export async function trainCommandSkill(
           level: entry[skill] ?? 0,
           campaign: priceTerms(campaign, entry),
         },
-        gain: () => ({ [skill]: next.level }),
         refused: 'The skill was not raised.',
       };
       return 'Paying from the pilot record.';
@@ -261,11 +268,6 @@ export async function learnTrade(
         person: tradesOf(entry),
         campaign: terms,
       },
-      gain: (now) => ({
-        ...learnedSkills(now, trade, terms),
-        trades: [...(now.trades ?? []), trade],
-        secondaryRole: now.secondaryRole ?? trade,
-      }),
       refused: 'The trade was not learned.',
     };
     return 'Paying from the pilot record.';
@@ -291,10 +293,7 @@ export async function trainTradeSkill(
     const { value } = step;
     record = {
       route: 'train-trade-skill',
-      request: { skill, person: tradesOf(entry), campaign: terms },
-      gain: (now) => ({
-        tradeSkills: { ...now.tradeSkills, [skill]: value - 1 },
-      }),
+      request: { skill, value, person: tradesOf(entry), campaign: terms },
       refused: 'The skill was not raised.',
     };
     return 'Paying from the pilot record.';
@@ -341,21 +340,16 @@ const tradesOf = ({
 export const priceTerms = (
   { options }: ICampaign,
   { traits }: ICampaignRosterEntry,
-) => ({
+): TrainingTerms => ({
   xpCostMultiplier: options.xpCostMultiplier,
   useTradeSkills: options.useTradeSkills,
   traits,
 });
 
-export interface ITrainingPrice {
-  /** Under `/api/pilots/[id]/`. */
-  readonly route: string;
-  readonly request: object;
-  /** What the roster entry gets for it. */
-  readonly gain: (entry: ICampaignRosterEntry) => Partial<ICampaignRosterEntry>;
+export type ITrainingPrice = Training & {
   /** Said when the server gives no reason. */
   readonly refused: string;
-}
+};
 
 /**
  * Have the server take the price, then give the roster entry what it paid for
@@ -363,24 +357,29 @@ export interface ITrainingPrice {
  */
 export async function payFromRecord(
   pilotId: string,
-  { route, request, gain, refused }: ITrainingPrice,
+  price: ITrainingPrice,
 ): Promise<ICommandActionResult> {
   if (payingForTraining.has(pilotId))
     return { applied: false, reason: 'Already being paid for.' };
+  const pending = keepTraining(pilotId, price);
+  if (!pending)
+    return {
+      applied: false,
+      reason:
+        'The browser could not keep the purchase. No experience was spent.',
+    };
+  const current = whileOpen();
   payingForTraining.add(pilotId);
-  const { campaignId } = useCampaignRosterStore.getState();
   try {
     const { success, error } = await usePilotStore
       .getState()
-      .payFromPilot(pilotId, route, request);
-    if (!success) return { applied: false, reason: error ?? refused };
-    const roster = useCampaignRosterStore.getState();
-    if (roster.campaignId === campaignId) {
-      const entry = roster.pilots.find((one) => one.pilotId === pilotId);
-      if (entry) roster.applyPilotPatches(new Map([[pilotId, gain(entry)]]));
-      useCampaignPersistenceStore.getState().markDirty();
-      await useCampaignPersistenceStore.getState().saveCampaign();
+      .payFromPilot(pilotId, price.route, paymentRequest(pending));
+    if (!success) {
+      forgetTraining(pending);
+      return { applied: false, reason: error ?? price.refused };
     }
+    if (current())
+      await grantTraining(pending, useCampaignPersistenceStore.getState);
     return { applied: true };
   } catch {
     return { applied: false, reason: 'The pilot record could not be reached.' };

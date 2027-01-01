@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
 import { _resetDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
 import handler from '@/pages/api/multiplayer/matches';
+import { resetEncounterRepository } from '@/services/encounter/EncounterRepository';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -155,6 +156,7 @@ export async function openRouteFixture(
   _resetCampaignHostRegistry();
   _resetMatchHostRegistry();
   _resetDefaultPlayerStore();
+  resetEncounterRepository();
   getSQLiteService({ path: campaignPath }).initialize();
   const store = new DurableMatchStore({ path: matchPath });
   _setDefaultMatchStoreForTests(store);

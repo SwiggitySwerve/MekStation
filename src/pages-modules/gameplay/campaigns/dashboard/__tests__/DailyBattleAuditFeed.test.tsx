@@ -97,3 +97,11 @@ it('shows the salvage of a day in whole C-bills', () => {
     '1,234,568 C-bills',
   );
 });
+
+it('stands in the same box as every other card, under a plain title', () => {
+  render(<DailyBattleAuditFeed entries={[auditDay({})]} />);
+  const card = screen.getByRole('region', { name: 'Recent Battles' });
+  expect(card).toBe(screen.getByTestId('daily-battle-audit-feed'));
+  expect(card).toHaveClass('bg-surface-base/50', 'mb-6');
+  expect(card).not.toHaveClass('bg-surface-raised');
+});

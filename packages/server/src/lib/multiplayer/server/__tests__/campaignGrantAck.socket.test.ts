@@ -50,6 +50,7 @@ function firstDelivery(socket: MockWireSocket) {
 describe('campaign grant acknowledgement over the socket', () => {
   let harness: Awaited<ReturnType<typeof openCampaignDeliveryHarness>>;
   let host: ReturnType<typeof memoryHost>;
+  const sockets: MockWireSocket[] = [];
 
   beforeEach(async () => {
     harness = await openCampaignDeliveryHarness();
@@ -63,6 +64,7 @@ describe('campaign grant acknowledgement over the socket', () => {
   });
 
   afterEach(async () => {
+    for (const socket of sockets.splice(0)) socket.close();
     host.close();
     await closeCampaignDeliveryHarness(harness);
   });
@@ -73,6 +75,7 @@ describe('campaign grant acknowledgement over the socket', () => {
     token: unknown,
   ): Promise<MockWireSocket> {
     const socket = new MockWireSocket();
+    sockets.push(socket);
     await bindCampaignSyncConnection({
       socket,
       matchId: MATCH_ID,

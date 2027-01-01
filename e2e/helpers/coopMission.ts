@@ -137,9 +137,7 @@ export async function startCoopMissionCampaign(
 
 /** Acknowledge the battle rules unless this player already has. */
 async function reviewRules(page: Page): Promise<void> {
-  const review = page.getByRole('button', {
-    name: 'I Have Reviewed These Rules',
-  });
+  const review = page.getByRole('button', { name: 'Review Rules' });
   const reviewed = page
     .getByTestId('shared-battle-rules')
     .locator('summary')
@@ -148,7 +146,12 @@ async function reviewRules(page: Page): Promise<void> {
         /You reviewed these rules\.|Every member has reviewed these rules\./,
     });
   await expect(review.or(reviewed)).toBeVisible();
-  if (await review.isVisible()) await review.click();
+  if (await review.isVisible()) {
+    await review.click();
+    await page
+      .getByRole('button', { name: 'I Have Reviewed These Rules' })
+      .click();
+  }
   await expect(reviewed).toBeVisible();
 }
 

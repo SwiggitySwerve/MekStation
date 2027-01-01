@@ -11,7 +11,9 @@
  * verifies the Ed25519 bearer token, then asserts the verified
  * `playerId === meta.hostPlayerId`. On a co-op campaign match it ends the
  * session: everybody connected is told, and the campaign can be hosted
- * again. Answers 409 while a battle launched from it is being fought.
+ * again. Answers 409 while a battle is being fought or still needs recording.
+ * With `END_ONLY_UNUSED_HEADER` it ends only a session nobody uses, and
+ * answers 409 for any other.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -21,9 +23,19 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import { sendMatchLoadError } from '@/api-routes/multiplayerMatchReplies';
 import { refuseNewerMatchData } from '@/api-routes/refuseNewerMatchData';
 import { rejectMissingQueryString } from '@/api-routes/routeHelpers';
+import {
+  COOP_ROOM_IN_USE,
+  END_ONLY_UNUSED_HEADER,
+} from '@/lib/campaign/coop/coopParticipants';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
-import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
-import { settleCoopMission } from '@/lib/multiplayer/server/coopBattleSettlement';
+import {
+  BATTLE_NOT_RECORDED,
+  getCampaignHostRegistry,
+} from '@/lib/multiplayer/server/CampaignHostRegistry';
+import {
+  isWithdrawnBattle,
+  settleCoopMission,
+} from '@/lib/multiplayer/server/coopBattleSettlement';
 import { readCoopMissionOutcome } from '@/lib/multiplayer/server/coopMissionOutcome';
 import { matchMetaFor } from '@/lib/multiplayer/server/fogMatchMeta';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
@@ -46,6 +58,8 @@ interface IGetMatchResponse {
   outcome?: ICombatOutcome;
   /** Whether the campaign record already counts the outcome. */
   onCampaign?: boolean;
+  /** The game master withdrew the outcome, so nobody may count it. */
+  withdrawn?: true;
 }
 
 interface IDeleteMatchResponse {
@@ -103,6 +117,12 @@ async function handler(
       res.status(200).json({
         meta: matchMetaFor(meta, auth.playerId),
         ...(outcome ? { outcome, onCampaign } : {}),
+        ...(outcome &&
+        !onCampaign &&
+        meta.coopMission &&
+        isWithdrawnBattle(meta.coopMission.campaignId, id)
+          ? { withdrawn: true }
+          : {}),
       });
       return;
     } catch (e) {
@@ -129,17 +149,25 @@ async function handler(
       return;
     }
     try {
-      if (!meta.coopCampaign) {
+      if (req.headers[END_ONLY_UNUSED_HEADER] !== undefined) {
+        const ended = await getCampaignHostRegistry().endUnusedSession(id);
+        if (ended !== 'ended') {
+          res.status(409).json({ error: COOP_ROOM_IN_USE });
+          return;
+        }
+      } else if (!meta.coopCampaign) {
         await getMatchHostRegistry().closeMatch(id);
-      } else if (
-        (await getCampaignHostRegistry().endSession(id)) ===
-        'battle-in-progress'
-      ) {
-        res.status(409).json({
-          error:
-            'A battle from this session is still being fought. Finish it, then end the session.',
-        });
-        return;
+      } else {
+        const ended = await getCampaignHostRegistry().endSession(id);
+        if (ended !== 'ended') {
+          res.status(409).json({
+            error:
+              ended === 'battle-not-recorded'
+                ? BATTLE_NOT_RECORDED
+                : 'A battle from this session is still being fought. Finish it, then end the session.',
+          });
+          return;
+        }
       }
     } catch (e) {
       res.status(500).json({

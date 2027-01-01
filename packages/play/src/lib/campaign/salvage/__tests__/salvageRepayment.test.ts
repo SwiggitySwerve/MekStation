@@ -6,8 +6,10 @@ import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import type { IContract } from '@/types/campaign/Mission';
 import type { ISalvageCandidate } from '@/types/campaign/Salvage';
 
+import { unitSaleId } from '@/lib/campaign/markets/unitSale';
 import { createCampaign, type ICampaign } from '@/types/campaign/Campaign';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
+import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
@@ -15,6 +17,7 @@ import { DamageLevel } from '@/types/campaign/Salvage';
 import { CombatEndReason } from '@/types/combat/CombatOutcome';
 
 import { newContractRules } from '../../contracts/contractCompletion';
+import { makeForce } from '../../coop/__tests__/coopForce.test-helpers';
 import { contractProcessor } from '../../processors/contractProcessor';
 import { splitByContract } from '../salvageEngine';
 import { splitForCash } from '../salvageEngine.allocation';
@@ -118,6 +121,45 @@ describe('salvage beyond the share', () => {
       expect(
         salvageOverage(company({}, { b1: one as never }), contract).amount,
       ).toBe(0);
+  });
+
+  it('keeps the old share when a sold wreck was later declined', () => {
+    const [taken] = allocation.mercenaryAward.candidates;
+    const declined = { ...taken, status: 'declined' as const };
+    const saved = company(
+      { repaySalvageOverage: true },
+      {
+        b1: {
+          ...allocation,
+          mercenaryAward: {
+            ...allocation.mercenaryAward,
+            candidates: [declined],
+          },
+        },
+      },
+    );
+    const sold = {
+      ...saved,
+      finances: {
+        ...saved.finances,
+        transactions: [
+          {
+            id: unitSaleId(taken.unitId),
+            type: TransactionType.Income,
+            amount: new Money(100_000),
+            date: saved.currentDate,
+            description: 'Sale of wreck',
+          },
+        ],
+      },
+    };
+    expect(salvageOverage(sold, contract).amount).toBe(0);
+    // An older declined flag cannot exclude a unit the force still holds.
+    const held = {
+      ...saved,
+      forces: new Map([['lance', makeForce('lance', [taken.unitId])]]),
+    };
+    expect(salvageOverage(held, contract).amount).toBe(400_000);
   });
 
   it('comes out of the final payment once when the option is on', () => {

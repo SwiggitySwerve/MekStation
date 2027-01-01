@@ -248,12 +248,12 @@ describe('Shopping List Queue Management', () => {
 
       const updated = updateRequest(list, 'req-1', {
         attempts: 1,
-        status: 'rolling',
+        status: 'in_transit',
         lastAttemptDate: '2025-01-26',
       });
 
       expect(updated.items[0].attempts).toBe(1);
-      expect(updated.items[0].status).toBe('rolling');
+      expect(updated.items[0].status).toBe('in_transit');
       expect(updated.items[0].lastAttemptDate).toBe('2025-01-26');
     });
 
@@ -414,6 +414,7 @@ describe('Shopping List Queue Management', () => {
 
       list = updateRequest(list, 'req-1', { status: 'in_transit' });
       list = removeRequest(list, 'req-3');
+      list = updateRequest(list, 'req-2', { status: 'in_transit' });
       list = updateRequest(list, 'req-2', { status: 'delivered' });
 
       expect(list.items.length).toBe(2);

@@ -390,6 +390,7 @@ describe('projectCampaignStreamForGrant', () => {
       function () {
         return ISSUED_AT;
       },
+      { keeper: async () => null },
     );
     const brokenDeps = {
       ...harness.deps,

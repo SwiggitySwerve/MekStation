@@ -89,7 +89,7 @@ export async function enrollSalvageUnit(
       existing.sourceVersion === recovery.sourceVersion &&
       root.unitIds.includes(candidate.unitId) &&
       campaign.unitCombatStates[candidate.unitId] &&
-      candidate.status === 'awarded'
+      ['awarded', 'accepted'].includes(candidate.status)
     )
       return { applied: true };
     return refuse(

@@ -109,7 +109,11 @@ export function createEncounterApiLauncher(
         method: 'GET',
         signal: AbortSignal.timeout(15_000),
       });
-      if (response.status === 404) return null;
+      if (response.status === 404) {
+        // Release an unused HTTP response even on repeated recovery reads.
+        await response.body?.cancel().catch(() => undefined);
+        return null;
+      }
       const payload = await readApiJson<unknown>(
         response,
         'Failed to read encounter',

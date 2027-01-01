@@ -204,7 +204,7 @@ describe('CampaignSharePanel', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('says a legacy copy cannot be shared, rather than rendering nothing', () => {
+  it('points the browser-only campaign to the save action on the list', () => {
     // A campaign this server has never held has no authority at all, so
     // the panel used to render blank and leave the owner guessing why the
     // share controls were missing.
@@ -219,7 +219,9 @@ describe('CampaignSharePanel', () => {
 
     expect(
       screen.getByTestId('campaign-share-legacy-notice'),
-    ).toBeInTheDocument();
+    ).toHaveTextContent(
+      'To share this browser copy, choose Save to Server on the Campaigns page.',
+    );
   });
 
   it('renders nothing at all when the authority is simply not loaded yet', () => {
