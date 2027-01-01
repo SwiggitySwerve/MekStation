@@ -123,7 +123,7 @@ export function GroundMark({
 /**
  * Field works, large enough to be told apart on a phone: a rampart is a
  * broad amber bank with its slope hatched, a bunker a black block with a yellow
- * edge and a slit, the entrance of a tunnel the white arch of the board.
+ * edge and a slit, the entrance of a tunnel a violet arch.
  */
 export function WorksMark({
   works,
@@ -164,8 +164,8 @@ export function WorksMark({
       ) : works === 'tunnel' ? (
         <path
           d="M-8.5 8.5V-1a8.5 8.5 0 0117 0V8.5H3.5V1a3.5 3.5 0 00-7 0V8.5Z"
-          fill={MAP_TUNNEL_PAINT.fill}
-          stroke={MAP_TUNNEL_PAINT.edge}
+          fill={MAP_TUNNEL_PAINT.edge}
+          stroke={MAP_TUNNEL_PAINT.fill}
           strokeWidth={2.4}
           strokeLinejoin="round"
         />

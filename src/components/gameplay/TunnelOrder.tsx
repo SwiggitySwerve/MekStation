@@ -22,6 +22,7 @@ import {
   BattleAction,
   BattleRow,
   BattleSection,
+  battleWindowClass,
 } from './compactBattle/BattleWindow';
 import { MapMenuOrders } from './compactBattle/MapMenu';
 import {
@@ -105,7 +106,7 @@ export function TunnelOrder({
           data-order-confirmation
           aria-label={`${offer.tunnel.name}: Exits`}
           data-testid="tunnel-exits"
-          className={styles.exits}
+          className={`${battleWindowClass} ${styles.exits}`}
         >
           <BattleRow>
             <AppIcon name="tunnel-in" size="inline" />

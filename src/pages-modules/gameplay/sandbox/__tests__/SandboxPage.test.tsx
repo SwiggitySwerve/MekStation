@@ -33,7 +33,13 @@ jest.mock('next/router', () => ({
 }));
 let mockIndex: readonly unknown[] = [];
 jest.mock('@/services/units/CanonicalUnitService', () => ({
-  getCanonicalUnitService: () => ({ getIndex: async () => mockIndex }),
+  getCanonicalUnitService: () => ({
+    // As the real one: 'Mechs, unless another family is asked for.
+    getIndex: async ({ family = 'battlemechs' } = {}) =>
+      (mockIndex as { family?: string }[]).filter(
+        (unit) => (unit.family ?? 'battlemechs') === family,
+      ),
+  }),
 }));
 const entry = (id: string, chassis: string, variant: string) => ({
   id,

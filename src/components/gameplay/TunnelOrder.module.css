@@ -12,6 +12,11 @@
   width: min(280px, 100%);
   pointer-events: auto;
 }
+/* Each part is a line of its own, no wider than the window. */
+.exits > div {
+  flex: 0 0 100%;
+  max-width: 100%;
+}
 .help {
   display: inline-grid;
   place-items: center;

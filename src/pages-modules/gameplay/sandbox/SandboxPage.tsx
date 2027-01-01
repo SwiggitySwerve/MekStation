@@ -269,10 +269,13 @@ export default function SandboxPage(): React.ReactElement {
   const chooseRiverTunnel = () => {
     mapChosen();
     setTunnel(true);
-    void getCanonicalUnitService()
-      .getIndex()
-      .then((index) => {
-        const all = index.map(toSelection);
+    const service = getCanonicalUnitService();
+    void Promise.all([
+      service.getIndex(),
+      service.getIndex({ family: 'infantry' }),
+    ])
+      .then((indexes) => {
+        const all = indexes.flat().map(toSelection);
         const sideOf = (wanted: readonly string[]) =>
           wanted.flatMap(
             (unitId) => all.find((unit) => unit.unitId === unitId) ?? [],
