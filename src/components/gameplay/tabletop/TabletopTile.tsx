@@ -1,11 +1,9 @@
 /**
  * Tabletop Tile
  *
- * One raised hex of the tabletop board, inside the cell's lifted root, so
- * the parent affine applies exactly once. The ground plate lies in board
- * coordinates; the rest is drawn around the hex's axial centre. A group
- * with a transform, a clip or an opacity is a step of its own for the
- * browser on every hex and frame, so the tile opens few. Layers, back
+ * One raised hex of the tabletop board, drawn around its local origin
+ * (HexCell translates it to the hex's axial centre inside the cell's
+ * lifted root, so the parent affine applies exactly once). Layers, back
  * to front: exposed side walls (screen-aligned, the only art that takes
  * pointer events, so a wall click selects the upper tile that owns it),
  * the textured top with soft directional lips, water shore, connected
@@ -184,7 +182,7 @@ function TabletopTileWalls({
           fill="none"
           stroke={RIM_GOLD}
           strokeWidth={0.7}
-          strokeOpacity={0.55}
+          opacity={0.55}
         />
       )}
     </>
@@ -246,8 +244,6 @@ export const TabletopTile = React.memo(function TabletopTile({
     contains,
   );
   const cast = tabletopCastShadow(hex, contact, rotationStep, lift);
-  const { x, y } = hexToPixel(hex);
-  const centre = `translate(${x} ${y})`;
 
   return (
     <g
@@ -258,135 +254,131 @@ export const TabletopTile = React.memo(function TabletopTile({
       data-tabletop-rim={rimEdges.join(',')}
       data-tabletop-occupied={occupied ? 'true' : undefined}
     >
-      <g transform={centre}>
-        {walls.length > 0 && (
-          <g transform={upright}>
-            <TabletopTileWalls
-              hex={hex}
-              walls={walls}
-              levelHeight={levelHeight}
-            />
-            <path
-              d={lipPath(walls)}
-              fill={shadeTabletopColor(surface.fill, 0.74)}
-            />
-          </g>
-        )}
-        <path d={HEX_D} fill={surface.fill} />
-      </g>
+      {walls.length > 0 && (
+        <g transform={upright}>
+          <TabletopTileWalls
+            hex={hex}
+            walls={walls}
+            levelHeight={levelHeight}
+          />
+          <path
+            d={lipPath(walls)}
+            fill={shadeTabletopColor(surface.fill, 0.74)}
+          />
+        </g>
+      )}
+      <path d={HEX_D} fill={surface.fill} />
       <GroundTexture
         hex={hex}
         terrainLookup={terrainLookup}
         kind={surface.kind}
         tabletopHeading={rotationStep}
       />
-      <g transform={centre}>
-        <g clipPath={CLIP} fill="none" strokeLinecap="round">
-          {cast && (
-            <path
-              data-testid="tabletop-cast-shadow"
-              pointerEvents="none"
-              d={cast}
-              fill="#1c2631"
-              fillOpacity={0.21}
-            />
-          )}
-          {contact.length > 0 && (
-            <path
-              d={tabletopEdgesPath(contact)}
-              stroke="#141a16"
-              strokeWidth={7}
-              strokeOpacity={0.24}
-            />
-          )}
+      <g clipPath={CLIP} fill="none" strokeLinecap="round">
+        {cast && (
           <path
-            d={tabletopEdgesPath(lit)}
-            stroke={LIT_LIP}
-            strokeWidth={2.4}
-            strokeOpacity={0.2}
+            data-testid="tabletop-cast-shadow"
+            pointerEvents="none"
+            d={cast}
+            fill="#1c2631"
+            fillOpacity={0.21}
           />
+        )}
+        {contact.length > 0 && (
           <path
-            d={tabletopEdgesPath(shaded)}
-            stroke={SHADE_LIP}
-            strokeWidth={2.4}
-            strokeOpacity={0.14}
-          />
-          {crest.length > 0 && (
-            <path
-              data-testid="tabletop-step-crest"
-              d={tabletopEdgesPath(crest)}
-              stroke={LIT_LIP}
-              strokeWidth={3.8}
-              strokeOpacity={0.65}
-            />
-          )}
-        </g>
-        {surface.road && (
-          <TabletopTileRoad
-            hex={hex}
-            terrainLookup={terrainLookup}
-            bridge={surface.bridge}
+            d={tabletopEdgesPath(contact)}
+            stroke="#141a16"
+            strokeWidth={7}
+            strokeOpacity={0.24}
           />
         )}
         <path
-          d={HEX_D}
-          fill="none"
-          stroke={TOP_JOINT}
-          strokeWidth={0.8}
-          strokeOpacity={0.5}
-          strokeLinejoin="round"
+          d={tabletopEdgesPath(lit)}
+          stroke={LIT_LIP}
+          strokeWidth={2.4}
+          opacity={0.2}
         />
-        {occupied && (
-          <g
-            data-testid="tabletop-occupied-rim"
-            pointerEvents="none"
-            transform="scale(0.94)"
-            strokeLinejoin="round"
-          >
-            <path
-              d={HEX_D}
-              fill={LIT_LIP}
-              fillOpacity={0.1}
-              stroke={RIM_DARK}
-              strokeOpacity={0.7}
-              strokeWidth={3}
-            />
-            <path
-              d={HEX_D}
-              fill="none"
-              stroke={LIT_LIP}
-              strokeOpacity={0.92}
-              strokeWidth={1.45}
-            />
-          </g>
-        )}
-        {rimEdges.length > 0 && (
-          <g
-            transform={upright}
-            fill="none"
-            strokeLinecap="round"
-            data-testid="tabletop-tile-rim"
-          >
-            <path
-              d={tabletopEdgesPath(rimEdges, project)}
-              stroke={RIM_DARK}
-              strokeWidth={2.6}
-            />
-            <path
-              d={tabletopEdgesPath(rimEdges, project)}
-              stroke={RIM_GOLD}
-              strokeWidth={1.1}
-            />
-          </g>
-        )}
-        <TabletopScenery
-          hex={hex}
-          terrain={terrain}
-          terrainLookup={terrainLookup}
-          projection={projection}
-          occupied={occupied}
+        <path
+          d={tabletopEdgesPath(shaded)}
+          stroke={SHADE_LIP}
+          strokeWidth={2.4}
+          strokeOpacity={0.14}
         />
+        {crest.length > 0 && (
+          <path
+            data-testid="tabletop-step-crest"
+            d={tabletopEdgesPath(crest)}
+            stroke={LIT_LIP}
+            strokeWidth={3.8}
+            strokeOpacity={0.65}
+          />
+        )}
       </g>
+      {surface.road && (
+        <TabletopTileRoad
+          hex={hex}
+          terrainLookup={terrainLookup}
+          bridge={surface.bridge}
+        />
+      )}
+      <path
+        d={HEX_D}
+        fill="none"
+        stroke={TOP_JOINT}
+        strokeWidth={0.8}
+        strokeOpacity={0.5}
+        strokeLinejoin="round"
+      />
+      {occupied && (
+        <g
+          data-testid="tabletop-occupied-rim"
+          pointerEvents="none"
+          transform="scale(0.94)"
+          strokeLinejoin="round"
+        >
+          <path
+            d={HEX_D}
+            fill={LIT_LIP}
+            fillOpacity={0.1}
+            stroke={RIM_DARK}
+            strokeOpacity={0.7}
+            strokeWidth={3}
+          />
+          <path
+            d={HEX_D}
+            fill="none"
+            stroke={LIT_LIP}
+            strokeOpacity={0.92}
+            strokeWidth={1.45}
+          />
+        </g>
+      )}
+      {rimEdges.length > 0 && (
+        <g
+          transform={upright}
+          fill="none"
+          strokeLinecap="round"
+          data-testid="tabletop-tile-rim"
+        >
+          <path
+            d={tabletopEdgesPath(rimEdges, project)}
+            stroke={RIM_DARK}
+            strokeWidth={2.6}
+          />
+          <path
+            d={tabletopEdgesPath(rimEdges, project)}
+            stroke={RIM_GOLD}
+            strokeWidth={1.1}
+          />
+        </g>
+      )}
+      <TabletopScenery
+        hex={hex}
+        terrain={terrain}
+        terrainLookup={terrainLookup}
+        projection={projection}
+        occupied={occupied}
+      />
     </g>
   );
 });

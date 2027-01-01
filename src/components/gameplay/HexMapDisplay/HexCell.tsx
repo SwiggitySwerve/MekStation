@@ -181,7 +181,7 @@ export const HexCell = React.memo(function HexCell({
   const { x, y } = hexToPixel(hex);
   const pathD = hexPath(x, y);
   // Tabletop: the whole cell rides the lifted offset (applied before the
-  // board affine); the tile places its own art beneath it.
+  // board affine); tile art draws around the axial centre beneath it.
   const tabletopProjection = useTabletopProjection();
   const tabletop = projectionMode === 'tabletop' ? tabletopProjection : null;
   const tabletopOffset = tabletop?.offset(hex);
@@ -304,12 +304,14 @@ export const HexCell = React.memo(function HexCell({
     >
       <title>{hexLabel}</title>
       {tabletop ? (
-        <OccupiedTile
-          hex={hex}
-          terrain={terrain}
-          terrainLookup={terrainLookup ?? EMPTY_TERRAIN_LOOKUP}
-          projection={tabletop}
-        />
+        <g transform={`translate(${x} ${y})`}>
+          <OccupiedTile
+            hex={hex}
+            terrain={terrain}
+            terrainLookup={terrainLookup ?? EMPTY_TERRAIN_LOOKUP}
+            projection={tabletop}
+          />
+        </g>
       ) : (
         <>
           <IsometricElevationStack

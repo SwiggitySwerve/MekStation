@@ -255,8 +255,12 @@ describe('TabletopTile', () => {
       for (const path of Array.from(paths)) {
         expect(path).toHaveAttribute('d', hexPath(x, y));
         expect(path.closest('[pointer-events="none"]')).not.toBeNull();
-        expect(path.closest('[transform]')).toBeNull();
       }
+      expect(paths[0].closest('[transform]')).toHaveAttribute(
+        'transform',
+        `translate(${-x} ${-y})`,
+      );
+      expect(paths[1].closest('[transform]')).toBeNull();
       expect(container.querySelector('pattern')).toBeNull();
     },
   );

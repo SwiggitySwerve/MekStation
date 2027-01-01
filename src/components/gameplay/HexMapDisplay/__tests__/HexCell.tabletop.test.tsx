@@ -14,7 +14,7 @@ import { TerrainType } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import { HexCell } from '../HexCell';
-import { generateHexesInRadius, hexPath, hexToPixel } from '../renderHelpers';
+import { generateHexesInRadius, hexToPixel } from '../renderHelpers';
 import {
   TabletopOccupiedContext,
   TabletopProjectionContext,
@@ -75,7 +75,7 @@ function renderCell({
 }
 
 describe('HexCell tabletop integration', () => {
-  it('translates the entire cell by the lifted offset and draws the tile around the axial centre', () => {
+  it('translates the entire cell by the lifted offset and the tile by the axial centre', () => {
     const { getByTestId, projection } = renderCell();
     const root = getByTestId('hex-0-0');
     const offset = projection.offset(upper.coordinate);
@@ -84,15 +84,11 @@ describe('HexCell tabletop integration', () => {
     );
     const tile = getByTestId('tabletop-tile-0-0');
     const { x, y } = hexToPixel(upper.coordinate);
-    const ground = tile.querySelector('path[fill^="url(#ground-"]')!;
-    expect(ground).toHaveAttribute('d', hexPath(x, y));
-    expect(ground.closest('[transform]')).toBe(root);
-    expect(tile).toHaveAttribute('data-tabletop-occupied', 'true');
-    const scenery = within(tile).getByTestId('tabletop-scenery');
-    expect(scenery.parentElement).toHaveAttribute(
-      'transform',
+    expect(tile.parentElement?.getAttribute('transform')).toBe(
       `translate(${x} ${y})`,
     );
+    expect(tile).toHaveAttribute('data-tabletop-occupied', 'true');
+    const scenery = within(tile).getByTestId('tabletop-scenery');
     expect(scenery).toHaveAttribute('pointer-events', 'none');
     expect(scenery).toHaveAttribute('aria-hidden', 'true');
     expect(scenery.firstElementChild?.getAttribute('transform')).toBe(
