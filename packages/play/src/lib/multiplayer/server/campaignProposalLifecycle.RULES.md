@@ -64,8 +64,10 @@ The connection that sent the order stays open and is answered from the log, by t
 | cannot be read yet                                                            | nothing until one of the other rows is true |
 | contradicts itself until the host stops trying, or its receipt cannot be read | `STORE_FAILURE`, `order-save-unconfirmed`   |
 
-- Silence while it cannot be read is deliberate. The game master's page takes any error with the order's id as the end of
-  it, so an early one would invite a second order under a new id, and both could be paid.
+- Silence while it cannot be read is deliberate. The game master's page takes any other error than `STORE_FAILURE` as the
+  end of an order it sent once, and the next press would be a second order under a new id, so both could be paid.
+- `STORE_FAILURE` leaves the order open on that page (`coopHostIntent.ts`). It says "may be saved", never "refused", and
+  only the same intent sent again settles it.
 - The same order sent again meanwhile waits too and gets the same answer. Any other order is not tried: it gets `not-saved`.
 - A sender who left is not answered, and nobody else hears of the order. The event is published all the same.
 - Only a failure that may leave something unread in the log is treated like this. Any other still ends the connection.

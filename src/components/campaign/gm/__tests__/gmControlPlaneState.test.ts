@@ -74,6 +74,7 @@ describe('gmControlPlaneState', () => {
     for (const action of [
       { type: 'approve-applied', token: 1 },
       { type: 'approve-refused', token: 1, reason: 'stale' },
+      { type: 'approve-unconfirmed', token: 1, reason: 'stale' },
       { type: 'approve-failed', token: 1, reason: 'stale' },
     ] as const) {
       expect(reduceGmControlPlane(approving, action)).toBe(approving);
@@ -96,6 +97,24 @@ describe('gmControlPlaneState', () => {
       canGenerate: true,
     });
     expect(viewGmControl(failed.control).reason).toContain('disk full');
+  });
+
+  it('does not advise a new preview for an approval that is not confirmed', () => {
+    const unconfirmed = run(
+      generated(),
+      { type: 'approve-started', token: 1 },
+      { type: 'approve-unconfirmed', token: 1, reason: 'Ask the host.' },
+    );
+
+    expect(
+      reduceGmControlPlane(unconfirmed, { type: 'approve-started', token: 1 }),
+    ).toBe(unconfirmed);
+    expect(viewGmControl(unconfirmed.control)).toMatchObject({
+      status: 'Not confirmed by the co-op host.',
+      reason: 'Ask the host.',
+      canApprove: false,
+      canGenerate: true,
+    });
   });
 
   it('does not approve a blocked preview', () => {

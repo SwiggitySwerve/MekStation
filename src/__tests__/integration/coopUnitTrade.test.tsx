@@ -916,7 +916,10 @@ describe('co-op unit trade', () => {
     await waitFor(() =>
       expect(row().body.contractMarket?.declinedOfferIds).toEqual([offer.id]),
     );
-    expect(screen.queryByTestId(`offer-card-${offer.id}`)).toBeNull();
+    // The offer stands until the answer to the save is back on the page.
+    await waitFor(() =>
+      expect(screen.queryByTestId(`offer-card-${offer.id}`)).toBeNull(),
+    );
   });
 
   it('saves negotiated terms before the campaign host signs the contract', async () => {

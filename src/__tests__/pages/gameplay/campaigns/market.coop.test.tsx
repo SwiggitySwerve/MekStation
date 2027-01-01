@@ -384,6 +384,31 @@ describe('co-op market pages (K14b PR4)', () => {
         expect(screen.getByTestId(button)).toBeEnabled();
       });
 
+      it('says the same when the server cannot tell if it was saved, and repeats it', async () => {
+        // A campaign of its own, for which no other test left an order open.
+        mockCampaign = { ...campaignOf('host'), id: 'campaign-unsaved' };
+        const { transport, sent } = createFakeHostTransport(
+          MATCH_ID,
+          (intent) =>
+            sent.length > 1
+              ? intentAck(MATCH_ID, intent.intentId)
+              : ({
+                  ...refusalAnswer('order-save-unconfirmed')(intent),
+                  code: 'STORE_FAILURE',
+                } as IServerMessage),
+        );
+        registerCampaignSyncTransport(transport);
+        render(<Page />);
+        await press();
+        expect(screen.getByText(maybe)).toBeInTheDocument();
+        expect(screen.queryByText(no)).not.toBeInTheDocument();
+        expect(refreshSpy).not.toHaveBeenCalled();
+
+        await press();
+        expect(sent).toEqual([sent[0], sent[0]]);
+        expect(refreshSpy).toHaveBeenCalledTimes(1);
+      });
+
       it('sends the same intent when pressed again, and the ack alone answers it', async () => {
         const { sent, listening } = await lostOrder([
           ({ intentId }) => intentAck(MATCH_ID, intentId),

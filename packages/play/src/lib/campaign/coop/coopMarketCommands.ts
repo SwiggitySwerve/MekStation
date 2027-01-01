@@ -103,6 +103,8 @@ const SHARED_REFUSAL_SENTENCES: Readonly<Record<string, string>> = {
     'The co-op host connection is unavailable. Reconnect and try again.',
   'offer-source-unavailable':
     "The campaign host can't read its market right now. Try again shortly.",
+  'not-saved':
+    'The campaign host could not save it, so nothing was changed. Try again.',
 };
 
 const HIRE_REFUSAL_SENTENCES: Readonly<Record<string, string>> = {
@@ -126,7 +128,7 @@ type NotAccepted = Exclude<CoopHostAnswer, { kind: 'accepted' }>;
 /** What a co-op hire shows that was refused or not confirmed. */
 export function coopHireProblem(answer: NotAccepted): string {
   if (answer.kind === 'unconfirmed')
-    return "The co-op host's answer did not arrive, so this recruit may already be hired. If the offer is still listed once you are connected, press Hire again. You will not pay twice.";
+    return 'The co-op host has not confirmed it, so this recruit may already be hired. If the offer is still listed once you are connected, press Hire again. You will not pay twice.';
   return (
     HIRE_REFUSAL_SENTENCES[answer.reason] ??
     `The co-op host did not hire this recruit: ${answer.reason}.`
@@ -136,7 +138,7 @@ export function coopHireProblem(answer: NotAccepted): string {
 /** What a co-op acceptance shows that was refused or not confirmed. */
 export function coopAcceptProblem(answer: NotAccepted): string {
   if (answer.kind === 'unconfirmed')
-    return "The co-op host's answer did not arrive, so this contract may already be accepted. If the offer is still listed once you are connected, press Accept again. It cannot be signed twice.";
+    return 'The co-op host has not confirmed it, so this contract may already be accepted. If the offer is still listed once you are connected, press Accept again. It cannot be signed twice.';
   return (
     ACCEPT_REFUSAL_SENTENCES[answer.reason] ??
     `The co-op host did not accept this contract: ${answer.reason}.`
