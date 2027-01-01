@@ -183,6 +183,7 @@ function HexMapBoard(
     renderedHexes,
     interaction,
     hoveredHex,
+    tokens,
     isIsometricView,
   );
   // The largest layer by far. The same element for the same cells lets a

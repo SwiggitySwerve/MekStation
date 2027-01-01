@@ -14,8 +14,8 @@ import { sizeOf, storedSize } from '@/utils/gameplay/boardShape';
 import { isOfferedSize } from '@/utils/gameplay/mapRadii';
 
 import { GENERATOR_VERSION } from './generatorVersion';
-import { canMake, sizeRefusal, worksRefusal } from './pairs';
-import { mapSeedSchema, siteProfileSchema } from './siteSchema';
+import { canMake, canyonRunsOn, sizeRefusal, worksRefusal } from './pairs';
+import { mapSeedSchema, siteProfileSchema, toldAs } from './siteSchema';
 import {
   LANDFORM_WORDS,
   SETTLEMENT_WORDS,
@@ -43,6 +43,20 @@ export const battlefieldRecipeSchema: z.ZodType<IBattlefieldRecipe> = z
     ({ site, halfWidth }) =>
       halfWidth !== undefined ||
       (site.canyonRuns === undefined && site.canyonFloor === undefined),
+    toldAs(
+      'Only a canyon on a long or wide map has a direction and a floor to choose. This map code asks for them on a hexagon.',
+    ),
+  )
+  // What is usual is left out, so that a map has one code.
+  .refine(
+    ({ site: { canyonRuns, canyonFloor }, ...size }) =>
+      size.halfWidth === undefined ||
+      (canyonFloor !== 'narrow' &&
+        (canyonRuns === undefined ||
+          canyonRuns !== canyonRunsOn(sizeOf(size)))),
+    toldAs(
+      'This map code names the usual direction or floor of its canyon. A code leaves out what is usual.',
+    ),
   );
 
 const PREFIX = 'mekmap1-';
@@ -158,7 +172,13 @@ export function readRecipe(
   if (typeof version === 'number' && version !== GENERATOR_VERSION)
     return { error: OTHER_VERSION };
   const parsed = battlefieldRecipeSchema.safeParse(value);
-  if (!parsed.success) return { error: NOT_A_CODE };
+  if (!parsed.success) {
+    const { issues } = parsed.error;
+    const isTold = issues.every(
+      (issue) => issue.code === 'custom' && issue.params?.told,
+    );
+    return { error: isTold ? issues[0]!.message : NOT_A_CODE };
+  }
   const { site } = parsed.data;
   const refusal = siteRefusal(site, parsed.data);
   return refusal ? { error: refusal } : { recipe: parsed.data };

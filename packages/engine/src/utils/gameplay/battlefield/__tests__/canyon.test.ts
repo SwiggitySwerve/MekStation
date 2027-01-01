@@ -1,4 +1,6 @@
 /** The canyon: a narrow floor between cliffs, with ravines that lead out. */
+import { createHash } from 'node:crypto';
+
 import type { BattlefieldRadius } from '@/types/battlefield/Battlefield';
 import type { ISiteProfile, SiteWater } from '@/types/battlefield/SiteProfile';
 
@@ -235,6 +237,18 @@ it('draws a canyon anew for a bank without room for its ravines', () => {
 });
 
 // With trees on its start rows, no try of this one leaves wheels their room.
+it('has the same ravines as ever on the smallest board, 3 hexes apart', () => {
+  const made = generateBattlefield({
+    site: siteOf('dry_bed'),
+    seed: 1,
+    radius: 5,
+  });
+  const hexes = made.ok && JSON.stringify(made.battlefield.hexes);
+  expect(createHash('sha256').update(String(hexes)).digest('hex')).toMatch(
+    /^5e9769df/,
+  );
+});
+
 it('keeps trees off the start rows of the smallest board', () => {
   const site = siteOf('river');
   expect(generateBattlefield({ site, seed: 537, radius: 5 }).ok).toBe(true);

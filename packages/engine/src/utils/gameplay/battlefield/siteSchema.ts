@@ -67,6 +67,12 @@ const siteValues = {
   airless: z.boolean(),
 };
 
+/**
+ * A rule of a site or a recipe that a map code may break though it is whole.
+ * `readRecipe` shows the player the sentence.
+ */
+export const toldAs = (error: string) => ({ error, params: { told: true } });
+
 export const siteProfileSchema: z.ZodType<ISiteProfile> = z
   .strictObject({
     version: z.literal(1),
@@ -86,6 +92,9 @@ export const siteProfileSchema: z.ZodType<ISiteProfile> = z
     ({ canyonRuns, canyonFloor, landform }) =>
       (canyonRuns === undefined && canyonFloor === undefined) ||
       landform === 'canyon',
+    toldAs(
+      'Only a canyon has a direction and a floor to choose. This map code asks for them on another landform.',
+    ),
   )
   // And only a climb a top at one end, a height and a road.
   .refine(

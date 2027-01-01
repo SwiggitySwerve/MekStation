@@ -1,5 +1,5 @@
 /** Turns the heights of a map into whole levels, and measures its steps. */
-import { type IBattlefieldDraft, DRY, isWet, range } from './draft';
+import { type IBattlefieldDraft, DRY, isWet, parts, range } from './draft';
 
 /**
  * Rounds the height to levels, lowers what is steeper than its limit, then
@@ -46,6 +46,32 @@ export function bankOf(draft: IBattlefieldDraft, i: number): number {
     if (draft.depth[n] !== DRY || draft.bed[n])
       most = Math.max(most, draft.level[n]!);
   return most;
+}
+
+/** A pillar has steps of this many levels or more on every side. */
+const PILLAR = 3;
+/** And fewer hexes than this. */
+const PILLAR_HEXES = 4;
+
+/**
+ * Lowers each pillar to the lowest ground beside it, the highest pillars first,
+ * but no hex below the water beside it.
+ */
+export function clearPillars(draft: IBattlefieldDraft): void {
+  const { board, level } = draft;
+  for (let least = Math.max(...level); least >= PILLAR; least--)
+    for (const rock of parts(board, (i) => level[i]! >= least)) {
+      if (rock.length >= PILLAR_HEXES) continue;
+      const beside = rock.flatMap((i) =>
+        board.near[i]!.filter((n) => level[n]! < least).map((n) => ({
+          foot: level[n]!,
+          step: level[i]! - level[n]!,
+        })),
+      );
+      if (beside.some(({ step }) => step < PILLAR)) continue;
+      const foot = Math.min(...beside.map((side) => side.foot));
+      for (const i of rock) level[i] = Math.max(foot, bankOf(draft, i));
+    }
 }
 
 /** The largest difference in level between a hex and a neighbour. */

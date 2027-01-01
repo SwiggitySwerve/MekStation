@@ -90,25 +90,37 @@ const only = (
 
 /**
  * What the player fixed about the site of a map, on the world of `facts`. The
- * number of a long map once drew nothing but a valley, where it may now draw
- * another landform. Such a valley reads as chosen, so that it stays.
+ * number of a long map once drew its landform, and its climate for it, from
+ * fewer landforms, and may now draw others. Such a landform reads as chosen, and
+ * the climate too where that is not enough, so that the map keeps its levels.
  */
 export function readSite(map: SiteMap, facts?: IClimateFacts): IReadSite {
   const read = readMade(map, facts);
   const { recipe } = map;
-  const { site } = recipe;
+  const { site, seed } = recipe;
   if (
     read.levels ||
     recipe.halfWidth === undefined ||
     site.sources.landform !== 'drawn'
   )
     return read;
-  const sources = { ...site.sources, landform: 'choice' } as const;
-  const chosen = readMade(
-    { ...map, recipe: { ...recipe, site: { ...site, sources } } },
-    facts,
-  );
-  return chosen.levels ? chosen : read;
+  const asked = (changes: Partial<ISiteProfile>) =>
+    readMade(
+      { ...map, recipe: { ...recipe, site: { ...site, ...changes } } },
+      facts,
+    );
+  const chosen = asked({ sources: { ...site.sources, landform: 'choice' } });
+  if (chosen.levels) return chosen;
+  const choices = {
+    ...read.choices,
+    climate: site.climate,
+    landform: site.landform,
+  };
+  if (choicesRefusal(choices, recipe, facts)) return read;
+  // A chosen climate has another temperature than a drawn one.
+  const { celsius, sources } = siteProfile(facts, seed, choices, recipe);
+  const both = asked({ celsius, sources });
+  return both.levels ? both : read;
 }
 
 /** The choices of a site and, if these rules make it of them, its levels. */

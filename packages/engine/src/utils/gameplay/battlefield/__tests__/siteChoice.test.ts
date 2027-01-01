@@ -531,6 +531,28 @@ describe('a long or wide map', () => {
     },
   );
 
+  it('keeps the woods and hills of a map of before canyons', () => {
+    // Number 20 with a river drew a dry climate and a valley, and now another.
+    const levels = { woods: 'more', hills: 'less' } as const;
+    const { recipe } = changeSite({ recipe: firstRecipe({}, 20) }, undefined, {
+      choices: { climate: 'dry', landform: 'valley', water: 'river' },
+      size: LONG,
+      levels,
+    });
+    const { sources } = recipe.site;
+    const site = {
+      ...recipe.site,
+      celsius: 21,
+      sources: {
+        ...sources,
+        climate: 'drawn',
+        airless: 'drawn',
+        landform: 'drawn',
+      },
+    } as const;
+    expect(readSite({ recipe: { ...recipe, site } }).levels).toEqual(levels);
+  });
+
   it('keeps the valley of a long map whose number drew nothing else', () => {
     // Number 2 would draw another landform today.
     const choices = { landform: 'valley' } as const;
@@ -731,21 +753,24 @@ describe('a canyon on a rectangle', () => {
     expect(readRecipe(recipeText(small))).toEqual({ recipe: small });
   });
 
-  it('is refused in a code of a hexagon and of another landform', () => {
+  const ONLY_CANYON =
+    'Only a canyon has a direction and a floor to choose. This map code asks for them on another landform.';
+  const ONLY_RECTANGLE =
+    'Only a canyon on a long or wide map has a direction and a floor to choose. This map code asks for them on a hexagon.';
+  const ONE_CODE =
+    'This map code names the usual direction or floor of its canyon. A code leaves out what is usual.';
+  const INCOMPLETE =
+    'This is not a complete map code. Paste all of it, from mekmap1- on.';
+  it.each([
+    ['another landform', { landform: 'valley' }, LONG, ONLY_CANYON],
+    ['a hexagon', {}, { radius: 12, halfWidth: undefined }, ONLY_RECTANGLE],
+    ['the usual direction', { canyonRuns: 'along' }, LONG, ONE_CODE],
+    ['the usual floor', { canyonFloor: 'narrow' }, LONG, ONE_CODE],
+    ['no such direction', { canyonRuns: 'north' }, LONG, INCOMPLETE],
+  ])('is refused in a code of %s, which says why', (_, site, size, error) => {
     const { recipe } = ACROSS;
-    const wrong = [
-      withSize({ ...recipe, radius: 12 }, { radius: 12 }),
-      recipe,
-    ] as const;
-    const { canyonRuns } = recipe.site;
-    for (const value of [
-      { ...wrong[0], site: { ...wrong[0].site, canyonRuns } },
-      { ...recipe, site: { ...recipe.site, landform: 'valley' } },
-      { ...recipe, site: { ...recipe.site, canyonRuns: 'north' } },
-    ])
-      expect(readRecipe(recipeText(value as typeof recipe))).toHaveProperty(
-        'error',
-      );
+    const value = { ...recipe, site: { ...recipe.site, ...site }, ...size };
+    expect(readRecipe(recipeText(value as typeof recipe))).toEqual({ error });
   });
 });
 

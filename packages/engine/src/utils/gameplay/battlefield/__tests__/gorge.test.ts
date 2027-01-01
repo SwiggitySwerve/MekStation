@@ -6,6 +6,7 @@ import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 
 import { type IBattlefieldBoard, hexGap } from '../board';
+import { siteProfile } from '../climate';
 import {
   type ICrossingGround,
   crossingGround,
@@ -18,6 +19,28 @@ import { makeGround } from '../ground';
 import { guaranteeFaults } from '../guarantees';
 import { bends } from './maps';
 import { TRIAL_SITES } from './trialSites';
+
+/** Every side canyon laid: its draft, its mouth and the level there. */
+const mockLaid: {
+  readonly draft: IBattlefieldDraft;
+  readonly mouth: number;
+  readonly level?: number;
+}[] = [];
+jest.mock('../shapes/ravines', () => {
+  const actual =
+    jest.requireActual<typeof import('../shapes/ravines')>('../shapes/ravines');
+  const cutRavines: typeof actual.cutRavines = (draft, canyon, plan) =>
+    actual.cutRavines(draft, canyon, {
+      ...plan,
+      lay: (mouth, may, wander) => {
+        const ravine = plan.lay(mouth, may, wander);
+        if (ravine)
+          mockLaid.push({ draft, mouth, level: new Map(ravine).get(mouth) });
+        return ravine;
+      },
+    });
+  return { ...actual, cutRavines };
+});
 
 type Size = keyof typeof RECTANGLE_SIZES;
 const SIZES = ['long', 'wide', 'greatLong', 'greatWide'] as const;
@@ -255,8 +278,41 @@ it.each(['long', 'wide'] as const)(
   },
 );
 
+it('opens its side canyons on the floor and outside the funnels', () => {
+  mockLaid.length = 0;
+  for (const size of ['long', 'greatLong'] as const) groundsOf(size);
+  expect(mockLaid.length).toBeGreaterThan(64);
+  for (const { draft, mouth, level } of mockLaid) {
+    const { r, rows } = draft.board;
+    expect(level).toBe(1);
+    // A funnel is 7 rows long here; its last 3 may have one.
+    expect(Math.abs(r[mouth]!)).toBeLessThan(rows.south - 4);
+  }
+});
+
+it('leaves the start rows behind a side canyon on the plateau', () => {
+  for (const { board, level } of groundsOf('wide'))
+    for (let i = 0; i < board.count; i++)
+      if (Math.abs(board.r[i]!) >= board.rows.south)
+        expect(level[i]).toBeGreaterThan(1);
+});
+
+it('has a narrow river that leaves banks between the walls', () => {
+  for (const size of ['long', 'wide'] as const) {
+    const wet = groundsOf(size, { water: 'river' }).map(
+      ({ depth, rivers }) =>
+        Array.from(depth).filter((d) => d > 0).length / rivers[0]!.length,
+    );
+    expect(mean(wet)).toBeLessThan(1.5);
+  }
+});
+
 it('has two gorges beside each other along a wide board', () => {
-  for (const { board, level } of groundsOf('wide', { canyonRuns: 'along' })) {
+  for (const { board, level, rivers } of groundsOf('wide', {
+    canyonRuns: 'along',
+  })) {
+    // The other stays dry.
+    expect(rivers).toHaveLength(1);
     const middle = range(board.count).filter((i) => board.r[i] === 0);
     const low = parts(board, (i) => level[i]! <= 1 && inField(board, i));
     expect(
@@ -275,6 +331,38 @@ it('leaves no rock of a hex or two in the floor', () => {
     }
 });
 
+it.each([
+  ['wide', 'along', 'dry_bed', 1512],
+  ['wide', 'along', 'dry_bed', 6],
+  ['wide', 'along', 'dry_bed', 18],
+  ['long', 'across', 'river', 63],
+] as const)(
+  'has no lone pillar on a %s board, %s, %s, map %i',
+  (size, canyonRuns, water, seed) => {
+    const site = siteProfile(
+      undefined,
+      seed,
+      {
+        climate: water === 'river' ? 'temperate' : 'dry',
+        landform: 'canyon',
+        water,
+      },
+      RECTANGLE_SIZES[size],
+    );
+    const { board, height } = make(size, seed, { ...site, canyonRuns });
+    for (const least of new Set(height))
+      for (const rock of parts(board, (i) => height[i]! >= least)) {
+        const steps = rock.flatMap((i) =>
+          board.near[i]!.filter((n) => height[n]! < least).map(
+            (n) => height[i]! - height[n]!,
+          ),
+        );
+        if (Math.min(...steps) >= 3)
+          expect(rock.length).toBeGreaterThanOrEqual(4);
+      }
+  },
+);
+
 it('climbs out of a side canyon on both sides before any lane is cut', () => {
   for (const { board, level, rivers } of groundsOf('wide')) {
     const reached = new Set(rivers.flat());
@@ -283,6 +371,18 @@ it('climbs out of a side canyon on both sides before any lane is cut', () => {
         if (Math.abs(level[n]! - level[i]!) <= 2) reached.add(n);
     for (const row of [board.rows.north, board.rows.south])
       expect([...reached].some((i) => board.r[i] === row)).toBe(true);
+  }
+});
+
+it('leaves no top of a hex or two on the second storey', () => {
+  for (const { board, level, site } of [
+    ...groundsOf('long'),
+    ...groundsOf('wide'),
+  ]) {
+    // Two levels above the plateau, which lies at 4.2 and 0.9 of the relief.
+    const top = Math.round(4.2 + site.relief * 0.9) + 2;
+    for (const rock of parts(board, (i) => level[i]! >= top))
+      expect(rock.length).toBeGreaterThanOrEqual(4);
   }
 });
 
