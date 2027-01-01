@@ -1,5 +1,6 @@
 import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
 
+import { GENERATOR_VERSION } from '../generatorVersion';
 import { readRecipe, recipeText } from '../recipe';
 import { TRIAL_SITES } from '../trialSites';
 
@@ -10,7 +11,7 @@ const RECIPE: IBattlefieldRecipe = {
   },
   seed: 4294967295,
   radius: 12,
-  generatorVersion: 1,
+  generatorVersion: GENERATOR_VERSION,
 };
 
 const textOf = (value: unknown) =>
@@ -69,10 +70,12 @@ it.each([
 });
 
 it('says when another version of the generator made the code', () => {
-  expect(readRecipe(textOf({ ...RECIPE, generatorVersion: 2 }))).toEqual(OTHER);
-  expect(readRecipe(textOf({ generatorVersion: 2, place: 'x' }))).toEqual(
-    OTHER,
-  );
+  expect(
+    readRecipe(textOf({ ...RECIPE, generatorVersion: GENERATOR_VERSION - 1 })),
+  ).toEqual(OTHER);
+  expect(
+    readRecipe(textOf({ generatorVersion: GENERATOR_VERSION - 1, place: 'x' })),
+  ).toEqual(OTHER);
 });
 
 it('reads 20 entries of ground cover', () => {

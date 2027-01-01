@@ -9,7 +9,14 @@
  * initial state.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 
 import type { IReplaySurfaceBlockedEvent } from '@/lib/events/replay/ReplaySurfaceGate';
 import type {
@@ -45,6 +52,11 @@ import { REPLAY_FIDELITY_RELOAD_REASON } from '@/types/gameplay/ReplayFidelityVe
 
 import type { IntentNoticeKind } from './multiplayerNotices';
 
+import {
+  matchConnectionView,
+  nextMatchConnection,
+  NOT_CONNECTED,
+} from './matchConnection';
 import { lastOrderNotice, ordersForSide } from './multiplayerNotices';
 import { useBoardSide } from './useBoardSide';
 import {
@@ -217,20 +229,23 @@ export function useMultiplayerSession(
   auth: IClientAuth | null,
   options: IUseMultiplayerSessionOptions = {},
 ): IUseMultiplayerSessionResult {
-  const [status, setStatus] = useState<MultiplayerStatus>('idle');
+  const [connection, dispatchConnection] = useReducer(
+    nextMatchConnection,
+    NOT_CONNECTED,
+  );
+  const { status, error, pausedInfo, closedInfo, offersReconnect } = useMemo(
+    () => matchConnectionView(connection),
+    [connection],
+  );
   const [lobbyState, setLobbyState] = useState<ILobbyUpdated | null>(null);
   const [ownPicks, setOwnPicks] = useState<IOwnPicks | null>(null);
   const [events, setEvents] = useState<readonly unknown[]>([]);
-  const [error, setError] = useState<IMultiplayerError | null>(null);
   const [lastSeq, setLastSeq] = useState<number>(-1);
   const [orders, setOrders] = useState<readonly ILastOrder[]>([]);
   const [intentError, setIntentError] = useState<IMultiplayerError | null>(
     null,
   );
   const [wentBackTo, setWentBackTo] = useState<IWentBackTo | null>(null);
-  const [pausedInfo, setPausedInfo] = useState<IMatchPausedInfo | null>(null);
-  const [closedInfo, setClosedInfo] = useState<IMatchClosedInfo | null>(null);
-  const [offersReconnect, setOffersReconnect] = useState(false);
   const [snapshot, setClientLifecycle] = useState<IClientLifecycleSnapshot>(
     EMPTY_CLIENT_LIFECYCLE,
   );
@@ -255,14 +270,10 @@ export function useMultiplayerSession(
     if (!url || !matchId || !auth) return;
 
     resetMultiplayerConnectionState({
-      setStatus,
-      setError,
+      dispatchConnection,
       setIntentError,
-      setPausedInfo,
-      setClosedInfo,
       setClientLifecycle,
       setMirrorLog,
-      setOffersReconnect,
       setProjectionSignal,
       setWentBackTo,
     });
@@ -284,19 +295,15 @@ export function useMultiplayerSession(
       lobbyStateRef,
       matchId,
       options,
-      setClosedInfo,
+      dispatchConnection,
       setClientLifecycle,
-      setError,
       setEvents,
       setIntentError,
       setLastSeq,
       setLobbyState,
       setMirrorLog,
-      setOffersReconnect,
       setOwnPicks,
-      setPausedInfo,
       setProjectionSignal,
-      setStatus,
       setWentBackTo,
       url,
     });

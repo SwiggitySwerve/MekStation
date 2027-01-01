@@ -36,6 +36,7 @@ import {
 import { NO_WEAPONS } from '../fetch/types';
 import { memory, valueKey } from '../meshMemory';
 import { assetId, readBodyRecipes } from '../mounts/bodies';
+import { inspectDefault, inspectPrint } from '../printIdentity';
 import { readVerifiedAsset } from '../readAsset';
 import { checkRecipes, readRecipes, type IRecipe } from '../recipes';
 
@@ -55,39 +56,7 @@ interface IGalleryInventory {
   readonly bodyRecipes: readonly IMountRecipe[];
 }
 
-type Print = Pick<
-  IMiniatureAsset,
-  | 'id'
-  | 'original'
-  | 'source'
-  | 'sourceHash'
-  | 'attachment'
-  | 'designId'
-  | 'armorHash'
->;
-type Entry = Pick<
-  IRecipe['models'][number],
-  'id' | 'original' | 'sha256' | 'designId' | 'stockArmor'
-> &
-  Pick<Print, 'attachment'>;
-
-export function inspectPrint(
-  asset: Print,
-  entry: Entry,
-  sourceId: string,
-): void {
-  if (
-    asset.id !== entry.id ||
-    asset.source !== sourceId ||
-    asset.original !== entry.original ||
-    asset.sourceHash !== entry.sha256 ||
-    asset.armorHash !== entry.stockArmor ||
-    asset.designId !== entry.designId ||
-    asset.attachment?.original !== entry.attachment?.original ||
-    asset.attachment?.sha256 !== entry.attachment?.sha256
-  )
-    throw Error('Source identity mismatch for ' + asset.id);
-}
+export { inspectPrint };
 
 /** Cross-check the whole gallery before scoping a run. An unselected print
  * can become the best candidate as soon as a fitted weapon changes. */
@@ -105,8 +74,7 @@ function checkPrints({ gallery, entries, recipes }: IGalleryInventory) {
   for (const row of recipes) {
     const body = remaining.get(row.referenceId);
     if (!body) throw Error('Missing gallery body ' + row.referenceId);
-    if (row.default && row.default !== body.defaultModel)
-      throw Error('Wrong recipe default for ' + row.referenceId);
+    inspectDefault(row, body.defaultModel);
     for (const entry of row.models) {
       const model = body.models.get(entry.id);
       if (!model)
@@ -192,18 +160,29 @@ export function checkedGalleryJobs(
   );
 }
 
-/** The offline print tools need a donor that actually carries the original
+/** @spec docs/miniature-weapon-mounts.md
+ * The offline print tools need a donor that actually carries the original
  * equipment. Prefer the reference design, then the first listed print. Keep
  * armor-only groups intact and never change the validated game inventory. */
-function preparationPrints(checked: IGalleryJob[], recipes: IRecipe[]) {
+function preparationPrints(
+  checked: IGalleryJob[],
+  recipes: IRecipe[],
+  variants?: readonly string[],
+) {
   const defaults = new Map<string, string>();
+  const selected = variants && new Set(variants);
   const jobs = checked.map((job) => {
     if (!job.asset.armorHash) return job;
     const { body } = job;
     const models = body.models.filter((m) => !m.armorHash);
     if (!models.length) return job;
-    const asset =
+    let asset =
       models.find((m) => m.designId === body.referenceId) ?? models[0];
+    // A generic print assumes the reference loadout. When it is outside
+    // the requested scope, prefer a reviewed print of a selected design.
+    if (!asset.designId && selected && !selected.has(body.referenceId))
+      asset =
+        models.find((m) => m.designId && selected.has(m.designId)) ?? asset;
     defaults.set(body.referenceId, asset.id);
     return { body: { ...body, models, defaultModel: asset.id }, asset };
   });
@@ -245,7 +224,11 @@ export function readGalleryJobs(
     requested,
   );
   if (!checked.length) throw Error('No unprepared gallery bodies');
-  const { jobs, recipes: prints } = preparationPrints(checked, recipes);
+  const { jobs, recipes: prints } = preparationPrints(
+    checked,
+    recipes,
+    variants,
+  );
   return {
     jobs:
       variants === undefined

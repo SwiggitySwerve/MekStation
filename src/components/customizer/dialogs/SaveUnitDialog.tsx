@@ -5,7 +5,7 @@
  * - Custom unit conflicts offer overwrite option
  */
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 
 import type { IArmorSaveLoss } from '@/services/units/unitLoaderService/armorSaveLoss';
 import type { IRawSerializedUnit } from '@/services/units/unitLoaderService/types';
@@ -15,11 +15,7 @@ import { UnrecoveredCriticalSlotsNotice } from '@/components/customizer/shared/U
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
-import {
-  unitNameValidator,
-  INameValidationResult,
-} from '@/services/units/UnitNameValidator';
-import { logger } from '@/utils/logger';
+import { INameValidationResult } from '@/services/units/UnitNameValidator';
 
 import {
   SaveUnitDialogConstructionStatus,
@@ -37,6 +33,7 @@ import {
   SaveUnitDialogSaveProgress,
 } from './SaveUnitDialogSaveProgress';
 import { useDeferredSave } from './useDeferredSave';
+import { useNameCheck } from './useNameCheck';
 import { useOpenSessionNames } from './useOpenSessionNames';
 import { useSaveConsent } from './useSaveConsent';
 
@@ -63,16 +60,6 @@ export interface SaveUnitDialogProps {
   onSave: (chassis: string, variant: string, overwriteId?: string) => void;
   /** Called when dialog is cancelled */
   onCancel: () => void;
-}
-
-function statusFromValidationResult(
-  result: INameValidationResult,
-): ValidationStatus {
-  if (result.isCanonicalConflict) return 'canonical-conflict';
-  if (result.isCustomConflict) return 'custom-conflict';
-  if (result.isValid) return 'valid';
-
-  return 'error';
 }
 
 function getInputConflictClass(status: ValidationStatus) {
@@ -131,15 +118,6 @@ function ValidationStatusIndicator({
   return messages[status] ?? null;
 }
 
-function scheduleValidation(
-  existingTimeout: NodeJS.Timeout | null,
-  validate: () => void,
-) {
-  if (existingTimeout) clearTimeout(existingTimeout);
-
-  return setTimeout(validate, 300);
-}
-
 export function SaveUnitDialog({
   isOpen,
   isSaving = false,
@@ -164,97 +142,36 @@ export function SaveUnitDialog({
     if (isConfirmingLoss) lossCancelButton.current?.focus();
   }, [isConfirmingLoss]);
 
-  // Validation state
-  const [status, setStatus] = useState<ValidationStatus>('idle');
-  const [validationResult, setValidationResult] =
-    useState<INameValidationResult | null>(null);
-  const validationDebounce = useRef<NodeJS.Timeout | null>(null);
-  const validationRequest = useRef(0);
-
-  // Validate name with debounce
-  const validateName = useCallback(
-    async (chassisValue: string, variantValue: string) => {
-      const request = ++validationRequest.current;
-      if (!chassisValue.trim() || !variantValue.trim()) {
-        setStatus('idle');
-        setValidationResult(null);
-        return;
-      }
-
-      setStatus('validating');
-
-      try {
-        const result = await unitNameValidator.validateUnitName(
-          chassisValue,
-          variantValue,
-          currentUnitId,
-        );
-
-        if (request !== validationRequest.current) return;
-        setValidationResult(result);
-        setStatus(statusFromValidationResult(result));
-      } catch (error) {
-        if (request !== validationRequest.current) return;
-        logger.error('Validation error:', error);
-        setStatus('error');
-        setValidationResult({
-          isValid: false,
-          isCanonicalConflict: false,
-          isCustomConflict: false,
-          errorMessage: 'Failed to validate name',
-        });
-      }
-    },
-    [currentUnitId],
-  );
-
-  const cancelValidation = useCallback(() => {
-    validationRequest.current++;
-    if (validationDebounce.current) clearTimeout(validationDebounce.current);
-  }, []);
+  const nameCheck = useNameCheck(currentUnitId);
+  const { status, result: validationResult } = nameCheck.check;
+  const { validate: validateName, stop: stopNameCheck } = nameCheck;
 
   useEffect(() => {
     setIsConfirmingLoss(false);
-    if (isOpen) {
-      setValidationResult(null);
-      // Check the names shown now: typing may land before this effect. Its
-      // queued check is covered by this one.
-      cancelValidation();
-      void validateName(shownNames.current.chassis, shownNames.current.variant);
-    } else {
-      setStatus('idle');
-      setValidationResult(null);
-    }
-    return cancelValidation;
+    if (!isOpen) return;
+    // Check the names shown now: typing may land before this effect. Its
+    // queued check is covered by this one.
+    stopNameCheck();
+    void validateName(shownNames.current.chassis, shownNames.current.variant);
+    return stopNameCheck;
   }, [
     isOpen,
     initialChassis,
     initialVariant,
     shownNames,
     validateName,
-    cancelValidation,
+    stopNameCheck,
   ]);
 
-  const queueValidation = (nextChassis: string, nextVariant: string): void => {
-    validationRequest.current++;
-    setValidationResult(null);
-    setStatus('validating');
-    validationDebounce.current = scheduleValidation(
-      validationDebounce.current,
-      () => {
-        void validateName(nextChassis, nextVariant);
-      },
-    );
-  };
   const handleChassisChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const value = event.target.value;
     setChassis(value);
-    queueValidation(value, variant);
+    nameCheck.queue(value, variant);
   };
   const handleVariantChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const value = event.target.value;
     setVariant(value);
-    queueValidation(chassis, value);
+    nameCheck.queue(chassis, value);
   };
 
   // Runs when every check has settled: at click time, or later from the queue
@@ -282,6 +199,7 @@ export function SaveUnitDialog({
   const handleSave = () => {
     if (isSaving) return;
     consent.record();
+    nameCheck.keep();
     deferredSave.request();
   };
   const cancelLossConfirmation = () => {
@@ -290,18 +208,8 @@ export function SaveUnitDialog({
   };
 
   // Auto-suggest unique name
-  const handleAutoSuggest = async () => {
-    try {
-      const suggested = await unitNameValidator.generateUniqueName(
-        chassis,
-        variant,
-      );
-      setVariant(suggested.variant);
-      validateName(chassis, suggested.variant);
-    } catch (error) {
-      logger.error('Failed to generate unique name:', error);
-    }
-  };
+  const handleAutoSuggest = () =>
+    void nameCheck.suggest(chassis, variant, setVariant);
 
   // Determine button states. Transient checks never disable the button: a
   // click then waits for them. Only a settled reason or a running save does.

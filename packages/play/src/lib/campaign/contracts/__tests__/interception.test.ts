@@ -39,6 +39,7 @@ const CONTRACT: IContract = {
   battles: [MAIN],
 };
 const CAMPAIGN = {
+  id: 'campaign-1',
   currentDate: new Date('3025-01-03T00:00:00.000Z'),
   combatTeams: [
     { forceId: 'fire', role: CombatRole.FRONTLINE, battleChance: 0 },

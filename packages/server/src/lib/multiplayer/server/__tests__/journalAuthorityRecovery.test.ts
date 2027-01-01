@@ -499,11 +499,13 @@ describe('combat journal-authority recovery', () => {
         await host.handleIntent(
           concedeIntent('terminal-command', host.matchId),
         );
+        // The process dies, or this host would offer the result again itself.
+        host.stopServing();
 
         const pending = await store.getCombatOutcomeOutbox(host.matchId);
         expect(pending).toEqual(expect.objectContaining({ publishedAt: null }));
         // A second attempt without a working listener must still be retryable.
-        await rebuildHost(store, host.matchId);
+        (await rebuildHost(store, host.matchId)).stopServing();
         expect(await store.getCombatOutcomeOutbox(host.matchId)).toEqual(
           pending,
         );
@@ -511,6 +513,8 @@ describe('combat journal-authority recovery', () => {
           expect(throwingListener).toHaveBeenCalledTimes(2);
         }
 
+        // The next process has a campaign that works.
+        unsubscribe();
         const published: ICombatOutcomeReadyEvent[] = [];
         const stopConsuming = subscribeToCombatOutcome((event) => {
           published.push(event);

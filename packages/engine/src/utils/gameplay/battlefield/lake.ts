@@ -17,12 +17,14 @@ import {
   DRY,
   between,
   grows,
+  isFrozen,
   isStart,
   parts,
   pick,
   range,
   wetHexes,
 } from './draft';
+import { tarns } from './shapes/mountains';
 import {
   ACROSS_THE_FIELD,
   bearing,
@@ -40,12 +42,18 @@ const VARIED_FROM = 24;
 
 /**
  * Which hexes may be under the lake: none next to the middle of the map and no
- * more than a third of a start row. `inside` says whether a pool may start at a
- * hex, between the rows; `may` is asked as each hex joins, and counts those on
- * a start row.
+ * more than a third of a start row. A frozen lake keeps between the rows, so
+ * that no start hex lies on its ice: there is room there on every board.
+ * `inside` says whether a pool may start at a hex, between the rows; `may` is
+ * asked as each hex joins, and counts those on a start row. `allowed` narrows
+ * the lake to some hexes.
  */
-function shoreRules(draft: IBattlefieldDraft) {
+function shoreRules(
+  draft: IBattlefieldDraft,
+  allowed?: (i: number) => boolean,
+) {
   const { board } = draft;
+  const narrowed = allowed !== undefined;
   const row = startRowOf('player', board.radius);
   const middle = nearestTo(board, 0, 0);
   const left = [1, -1].map((side) =>
@@ -53,11 +61,15 @@ function shoreRules(draft: IBattlefieldDraft) {
       range(board.count).filter((i) => isStart(board, i, side)).length / 3,
     ),
   );
-  const offMiddle = (i: number) => hexGap(board, i, middle) >= 2;
+  const offMiddle = (i: number) =>
+    hexGap(board, i, middle) >= 2 && (allowed?.(i) ?? true);
   return {
-    inside: (i: number) => Math.abs(board.r[i]!) < row && offMiddle(i),
+    // A narrowed lake may also start behind a row: its ground can lie there.
+    inside: (i: number) =>
+      (narrowed || Math.abs(board.r[i]!) < row) && offMiddle(i),
     may: (i: number) => {
       if (!offMiddle(i)) return false;
+      if (isFrozen(draft.site)) return Math.abs(board.r[i]!) < row;
       if (Math.abs(board.r[i]!) !== row) return true;
       const side = board.r[i]! > 0 ? 0 : 1;
       if (left[side]! === 0) return false;
@@ -67,23 +79,67 @@ function shoreRules(draft: IBattlefieldDraft) {
   };
 }
 
-/** The hexes of the lake: one pool, or two with a short ford between them. */
+/**
+ * A lake at the foot of a range has this many hexes at most. It is 0.6 as large
+ * as another lake, and 0.4 as large up to radius 8, where the foot of the slope
+ * is also where a side starts.
+ */
+const TARN_HEXES = 36;
+
+/** A hex for the middle of a lake at the foot of a range, if there is one. */
+function tarnCentre(
+  { board, random }: IBattlefieldDraft,
+  tarn: readonly number[],
+): readonly [number, number] | undefined {
+  // Not in a pocket too small to hold a lake.
+  const open = new Set(tarn);
+  const roomy = new Set(
+    parts(board, (i) => open.has(i))
+      .filter((part) => part.length >= (board.radius <= 8 ? 5 : 12))
+      .flat(),
+  );
+  const near = tarn.filter(
+    (i) =>
+      roomy.has(i) &&
+      Math.abs(board.u[i]!) < 0.7 * board.radius &&
+      !isStart(board, i) &&
+      !board.onEdge[i],
+  );
+  if (near.length === 0) return undefined;
+  const at = pick(random, near);
+  return [board.u[at]!, board.v[at]!];
+}
+
+/**
+ * The hexes of the lake: one pool, or two with a short ford between them,
+ * around `middle` or around a point off the middle of the field.
+ */
 function body(
   draft: IBattlefieldDraft,
   count: number,
   { inside, may }: ReturnType<typeof shoreRules>,
+  middle?: readonly [number, number],
 ): Set<number> {
   const { board, random } = draft;
   const R = board.radius;
-  const centre = [
-    (random.next() < 0.5 ? 1 : -1) * between(random, 0.35, 0.65) * R,
-    between(random, -0.2, 0.2) * R,
-  ] as const;
+  const centre =
+    middle ??
+    ([
+      (random.next() < 0.5 ? 1 : -1) * between(random, 0.35, 0.65) * R,
+      between(random, -0.2, 0.2) * R,
+    ] as const);
   const axis = bearing(random);
   const stretch = between(random, 1, 3.5);
   const twin = count >= VARIED_FROM && random.next() < 0.2;
   // Bays and points: noise on the price of each hex.
   const shore = noiseField(board, random, 3);
+  // A frozen lake may not reach the start rows. The three rows before each cost
+  // more, more or less by the noise, so that its shore does not run along them.
+  const row = startRowOf('player', R);
+  const nearRow = (i: number) =>
+    isFrozen(draft.site)
+      ? Math.max(0, Math.abs(board.r[i]!) - (row - 4) + shore[i]! * 3) * 0.7
+      : 0;
   const pool = (
     at: readonly [number, number],
     size: number,
@@ -96,7 +152,7 @@ function body(
       board,
       from,
       size,
-      (i) => price(i) + shore[i]! * 0.6,
+      (i) => price(i) + shore[i]! * 0.6 + nearRow(i),
       (i) => open(i) && may(i),
     );
   };
@@ -199,13 +255,23 @@ function screen(draft: IBattlefieldDraft): void {
  * Lays the lake. It has one level, a level under the lower quarter of the ground
  * it covers and not below 0. It is 1 deep at its shores and deeper away from
  * them: up to 2, or up to 3 in some of the larger ones. On one side lies a
- * shelf that stays 1 deep.
+ * shelf that stays 1 deep. Beside a range it is smaller, lies at the foot of
+ * the gentle slope and gets no spur or rise: the range is what cuts the way.
  */
 export function lake(draft: IBattlefieldDraft): void {
   const { board, random } = draft;
-  const count = Math.round(board.count * between(random, 0.05, 0.18));
-  const rules = shoreRules(draft);
-  const water = body(draft, Math.max(5, count), rules);
+  let count = Math.round(board.count * between(random, 0.05, 0.18));
+  const tarn = draft.ridge && tarns(board, draft.ridge);
+  const open = new Set(tarn);
+  const rules = shoreRules(draft, tarn && ((i) => open.has(i)));
+  let middle: readonly [number, number] | undefined;
+  if (tarn) {
+    const part = board.radius <= 8 ? 0.4 : 0.6;
+    count = Math.min(TARN_HEXES, Math.round(count * part));
+    middle = tarnCentre(draft, tarn);
+    if (!middle) return;
+  }
+  const water = body(draft, Math.max(5, count), rules, middle);
   fillHoles(draft, water, rules.may);
   const heights = Array.from(water, (i) => draft.height[i]!).toSorted(
     (x, y) => x - y,
@@ -238,5 +304,5 @@ export function lake(draft: IBattlefieldDraft): void {
   gradeBottom(draft, Array.from(water));
   const channel = Array.from(draft.fords);
   if (channel.length > 0) ford(draft, channel);
-  screen(draft);
+  if (!draft.ridge) screen(draft);
 }

@@ -2,6 +2,7 @@
  * Loads real artist models (or live v2 bare-body hot-swap assemblies) and
  * returns `undefined` when no artist model is available so battle views render
  * clean non-miniature tactical tokens instead of blocky procedural robots.
+ * @spec docs/miniature-weapon-mounts.md
  */
 import { mapMechLocation } from '@/services/units/unitLoaderService/componentMappers';
 import { getWeightClass } from '@/types/enums/WeightClass';
@@ -44,6 +45,7 @@ import {
 } from './mountTrialRoster';
 import { recordedMounts } from './recordedFittings';
 import { resolveBody, resolveCustomBody } from './resolveBody';
+import { preferredStockPoint } from './stockWeaponPoints';
 
 /** Split housings have only front and rear facings. An omitted arc can
  * come from stock, but a side arc or invalid value cannot confirm either. */
@@ -60,7 +62,8 @@ export function rosterMounts(
   designId?: string,
 ): readonly IMiniatureMount[] {
   const remaining = [...stock];
-  return weapons.flatMap(({ id, name, location: source, mountingArc }) => {
+  return weapons.flatMap((row) => {
+    const { id, name, location: source, mountingArc } = row;
     const location = source && mapMechLocation(source);
     if (!location) return [];
     const key = visualKey(id, name, designId);
@@ -72,16 +75,24 @@ export function rosterMounts(
         stockWeaponMatches(m, location, key) &&
         (rear === undefined || m.isRearMounted === rear),
     );
-    if (index >= 0) return remaining.splice(index, 1);
-    return [
-      {
-        instanceId: id,
-        equipmentId: key === normalizeWeaponKey(name) ? name : key,
-        name,
-        location,
-        isRearMounted: rear,
-      },
-    ];
+    const mount: IMiniatureMount =
+      index >= 0
+        ? remaining.splice(index, 1)[0]
+        : {
+            instanceId: id,
+            equipmentId: key === normalizeWeaponKey(name) ? name : key,
+            name,
+            location,
+            isRearMounted: rear,
+          };
+    const preferredPoint = preferredStockPoint(
+      designId,
+      weapons,
+      row,
+      key,
+      mount,
+    );
+    return preferredPoint ? [{ ...mount, preferredPoint }] : [mount];
   });
 }
 
@@ -239,6 +250,7 @@ async function loadCustomBattleParts(
     return loadSegmentedAsset(
       defaultAsset,
       custom.tonnage,
+      modelConfiguration(recipe.stance),
       signal,
       onModelUnavailable,
     );
@@ -398,10 +410,12 @@ export async function loadBattleParts(
     if (signal.aborted || parts) return parts;
   }
 
+  const configuration = modelConfiguration(recipe.stance);
   if (acceptedMount) {
     const mountParts = await loadSegmentedAsset(
       acceptedMount,
       tonnage,
+      configuration,
       signal,
       onModelUnavailable,
       'Could not load the weapon mount. Using the automatic miniature.',
@@ -412,6 +426,7 @@ export async function loadBattleParts(
     return loadSegmentedAsset(
       galleryAsset,
       tonnage,
+      configuration,
       signal,
       onModelUnavailable,
       'Could not load the stock miniature. Using the tactical token.',

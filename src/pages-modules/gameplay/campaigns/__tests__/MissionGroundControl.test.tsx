@@ -13,6 +13,7 @@ function show(
   playerUnits: number,
   mission?: EncounterMission,
   hidden?: string,
+  atSite?: boolean,
 ) {
   return render(
     <MissionGroundControl
@@ -21,6 +22,7 @@ function show(
       map={missionMap(undefined, ground, playerUnits)}
       mission={mission}
       hidden={hidden}
+      atSite={atSite}
       units={playerUnits}
       disabled={false}
       onChange={onChange}
@@ -52,6 +54,17 @@ describe('MissionGroundControl', () => {
       expect(screen.getByText('Road')).toBeInTheDocument();
     },
   );
+
+  it('draws no other map for a site, whose map is made at launch', () => {
+    const line = 'The map of this site is made when the mission launches.';
+    const own = show(null, 2, undefined, undefined, true);
+    expect(screen.getByText(line)).toBeInTheDocument();
+    expect(screen.queryByText(/^Radius /)).toBeNull();
+    own.unmount();
+    show({ terrain: TerrainPreset.Rough }, 2, undefined, undefined, true);
+    expect(screen.queryByText(line)).toBeNull();
+    expect(screen.getByText(/^Radius /)).toBeInTheDocument();
+  });
 
   it("keeps the terrain, the mission's own too, when it draws another map", () => {
     show({ terrain: TerrainPreset.Rough }, 2);

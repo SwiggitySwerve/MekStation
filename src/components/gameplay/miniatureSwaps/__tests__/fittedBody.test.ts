@@ -15,6 +15,15 @@ it('arms the automatic body of every design whose body has points', () => {
   }
 });
 
+it('fits the assigned alternate only when chosen automatically', () => {
+  const id = 'preta-c-prt-od-luminos';
+  const alternate = 'preta-l4r4-original';
+  expect(fittedBody(id)?.asset.id).toBe(alternate);
+  expect(fittedBody(id, 'retired-print')?.asset.id).toBe(alternate);
+  expect(fittedBody(id, alternate)).toBeUndefined();
+  expect(fittedBody(id, 'preta-original')).toBeUndefined();
+});
+
 it('names exactly the bodies which have points', () => {
   expect(armedBodies.length).toBeGreaterThanOrEqual(3);
   expect(armedBodies).toEqual(WEAPON_FITTINGS.bodies.map((b) => b.id));

@@ -247,6 +247,8 @@ Waiting until the generated battlefields and the sandbox are built.
 - **Building heights on the tabletop map** that follow the building's levels.
 - **A few MegaMek boards, credited,** for a landform that is still marked Bad after two rounds.
 - **A blind mix of official and generated maps.**
+- **A crater field in vacuum.** Its sandbox battle is fought in normal air, and the screen says so; vacuum and low gravity are not applied. _Where:_ `packages/engine/src/utils/gameplay/battlefield/trialSites.ts`.
+- **Leaving while a map is made anew.** When Hidden Information changes before a battle on a generated map, the map is made anew for the other start rows. Closing the page in that moment stores the choice with the old map, and nothing makes it anew on the next visit: at radius 8 about 4 in 10 such maps lack start room on the hidden rows. At radius 17 the board is larger than a closing page may send, so the choice itself is lost. _Where:_ `movedStarts.ts` and `useEncounterEdits.ts` in `src/pages-modules/gameplay/encounters/`.
 
 ## Units, sheets and designs
 
@@ -330,12 +332,12 @@ Waiting until the generated battlefields and the sandbox are built.
 
 ## Miniatures
 
-This work moves to its own repository. Until then its records stay where its scripts read them.
+The [models repository](https://github.com/SwiggitySwerve/MekStation-miniatures) holds the packs and [connection point tools](https://github.com/SwiggitySwerve/MekStation-miniatures/tree/main/weapons/points). The game keeps the pin, manifests and [finished points](../src/components/gameplay/miniatureSwaps/points).
 
 - **Docker has no models.** The image draws the simple built-in pieces. Desktop downloads the models in the background.
-- **Bodies without guns.** 30 classic bodies have connection points and carry the weapons of the design. The other 434 unarmed bodies show no guns, whatever the design carries. _Where:_ [bodies shown without guns](../scripts/miniatures/README.md#bodies-shown-without-guns).
+- **Workshop designs without swaps.** All 464 unarmed bodies have points. Another 243 designs on 74 chassis and weight profiles have fixed prints but need unarmed bodies and points. The remaining 638 designs on 216 profiles have no gallery model. Keep different weights and configurations separate.
 - **More bodies and mounts.** Panther and Wasp are covered; Catapult is partly done; the rest need work. _Where:_ [connection plan and open tasks](miniature-weapon-mounts.md), [classic list](audits/2026-12-20-classic-miniatures.md), [wish list](audits/2026-12-17-miniature-wishlist.md).
-- **Weapons on unarmed bodies.** The force paint preview and the preview pictures show the bare body. Custom designs always use the usual shapes. The tools which find the connection points are not in a repository yet. _Where:_ [fitted weapons](miniature-weapon-mounts.md#fitted-weapons-on-unarmed-bodies), `src/components/quickgame/ForcePaintPreview.tsx`.
+- **Weapon appearance.** The force paint preview and preview pictures show the bare body. Custom designs use the usual shapes. Some older points allow close fits that can clip a neighbor or obstruct a muzzle. Check both mesh levels when revising them. See [fitted weapons](miniature-weapon-mounts.md#fitted-weapons-on-unarmed-bodies) and [ForcePaintPreview](../src/components/quickgame/ForcePaintPreview.tsx).
 - **Smaller gaps.** The Wasp WSP-3S does not draw its TAG. Quick Game has no switch for fitted mounts. Orbit's frame rate is not measured on a real graphics card. Details: [19 December record](audits/2026-12-19-miniatures-ship.md#what-is-not-done).
 - **Leftovers in the 3D board.** The name labels of small vehicles can stand one hex row above them (seen in a picture of a convoy battle). Unused: the tone `glass` in `BattleView3D/`. _Where:_ `src/components/gameplay/BattleView3D/` and `labelLayout.ts` in `src/components/gameplay/tabletop/`.
 
