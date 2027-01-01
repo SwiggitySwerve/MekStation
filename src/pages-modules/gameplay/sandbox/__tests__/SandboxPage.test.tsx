@@ -20,8 +20,8 @@ import {
 } from '@/lib/sandbox/sandboxSetup';
 import { TerrainPreset } from '@/types/encounter';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { trialSite } from '@/utils/gameplay/battlefield/__tests__/trialSites';
 import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
-import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
 
 import SandboxPage from '../SandboxPage';
 

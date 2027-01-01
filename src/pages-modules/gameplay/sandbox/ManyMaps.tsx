@@ -11,9 +11,12 @@ import React, {
   useState,
 } from 'react';
 
+import type { IPlanets } from '@/components/gameplay/mapPicker/usePlanets';
+import type { IMapChoice } from '@/types/battlefield/MapChoice';
 import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
 
 import { BattlefieldPicture } from '@/components/gameplay/BattlefieldPicture';
+import { MapSiteForm } from '@/components/gameplay/mapPicker/MapSiteForm';
 import { Button, IconButton, Textarea } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { type IMadeMap } from '@/lib/sandbox/makeMap';
@@ -23,8 +26,8 @@ import { rateMap, RATINGS } from '@/lib/sandbox/mapRating';
 import { type IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
 import { plural } from '@/utils/formatting/plural';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
+import { numberedRecipe } from '@/utils/gameplay/battlefield/siteChoice';
 
-import { GeneratedMapForm } from './GeneratedMapForm';
 import { worstFirst } from './mapOrder';
 import { mapPictureOf } from './mapPictureOf';
 import { NOT_SAVED, PRESSED, warningsOf } from './MapReport';
@@ -180,7 +183,8 @@ function CopyMarks({
 }
 
 export function ManyMaps({
-  recipe,
+  value,
+  planets,
   typed,
   onChange,
   onOpen,
@@ -189,10 +193,11 @@ export function ManyMaps({
   onFightOn,
 }: {
   /** The form's choices; its number is the first map of the sheet. */
-  readonly recipe: IBattlefieldRecipe;
+  readonly value: IMapChoice;
+  readonly planets: IPlanets;
   /** The number is still being typed. */
   readonly typed?: boolean;
-  readonly onChange: (recipe: IBattlefieldRecipe, typed?: boolean) => void;
+  readonly onChange: (value: IMapChoice, typed?: boolean) => void;
   /** A picture was pressed; `first` is the first map of the sheet shown. */
   readonly onOpen: (recipe: IBattlefieldRecipe, first: number) => void;
   /** The units of both sides, for a fight on a compared map. */
@@ -200,8 +205,12 @@ export function ManyMaps({
   readonly fightReason?: string;
   readonly onFightOn: (recipe: IBattlefieldRecipe) => void;
 }): React.ReactElement {
-  const { site, radius, seed } = recipe;
-  const choice = recipeText(recipe);
+  const { recipe, place } = value;
+  const { seed } = recipe;
+  const { facts } = planets;
+  /** Each number is another place of a planet: its facts come first. */
+  const waiting = !!place && planets.state === 'loading';
+  const choice = `${recipeText(recipe)} ${facts ? place?.date : ''}`;
   /** The sheets gone on from the first one of this choice. */
   const [turned, setTurned] = useState({ of: choice, by: 0 });
   const by = turned.of === choice ? turned.by : 0;
@@ -219,13 +228,13 @@ export function ManyMaps({
   useEffect(() => {
     setSheet({ run, maps: [] });
     setStopped(undefined);
+    if (waiting) return;
     let end: (() => void) | undefined;
     const timer = setTimeout(() => {
-      const seeds = Array.from(
-        { length: SHEET },
-        (_, at) => (first + at) >>> 0,
+      const recipes = Array.from({ length: SHEET }, (_, at) =>
+        numberedRecipe(recipe, (first + at) >>> 0, facts),
       );
-      end = makeMaps(site, radius, seeds, (map) => {
+      end = makeMaps(recipes, (map) => {
         const tile = tileOf(map);
         // A transition, so that a press is answered while a picture is drawn.
         // A late answer of an earlier choice is not of this sheet.
@@ -241,7 +250,7 @@ export function ManyMaps({
       end?.();
     };
     return () => stop.current?.();
-  }, [run, site, radius, first, delay]);
+  }, [run, recipe, facts, waiting, first, delay]);
 
   const [marks, setMarks] = useState(readMapMarks);
   const [unsaved, setUnsaved] = useState(false);
@@ -271,8 +280,9 @@ export function ManyMaps({
     <div className="@container flex flex-col gap-3" data-testid="many-maps">
       {/* Narrow, so that the settings fold to one line at every width. */}
       <div className="@container max-w-md">
-        <GeneratedMapForm
-          recipe={recipe}
+        <MapSiteForm
+          value={value}
+          planets={planets}
           onChange={onChange}
           open={open}
           onOpen={setOpen}

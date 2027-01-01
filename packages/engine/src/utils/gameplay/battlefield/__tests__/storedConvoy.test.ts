@@ -16,9 +16,9 @@ import {
 
 import { asImportedBoard } from '../asBoard';
 import { GENERATOR_VERSION } from '../generate';
-import { TRIAL_SITES } from '../trialSites';
 import { mapOf } from './maps';
 import { savedValley } from './savedValley';
+import { TRIAL_SITES } from './trialSites';
 
 const SITES = Object.values(TRIAL_SITES).flatMap((waters) =>
   Object.values(waters!),

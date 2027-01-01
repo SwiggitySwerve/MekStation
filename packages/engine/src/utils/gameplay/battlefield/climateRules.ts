@@ -327,6 +327,19 @@ function broken(
 export const kindOf = (place: IPlace): string =>
   `${place.climate} ${place.airless} ${place.world?.waterless ?? false} ${[-5, 0, 100].filter((c) => place.celsius >= c).length}`;
 
+/** One place of each kind at each latitude: the others answer alike. */
+export function kindsOfPlaces(
+  choices: SiteChoices,
+  facts?: IClimateFacts,
+): readonly IPlace[] {
+  const all = facts
+    ? worldsOf(facts).flatMap(placesOf)
+    : openPlaces(choices.latitude ?? 'temperate');
+  return Array.from(
+    new Map(all.map((p) => [`${p.latitude} ${kindOf(p)}`, p])).values(),
+  );
+}
+
 type Site = readonly [Landform, SiteWater, Settlement];
 /** Every combination asked at the places of a kind, kept for one question. */
 export type Asked = Map<

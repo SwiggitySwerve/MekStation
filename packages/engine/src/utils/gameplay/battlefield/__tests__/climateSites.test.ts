@@ -11,7 +11,7 @@ import { startRowOf } from '@/utils/gameplay/deployRows';
 import { generateBattlefield } from '../generate';
 import { canMake } from '../pairs';
 import { readRecipe, recipeText, siteRefusal } from '../recipe';
-import { TRIAL_SITES } from '../trialSites';
+import { TRIAL_SITES } from './trialSites';
 
 const PLAIN = TRIAL_SITES.plain!.none!;
 

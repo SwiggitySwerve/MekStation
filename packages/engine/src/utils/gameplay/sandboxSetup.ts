@@ -49,6 +49,9 @@ export const sandboxDraftSchema: z.ZodType<ISandboxSetup> = z.strictObject({
     z.strictObject({
       kind: z.literal('generated'),
       recipe: battlefieldRecipeSchema,
+      place: z
+        .strictObject({ system: z.string().min(1), date: z.iso.date() })
+        .optional(),
     }),
   ]),
   seed: battleSeedSchema,

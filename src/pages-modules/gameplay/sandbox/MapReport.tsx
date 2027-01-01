@@ -245,6 +245,7 @@ export function MapReport({
   result,
   opening,
   drawing,
+  waiting,
   onNewMap,
   onPrevious,
   onRated,
@@ -259,6 +260,8 @@ export function MapReport({
    * its result, mark and note are not shown.
    */
   readonly drawing?: number;
+  /** Another map cannot be asked for yet. */
+  readonly waiting?: boolean;
   readonly onNewMap: () => void;
   /** Absent: there is no earlier map. */
   readonly onPrevious?: () => void;
@@ -352,6 +355,7 @@ export function MapReport({
             className="whitespace-nowrap max-md:px-2"
             title="New Map (N)"
             aria-keyshortcuts="N"
+            disabled={waiting}
             onClick={onNewMap}
           >
             New Map

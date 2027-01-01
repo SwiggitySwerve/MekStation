@@ -1,4 +1,7 @@
-/** The sites the sandbox offers until a planet can describe its own. */
+/**
+ * Fixed sites for the tests that pin maps: the ones the sandbox offered before
+ * it asked the climates.
+ */
 import type {
   ISiteProfile,
   Landform,
@@ -7,7 +10,7 @@ import type {
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
-import { type SiteLevel, withLevels } from './levels';
+import { type SiteLevel, withLevels } from '../levels';
 
 /** What every trial site shares: a temperate place without a settlement. */
 const TEMPERATE = {

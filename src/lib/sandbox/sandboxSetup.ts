@@ -9,9 +9,8 @@ import type {
 } from '@/types/battlefield/SandboxSetup';
 
 import { TerrainPreset } from '@/types/encounter';
-import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
 import { siteRefusal } from '@/utils/gameplay/battlefield/recipe';
-import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
+import { firstRecipe } from '@/utils/gameplay/battlefield/siteChoice';
 import {
   hasBothSides,
   sandboxDraftSchema,
@@ -29,12 +28,11 @@ export const FIRST_PRESET: Extract<SandboxMap, { kind: 'preset' }> = {
   terrain: TerrainPreset.LightWoods,
   radius: 8,
 };
-export const FIRST_RECIPE: IBattlefieldRecipe = {
-  site: trialSite('valley', 'river', { woods: 'usual', hills: 'usual' }),
-  seed: 1,
-  radius: 8,
-  generatorVersion: GENERATOR_VERSION,
-};
+export const FIRST_RECIPE: IBattlefieldRecipe = firstRecipe({
+  climate: 'temperate',
+  landform: 'valley',
+  water: 'river',
+});
 
 // The setup lives in the tab and the browser keeps a copy, so a full storage
 // or another tab's setup never changes the units of this tab's battle.

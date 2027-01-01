@@ -1,7 +1,7 @@
 import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
 
 import { readRecipe, recipeText } from '../recipe';
-import { TRIAL_SITES } from '../trialSites';
+import { TRIAL_SITES } from './trialSites';
 
 const RECIPE: IBattlefieldRecipe = {
   site: {

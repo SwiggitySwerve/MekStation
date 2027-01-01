@@ -1,0 +1,87 @@
+/**
+ * The map picker: the picture of a generated map, as the battle builds it, and
+ * beside it (under it on a narrow screen) what the page adds and the choices.
+ * It holds nothing of the map that is not in `value`.
+ */
+import React, { useMemo } from 'react';
+
+import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
+import { Button, LoadingState, Notice } from '@/components/ui';
+import { TerrainPreset } from '@/types/encounter';
+import { asImportedBoard } from '@/utils/gameplay/battlefield/asBoard';
+
+import type { IDrawnMap } from './useBattlefield';
+
+import { type IMapSiteFormProps, MapSiteForm } from './MapSiteForm';
+
+export function MapPicker({
+  battlefield: { result, drawing, shown, retry },
+  beside,
+  ...form
+}: IMapSiteFormProps & {
+  /** `useBattlefield` of the value: the page has it, as Fight waits for it. */
+  readonly battlefield: IDrawnMap;
+  /** Stands over the choices. */
+  readonly beside?: React.ReactNode;
+}): React.ReactElement {
+  const board = useMemo(
+    () =>
+      shown &&
+      asImportedBoard(shown.hexes, shown.recipe.radius, 'Generated Map'),
+    [shown],
+  );
+  const failed = !drawing && result && !result.ok ? result : undefined;
+  // One that fails its checks fails again; only one that broke is tried again.
+  const broke = failed?.faults.length === 0;
+  const { seed } = form.value.recipe;
+  const notice = failed && (board || broke) && (
+    <Notice
+      tone={broke ? 'error' : 'warning'}
+      action={
+        broke && (
+          <Button type="button" variant="secondary" onClick={retry}>
+            Try Again
+          </Button>
+        )
+      }
+    >
+      {broke
+        ? `Map ${seed} could not be drawn.`
+        : `Map ${seed} is not playable.`}
+      {shown && ' The last map stays in view.'}
+    </Notice>
+  );
+  const column = (
+    <>
+      {notice}
+      {beside}
+      <MapSiteForm {...form} />
+    </>
+  );
+
+  // Before the first map there is no picture to stand beside.
+  if (!board)
+    return (
+      // The container is the card's width, so a wide screen keeps its settings.
+      <div className="@container">
+        <div className="flex max-w-md flex-col gap-3">
+          {!result && <LoadingState message="Drawing the map..." />}
+          {column}
+        </div>
+      </div>
+    );
+  return (
+    // No wider than a map that fits the window's height, and its column.
+    <div className="max-w-[min(64rem,calc((100dvh_-_15rem)*0.87_+_25rem))] max-md:max-w-none">
+      <DeploymentZonePreview
+        radius={board.radius}
+        preset={TerrainPreset.Clear}
+        board={board}
+        beside={column}
+        foldKey
+        sandbox
+        stale={drawing || !!failed}
+      />
+    </div>
+  );
+}

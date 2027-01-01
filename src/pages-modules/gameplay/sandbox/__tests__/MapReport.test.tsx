@@ -14,10 +14,10 @@ import {
   removeMapMark,
   saveMapMark,
 } from '@/lib/sandbox/mapMarks';
+import { trialSite } from '@/utils/gameplay/battlefield/__tests__/trialSites';
 import { figureWarnings } from '@/utils/gameplay/battlefield/figures';
 import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
-import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
 
 import { MapReport } from '../MapReport';
 

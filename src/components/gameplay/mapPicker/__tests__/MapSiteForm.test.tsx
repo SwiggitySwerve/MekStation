@@ -1,0 +1,503 @@
+import '@testing-library/jest-dom';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import React, { useState } from 'react';
+
+import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
+import type { IMapChoice } from '@/types/battlefield/MapChoice';
+import type {
+  IClimateFacts,
+  SiteChoices,
+} from '@/types/battlefield/SiteOptions';
+
+import { trialSite } from '@/utils/gameplay/battlefield/__tests__/trialSites';
+import { siteOptions, siteProfile } from '@/utils/gameplay/battlefield/climate';
+import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
+import { recipeText } from '@/utils/gameplay/battlefield/recipe';
+import {
+  changeSite,
+  firstRecipe,
+  type ISiteLevels,
+  readSite,
+} from '@/utils/gameplay/battlefield/siteChoice';
+
+import { type MapLocks, MapSiteForm } from '../MapSiteForm';
+
+jest.mock('@/utils/gameplay/battlefield/climate', () => {
+  const actual = jest.requireActual<
+    typeof import('@/utils/gameplay/battlefield/climate')
+  >('@/utils/gameplay/battlefield/climate');
+  return { ...actual, siteOptions: jest.fn(actual.siteOptions) };
+});
+
+const FIRST: IBattlefieldRecipe = firstRecipe({
+  climate: 'temperate',
+  landform: 'valley',
+  water: 'river',
+});
+/** The first map with other choices, woods and hills. */
+const made = (
+  choices: SiteChoices,
+  levels: Partial<ISiteLevels> = {},
+): IBattlefieldRecipe =>
+  changeSite(FIRST, undefined, { choices, levels }).recipe;
+/** A site of before the climates, which no choice makes. */
+const OLD: IBattlefieldRecipe = {
+  ...FIRST,
+  site: trialSite('valley', 'river', { woods: 'usual', hills: 'usual' }),
+};
+
+const onChange = jest.fn();
+function Form({
+  first = FIRST,
+  facts,
+  locked,
+}: {
+  readonly first?: IBattlefieldRecipe;
+  readonly facts?: IClimateFacts;
+  readonly locked?: MapLocks;
+}) {
+  const [value, setValue] = useState<IMapChoice>({ recipe: first });
+  const [open, setOpen] = useState(false);
+  return (
+    <MapSiteForm
+      value={value}
+      onChange={(next) => {
+        onChange(next.recipe);
+        setValue(next);
+      }}
+      facts={facts}
+      locked={locked}
+      open={open}
+      onOpen={setOpen}
+    >
+      <p>more settings</p>
+    </MapSiteForm>
+  );
+}
+const field = (name: string) => screen.getByLabelText(name);
+const choose = (name: string, value: string) =>
+  fireEvent.change(field(name), { target: { value } });
+const last = (): IBattlefieldRecipe => onChange.mock.calls.at(-1)![0];
+/** One of the lists with reasons. */
+const list = (name: string) => screen.getByRole('combobox', { name });
+const entries = (name: string): HTMLElement[] => {
+  if (list(name).getAttribute('aria-expanded') === 'false')
+    fireEvent.click(list(name));
+  return within(screen.getByRole('listbox', { name })).getAllByRole('option');
+};
+const entry = (name: string, label: string) =>
+  entries(name).find((option) => option.textContent!.startsWith(label))!;
+const pick = (name: string, label: string) =>
+  fireEvent.click(entry(name, label));
+
+beforeEach(() => onChange.mockReset());
+
+it('offers the landforms, sizes and levels, starting from the recipe', () => {
+  render(<Form />);
+  expect(list('Landform')).toHaveTextContent('Valley');
+  expect(
+    Array.from(field('Size').querySelectorAll('option'), (o) => o.textContent),
+  ).toEqual([
+    'Small, Radius 8',
+    'Medium, Radius 12',
+    'Large, Radius 17',
+    'Tiny, Radius 5',
+  ]);
+  expect(field('Woods')).toHaveDisplayValue('Usual');
+  expect(field('Hills')).toHaveDisplayValue('Usual');
+  expect(field('Map Number')).toHaveValue('1');
+});
+
+it('changes the size and keeps the landform and the number', () => {
+  render(<Form />);
+  choose('Map Number', '77');
+  choose('Size', '12');
+  expect(last()).toMatchObject({ seed: 77, radius: 12 });
+  expect(readSite(last())).toEqual(readSite(FIRST));
+});
+
+it('builds the site of the woods and hills chosen', () => {
+  render(<Form />);
+  choose('Woods', 'more');
+  choose('Hills', 'less');
+  expect(last()).toEqual(made({}, { woods: 'more', hills: 'less' }));
+  expect(field('Woods')).toHaveDisplayValue('More');
+  expect(field('Hills')).toHaveDisplayValue('Less');
+});
+
+it('takes whole numbers up to 4294967295 as the map number', () => {
+  render(<Form />);
+  choose('Map Number', '4294967295');
+  expect(last().seed).toBe(4294967295);
+  onChange.mockReset();
+  choose('Map Number', '4294967296');
+  choose('Map Number', '12a');
+  expect(field('Map Number')).toHaveValue('12');
+  expect(last().seed).toBe(12);
+  onChange.mockReset();
+  choose('Map Number', '');
+  expect(field('Map Number')).toHaveValue('');
+  expect(onChange).not.toHaveBeenCalled();
+  fireEvent.blur(field('Map Number'));
+  expect(field('Map Number')).toHaveValue('12');
+});
+
+it('says what the map number gives', () => {
+  render(<Form />);
+  expect(field('Map Number')).toHaveAccessibleDescription(
+    'The same number and settings give the same map.',
+  );
+});
+
+it('folds the settings on a narrow screen to one line', () => {
+  render(<Form />);
+  const line = screen.getByRole('button', {
+    name: 'Valley, River, Small',
+  });
+  const fields = () => screen.getByTestId('map-settings');
+  expect(line).toHaveClass('@2xl:hidden');
+  expect(line).toHaveAttribute('aria-expanded', 'false');
+  expect(fields()).toHaveClass('hidden', '@2xl:grid');
+  fireEvent.click(line);
+  expect(line).toHaveAttribute('aria-expanded', 'true');
+  expect(fields()).not.toHaveClass('hidden');
+  choose('Woods', 'more');
+  expect(line).toHaveTextContent(/^Valley, River, Small, More Woods$/);
+  choose('Hills', 'more');
+  expect(line).toHaveTextContent(
+    /^Valley, River, Small, More Woods, More Hills$/,
+  );
+  choose('Woods', 'less');
+  choose('Hills', 'usual');
+  expect(line).toHaveTextContent(/^Valley, River, Small, Less Woods$/);
+});
+
+it('keeps the water where it is offered, else draws it and says why', () => {
+  render(<Form />);
+  pick('Landform', 'Hills');
+  expect(list('Water')).toHaveTextContent(/^River$/);
+  pick('Water', 'Lake');
+  pick('Landform', 'Plain');
+  expect(last()).toEqual(made({ landform: 'plain', water: 'lake' }));
+  expect(screen.queryByText(/is now drawn/)).toBeNull();
+  pick('Landform', 'Valley');
+  expect(
+    screen.getByText('Water is now drawn: a valley cannot have a lake.'),
+  ).toBeVisible();
+  expect(list('Water')).toHaveTextContent('Drawn');
+  expect(readSite(last()).choices).toEqual({
+    climate: 'temperate',
+    landform: 'valley',
+  });
+  // Said of that change, and of no other.
+  choose('Woods', 'more');
+  expect(screen.queryByText(/is now drawn/)).toBeNull();
+});
+
+it('gives up only what the climate forbids', () => {
+  render(<Form />);
+  pick('Climate', 'Frozen');
+  expect(
+    screen.getByText('Water is now drawn: rivers freeze below 0 °C.'),
+  ).toBeVisible();
+  expect(list('Landform')).toHaveTextContent(/^Valley$/);
+  expect(list('Climate')).toHaveTextContent(/^Frozen$/);
+});
+
+it('keeps an entry that is off in the list, with its reason, and closed', () => {
+  render(<Form />);
+  const lake = entry('Water', 'Lake');
+  expect(lake).toHaveAttribute('aria-disabled', 'true');
+  expect(lake).toHaveTextContent('A valley cannot have a lake.');
+  // The reason is part of the name a screen reader says.
+  expect(lake).toHaveAccessibleName('Lake. A valley cannot have a lake.');
+  expect(within(lake).getByText('A valley cannot have a lake.')).toBeVisible();
+  fireEvent.click(lake);
+  expect(onChange).not.toHaveBeenCalled();
+  expect(list('Water')).toHaveAttribute('aria-expanded', 'true');
+});
+
+it('puts Any first, and leaves the value to the map number with it', () => {
+  render(<Form />);
+  for (const name of ['Climate', 'Landform', 'Water']) {
+    expect(entries(name)[0]).toHaveTextContent('Any');
+    fireEvent.keyDown(list(name), { key: 'Escape' });
+  }
+  pick('Landform', 'Any');
+  expect(readSite(last()).choices).toEqual({
+    climate: 'temperate',
+    water: 'river',
+  });
+  expect(entries('Landform')[0]).toHaveAttribute('aria-selected', 'true');
+  const landforms = new Set<string>();
+  for (let number = 1; number <= 12; number++) {
+    choose('Map Number', String(number));
+    landforms.add(last().site.landform);
+  }
+  expect(landforms.size).toBe(3);
+});
+
+it('offers no settlement while none can be made', () => {
+  render(<Form />);
+  expect(screen.queryByLabelText('Settlement')).toBeNull();
+});
+
+const MOON: IClimateFacts = {
+  id: 'a-moon',
+  pressure: 'vacuum',
+  celsius: -20,
+  water: 0,
+  life: 'none',
+  kind: 'terrestrial',
+  unpublished: ['pressure', 'taint'],
+};
+
+it('says where a value comes from, and explains the word in the list', () => {
+  const there = changeSite(FIRST, undefined, { world: { facts: MOON } });
+  render(<Form first={there.recipe} facts={MOON} />);
+  expect(list('Climate')).toHaveTextContent('AirlessPlanet, Unpublished');
+  expect(list('Landform')).toHaveTextContent('Drawn');
+  expect(list('Landform')).toHaveAccessibleDescription(
+    'Drawn: the map number decides it.',
+  );
+  expect(entry('Water', 'River')).toHaveTextContent(
+    'There is no water without air.',
+  );
+  expect(entry('Climate', 'Frozen')).toHaveTextContent(
+    'This world has no frozen climate.',
+  );
+});
+
+it('disables Woods where nothing grows, with its reason', () => {
+  render(<Form />);
+  expect(field('Woods')).toBeEnabled();
+  pick('Climate', 'Scorched');
+  expect(field('Woods')).toBeDisabled();
+  expect(field('Woods')).toHaveAccessibleDescription('Nothing grows here.');
+});
+
+it('keeps the woods chosen while a number is typed through a bare place', () => {
+  // Number 1 of any climate may be bare, and 1 comes before 12.
+  const start = made({ climate: undefined }, { woods: 'more' });
+  const bare = Array.from({ length: 9 }, (_, i) => i + 1).find(
+    (seed) =>
+      siteProfile(undefined, seed, readSite(start).choices, 8).vegetation === 0,
+  )!;
+  const grown = Array.from({ length: 10 }, (_, i) => bare * 10 + i).find(
+    (seed) =>
+      siteProfile(undefined, seed, readSite(start).choices, 8).vegetation > 0,
+  )!;
+  render(<Form first={start} />);
+  choose('Map Number', String(bare));
+  expect(field('Woods')).toBeDisabled();
+  choose('Map Number', String(grown));
+  expect(field('Woods')).toHaveDisplayValue('More');
+});
+
+it('does not ask for the lists again while a number is typed', () => {
+  render(<Form />);
+  const asked = jest.mocked(siteOptions);
+  asked.mockClear();
+  for (const number of ['4', '42', '421']) choose('Map Number', number);
+  expect(asked).not.toHaveBeenCalled();
+  pick('Climate', 'Wet');
+  expect(asked).toHaveBeenCalled();
+});
+
+describe('locked', () => {
+  it('shows the value and who set it, without a control', () => {
+    render(
+      <Form
+        locked={{
+          climate: 'the host',
+          landform: 'the host',
+          size: 'the contract',
+          woods: 'the host',
+          number: 'the host',
+        }}
+      />,
+    );
+    for (const name of ['Climate', 'Landform', 'Size', 'Woods', 'Map Number'])
+      expect(screen.queryByLabelText(name)).toBeNull();
+    expect(screen.getAllByText('Set by the host')).toHaveLength(4);
+    expect(screen.getByText('Small, Radius 8')).toBeVisible();
+    expect(screen.getByText('Set by the contract')).toBeVisible();
+    // A code would bring another map.
+    expect(
+      screen.queryByRole('button', { name: 'More Map Actions' }),
+    ).toBeNull();
+    // What is not locked still works.
+    expect(list('Water')).toBeEnabled();
+  });
+
+  it('keeps a locked value over every other change', () => {
+    render(<Form locked={{ water: 'the host' }} />);
+    const frozen = entry('Climate', 'Frozen');
+    expect(frozen).toHaveTextContent('Rivers freeze below 0 °C.');
+    fireEvent.click(frozen);
+    expect(onChange).not.toHaveBeenCalled();
+    pick('Climate', 'Any');
+    for (let number = 2; number < 12; number++) {
+      choose('Map Number', String(number));
+      expect(last().site.water).toBe('river');
+    }
+  });
+});
+
+const openCodeDialog = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'More Map Actions' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Use Map Code' }));
+};
+const useCode = (code: string) => {
+  choose('Map Code', code);
+  fireEvent.click(screen.getByRole('button', { name: 'Use Code' }));
+};
+
+it('keeps the present map and says why for a code that is wrong', () => {
+  render(<Form />);
+  openCodeDialog();
+  useCode('mekmap1-nonsense');
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'This is not a complete map code. Paste all of it, from mekmap1- on.',
+  );
+  expect(onChange).not.toHaveBeenCalled();
+  expect(field('Map Number')).toHaveValue('1');
+});
+
+it('takes the map of a good code', () => {
+  const other: IBattlefieldRecipe = {
+    site: siteProfile(undefined, 4000000000, {}, 17),
+    seed: 4000000000,
+    radius: 17,
+    generatorVersion: GENERATOR_VERSION,
+  };
+  render(<Form />);
+  openCodeDialog();
+  useCode(`  ${recipeText(other)} `);
+  expect(last()).toEqual(other);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(field('Map Number')).toHaveValue('4000000000');
+  expect(field('Size')).toHaveValue('17');
+  expect(field('Hills')).toHaveDisplayValue('Usual');
+});
+
+it('names a site of a code that no choice makes, and keeps it', () => {
+  const own = { ...FIRST, site: { ...FIRST.site, relief: 0.9 } };
+  render(<Form first={own} />);
+  expect(field('Hills')).toHaveDisplayValue('From Code');
+  choose('Size', '12');
+  expect(last().site.relief).toBe(0.9);
+});
+
+it('keeps an old site until a choice is changed, then makes it by the rules', () => {
+  render(<Form first={OLD} />);
+  expect(field('Woods')).toHaveDisplayValue('From Code');
+  choose('Map Number', '9');
+  expect(last()).toEqual({ ...OLD, seed: 9 });
+  choose('Map Number', '1');
+  pick('Landform', 'Hills');
+  expect(last()).toEqual(made({ landform: 'hills' }));
+  expect(field('Woods')).toHaveDisplayValue('Usual');
+});
+
+const copyCode = () =>
+  fireEvent.click(screen.getByRole('button', { name: 'Copy Map Code' }));
+
+it('copies the code of the map with the button beside its number', async () => {
+  const writeText = jest.fn(async () => {});
+  Object.assign(navigator, { clipboard: { writeText } });
+  render(<Form />);
+  copyCode();
+  expect(writeText).toHaveBeenCalledWith(recipeText(FIRST));
+  expect(await screen.findByText('Copied')).toBeInTheDocument();
+  choose('Size', '12');
+  expect(screen.queryByText('Copied')).toBeNull();
+});
+
+it('shows a tick in place of the copy icon for a moment', async () => {
+  jest.useFakeTimers();
+  Object.assign(navigator, { clipboard: { writeText: async () => {} } });
+  render(<Form />);
+  const icon = () =>
+    screen
+      .getByRole('button', { name: 'Copy Map Code' })
+      .querySelector('[data-icon-name]')!
+      .getAttribute('data-icon-name');
+  expect(icon()).toBe('copy');
+  await act(async () => copyCode());
+  expect(icon()).toBe('check');
+  // The word is for screen readers only, so nothing sticks out of the row.
+  expect(screen.getByRole('status')).toHaveClass('sr-only');
+  expect(screen.getByRole('status')).toHaveTextContent('Copied');
+  await act(() => jest.advanceTimersByTimeAsync(2000));
+  expect(icon()).toBe('copy');
+  expect(screen.getByRole('status')).toHaveTextContent('');
+  jest.useRealTimers();
+});
+
+it('keeps only Use Map Code in the menu', () => {
+  render(<Form />);
+  fireEvent.click(screen.getByRole('button', { name: 'More Map Actions' }));
+  expect(
+    screen.getAllByRole('menuitem').map((item) => item.textContent),
+  ).toEqual(['Use Map Code']);
+});
+
+it('shows the code to copy by hand where copying is refused', async () => {
+  Object.assign(navigator, {
+    clipboard: { writeText: async () => Promise.reject(new Error('no')) },
+  });
+  render(<Form />);
+  copyCode();
+  expect(
+    await screen.findByDisplayValue(recipeText(FIRST)),
+  ).toBeInTheDocument();
+});
+
+it('keeps the hills when the woods change, and both with the landform', () => {
+  render(<Form />);
+  choose('Hills', 'less');
+  choose('Woods', 'more');
+  pick('Landform', 'Hills');
+  expect(last()).toEqual(
+    made({ landform: 'hills' }, { woods: 'more', hills: 'less' }),
+  );
+});
+
+it('shows the number of a code, not the one still being typed', () => {
+  render(<Form />);
+  choose('Map Number', '555');
+  openCodeDialog();
+  useCode(recipeText({ ...FIRST, seed: 9 }));
+  expect(field('Map Number')).toHaveValue('9');
+});
+
+it('shows a number set from outside over a typed one', () => {
+  const view = render(
+    <MapSiteForm
+      value={{ recipe: FIRST }}
+      onChange={onChange}
+      open
+      onOpen={jest.fn()}
+    />,
+  );
+  choose('Map Number', '');
+  view.rerender(
+    <MapSiteForm
+      value={{ recipe: { ...FIRST, seed: 42 } }}
+      onChange={onChange}
+      open
+      onOpen={jest.fn()}
+    />,
+  );
+  expect(field('Map Number')).toHaveValue('42');
+});
+
+it('drops the code error once another code is typed', () => {
+  render(<Form />);
+  openCodeDialog();
+  useCode('mekmap1-nonsense');
+  expect(screen.getByRole('alert')).toBeInTheDocument();
+  choose('Map Code', 'mekmap1-');
+  expect(screen.queryByRole('alert')).toBeNull();
+});

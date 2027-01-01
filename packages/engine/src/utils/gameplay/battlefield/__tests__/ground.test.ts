@@ -16,8 +16,8 @@ import {
 } from '../draft';
 import { makeGround } from '../ground';
 import { settle } from '../slopes';
-import { TRIAL_SITES } from '../trialSites';
 import { waterFaults } from '../water';
+import { TRIAL_SITES } from './trialSites';
 
 const SITE: ISiteProfile = TRIAL_SITES.valley!.river!;
 const RADII = [5, 8, 12, 17];
