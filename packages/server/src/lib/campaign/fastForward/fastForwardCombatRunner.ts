@@ -14,7 +14,9 @@
  * This runner mirrors that chain step for step, synthesizing a
  * `CampaignMissionSource` one-mission view per bridged scenario and
  * driving `materializeCampaignMissionEncounter` UNCHANGED through the
- * in-process router. Trade-off recorded: the
+ * in-process router. Of the contract battle the scenario offered, only its
+ * site is handed over, so a battle with a site is fought on the site's map.
+ * Trade-off recorded: otherwise the
  * materializer stamps its own deterministic OpFor/map/victory config —
  * NOT the bridge's BV-matched `opForConfig` or scenario-derived
  * conditions — so fast-forwarded battles are campaign-linkage-faithful
@@ -96,10 +98,12 @@ import {
 } from '@/services/encounter/encounterLifecycleClient';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
-import { createMission } from '@/types/campaign/Mission';
+import { createMission, isContract } from '@/types/campaign/Mission';
 import { GameSide } from '@/types/gameplay';
 import { PilotType } from '@/types/pilot';
 import { assertUsableBoard } from '@/utils/gameplay/importedBoard';
+import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
+import { logger } from '@/utils/logger';
 
 import { readFastForwardBattleRules } from './fastForwardBattleRules';
 import { prepareFastForwardDesigns } from './fastForwardDesigns';
@@ -450,9 +454,15 @@ export async function runFastForwardBattle(
           }),
         );
 
+  const contract = campaign.missions.get(handoff.contractId);
+  const site =
+    contract && isContract(contract)
+      ? contract.battles?.find(({ id }) => id === handoff.scenarioId)?.site
+      : undefined;
   const materialized = await materializeCampaignMissionEncounter({
     campaign: campaignView,
     missionId,
+    site,
     rosterUnits,
     readinessContext: {
       campaign,
@@ -466,6 +476,9 @@ export async function runFastForwardBattle(
       ? {}
       : { ownedForces: withoutUnits(ownedForces, stayingHome) }),
   });
+
+  // Why the battle has no map of its site, or that the map has changed.
+  if (materialized.mapNote) logger.warn(materialized.mapNote);
 
   // Task 3.3(c): read the created forces back through the router rather
   // than trusting a narrower result shape.
@@ -526,15 +539,19 @@ export async function runFastForwardBattle(
     resolveCampaignSeed(campaign),
     handoff.scenarioId,
   );
-  // Flags and conditions from the read-back encounter; map and victory stay
-  // default.
+  // Flags and conditions from the read-back encounter; victory stays default,
+  // and so does the map unless the encounter holds a board.
   const { mapConfig, optionalRules } = materializedEncounter;
+  const { board } = mapConfig;
   const engine = createLiveBattleEngine({
     seed,
     houseRules,
     optionalRules,
     environmentalConditions: mapConfig.conditions,
     minefieldSetting: mapConfig.minefields,
+    ...(board && {
+      grid: createEncounterGrid({ radius: board.radius, board }),
+    }),
   });
 
   const linkage: IBattleLaunchLinkage = {

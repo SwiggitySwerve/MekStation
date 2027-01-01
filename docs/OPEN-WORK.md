@@ -246,6 +246,7 @@ Waiting until the generated battlefields and the sandbox are built.
 - **Building heights on the tabletop map** that follow the building's levels.
 - **A few MegaMek boards, credited,** for a landform that is still marked Bad after two rounds.
 - **A blind mix of official and generated maps.**
+- **The encounter launch route opens no map.** `POST /api/encounters/[id]/launch` builds its session without ground, also for an encounter with a loaded or generated board, and lays its mines on a blank grid. No page calls it. Give it the board's grid, refuse an encounter with a board, or remove the route. _Where:_ `launchEncounter` in `packages/server/src/services/encounter/EncounterService.ts`, `encounterApiLauncher.ts` in `packages/play/src/lib/campaign/encounter/`.
 - **Leaving while a map is made anew.** When Hidden Information changes before a battle on a generated map, the map is made anew for the other start rows. Closing the page in that moment stores the choice with the old map, and nothing makes it anew on the next visit: at radius 8 about 4 in 10 such maps lack start room on the hidden rows. At radius 17 the board is larger than a closing page may send, so the choice itself is lost. _Where:_ `movedStarts.ts` and `useEncounterEdits.ts` in `src/pages-modules/gameplay/encounters/`.
 
 ## Units, sheets and designs
