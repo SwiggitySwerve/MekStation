@@ -20,6 +20,7 @@ import { withCrewSkills } from '@/lib/campaign/personnel/vehicleCrew';
 import { settleQueuedBattles } from '@/stores/campaign/settleQueuedBattles';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { isGeneratedBoard } from '@/utils/gameplay/battlefield/origin';
 import { soloHiddenOpening } from '@/utils/gameplay/hiddenInformation';
 import { assertUsableBoard } from '@/utils/gameplay/importedBoard';
 import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
@@ -58,6 +59,7 @@ interface IPreparedEncounterBattle {
     readonly houseRules?: RecordedHouseRules;
     readonly minefieldSetting?: IMapConfiguration['minefields'];
     readonly hidden?: ReturnType<typeof soloHiddenOpening>;
+    readonly preferOpenStarts: boolean;
     readonly grid: ReturnType<typeof createEncounterGrid>;
   };
 }
@@ -144,6 +146,7 @@ export async function prepareEncounterBattle({
         ? { minefieldSetting: mapConfig.minefields }
         : {}),
       ...(hidden && { hidden }),
+      preferOpenStarts: isGeneratedBoard(mapConfig ?? {}),
       mapRadius,
       turnLimit: gameConfig?.turnLimit,
       victoryConditions:

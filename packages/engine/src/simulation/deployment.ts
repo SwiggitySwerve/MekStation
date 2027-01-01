@@ -11,9 +11,12 @@ import {
   deriveObjectivePlacementConfig,
   placeObjectives,
 } from '@/utils/gameplay/objectives';
+import { wheeledGround } from '@/utils/gameplay/startHexes';
 import { itemAt } from '@/utils/indexed';
 
 import type { ISimulationConfig } from './core/types';
+
+import { createGridFromMapPreset } from './presetTerrain';
 
 /** Default for low-level constructors supplied a position without a facing. */
 export function facingForPositionedUnit(side: GameSide): Facing {
@@ -53,7 +56,7 @@ export function simulationDeployment(
 
 function simulationObjectives(
   config: ISimulationConfig,
-  zone: Parameters<typeof placeObjectives>[1],
+  zone: Omit<Parameters<typeof placeObjectives>[1], 'reachable'>,
 ): Record<string, IObjectiveMarker> {
   const objectiveType = config.objectiveType;
   if (
@@ -69,5 +72,9 @@ function simulationObjectives(
   );
   if (placementConfig === null) return {};
 
-  return placeObjectives(placementConfig, zone, config.seed);
+  const { mapPreset, mapRadius, seed } = config;
+  const reachable =
+    mapPreset &&
+    wheeledGround(createGridFromMapPreset(mapRadius, mapPreset, seed));
+  return placeObjectives(placementConfig, { ...zone, reachable }, seed);
 }

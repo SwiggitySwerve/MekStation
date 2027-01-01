@@ -277,6 +277,7 @@ export async function buildMatchHostBootstrapFromMeta(
     readonly pinnedCustomVersions?: ReadonlyMap<string, number>;
     readonly assignedDesigns?: ReadonlyMap<string, BoundAssignedDesign>;
     readonly unitRecords?: CoopUnitRecords;
+    readonly preferOpenStarts?: boolean;
   } = {},
 ): Promise<IMatchHostBootstrap> {
   const environmentalConditions = parseBootstrapEnvironmentalConditions(
@@ -356,6 +357,7 @@ export async function buildMatchHostBootstrapFromMeta(
 
   return {
     sequencedTurns: true,
+    preferOpenStarts: options.preferOpenStarts,
     ...(minefields && { minefields }),
     ...(meta.config.fogOfWar && {
       hidden: {

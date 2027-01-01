@@ -129,6 +129,38 @@ describe('placeObjectives — Capture', () => {
   });
 });
 
+describe('placeObjectives on ground that wheels cannot cross', () => {
+  const place = (
+    type: ScenarioObjectiveType,
+    reachable: (hex: { q: number; r: number }) => boolean,
+  ) =>
+    Object.keys(
+      placeObjectives(
+        deriveObjectivePlacementConfig(type)!,
+        { ...ZONE, reachable },
+        7,
+      ),
+    ).map(keyToCoord);
+
+  it('takes the nearest row that wheels can reach', () => {
+    const middle = ({ r }: { r: number }) => Math.abs(r) <= 2;
+    expect(place(ScenarioObjectiveType.Defend, middle)[0].r).toBe(2);
+    expect(place(ScenarioObjectiveType.Breakthrough, middle)[0].r).toBe(2);
+  });
+
+  it.each([
+    ['only the start rows are', ({ r }: { r: number }) => Math.abs(r) === 4],
+    ['no hex is', () => false],
+  ])('still places every kind when %s open to wheels', (_, reachable) => {
+    for (const type of [
+      ScenarioObjectiveType.Capture,
+      ScenarioObjectiveType.Defend,
+      ScenarioObjectiveType.Breakthrough,
+    ])
+      expect(place(type, reachable)).toHaveLength(1);
+  });
+});
+
 describe('placeObjectives — Defend', () => {
   it('places objectives inside the defender deployment zone', () => {
     const cfg = deriveObjectivePlacementConfig(ScenarioObjectiveType.Defend);

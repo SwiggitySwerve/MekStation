@@ -23,6 +23,7 @@ import {
   type IGameUnit,
 } from '@/types/gameplay';
 import { sameNormalizedUnitIdentity } from '@/types/unit/UnitReference';
+import { isGeneratedBoard } from '@/utils/gameplay/battlefield/origin';
 import { soloHiddenOpening } from '@/utils/gameplay/hiddenInformation';
 import { assertUsableBoard } from '@/utils/gameplay/importedBoard';
 import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
@@ -243,6 +244,7 @@ async function createInteractiveSkirmishSession(
     minefields: launchConfig.minefields,
     minefieldSetting: encounter.mapConfig.minefields,
     hidden,
+    preferOpenStarts: isGeneratedBoard(encounter.mapConfig),
     environmentalConditions,
     grid,
   });

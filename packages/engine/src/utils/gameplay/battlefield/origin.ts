@@ -5,7 +5,7 @@ import type {
   IBattlefieldOrigin,
   IBattlefieldRecipe,
 } from '@/types/battlefield/Battlefield';
-import type { IImportedBoard } from '@/types/encounter';
+import type { IImportedBoard, IMapConfiguration } from '@/types/encounter';
 
 import { sha256Sync, toCanonicalJson } from '@/utils/events/hashUtils';
 
@@ -75,3 +75,14 @@ export function originOf(
     ? data
     : undefined;
 }
+
+/**
+ * Whether a battle with these map settings is on a generated map: its board
+ * still has the hexes of its origin. Such a battle starts its units on dry,
+ * open ground (`preferOpenStarts`); a preset or loaded board does not.
+ */
+export const isGeneratedBoard = ({
+  board,
+  origin,
+}: Pick<IMapConfiguration, 'board' | 'origin'>): boolean =>
+  !!board && !!origin && originOf(board, origin) !== undefined;

@@ -78,6 +78,8 @@ export interface ICampaignBattleInput {
   readonly minefields?: IGameCreatedPayload['minefields'];
   readonly mission?: IGameCreatedPayload['mission'];
   readonly objectives?: IGameCreatedPayload['objectives'];
+  /** Nobody starts in water when dry ground is free: see `isGeneratedBoard`. */
+  readonly preferOpenStarts?: boolean;
   readonly deployment: ICampaignDeployment & {
     readonly gameUnits: readonly IGameUnit[];
   };
@@ -195,6 +197,7 @@ export function createCampaignBattle(
     minefields: input.minefields,
     mission: input.mission,
     objectives: input.objectives,
+    preferOpenStarts: input.preferOpenStarts,
   });
   const events = startGame(initial, GameSide.Player).events.map((event) =>
     recordedEvent(event, input.startedAt),

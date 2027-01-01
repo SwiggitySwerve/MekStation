@@ -147,6 +147,8 @@ interface IObjectiveZoneConfig {
   /** Opponent deployment row r-coordinate. */
   readonly opponentRow: number;
   readonly deploymentRows?: ReadonlySet<number>;
+  /** Whether wheels can go to a hex. Without it the whole map is clear. */
+  readonly reachable?: (hex: IHexCoordinate) => boolean;
 }
 
 /**
@@ -158,6 +160,9 @@ interface IObjectiveZoneConfig {
  *   - Defend — hex(es) inside the defender (opponent) deployment zone.
  *   - Breakthrough — exit hexes on the map edge opposite the attacker
  *     (player deploys south → exits are on the north edge).
+ *
+ * All of them where wheels can go: when a whole row is shut to wheels, on the
+ * nearest row that is not. Without any such hex the ground is ignored.
  */
 export function placeObjectives(
   config: IObjectivePlacementConfig,
@@ -165,7 +170,16 @@ export function placeObjectives(
   seed: number,
 ): Record<string, IObjectiveMarker> {
   const random = new SeededRandom(seed >>> 0);
-  const all = hexesInRange({ q: 0, r: 0 }, zone.radius);
+  const { reachable = () => true } = zone;
+  const all = hexesInRange({ q: 0, r: 0 }, zone.radius).filter(reachable);
+  const nearestTo = (row: number) => {
+    const away = (c: IHexCoordinate) => Math.abs(c.r - row);
+    const nearest = Math.min(...all.map(away));
+    const rows = all.filter((c) => away(c) === nearest);
+    // Of two rows equally near, the one farther from the middle.
+    const outer = Math.max(...rows.map((c) => Math.abs(c.r)));
+    return rows.filter((c) => Math.abs(c.r) === outer);
+  };
   const radius = zone.radius;
 
   let pool: IHexCoordinate[];
@@ -187,14 +201,17 @@ export function placeObjectives(
     }
   } else if (config.objectiveType === 'defend') {
     // Defender (opponent) deployment zone.
-    pool = all.filter((c) => c.r === zone.opponentRow);
+    pool = nearestTo(zone.opponentRow);
   } else {
     // Opposite the attacker, including scenarios with reversed sides.
     const exitRow = zone.playerRow > zone.opponentRow ? -radius : radius;
-    pool = all.filter((c) => c.r === exitRow);
+    pool = nearestTo(exitRow);
   }
 
-  if (pool.length === 0) return {};
+  if (pool.length === 0)
+    return zone.reachable
+      ? placeObjectives(config, { ...zone, reachable: undefined }, seed)
+      : {};
 
   const picks = pickSeeded(pool, config.hexCount, random);
   const markers: Record<string, IObjectiveMarker> = {};
