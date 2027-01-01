@@ -53,10 +53,10 @@ const EXCEPTIONS = {
     'border-surface-base': 'The gap between two parts of a bar.',
   },
   'src/components/ui/SearchField.tsx': {
-    'pl-9': 'Room for the magnifier in the field.',
     'pr-11': 'Room for the clear button in the field.',
   },
   'src/components/ui/Input.tsx': {
+    'pl-9': 'Room for the icon in the field.',
     'pr-9': 'Room for the arrow in the field.',
   },
   'src/components/customizer/dialogs/UnitLoadDialog.parts.tsx': {

@@ -4,6 +4,7 @@
  * battle mission it records and how the screen says it is won. The ids are
  * stored in saved setups.
  */
+import type { Landform } from '@/types/battlefield/SiteProfile';
 import type {
   IQuickGameInstance,
   IQuickGameScenarioConfig,
@@ -13,7 +14,13 @@ import type {
   IBattleMissionSetting,
 } from '@/types/scenario/BattleMission';
 
-import { BiomeType, ScenarioObjectiveType } from '@/types/scenario';
+import {
+  BiomeType,
+  type IGeneratedScenario,
+  ScenarioObjectiveType,
+} from '@/types/scenario';
+import { titleWords } from '@/utils/formatting/titleWords';
+import { LANDFORM_WORDS } from '@/utils/gameplay/battlefield/siteWords';
 
 export type QuickGameScenarioType = NonNullable<
   IQuickGameScenarioConfig['scenarioType']
@@ -158,5 +165,24 @@ export function quickGameMission({
   return {
     ...mission,
     convoy: units.filter((u) => u.isConvoy).map((u) => u.instanceId),
+  };
+}
+
+export const quickGameLandformName = (landform: Landform): string =>
+  titleWords(LANDFORM_WORDS[landform]);
+
+/** What the map a scenario is fought on is called, and what ground it is. */
+export function quickGameMapWords({
+  battlefield,
+  mapPreset,
+}: Pick<IGeneratedScenario, 'battlefield' | 'mapPreset'>): {
+  readonly name: string;
+  readonly detail: string;
+} {
+  if (!battlefield) return { name: mapPreset.name, detail: mapPreset.biome };
+  const { climate, landform } = battlefield.origin.recipe.site;
+  return {
+    name: battlefield.board.name,
+    detail: `${titleWords(climate)} ${quickGameLandformName(landform)}`,
   };
 }

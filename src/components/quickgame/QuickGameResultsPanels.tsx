@@ -1,12 +1,14 @@
 import React, { useMemo } from 'react';
 
 import type { IGameEvent } from '@/types/gameplay';
+import type { IGeneratedScenario } from '@/types/scenario';
 import type { IKeyMoment } from '@/types/simulation-viewer/IKeyMoment';
 
 import { BattleLogRow } from '@/components/gameplay/battleLog/BattleLogRow';
 import { replayLog } from '@/components/gameplay/battleLog/replayLogRows';
 import { TabPanel } from '@/components/ui';
 import { LogHeading } from '@/components/ui/Log';
+import { quickGameMapWords } from '@/lib/quick-game/quickGameScenarios';
 
 import type {
   IQuickGameUnitCondition,
@@ -23,10 +25,10 @@ import { BattleSummary, UnitStatusRow } from './QuickGameResultsSections';
 /** Joins the results tabs to the panel below them. */
 export const RESULTS_TABS_ID = 'quick-game-results';
 
-interface IResultsScenario {
-  readonly template: { readonly name: string };
-  readonly mapPreset: { readonly name: string; readonly biome: string };
-}
+type IResultsScenario = Pick<
+  IGeneratedScenario,
+  'template' | 'mapPreset' | 'battlefield'
+>;
 
 /** Renders the content of the chosen results tab inside the one tab panel. */
 export function ResultsTabPanels({
@@ -107,6 +109,7 @@ function ScenarioSummary({
 }: {
   readonly scenario: IResultsScenario;
 }): React.ReactElement {
+  const ground = quickGameMapWords(scenario);
   return (
     <div className="bg-surface-base/50 rounded-box mt-4 p-4">
       <h4 className="text-text-theme-secondary mb-2 text-sm font-semibold">
@@ -114,7 +117,7 @@ function ScenarioSummary({
       </h4>
       <p className="text-text-theme-primary">{scenario.template.name}</p>
       <p className="text-text-theme-muted mt-1 text-xs">
-        {scenario.mapPreset.name} - {scenario.mapPreset.biome}
+        {ground.name} - {ground.detail}
       </p>
     </div>
   );

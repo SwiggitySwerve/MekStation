@@ -221,8 +221,10 @@ it.each(MODES)(
 );
 
 it('says why nothing else can start while a skirmish does', async () => {
+  const { rerender } = await openPage();
+  fireEvent.click(screen.getByRole('tab', { name: 'Load Board' }));
   mockSkirmishLaunching = true;
-  await openPage();
+  rerender(<PreBattlePage />);
   expect(skirmish()).toHaveTextContent('Launching…');
   expectRefused([...MODE_BUTTONS, 'launch-skirmish-btn'], STARTING);
   const load = screen.getByRole('button', { name: 'Load MegaMek Board' });

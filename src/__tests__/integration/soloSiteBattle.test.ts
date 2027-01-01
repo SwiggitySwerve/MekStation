@@ -31,6 +31,10 @@ import { createContract } from '@/types/campaign/Mission';
 import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
 import { PilotType } from '@/types/pilot';
 import {
+  wetStarts,
+  wetValley,
+} from '@/utils/gameplay/battlefield/__tests__/wetStarts';
+import {
   createEncounterGrid,
   initialSessionTerrain,
   seedHexTerrainFromGrid,
@@ -171,29 +175,42 @@ it('fights a contract battle on the map of its site, and only on that one', asyn
   });
   expect(await encounterOf(first.encounterId)).toEqual(encounter);
 
-  const { prepared, engineConfig } = await prepareEncounterBattle({
-    playerForce: await forceOf(encounter.playerForce?.forceId),
-    opponentForce: await forceOf(encounter.opponentForce?.forceId),
-    pilots: [...getPilotRepository().list()],
-    resolved: { campaignId: null, conflict: false },
-    encounterId: encounter.id,
-    reviewedRules: () => {
-      throw new Error('no campaign is open');
-    },
-    gameConfig: buildGameConfigFromEncounter(encounter),
-    mapConfig: encounter.mapConfig,
-    fights: true,
-  });
-  const session = new GameEngine({ seed: 7, ...engineConfig })
-    .createInteractiveSession(
-      prepared.playerAdapted,
-      prepared.opponentAdapted,
-      prepared.gameUnits,
-    )
-    .getSession();
+  const playerForce = await forceOf(encounter.playerForce?.forceId);
+  const opponentForce = await forceOf(encounter.opponentForce?.forceId);
+  const open = async (mapConfig: IEncounter['mapConfig']) => {
+    const { prepared, engineConfig } = await prepareEncounterBattle({
+      playerForce,
+      opponentForce,
+      pilots: [...getPilotRepository().list()],
+      resolved: { campaignId: null, conflict: false },
+      encounterId: encounter.id,
+      reviewedRules: () => {
+        throw new Error('no campaign is open');
+      },
+      gameConfig: buildGameConfigFromEncounter({ ...encounter, mapConfig }),
+      mapConfig,
+      fights: true,
+    });
+    return new GameEngine({ seed: 7, ...engineConfig })
+      .createInteractiveSession(
+        prepared.playerAdapted,
+        prepared.opponentAdapted,
+        prepared.gameUnits,
+      )
+      .getSession();
+  };
+  const session = await open(encounter.mapConfig);
   expect(initialSessionTerrain(session)).toEqual(
     seedHexTerrainFromGrid(
       createEncounterGrid({ radius: board.radius, board }),
     ),
   );
+
+  // Nobody starts in water on a generated map; a board without its origin
+  // keeps the usual start hexes.
+  const wet = wetValley();
+  const onWet = { ...encounter.mapConfig, ...wet, radius: wet.board.radius };
+  expect(wetStarts((await open(onWet)).events)).toEqual([]);
+  const loaded = await open({ ...onWet, origin: undefined });
+  expect(wetStarts(loaded.events)).toHaveLength(1);
 });

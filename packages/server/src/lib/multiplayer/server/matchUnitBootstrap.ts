@@ -277,6 +277,7 @@ export async function buildMatchHostBootstrapFromMeta(
     readonly pinnedCustomVersions?: ReadonlyMap<string, number>;
     readonly assignedDesigns?: ReadonlyMap<string, BoundAssignedDesign>;
     readonly unitRecords?: CoopUnitRecords;
+    readonly preferOpenStarts?: boolean;
   } = {},
 ): Promise<IMatchHostBootstrap> {
   const environmentalConditions = parseBootstrapEnvironmentalConditions(
@@ -312,7 +313,8 @@ export async function buildMatchHostBootstrapFromMeta(
     .filter((entry) => entry.gameUnit.side !== GameSide.Player)
     .map((entry) => entry.adapted);
 
-  const { mapRadius, terrain, mapNumber, board, mission } = meta.config;
+  const { mapRadius, terrain, mapNumber, board, onGeneratedMap, mission } =
+    meta.config;
   const grid = createEncounterGrid({
     radius: mapRadius,
     terrain,
@@ -356,6 +358,8 @@ export async function buildMatchHostBootstrapFromMeta(
 
   return {
     sequencedTurns: true,
+    // A mission says it with its launch, a hosted match in its settings.
+    preferOpenStarts: options.preferOpenStarts ?? (board && onGeneratedMap),
     ...(minefields && { minefields }),
     ...(meta.config.fogOfWar && {
       hidden: {

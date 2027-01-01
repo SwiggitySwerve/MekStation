@@ -1,7 +1,14 @@
 /** Editing an encounter in place: what is sent, and what survives leaving. */
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+} from '@testing-library/react';
 
 import { EncounterRulesSection } from '@/pages-modules/gameplay/encounters/EncounterRulesSection';
+import { useEncounterEdits } from '@/pages-modules/gameplay/encounters/useEncounterEdits';
 import { useEncounterStore } from '@/stores/useEncounterStore';
 import {
   EncounterStatus,
@@ -34,6 +41,8 @@ interface Request {
   readonly drop: () => void;
 }
 let requests: Request[];
+/** What each change sent. */
+let bodies: unknown[];
 let stored: IEncounter;
 let refusal: string | null;
 
@@ -47,10 +56,12 @@ const other = { ...encounter, id: 'enc-2', name: 'Other' };
 /** A server that stores a save when it arrives and answers when told to. */
 beforeEach(() => {
   requests = [];
+  bodies = [];
   stored = encounter;
   refusal = null;
   global.fetch = jest.fn((_url: string, init?: RequestInit) => {
     const isPatch = init?.method === 'PATCH';
+    if (isPatch) bodies.push(JSON.parse(String(init.body)));
     if (isPatch && !refusal)
       stored = { ...stored, ...JSON.parse(String(init.body)) };
     const reply = init?.method
@@ -198,6 +209,67 @@ describe('typing a turn limit', () => {
     expect(store().error).toBe(refusal);
     expect(sent()).toEqual(['PATCH', 'PATCH']);
   });
+});
+
+/** As the setting of a closing page: a large board does not fit in it. */
+it('sends no board on leaving that is stored already, and one that is not', async () => {
+  const board = {
+    name: 'Ridge',
+    radius: 6,
+    width: 13,
+    height: 13,
+    hexesOutside: 0,
+    hexes: [],
+    leftOut: [],
+    simplified: [],
+  };
+  const boarded = { ...encounter.mapConfig, board };
+  const onBoard = { ...encounter, mapConfig: boarded };
+  useEncounterStore.setState({ encounters: [onBoard] });
+  const { result } = renderHook(() =>
+    useEncounterEdits(encounter.id, async (edit) => {
+      await store().updateEncounter(encounter.id, edit);
+    }),
+  );
+  const left = () => {
+    leavePage();
+    return bodies.at(-1);
+  };
+  act(() => result.current.change({ mapConfig: { ...boarded, radius: 8 } }));
+  expect(left()).toEqual({ mapConfig: { ...encounter.mapConfig, radius: 8 } });
+  const other = { ...board, name: 'Valley' };
+  act(() => result.current.change({ mapConfig: { ...boarded, board: other } }));
+  expect(left()).toEqual({ mapConfig: { ...boarded, board: other } });
+});
+
+it('sends the stored board on leaving while a save replaces it', async () => {
+  const boardNamed = (name: string) => ({
+    name,
+    radius: 6,
+    width: 13,
+    height: 13,
+    hexesOutside: 0,
+    hexes: [],
+    leftOut: [],
+    simplified: [],
+  });
+  const boarded = { ...encounter.mapConfig, board: boardNamed('Ridge') };
+  useEncounterStore.setState({
+    encounters: [{ ...encounter, mapConfig: boarded }],
+  });
+  const { result } = renderHook(() =>
+    useEncounterEdits(encounter.id, async (edit) => {
+      await store().updateEncounter(encounter.id, edit);
+    }),
+  );
+  act(() =>
+    result.current.change({
+      mapConfig: { ...boarded, board: boardNamed('Valley') },
+    }),
+  );
+  act(() => result.current.change({ mapConfig: boarded }));
+  leavePage();
+  expect(bodies.at(-1)).toEqual({ mapConfig: boarded });
 });
 
 describe('one changed encounter', () => {

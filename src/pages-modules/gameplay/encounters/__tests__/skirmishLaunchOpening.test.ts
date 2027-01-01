@@ -38,6 +38,10 @@ import { CURRENT_REPLAY_FIDELITY_VERSION } from '@/types/gameplay/ReplayFidelity
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import {
+  wetStarts,
+  wetValley,
+} from '@/utils/gameplay/battlefield/__tests__/wetStarts';
 import { validateBattleFlags } from '@/utils/gameplay/houseRules';
 import { forcedWithdrawalApplies } from '@/utils/gameplay/morale';
 import {
@@ -177,6 +181,7 @@ async function attemptLaunch(options: {
   readonly minefieldSetting?: IEncounter['mapConfig']['minefields'];
   readonly hiddenInformation?: IEncounter['mapConfig']['hiddenInformation'];
   readonly board?: IEncounter['mapConfig']['board'];
+  readonly origin?: IEncounter['mapConfig']['origin'];
   readonly mapNumber?: number;
   readonly map?: Pick<
     IEncounter['mapConfig'],
@@ -194,6 +199,7 @@ async function attemptLaunch(options: {
       minefields: options.minefieldSetting,
       hiddenInformation: options.hiddenInformation,
       board: options.board,
+      origin: options.origin,
       mapNumber: options.mapNumber,
       ...options.map,
     },
@@ -352,6 +358,18 @@ describe('skirmish launch opening', () => {
     }
     expect(createRecoveredGridFromSession(live).hexes).toEqual(
       createEncounterGrid({ radius: 8, board }).hexes,
+    );
+  });
+
+  it('starts nobody in water on a generated map, and as ever on the same board without its origin', async () => {
+    const { board, origin } = wetValley();
+    const map = { radius: board.radius, terrain: TerrainPreset.Clear };
+    const made = await launch({ seedOverride: 5, map, board, origin });
+    expect(wetStarts(made.live.events)).toEqual([]);
+    const loaded = await launch({ seedOverride: 5, map, board });
+    expect(wetStarts(loaded.live.events)).toHaveLength(1);
+    expect(opening(loaded.live).units.every(({ startHex }) => !startHex)).toBe(
+      true,
     );
   });
 

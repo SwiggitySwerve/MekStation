@@ -1,6 +1,12 @@
 /** @spec docs/features/playing-a-battle.md */
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import React from 'react';
 
 import type { IImportedBoard } from '@/types/encounter';
@@ -319,6 +325,26 @@ describe('start rows where the exact hexes are not known', () => {
     show({ hiddenInformation: 'exact' });
     expect(startRows('player').rows).toEqual([7]);
     expect(startRows('opponent').rows).toEqual([-7]);
+  });
+
+  it('never marks the exact starts of a battle with hidden information', () => {
+    const startsOn = () => [
+      { side: GameSide.Player, position: { q: 0, r: 2 } },
+      { side: GameSide.Opponent, position: { q: 0, r: -2 } },
+    ];
+    show({ startsOn });
+    expect(startRows('opponent')).toEqual({ rows: [-2], count: 1 });
+    cleanup();
+
+    show({ startsOn, hiddenInformation: 'exact' });
+    expect(startRows('opponent').rows).toEqual([-7]);
+    expect(startRows('opponent').count).toBeGreaterThan(1);
+    expect(screen.getByTestId('legend-zone-opponent')).toHaveTextContent(
+      'Opponent Start Row',
+    );
+    expect(screen.getByTestId('key-group-starts')).toHaveTextContent(
+      'Hidden Information starts both sides near the edge.',
+    );
   });
 
   it('moves the rows when information is hidden after the map is drawn', () => {

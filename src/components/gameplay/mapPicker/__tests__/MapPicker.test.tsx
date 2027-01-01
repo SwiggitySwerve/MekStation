@@ -117,7 +117,7 @@ it('asks for the star map only once the planet field is opened', async () => {
   mockLoaded = false;
   render(<Picker />);
   await drawn();
-  expect(planet()).toHaveAttribute('placeholder', 'No Planet');
+  expect(planet()).toHaveAttribute('placeholder', 'Search Planets');
   expect(screen.queryByLabelText('Date')).toBeNull();
   pick('Climate', /^Wet/);
   await drawn();

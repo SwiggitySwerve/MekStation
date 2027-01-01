@@ -8,6 +8,7 @@ import type {
 import { titleWords } from '@/utils/formatting/titleWords';
 import {
   generatedMapName,
+  isGeneratedBoard,
   originOf,
 } from '@/utils/gameplay/battlefield/origin';
 
@@ -52,7 +53,7 @@ export function replacedMapWords({
   boardError,
 }: GroundSettings): string | undefined {
   if (!board && !boardError) return undefined;
-  return board && origin && originOf(board, origin)
+  return isGeneratedBoard({ board, origin })
     ? 'This replaces the generated map.'
     : 'This replaces the loaded board.';
 }

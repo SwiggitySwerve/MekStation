@@ -787,6 +787,7 @@ function LobbyRoom({
           }
           lobbyState={session.lobbyState}
           ownPicks={session.ownPicks}
+          wireToken={tokenState.wireToken}
           myPlayerId={playerId}
           offline={reconnecting}
           onIntent={(intent) => {

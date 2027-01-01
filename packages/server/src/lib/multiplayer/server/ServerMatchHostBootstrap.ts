@@ -54,6 +54,8 @@ export interface IMatchHostBootstrap {
   readonly houseRules?: RecordedHouseRules;
   /** Set when the sides do not see everything. */
   readonly hidden?: Pick<IGameConfig, 'fogOfWar' | 'fogDetail' | 'deployRow'>;
+  /** Units start on open ground within reach: a generated map. */
+  readonly preferOpenStarts?: boolean;
   readonly diceSeed?: number;
   readonly journalAuthority?: boolean;
   readonly randomSeed?: number;
@@ -132,6 +134,7 @@ export function buildHostSession(bootstrap: IMatchHostBootstrap): {
         minefields: bootstrap.minefields,
         hidden: bootstrap.hidden,
         sequencedTurns: bootstrap.sequencedTurns,
+        preferOpenStarts: bootstrap.preferOpenStarts,
       },
     ),
   };
