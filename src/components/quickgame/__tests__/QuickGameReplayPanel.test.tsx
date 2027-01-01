@@ -13,6 +13,7 @@ import {
   IMovementDeclaredPayload,
   MovementType,
 } from '@/types/gameplay';
+import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 import { SANDBOX_ONLY } from '@/utils/gameplay/rectangleDoors';
 
 import { QuickGameReplayPanel } from '../QuickGameReplayPanel';
@@ -234,19 +235,13 @@ describe('QuickGameReplayPanel', () => {
   });
 
   it('refuses a battle on a long map instead of drawing a hexagon', () => {
-    const [created, ...rest] = makeStandardEvents();
-    const { config, ...payload } = created!.payload as IGameCreatedPayload;
-    const long = {
-      ...created!,
-      payload: { ...payload, config: { ...config, mapHalfWidth: 11 } },
-    } as IGameEvent;
-    render(
-      <QuickGameReplayPanel
-        gameId="long"
-        events={[long, ...rest]}
-        {...results}
-      />,
+    const { config, units } = makeStandardEvents()[0]!
+      .payload as IGameCreatedPayload;
+    const { events } = createGameSession(
+      { ...config, mapRadius: 19, mapHalfWidth: 11 },
+      units,
     );
+    render(<QuickGameReplayPanel gameId="long" events={events} {...results} />);
     expect(screen.getByRole('alert')).toHaveTextContent(SANDBOX_ONLY);
     expect(screen.queryByTestId('hex-map-display-mock')).toBeNull();
   });

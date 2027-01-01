@@ -38,6 +38,7 @@ import { identitySeed } from '@/utils/gameplay/identitySeed';
 import { importedBoardError } from '@/utils/gameplay/importedBoard';
 import { layMinefields } from '@/utils/gameplay/minefields/minefieldSetting';
 import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
+import { SANDBOX_ONLY } from '@/utils/gameplay/rectangleDoors';
 import { createMinimalGrid } from '@/utils/gameplay/sessionTerrain';
 import { generateUUID } from '@/utils/uuid';
 
@@ -116,6 +117,10 @@ export class EncounterService {
     const board = input.mapConfig?.board;
     const error =
       battlePatchError(input) ??
+      // A size without a board; a board's own size is checked with the board.
+      (Object.hasOwn(input.mapConfig ?? {}, 'halfWidth')
+        ? SANDBOX_ONLY
+        : undefined) ??
       (board ? importedBoardError(board) : undefined);
     if (error) return { success: false, error };
     for (const forceId of [input.playerForceId, input.opponentForceId])

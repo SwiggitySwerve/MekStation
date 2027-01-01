@@ -251,6 +251,17 @@ describe('a long map', () => {
     expect(mapOf(id)).not.toHaveProperty('board');
   });
 
+  it('is refused by an encounter as a size without a board', () => {
+    const id = newEncounter();
+    const before = storedText(id);
+    const mapConfig = { radius: 19, halfWidth: 11 };
+    expect(getEncounterService().updateEncounter(id, { mapConfig })).toEqual({
+      success: false,
+      error: SANDBOX_ONLY,
+    });
+    expect(storedText(id)).toBe(before);
+  });
+
   it('is never fought as open ground when one is stored', () => {
     const warn = jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
     const id = newEncounter();

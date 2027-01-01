@@ -180,8 +180,8 @@ function cutRiver(
 
 /**
  * How often the breadth of the board goes into the rows a river runs over: 1
- * on every hexagon, 2 for a river that runs the length of a long board. It has
- * that many times the fords and the side streams.
+ * on every hexagon, 2 for a river that runs the length of a long board. So many
+ * side streams it may have, and twice as many fords besides the middle one.
  */
 function stretches(
   { r, halfWide }: IBattlefieldBoard,

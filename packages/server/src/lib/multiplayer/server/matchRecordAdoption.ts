@@ -99,9 +99,9 @@ export function asRows(
 ): readonly IProvenEntryRow[] | IMatchRecordRefusal {
   const rows: IProvenEntryRow[] = [];
   for (const entry of entries) {
-    if (opensOnRectangle(entry.event))
-      return refused('changed', entry.sequence, SANDBOX_ONLY);
     try {
+      if (opensOnRectangle(entry.event))
+        return refused('changed', entry.sequence, SANDBOX_ONLY);
       const eventJson = serializeEvent(entry.event, 'match-broadcast');
       rows.push({ ...entry, eventJson, event: JSON.parse(eventJson) });
     } catch {
