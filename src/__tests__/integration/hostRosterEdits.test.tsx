@@ -1523,3 +1523,81 @@ describe('campaign and roster go back together', () => {
     });
   });
 });
+
+describe('two windows on a campaign saved without a roster', () => {
+  const OTHER = 'campaign-other';
+
+  /** Another window of this browser: its own stores, the same localStorage. */
+  async function inSecondWindow(steps: readonly string[]): Promise<void> {
+    let server!: typeof import('@/stores/campaign/useCampaignPersistenceStore');
+    jest.isolateModules(() => {
+      const { useCampaignStore: store } = jest.requireActual<
+        typeof import('@/stores/campaign/useCampaignStore')
+      >('@/stores/campaign/useCampaignStore');
+      server = jest.requireActual(
+        '@/stores/campaign/useCampaignPersistenceStore',
+      );
+      store();
+    });
+    for (const step of steps) {
+      const store = server.useCampaignPersistenceStore.getState();
+      if (step === 'purchase')
+        await store.refreshAfterCommittedCommand({
+          kind: 'committed',
+          state: { campaignId: CAMPAIGN_ID },
+        } as never);
+      else expect(await store.loadCampaign(step)).toBe(true);
+    }
+  }
+
+  it.each([
+    ['opened it once', [OTHER, CAMPAIGN_ID]],
+    ['opened it twice', [OTHER, CAMPAIGN_ID, CAMPAIGN_ID]],
+    ['opened it and read a purchase', [OTHER, CAMPAIGN_ID, 'purchase']],
+  ])('goes back to the company after another %s', async (_name, steps) => {
+    const { rosterProjection: _people, ...body } = row.body;
+    row = { ...row, version: row.version + 1, body };
+    await act(async () => {
+      expect(await persistence().loadCampaign(CAMPAIGN_ID)).toBe(true);
+    });
+    await openPage();
+    const other = {
+      ...row,
+      campaignId: OTHER,
+      body: {
+        ...row.body,
+        id: OTHER,
+        coopSession: undefined,
+        rosterProjection: {
+          campaignId: OTHER,
+          units: [],
+          pilots: [],
+          missions: [],
+          activeMissionId: null,
+          missionCount: 0,
+        },
+      },
+    };
+    const readRow = globalThis.fetch;
+    globalThis.fetch = (async (url: string, init?: RequestInit) =>
+      url === `/api/campaigns/${OTHER}`
+        ? json(other)
+        : readRow(url, init)) as typeof fetch;
+    await act(() => inSecondWindow(steps));
+
+    act(() => {
+      roster().addUnit({ ...roster().units[0], unitId: 'two' });
+      useCampaignStore().setState({
+        campaign: { ...campaign(), name: 'With a second Atlas' },
+      });
+      persistence().markDirty();
+    });
+    await pass();
+    await reloadPage();
+    expect(roster().units.map(({ unitId }) => unitId)).toEqual(['one', 'two']);
+    await spend();
+    expect(campaign().name).toBe('GM Campaign');
+    expect(roster().units.map(({ unitId }) => unitId)).toEqual(['one']);
+    expect(roster().pilots).toHaveLength(2);
+  });
+});

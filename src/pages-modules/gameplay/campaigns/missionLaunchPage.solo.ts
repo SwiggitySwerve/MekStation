@@ -337,6 +337,8 @@ export async function prepareSoloMissionEncounter({
     onSilent,
     left,
   });
+  // Before the save: launched again after a failed one, it is not made again.
+  sayAboutTheMap(result.mapNote);
   await syncLaunchedMission({
     store,
     isHere,
@@ -365,6 +367,5 @@ export async function prepareSoloMissionEncounter({
       );
     },
   });
-  sayAboutTheMap(result.mapNote);
   return result.encounterId;
 }

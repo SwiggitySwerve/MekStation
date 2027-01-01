@@ -960,10 +960,19 @@ function openedRoster(
   return stored ? rosterWithoutRow : undefined;
 }
 
+const isUntouchedRoster = (
+  roster: SerializedCampaignRosterState | undefined,
+): boolean =>
+  !roster?.units.length &&
+  !roster?.pilots.length &&
+  !roster?.missions.length &&
+  !roster?.missionCount;
+
 /**
  * Notes the page's roster before a row without one replaces anything. A note
  * stands while the page has changes to take back: a read after a command, or
- * any read under a host's unsaved edits.
+ * any read under a host's unsaved edits. All windows share it, so one that does
+ * not have the company leaves it alone.
  */
 function noteOpenedRoster(
   { campaignId, body }: SerializedCampaign,
@@ -974,14 +983,15 @@ function noteOpenedRoster(
     clientSafeStorage.removeItem(key);
     return;
   }
-  const hasEdits =
-    refresh || getCampaignStoreForRoster()?.getState().hostEdits === campaignId;
-  if (hasEdits && openedRoster(campaignId)) return;
   const roster = readLiveRosterSnapshot(campaignId);
+  const mayReplace =
+    !refresh &&
+    !isUntouchedRoster(roster) &&
+    getCampaignStoreForRoster()?.getState().hostEdits !== campaignId;
+  if (!roster || (!mayReplace && openedRoster(campaignId))) return;
   rosterWithoutRow = roster;
   clientSafeStorage.removeItem(key);
-  if (roster)
-    writeIfRoom(() => clientSafeStorage.setItem(key, JSON.stringify(roster)));
+  writeIfRoom(() => clientSafeStorage.setItem(key, JSON.stringify(roster)));
 }
 
 /** The roster of a row, or for one without any what the page opened it with. */
@@ -1010,14 +1020,9 @@ function rosterToSave(
   const saved =
     lastPersistedCampaign?.id === campaign.id ? lastPersistedRoster : undefined;
   const mine = readLiveRosterSnapshot(campaign.id);
-  const isUntouched =
-    !mine?.units.length &&
-    !mine?.pilots.length &&
-    !mine?.missions.length &&
-    !mine?.missionCount;
   const isElsewhere =
     !saved &&
-    isUntouched &&
+    isUntouchedRoster(mine) &&
     Array.from(campaign.forces.values()).some(({ unitIds }) => unitIds.length);
   if (isElsewhere) return undefined;
   return (
