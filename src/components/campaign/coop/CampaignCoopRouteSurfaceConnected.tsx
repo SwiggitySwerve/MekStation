@@ -6,18 +6,15 @@ import React, {
   useState,
 } from 'react';
 
+import type { GuestDelivery } from '@/lib/campaign/coop/campaignGuestViewReceiver';
 import type { IPendingProposal } from '@/lib/multiplayer/server/CampaignGmArbiter';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 import type { GmDecision, IGuestProposal } from '@/types/campaign/CoopCampaign';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
-import {
-  EMPTY_CAMPAIGN_AUTHORITATIVE_FOLD,
-  foldCampaignFrame,
-} from '@/lib/campaign/coop/campaignAuthoritativeFold';
+import { EMPTY_CAMPAIGN_AUTHORITATIVE_FOLD } from '@/lib/campaign/coop/campaignAuthoritativeFold';
 import { subscribeCampaignGmAway } from '@/lib/campaign/coop/campaignGmAway';
-import { claimCampaignHostFold } from '@/lib/campaign/coop/campaignHostFoldStore';
 import {
   campaignEventFromMessage,
   connectStoredCampaignSyncTransport,
@@ -27,17 +24,18 @@ import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthToken
 import {
   decideGuestProposal,
   getCoopMatchId,
+  getCoopRuntimeSessionByMatch,
   openCoopRuntimeSession,
   submitGuestProposalToHost,
   subscribeCoopPendingProposals,
 } from '@/lib/campaign/coop/coopRuntimeSession';
 import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
+import { projectStateOntoCampaignStore } from '@/stores/campaign/coopCampaignProjection';
 import {
-  projectStateOntoCampaignStore,
-  readGuestCampaignAgain,
-} from '@/stores/campaign/coopCampaignProjection';
-import { applyBattleResult } from '@/stores/campaign/guestBattleResult';
+  applyGuestCampaignMessage,
+  bindGuestCampaignViews,
+} from '@/stores/campaign/guestCampaignView';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 import {
@@ -45,17 +43,14 @@ import {
   type CampaignCoopRouteId,
 } from './CampaignCoopRouteSurface';
 import {
-  foldedRevisionOf,
   guestMirrorSummaryOf,
-  refreshSavedRecordAfterCommit,
   refusalFromFrame,
   removePendingProposal,
-  savedRowBehindBaseline,
   submitGuestProposalOverTransport,
-  tellsHostNothingNew,
   upsertPendingProposal,
 } from './campaignCoopSurfaceHelpers';
 import { useCoopAccessEnded } from './CoopAccessEndedNotice';
+import { bindHostCampaignMirror } from './hostCampaignMirror';
 import { pendingProposalFromWire } from './pendingProposalFromWire';
 import { SharedBattleRulesPanelConnected } from './SharedBattleRulesPanelConnected';
 import { useCampaignQuietWatch } from './useCampaignQuietWatch';
@@ -69,14 +64,14 @@ export interface CampaignCoopRouteSurfaceConnectedProps {
   readonly dashboardMount?: boolean;
   /** Called at each frame that can change the session's list of battles. */
   readonly onBattleNews?: () => void;
+  /** Shown below what waits for an answer, and above the long battle rules. */
+  readonly children?: React.ReactNode;
 }
 
 /**
  * Binds the co-op campaign route surface to the live campaign sync stream.
  * A host opens its runtime session, folds each campaign frame its transport
- * delivers into its module-scoped fold, projects every fold that accepted a
- * frame onto the campaign store (the projection a guest uses), and after folding a committed event
- * has the persistence store re-read the saved record. A guest feeds the
+ * delivers through `hostCampaignMirror`. A guest feeds the
  * frames into the mirror store and projects the mirror onto the campaign
  * store. Both roles track pending proposals and the server's last refusal.
  * A guest's proposals go over its transport and a host's decisions over
@@ -87,6 +82,7 @@ export function CampaignCoopRouteSurfaceConnected({
   routeId,
   dashboardMount,
   onBattleNews,
+  children,
 }: CampaignCoopRouteSurfaceConnectedProps): React.ReactElement | null {
   const store = useCampaignStore();
   const campaignId = campaign?.id;
@@ -119,7 +115,16 @@ export function CampaignCoopRouteSurfaceConnected({
   const [gmAway, setGmAway] = useState(false);
   // True once the campaign transport has given up for good.
   const [closed, setClosed] = useState(false);
+  // Guest: what the connection says it has installed; undefined without one.
+  const [delivery, setDelivery] = useState<GuestDelivery | undefined>(() =>
+    readCoopCampaignToken(matchId) === null
+      ? undefined
+      : (getActiveCampaignSyncTransport(matchId)?.guestDelivery?.() ??
+        'waiting'),
+  );
   const [savedFrames, setSavedFrames] = useState(0);
+  // Host: counts the connections closed to be sent a baseline again.
+  const [baselinesAsked, setBaselinesAsked] = useState(0);
   const passOnNews = useCallback(
     (message: IServerMessage): void => {
       if (promptsRulesRead(message, matchId)) setSavedFrames((n) => n + 1);
@@ -134,7 +139,7 @@ export function CampaignCoopRouteSurfaceConnected({
     rejoins,
     recoveryError,
     bind: watchTransport,
-  } = useCampaignQuietWatch();
+  } = useCampaignQuietWatch(campaignId, matchId);
   const applyRefusal = useCallback((message: IServerMessage): void => {
     const refusal = refusalFromFrame(message);
     if (refusal === undefined) return;
@@ -185,6 +190,7 @@ export function CampaignCoopRouteSurfaceConnected({
     if (coopMode !== 'host' || !matchId || !roomCode || !campaignId) {
       return () => undefined;
     }
+    const live = getActiveCampaignSyncTransport(matchId);
     const transport = connectStoredCampaignSyncTransport({
       expectedCampaignId: campaignId,
       matchId,
@@ -195,36 +201,34 @@ export function CampaignCoopRouteSurfaceConnected({
       lastSeq: EMPTY_CAMPAIGN_AUTHORITATIVE_FOLD.lastSequence,
     });
     if (!transport) return () => undefined;
-    const offReconnect = transport.onReconnecting?.(setReconnecting);
+    const offReconnect = transport.onReconnecting?.((retrying) => {
+      setReconnecting(retrying);
+      // Each join is sent the whole queue. What was decided while nobody
+      // could say so here is not in it.
+      if (!retrying) setPending([]);
+    });
     const offClose = transport.onClose?.(() => setClosed(true));
 
-    // The GM's fold of the stream it publishes lives in a module-scoped
-    // store (CF11). A remount on the same live bound transport continues
-    // its lineage, so the next frame folds onto the facts already held. Any
-    // other binding starts a fresh cell at EMPTY, so a reconnect adopts its
-    // hydration baseline at 0 (P2CF2).
-    const { cell: hostFold, continued } = claimCampaignHostFold({
+    // The GM's mirror of the stream belongs to the connection. A remount on
+    // the same live one shows what arrived meanwhile. Any other binding starts
+    // empty and adopts the baseline its connection is hydrated with. A server
+    // that awaits no receipts sends that only once, so on a connection that had
+    // it before, the first event has the page connect again for another.
+    const mirror = bindHostCampaignMirror({
       campaignId,
       matchId,
       transport,
+      reused: transport === live,
+      onNeedsBaseline: () => {
+        transport.close();
+        setBaselinesAsked((count) => count + 1);
+      },
     });
-    // `serverState`: a baseline or checkpoint, or the remount re-projection,
-    // installs without marking dirty. A committed event's fold stays an
-    // edit: a snapshot-authority row does not move on a co-op command, so
-    // the host's save is what persists it, and on a journal-native campaign
-    // refreshSavedRecordAfterCommit adopts the rewritten row and clears it.
-    // So does a baseline whose saved row is behind it (2.3.61): after a
-    // full reload, the commands the row lacks are the host's to save.
-    const projectHostFoldToCampaign = (serverState: boolean): void =>
-      projectStateOntoCampaignStore(
-        store,
-        campaignId,
-        hostFold.current.state,
-        serverState,
-      );
-
-    const watch = watchTransport({ transport, campaignId });
-    if (continued) projectHostFoldToCampaign(true);
+    const watch = watchTransport({
+      transport,
+      campaignId,
+      behind: mirror.behind,
+    });
     const offFrame = transport.onFrame((message) => {
       watch.consume(message);
       // Holding the last refusal lets the GM surface gate the control the
@@ -235,43 +239,7 @@ export function CampaignCoopRouteSurfaceConnected({
       // can show how each event was classified at emission. Host-only -
       // this accumulation never runs on a guest surface.
       const auditable = campaignEventFromMessage(message);
-      if (auditable) {
-        setAuditEvents((current) => [...current, auditable]);
-        // ...and fold it into the state the REST of the GM's dashboard
-        // reads. Without this the host saw its own committed events
-        // only in the audit panel: the campaign object stayed at
-        // whatever the page loaded with until a reload, which is the
-        // host-view staleness recorded on
-        // 2026-08-22. `foldCampaignFrame` returns the fold unchanged
-        // (by reference) for a stale or unparseable frame, so a
-        // rejected frame re-projects nothing.
-        const folded = foldCampaignFrame(hostFold.current, auditable);
-        if (folded !== hostFold.current) {
-          const isOldNews =
-            message.kind === 'CampaignEvent' &&
-            tellsHostNothingNew(
-              auditable,
-              hostFold.current.state,
-              folded.state,
-              store.getState().campaign,
-            );
-          hostFold.current = folded;
-          hostFold.revision = foldedRevisionOf(auditable);
-          if (!isOldNews)
-            projectHostFoldToCampaign(
-              message.kind !== 'CampaignEvent' &&
-                !savedRowBehindBaseline(auditable),
-            );
-          // A committed event, never the CampaignSnapshot-kind baseline a
-          // (re)connect hydrates with: on a journal-native campaign the
-          // command behind it rewrote the saved record at the next row
-          // version (U35e), which the host's next whole-envelope save
-          // must carry or be refused 409 and rolled back.
-          if (message.kind === 'CampaignEvent') {
-            refreshSavedRecordAfterCommit(auditable);
-          }
-        }
-      }
+      if (auditable) setAuditEvents((current) => [...current, auditable]);
       if (message.kind === 'CampaignProposal') {
         const currentCampaign = latestCampaignRef.current;
         if (!currentCampaign) return;
@@ -296,9 +264,11 @@ export function CampaignCoopRouteSurfaceConnected({
       setClosed(false);
       setReconnecting(false);
       watch.dispose();
+      mirror.release();
     };
   }, [
     applyRefusal,
+    baselinesAsked,
     campaignId,
     coopMode,
     passOnNews,
@@ -316,26 +286,32 @@ export function CampaignCoopRouteSurfaceConnected({
     const token = readCoopCampaignToken(matchId);
     if (!token) return () => undefined;
 
+    // A mirror belonging to another guest or campaign proves no cursor for this seat.
+    const mirror = useCampaignMirrorStore.getState();
+    const sameSeat =
+      mirror.campaign?.campaignId === campaignId &&
+      mirror.localPeerId === token.playerId;
     const transport = connectStoredCampaignSyncTransport({
       expectedCampaignId: campaignId,
       matchId,
       role: 'guest',
       roomCode,
-      lastSeq: useCampaignMirrorStore.getState().lastSequence,
+      // A fresh connection cannot trust a fold whose saved read may have failed.
+      // An already open transport resumes from its own applied position.
+      lastSeq: -1,
     });
     if (!transport) return () => undefined;
     const offReconnect = transport.onReconnecting?.(setReconnecting);
+    const offClose = transport.onClose?.(() => setClosed(true));
     const offGmAway = subscribeCampaignGmAway(transport, setGmAway);
 
-    const projectMirrorToCampaign = (): void =>
-      projectStateOntoCampaignStore(
-        store,
-        campaignId,
-        useCampaignMirrorStore.getState().campaign,
-      );
-
     const watch = watchTransport({ transport, campaignId });
-    projectMirrorToCampaign();
+    if (sameSeat)
+      projectStateOntoCampaignStore(store, campaignId, mirror.campaign);
+    bindGuestCampaignViews(transport);
+    // A connection that cannot tell is not one that still waits.
+    if (!transport.onGuestDelivery) setDelivery('unconfirmed');
+    const offDelivery = transport.onGuestDelivery?.(setDelivery);
     const offFrame = transport.onFrame((message) => {
       watch.consume(message);
       // The guest gets the SAME refusal channel and rules as the host: a
@@ -343,35 +319,18 @@ export function CampaignCoopRouteSurfaceConnected({
       // is precisely what reads as permission.
       applyRefusal(message);
       passOnNews(message);
-      // What changed is in the saved campaign only.
-      if (message.kind === 'CampaignForcesChanged') {
-        void readGuestCampaignAgain(campaignId);
-        return;
-      }
-      const event = campaignEventFromMessage(message);
-      if (!event) return;
-      const mirrorStore = useCampaignMirrorStore.getState();
-      if (event.type === 'CampaignSnapshotPublished') {
-        if (!mirrorStore.peers) {
-          mirrorStore.beginMirror(
-            {
-              hostPeerId: event.authorPlayerId,
-              guestPeerId: token.playerId,
-            },
-            token.playerId,
-          );
-        }
-        mirrorStore.applySnapshot(event, event.sequence < 0 ? 0 : undefined);
-      } else {
-        mirrorStore.applyEvent(event);
-        applyBattleResult(event);
-      }
-      projectMirrorToCampaign();
+      // Tagged views already have a single consumer, shared with the forces page.
+      if ('viewId' in message && message.viewId) return;
+      void applyGuestCampaignMessage(campaignId, token.playerId, message);
     });
     return () => {
       offFrame();
       offReconnect?.();
+      offClose?.();
       offGmAway();
+      offDelivery?.();
+      setDelivery('waiting');
+      setClosed(false);
       setGmAway(false);
       setReconnecting(false);
       watch.dispose();
@@ -435,11 +394,13 @@ export function CampaignCoopRouteSurfaceConnected({
   }, [campaign?.coopSession, matchId]);
 
   // Read on every render, like the controls that offer the sign-in. A
-  // connection outlives a sign-in that was dropped, and still brings news.
+  // connection outlives a sign-in that was dropped, and still brings news. A
+  // guest in the window that runs the session needs neither.
   const connectionGap = !matchId
     ? undefined
     : readCoopCampaignToken(matchId) === null &&
-        getActiveCampaignSyncTransport(matchId) === null
+        getActiveCampaignSyncTransport(matchId) === null &&
+        !(coopMode === 'guest' && getCoopRuntimeSessionByMatch(matchId))
       ? 'signed-out'
       : closed
         ? 'closed'
@@ -451,18 +412,23 @@ export function CampaignCoopRouteSurfaceConnected({
     if (campaign?.coopSession?.mode !== 'guest') return undefined;
     return guestMirrorSummaryOf({
       accessEnded,
-      mirrorCampaign,
-      reconnecting,
+      // The tab's one mirror may be that of a campaign it is not showing.
+      mirrorCampaign:
+        mirrorCampaign?.campaignId === campaignId ? mirrorCampaign : null,
+      connectionGap,
+      delivery,
       gmAway,
       hasToken: readCoopCampaignToken(matchId) !== null,
     });
   }, [
     accessEnded,
     campaign?.coopSession?.mode,
+    campaignId,
+    connectionGap,
+    delivery,
     gmAway,
     matchId,
     mirrorCampaign,
-    reconnecting,
   ]);
 
   const surface = (
@@ -486,8 +452,8 @@ export function CampaignCoopRouteSurfaceConnected({
       guestMirrorSummary={guestMirrorSummary}
     />
   );
-  // CF-H7: one persistent live region, empty until quiet-window recovery is
-  // exhausted; reload retries. The surface never remounts around it. A
+  // CF-H7: one persistent live region for recovery or a reason the server
+  // could not open the campaign. The surface never remounts around it. A
   // guest's own banner says when the connection is being restored.
   return (
     <>
@@ -497,6 +463,7 @@ export function CampaignCoopRouteSurfaceConnected({
           : recoveryError}
       </p>
       {surface}
+      {children}
       {dashboardMount && campaignId && matchId && !accessEnded ? (
         <SharedBattleRulesPanelConnected
           campaignId={campaignId}

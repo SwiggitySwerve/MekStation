@@ -9,6 +9,7 @@
  * the save is in campaignPutDayAdvance.test.ts.
  */
 
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { ICampaignIntent } from '@/types/campaign/CampaignSync';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
@@ -47,6 +48,7 @@ import {
 import { installServerCampaign } from '@/stores/campaign/campaignStoreAccessor';
 import { matchesSavedDay } from '@/stores/campaign/dayAdvanceSnapshot';
 import { dropLostDayAwards } from '@/stores/campaign/lostDayAwards';
+import { saveTrade } from '@/stores/campaign/saveTrade';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
@@ -59,6 +61,7 @@ import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract, type IContract } from '@/types/campaign/Mission';
+import { Money } from '@/types/campaign/Money';
 import { RefitClass, type IRefitOrder } from '@/types/campaign/Refit';
 import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
 import {
@@ -795,6 +798,302 @@ describe('a co-op day is computed, then saved whole', () => {
     expect(store.getState().campaign!.name).toBe('Edited live');
   });
 
+  it('keeps an edit unsaved that was made while those changes were saved', async () => {
+    const { store, server, startDate } = await buildWorld();
+    const rename = (name: string) =>
+      store.setState({ campaign: { ...store.getState().campaign!, name } });
+    rename('Edited live');
+    server.onCampaignPut = () => {
+      server.onCampaignPut = undefined;
+      rename('Edited again');
+    };
+    server.onDaySave = () => ({ refuse: 'CAMPAIGN_NOT_CONVERGED' });
+
+    expect(await store.getState().advanceDay()).toBeNull();
+
+    expect(dayMs()).toBe(startDate);
+    expect(server.record!.body.name).toBe('Edited live');
+    expect(store.getState().campaign!.name).toBe('Edited again');
+    expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
+  });
+
+  /** Every day costs 300 from now on. */
+  const bill = () =>
+    getDayPipeline().register({
+      id: 't6-bill',
+      phase: DayPhase.FINANCES,
+      displayName: 'T6 bill',
+      process: (campaign) => ({ campaign: paid(campaign, 300), events: [] }),
+    });
+  const paid = (campaign: ICampaign, amount: number): ICampaign => ({
+    ...campaign,
+    finances: {
+      ...campaign.finances,
+      balance: new Money(campaign.finances.balance.amount - amount),
+    },
+  });
+  /** One day the server refuses; `during` runs while its answer is under way. */
+  async function refuseDay(
+    { store, server }: World,
+    during: (live: ICampaign) => void | Promise<void>,
+    refuse = 'CAMPAIGN_NOT_CONVERGED',
+  ): Promise<void> {
+    const ask = global.fetch;
+    server.onDaySave = () => ({ refuse });
+    global.fetch = (async (url: string, init?: RequestInit) => {
+      const response = await ask(url, init);
+      if (response.status === 403) await during(store.getState().campaign!);
+      return response;
+    }) as typeof fetch;
+    expect(await store.getState().advanceDay()).toBeNull();
+    await settle();
+    global.fetch = ask;
+    server.onDaySave = undefined;
+  }
+  const TAKEN = 'What you changed meanwhile was taken back too.';
+
+  it.each([
+    ['name', 'CAMPAIGN_NOT_CONVERGED', 'Nothing was changed.'],
+    ['name', 'MONEY_MISMATCH', 'The campaign was restored; try again.'],
+    ['money', 'CAMPAIGN_NOT_CONVERGED', TAKEN],
+    ['money', 'SYSTEM_CLOSED', TAKEN],
+    ['money', 'MONEY_MISMATCH', TAKEN],
+  ])(
+    'says what became of an edit of the %s made on a day that cost money and was refused with %s',
+    async (edited, code, words) => {
+      const world = await buildWorld();
+      const { store, startDate } = world;
+      const { balance } = store.getState().campaign!.finances;
+      bill();
+
+      await refuseDay(
+        world,
+        (live) =>
+          store.setState({
+            campaign:
+              edited === 'money' ? paid(live, 7) : { ...live, name: 'Edited' },
+          }),
+        code,
+      );
+
+      expect(dayMs()).toBe(startDate);
+      expect(currentPilot().xp).toBe(0);
+      expect(store.getState().campaign!.finances.balance).toEqual(balance);
+      expect(store.getState().campaign!.name).toBe(
+        edited === 'money' ? 'T6 Coop Co.' : 'Edited',
+      );
+      expect(toastMessages()).toEqual([expect.stringContaining(words)]);
+      expect(toastMessages()[0].includes(TAKEN)).toBe(words === TAKEN);
+    },
+  );
+
+  it.each([
+    ['is lost', 7],
+    ['stays', 0],
+  ])(
+    'takes forces and missions back with the edits when the money %s',
+    async (_how, amount) => {
+      const world = await buildWorld();
+      const { store, server } = world;
+      const mission = createContract({
+        id: 'c-1',
+        name: 'Garrison',
+        employerId: 'davion',
+        targetId: 'liao',
+      });
+      store.getState().missionsStore!.getState().addMission(mission);
+      await store.getState().saveCampaign();
+      const [[rootId, root]] = store.getState().campaign!.forces;
+      bill();
+
+      await refuseDay(world, (live) => {
+        const { forcesStore, missionsStore } = store.getState();
+        const forces = new Map([[rootId, { ...root, name: 'Edited' }]]);
+        const missions = new Map([['c-1', { ...mission, name: 'Edited' }]]);
+        forcesStore!.setState({ forces });
+        missionsStore!.setState({ missions });
+        store.setState({
+          campaign: { ...paid(live, amount), forces, missions },
+        });
+      });
+      expect((await store.getState().saveCampaign()).committed).toBe(true);
+
+      const [force, contract] = amount
+        ? [root.name, 'Garrison']
+        : ['Edited', 'Edited'];
+      const { body } = server.record!;
+      expect(body.forces.map(([, { name }]) => name)).toEqual([force]);
+      expect(body.missions.map(([, { name }]) => name)).toEqual([contract]);
+    },
+  );
+
+  it('takes a refused day off a pilot who was edited since, once', async () => {
+    const world = await buildWorld();
+    const { store, server } = world;
+    const patch = (change: Partial<ICampaignRosterEntry>) => {
+      useCampaignRosterStore
+        .getState()
+        .applyPilotPatches(new Map([[PILOT_ID, change]]));
+      useCampaignPersistenceStore.getState().markDirty();
+    };
+
+    await refuseDay(world, () => patch({ pilotName: 'Deuce' }));
+    expect(currentPilot()).toMatchObject({ pilotName: 'Deuce', xp: 0 });
+    expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
+    expect(toastMessages()).toEqual([
+      expect.stringContaining('Nothing was changed.'),
+    ]);
+    jest.mocked(toast).mockClear();
+
+    // Experience spent on that day cannot be told from what it gave.
+    await refuseDay(world, () => patch({ pilotName: 'Trey', xp: 4 }));
+    expect(currentPilot()).toMatchObject({ pilotName: 'Deuce', xp: 0 });
+    expect(toastMessages()).toEqual([expect.stringContaining(TAKEN)]);
+
+    expect(await store.getState().advanceDay()).not.toBeNull();
+    expect(server.record!.body.rosterProjection?.pilots).toEqual([
+      expect.objectContaining({ pilotName: 'Deuce', xp: 10 }),
+    ]);
+  });
+
+  it('takes a finished refit off a unit that was damaged since', async () => {
+    const world = await buildWorld();
+    const { store } = world;
+    getDayPipeline().register(createRefitProcessor(campaignDayStores));
+    const roster = useCampaignRosterStore.getState();
+    const unit = {
+      unitId: 'u1',
+      unitRef: 'atlas-as7-d',
+      unitSource: 'canonical' as const,
+      unitName: 'Atlas AS7-D',
+      chassisVariant: 'AS7-D',
+      readiness: 'Ready' as const,
+    };
+    roster.addUnit(unit);
+    store.getState().updateCampaign({ refitOrders: [atlasRefit(1)] });
+    const damaged = { ...unit, readiness: 'Damaged' as const };
+
+    await refuseDay(world, () => {
+      const [refitted] = useCampaignRosterStore.getState().units;
+      expect(refitted.unitRef).toBe('custom-atlas');
+      useCampaignRosterStore.setState({
+        units: [{ ...refitted, readiness: 'Damaged' }],
+      });
+    });
+
+    expect(useCampaignRosterStore.getState().units).toEqual([damaged]);
+  });
+
+  it.each([
+    ['read again', false, 0],
+    ['read again', true, 0],
+    ['opened again', false, 0],
+    ['opened again', true, 0],
+    ['read again', false, 1],
+    ['opened again', true, 1],
+  ])(
+    'leaves a newer copy alone that was %s before the refusal (edited: %s, days ahead: %s)',
+    async (how, isEdited, ahead) => {
+      const world = await buildWorld();
+      const { store, server, host, startDate } = world;
+      const contract = (name: string) =>
+        createContract({
+          id: 'c-1',
+          name,
+          employerId: 'davion',
+          targetId: 'liao',
+        });
+      store.getState().missionsStore!.getState().addMission(contract('Old'));
+      await store.getState().saveCampaign();
+      bill();
+      getDayPipeline().register({
+        id: 't6-mission',
+        phase: DayPhase.MISSIONS,
+        displayName: 'T6 mission',
+        process: (campaign) => ({
+          campaign: {
+            ...campaign,
+            missions: new Map([['c-1', contract('Of the day')]]),
+          },
+          events: [],
+        }),
+      });
+      const balance = store.getState().campaign!.finances.balance.amount - 1000;
+
+      await refuseDay(world, async () => {
+        const { body } = server.record!;
+        host.commitGuestChange({
+          currentDate: new Date(startDate + ahead * DAY_MS).toISOString(),
+          finances: { ...body.finances, balance },
+        });
+        if (how === 'opened again') store.setState({ campaign: null });
+        await useCampaignPersistenceStore.getState().loadCampaign(world.id);
+        if (!isEdited) return;
+        const missions = new Map([['c-1', contract('Edited')]]);
+        store.getState().missionsStore!.setState({ missions });
+        store.setState({
+          campaign: { ...store.getState().campaign!, name: 'Edited', missions },
+        });
+      });
+
+      const expectKept = () => {
+        const live = store.getState().campaign!;
+        expect(live.finances.balance.amount).toBe(balance);
+        expect(live.name).toBe(isEdited ? 'Edited' : 'T6 Coop Co.');
+        expect(dayMs()).toBe(startDate + ahead * DAY_MS);
+        expect(currentPilot().xp).toBe(0);
+        expect(
+          store.getState().missionsStore!.getState().getMission('c-1')?.name,
+        ).toBe(isEdited ? 'Edited' : 'Old');
+      };
+      expectKept();
+      expect(useCampaignPersistenceStore.getState().dirty).toBe(isEdited);
+      expect(toastMessages().join()).not.toContain(TAKEN);
+
+      expect((await store.getState().saveCampaign()).committed).toBe(true);
+      expectKept();
+      expect(server.record!.body.finances.balance).toBe(balance);
+      expect(server.record!.body.name).toBe(
+        isEdited ? 'Edited' : 'T6 Coop Co.',
+      );
+    },
+  );
+
+  it.each([
+    ['name', true],
+    ['money', false],
+  ])(
+    'keeps an edit of the %s, or says it is lost, when another campaign is opened under a day that cost money (kept: %s)',
+    async (edited, isKept) => {
+      const world = await buildWorld();
+      const { store, id } = world;
+      const { name } = store.getState().campaign!;
+      const { amount } = store.getState().campaign!.finances.balance;
+      bill();
+      let left: string | null = null;
+      await refuseDay(world, (live) => {
+        store.setState({
+          campaign:
+            edited === 'money' ? paid(live, 7) : { ...live, name: 'Edited' },
+        });
+        installServerCampaign({ ...live, id: 'elsewhere', name: 'Elsewhere' });
+        left = localStorage.getItem(`unsaved-campaign-${id}`);
+        expect(toastMessages()).toEqual([]);
+      });
+
+      const lost = [
+        expect.stringContaining(`What you changed in ${name} while its day`),
+      ];
+      expect(toastMessages()).toEqual(isKept ? [] : lost);
+      const copy = JSON.parse(JSON.parse(left ?? '{}').campaign ?? 'null');
+      expect(copy?.state.campaign.name).toBe(isKept ? 'Edited' : undefined);
+      expect(copy?.state.campaign.finances.balance).toBe(
+        isKept ? amount : undefined,
+      );
+      expect(store.getState().campaign!.name).toBe('Elsewhere');
+    },
+  );
+
   it('does not run the day when those changes cannot be saved', async () => {
     const { store, server, startDate } = await buildWorld();
     const processDay = jest.spyOn(getDayPipeline(), 'processDay');
@@ -1289,6 +1588,68 @@ function mountHostSurfaceFold(host: IControlledHost): void {
     refreshSavedRecordAfterCommit(event);
   });
 }
+
+/**
+ * A day another change refused is computed again once the pilots are read. A
+ * refit ordered during that read is in the day, and its own save gets no answer.
+ */
+describe('a co-op day computed on a refit that is still being checked', () => {
+  beforeEach(resetWorld);
+  afterEach(resetWorld);
+
+  it.each(['found on the server', 'lost'])('is %s', async (day) => {
+    const world = await buildWorld();
+    const { store, server, host, startDate } = world;
+    server.putMode = 'fail';
+    server.getMode = 'fail';
+    expect(await store.getState().advanceDay()).toBeNull();
+    serverBack(server);
+    server.putMode = 'ok';
+    host.commitGuestChange({ name: 'Guest' });
+
+    let order: ReturnType<typeof saveTrade> | undefined;
+    const answer = jest.mocked(global.fetch).getMockImplementation()!;
+    const lostSaves: (() => Promise<Response>)[] = [];
+    jest.mocked(global.fetch).mockImplementation(async (url, init) => {
+      if (String(url) === '/api/pilots' && !order) {
+        order = saveTrade(() => {
+          const campaign = store.getState().campaign!;
+          store.setState({
+            campaign: { ...campaign, refitOrders: [atlasRefit(40)] },
+          });
+          return { applied: true };
+        });
+        await settle();
+      }
+      const envelope = init?.body && JSON.parse(String(init.body)).envelope;
+      if (!envelope?.body.refitOrders?.length || lostSaves.length > 1)
+        return answer(url, init);
+      lostSaves.push(() => answer(url, init));
+      if (lostSaves.length === 2 && day !== 'lost') await answer(url, init);
+      throw new TypeError('network down');
+    });
+    const orders = () => store.getState().campaign!.refitOrders ?? [];
+    const report = await store.getState().advanceDay();
+    await order;
+    await settle();
+
+    expect(lostSaves).toHaveLength(2);
+    expect(orders()).toHaveLength(1);
+    expect(server.record!.body.refitOrders).toHaveLength(1);
+    if (day === 'lost') {
+      expect(report).toBeNull();
+      expect(dayMs()).toBe(startDate);
+      expect(currentPilot().xp).toBe(0);
+      expect(vaultAwards()).toBe(0);
+      expect((await lostSaves[1]!()).status).toBe(409);
+      expect(await store.getState().advanceDay()).not.toBeNull();
+      await settle();
+    } else expect(report).not.toBeNull();
+    expectWorked(world, 1);
+    expect(server.pilots.get(VAULT_ID)?.awards).toHaveLength(1);
+    expect(orders()).toHaveLength(1);
+  });
+});
 
 describe('a record whose date moved without the work', () => {
   beforeEach(resetWorld);

@@ -17,10 +17,12 @@ import { InteractiveSession } from '@/engine/GameEngine';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameEventType, TerrainType } from '@/types/gameplay';
+import { INFANTRY_PROTECTED } from '@/utils/gameplay/attackRefusal';
 import { previewHexAttack } from '@/utils/gameplay/hexAttack';
 import { START_FIRES } from '@/utils/gameplay/hexFireId';
-import { hexNeighbor } from '@/utils/gameplay/hexMath';
+import { coordToKey, hexLine, hexNeighbor } from '@/utils/gameplay/hexMath';
 import { createGridFromHexTerrain } from '@/utils/gameplay/sessionTerrain';
+import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
 import { useHexAttackPick } from '../HexAttackDialog';
 
@@ -401,4 +403,47 @@ it('keeps the unit firing when a weapon is left for another target', () => {
   expect(declared(live)).toHaveLength(1);
   expect(live.getSession().events.at(-1)).toBe(declared(live)[0]);
   expect(useGameplayStore.getState().ui.selectedUnitId).toBe('attacker');
+});
+
+it.each([
+  ['says why the platoon the player sees inside is no target', true],
+  ['says nothing about a platoon the player has not seen', false],
+])('%s', (_, seen) => {
+  const { session: live } = catalogBattle(
+    'battlemechs/2-star-league/standard/Atlas AS7-D',
+    3,
+    'infantry/foot-platoon-rifle',
+  );
+  const { units } = live.getSession().currentState;
+  const hex = units.target.position;
+  const grid = live.getGrid();
+  const board = new Map(grid.hexes);
+  board.set(coordToKey(hex), {
+    ...board.get(coordToKey(hex))!,
+    terrain: terrainStringFromFeatures([
+      { type: TerrainType.Building, level: 1, constructionFactor: 40 },
+    ]),
+  });
+  useGameplayStore.setState({
+    interactiveSession: live,
+    session: live.getSession(),
+  });
+  // Hidden Information, and a hill between them for the one not seen.
+  const between = coordToKey(hexLine(units.attacker.position, hex)[1]);
+  if (!seen) board.set(between, { ...board.get(between)!, elevation: 9 });
+  const session = live.getSession();
+  const fogged = {
+    ...session,
+    config: { ...session.config, fogOfWar: true },
+  };
+  render(
+    <Screen
+      live={{ getSession: () => fogged } as InteractiveSession}
+      grid={{ ...grid, hexes: board }}
+      hex={hex}
+    />,
+  );
+  fireEvent.click(screen.getByText('click hex'));
+  expect(screen.getByText('Shoot at Building')).toBeInTheDocument();
+  expect(screen.queryAllByText(INFANTRY_PROTECTED)).toHaveLength(seen ? 1 : 0);
 });

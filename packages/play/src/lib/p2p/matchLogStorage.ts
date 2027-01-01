@@ -12,6 +12,7 @@ import type {
 } from '@/engine/combatOutcomeJournal';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
+import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
 
 import {
@@ -22,14 +23,16 @@ import {
 import {
   acknowledgeOutcomePublicationInDatabase,
   readOutcomePublication,
+  readPendingOutcomes,
   validateOutcomePublicationIntent,
 } from './matchLogOutcomeJournal';
+import { removeOldSaveMarks } from './matchLogSaveGuard';
+import { MatchSaves } from './matchLogSaves';
 import {
   deleteEventsForMatchInDatabase,
   matchSequenceRange,
   mergeMatchMetadata,
   migrateMatchLogDatabase,
-  persistBatchInTransaction,
   requestToPromise,
   toStorageError,
   type IPendingEventWrite,
@@ -71,12 +74,21 @@ export class MatchLogStorage {
 
   private db: IDBDatabase | null = null;
   private openPromise: Promise<IDBDatabase> | null = null;
+  /**
+   * A connection of this page ended without our own `close`: the browser ended
+   * it, as when the site's data is cleared or the disk fails, or it made way
+   * for another tab that deletes or upgrades the database. The next use opens a
+   * new one, but a save may be gone, so from then on `persistBatch`
+   * checks that every batch follows on what is stored.
+   */
+  private connectionLost = false;
   private pendingEventWrites: IPendingEventWrite[] = [];
   private flushScheduled = false;
   /** The newest running write. */
   private flushPromise: Promise<void> | null = null;
   /** The write that waits for the database to open; null once it has begun. */
   private openingFlush: Promise<void> | null = null;
+  private readonly saves = new MatchSaves();
 
   constructor(options: IMatchLogStorageOptions = {}) {
     this.dbName = options.dbName ?? MATCH_LOG_DB_NAME;
@@ -157,6 +169,10 @@ export class MatchLogStorage {
 
   getEventsForMatch = async (matchId: string): Promise<IGameEvent[]> => {
     const records = await this.getEventRecordsForMatch(matchId);
+    // The page may go on with this battle, and be closed right after that.
+    const last = records.at(-1)?.event.type;
+    if (this.db && last && last !== GameEventType.GameEnded)
+      await this.saves.prepare(this.db);
     return records.map((record) => record.event);
   };
 
@@ -164,6 +180,7 @@ export class MatchLogStorage {
     matchId: string,
   ): Promise<IMatchEventRecord[]> => {
     const db = await this.openDatabase();
+    await this.saves.readAgain(matchId);
 
     return new Promise<IMatchEventRecord[]>((resolve, reject) => {
       const transaction = db.transaction(
@@ -199,6 +216,7 @@ export class MatchLogStorage {
 
   deleteEventsForMatch = async (matchId: string): Promise<void> => {
     const db = await this.openDatabase();
+    await this.saves.readAgain(matchId);
     await deleteEventsForMatchInDatabase(db, matchId);
   };
 
@@ -320,6 +338,11 @@ export class MatchLogStorage {
   ): Promise<IOutcomePublicationRecord | undefined> =>
     readOutcomePublication(await this.openDatabase(), matchId, terminalEventId);
 
+  /** The finished battles whose result nobody has taken yet. */
+  getPendingOutcomes = async (): Promise<
+    readonly IPendingOutcomePublication[]
+  > => readPendingOutcomes(await this.openDatabase());
+
   acknowledgeOutcomePublication = async (
     matchId: string,
     terminalEventId: string,
@@ -360,7 +383,12 @@ export class MatchLogStorage {
     const batch = this.pendingEventWrites.splice(0);
     if (batch.length === 0) return;
     try {
-      await persistBatchInTransaction(db, batch, this.onFlushTransaction);
+      await this.saves.persist(
+        db,
+        batch,
+        this.connectionLost,
+        this.onFlushTransaction,
+      );
     } catch (error) {
       throw this.rejectWrites(batch, error);
     }
@@ -412,11 +440,19 @@ export class MatchLogStorage {
       };
 
       request.onsuccess = () => {
-        this.db = request.result;
-        this.db.onversionchange = () => {
-          this.close();
+        const db = request.result;
+        this.db = db;
+        // Neither event comes from our own `close`. Either can reach an older
+        // connection when another is already in use, which then stays open.
+        const lost = () => {
+          this.connectionLost = true;
+          if (this.db === db) this.close();
+          else db.close();
         };
-        resolve(this.db);
+        db.onversionchange = lost;
+        db.onclose = lost;
+        removeOldSaveMarks(db);
+        resolve(db);
       };
 
       request.onerror = () => {

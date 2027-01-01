@@ -14,9 +14,9 @@
  *   ahead of the record either; a stale PUT appends nothing; a
  *   journal-native PUT whose envelope cannot be projected is refused with
  *   nothing written; a create under journal authority still appends the
- *   genesis and the journal-native marker, and over a stream that already
- *   exists keeps the row with no marker, as before; a campaign with no
- *   marker saves exactly as before, with no journal write at all.
+ *   genesis and the journal-native marker, and over the genesis of a create
+ *   that stopped goes on from it; a campaign with no marker saves exactly as
+ *   before, with no journal write at all.
  *
  * Seams, all test-scoped: a journal-native campaign is seeded through the
  * genesis seam (appendCampaignGenesis plus the marker) after a route create,
@@ -358,10 +358,9 @@ describe('U35b the journal owns the campaign record transaction', () => {
     );
   });
 
-  it('(pin) a create under journal authority over a stream that already exists keeps the row and writes no marker', async () => {
+  it('a create under journal authority over the genesis of a stopped one goes on from it and writes the marker', async () => {
     const id = 'u35b-create-over-stream';
-    // A stream with no marker: snapshot authority, but the genesis at
-    // sequence 0 is already taken.
+    // A stream with no marker, as of a create that stopped before it.
     const seeded = await appendCampaignGenesis(journal(), () => undefined, {
       envelope: envelopeFor(id, 1),
       occurredAt: NOW,
@@ -374,11 +373,13 @@ describe('U35b the journal owns the campaign record transaction', () => {
       baseVersion: 0,
     });
 
-    // The outcome such a create had before the one transaction existed.
     expect(put.res._getStatusCode()).toBe(200);
     expect(storedRecord(id).version).toBe(1);
-    expect(eventCount(id)).toBe(1);
-    expect(readCampaignMigrationMarker(id).kind).toBe('not_found');
+    expect(eventCount(id)).toBe(2);
+    expect(readCampaignMigrationMarker(id)).toMatchObject({
+      kind: 'ok',
+      marker: { state: 'journal' },
+    });
   });
 
   it('(pin) a campaign with no marker saves exactly as before, with no journal write', async () => {

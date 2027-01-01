@@ -10,6 +10,7 @@ jest.mock('@/engine/adapters/CompendiumAdapter', () => ({
 import { IDBFactory } from 'fake-indexeddb';
 
 import type { IAdaptedUnit } from '@/engine/types';
+import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 
 import * as adapter from '@/engine/adapters/CompendiumAdapter';
 import {
@@ -22,6 +23,7 @@ import {
   InteractiveSession,
   recoverInteractiveSession,
 } from '@/engine/InteractiveSession';
+import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
 import { MatchLogStorage, matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
@@ -31,6 +33,7 @@ import {
   LockState,
   MovementType,
 } from '@/types/gameplay';
+import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
 import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';
 import { defaultD6Roller } from '@/utils/gameplay/diceTypes';
 import {
@@ -38,6 +41,7 @@ import {
   hydrateGameSessionFromEvents,
   startGame,
 } from '@/utils/gameplay/gameSession';
+import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 import { logger } from '@/utils/logger';
 
 if (typeof globalThis.structuredClone === 'undefined') {
@@ -46,6 +50,12 @@ if (typeof globalThis.structuredClone === 'undefined') {
     configurable: true,
     writable: true,
   });
+}
+
+/** Until every save that runs has reached the page. */
+async function settle(): Promise<void> {
+  for (let i = 0; i < 30; i += 1)
+    await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 function makeAdaptedUnit(id: string, side: GameSide): IAdaptedUnit {
@@ -73,15 +83,22 @@ function makeAdaptedUnit(id: string, side: GameSide): IAdaptedUnit {
   };
 }
 
-function makeSession(): InteractiveSession {
+function makeSession(linkage?: IBattleLaunchLinkage): InteractiveSession {
   return new GameEngine({
     seed: 42,
     mapRadius: 7,
     turnLimit: 30,
+    ...(linkage?.campaignId && {
+      houseRules: reviewHouseRules({
+        ...DEFAULT_HOUSE_RULES_DRAFT,
+        revision: 1,
+      }).recorded,
+    }),
   }).createInteractiveSession(
     [makeAdaptedUnit('unit-player', GameSide.Player)],
     [makeAdaptedUnit('unit-opponent', GameSide.Opponent)],
     makeGameUnits(),
+    linkage,
   );
 }
 
@@ -110,7 +127,7 @@ describe('InteractiveSession outcome bus hardening', () => {
     }
   });
 
-  it('does not latch the publish guard when every outcome listener throws', () => {
+  it('does not latch the publish guard when every outcome listener throws', async () => {
     const session = makeSession();
     const listenerError = new Error('localStorage quota exceeded');
     const loggerSpy = jest
@@ -121,6 +138,7 @@ describe('InteractiveSession outcome bus hardening', () => {
     });
 
     expect(() => session.concede(GameSide.Player)).not.toThrow();
+    await settle();
 
     expect(session.hasPublishedOutcome()).toBe(false);
     expect(loggerSpy).toHaveBeenCalledWith(
@@ -129,9 +147,10 @@ describe('InteractiveSession outcome bus hardening', () => {
     );
   });
 
-  it('does not republish a recovered historical completed session without a receipt', () => {
+  it('does not republish a recovered historical completed session without a receipt', async () => {
     const live = makeSession();
     live.concede(GameSide.Player);
+    await settle();
     const listener = jest.fn();
     subscribeToCombatOutcome(listener);
     const recovered = InteractiveSession.fromSession(
@@ -145,11 +164,12 @@ describe('InteractiveSession outcome bus hardening', () => {
     expect(listener).not.toHaveBeenCalled();
   });
 
-  it('prevents reentrant outcome delivery while a listener derives the result', () => {
+  it('prevents reentrant outcome delivery while a listener derives the result', async () => {
     const session = makeSession();
     const listener = jest.fn(() => session.getOutcome());
     subscribeToCombatOutcome(listener);
     session.concede(GameSide.Player);
+    await settle();
     expect(listener).toHaveBeenCalledTimes(1);
     expect(session.hasPublishedOutcome()).toBe(true);
   });
@@ -238,6 +258,343 @@ describe('InteractiveSession persisted outcome publication', () => {
     const again = await recover(live);
     expect(again.hasPublishedOutcome()).toBe(true);
     again.getOutcome();
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives only the result of the tab whose battle is saved', async () => {
+    const live = await seedLiveSession();
+    const { id } = live.getSession();
+    const left = await recover(live);
+    const listener = jest.fn();
+    subscribeToCombatOutcome(listener);
+    // This tab plays on. The other was left at the earlier turn, and gives up:
+    // its very first save is the ending.
+    live.advancePhase();
+    await settle();
+    left.concede(GameSide.Player);
+    await settle();
+    left.getOutcome();
+    await settle();
+    expect(left.isGameOver()).toBe(true);
+    expect(listener).not.toHaveBeenCalled();
+
+    // Both tabs share this page's log; reading it stands for a page of its own.
+    await matchLogStorage.getEventsForMatch(id);
+    live.concede(GameSide.Opponent);
+    await settle();
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener.mock.calls[0][0].outcome.report.winner).toBe(
+      GameSide.Player,
+    );
+    expect(
+      (await matchLogStorage.getEventsForMatch(id)).map((event) => event.id),
+    ).toEqual(live.getSession().events.map((event) => event.id));
+  });
+
+  it('gives the result once its ending is saved, and also if that fails', async () => {
+    const live = await seedLiveSession();
+    const { id } = live.getSession();
+    const stored: (string | undefined)[] = [];
+    subscribeToCombatOutcome(() => stored.push(id));
+    const failure = jest
+      .spyOn(matchLogStorage, 'appendEvent')
+      .mockRejectedValue(new Error('The disk is full'));
+    live.concede(GameSide.Player);
+    expect(stored).toEqual([]);
+    await settle();
+    failure.mockRestore();
+    expect(stored).toEqual([id]);
+  });
+
+  describe('on a full disk', () => {
+    const DISK_FULL = new Error('The disk is full');
+    /** Only `tab` cannot save; another one of the same battle still can. */
+    const fillDiskOf = (tab: InteractiveSession) => {
+      const append = matchLogStorage.appendEvent;
+      jest
+        .spyOn(matchLogStorage, 'appendEvent')
+        .mockImplementation((id, event, receipt) =>
+          tab.getSession().events.includes(event)
+            ? Promise.reject(DISK_FULL)
+            : append(id, event, receipt),
+        );
+    };
+    const heard = () => {
+      const winners: (string | undefined)[] = [];
+      subscribeToCombatOutcome(({ outcome }) =>
+        winners.push(outcome.report.winner),
+      );
+      return winners;
+    };
+    beforeEach(() => {
+      jest.spyOn(logger, 'error').mockImplementation(() => undefined);
+    });
+
+    it('gives no result of a tab whose ending another tab went past', async () => {
+      const live = await seedLiveSession();
+      const left = await recover(live);
+      const winners = heard();
+      live.advancePhase();
+      await settle();
+      fillDiskOf(left);
+      left.concede(GameSide.Player);
+      left.getOutcome();
+      await settle();
+      expect(left.isGameOver()).toBe(true);
+      expect(winners).toEqual([]);
+      live.concede(GameSide.Opponent);
+      await settle();
+      expect(winners).toEqual([GameSide.Player]);
+    });
+
+    it('gives no result of a tab that could not save before another went on', async () => {
+      const live = await seedLiveSession();
+      const left = await recover(live);
+      const winners = heard();
+      fillDiskOf(left);
+      left.advancePhase();
+      await settle();
+      live.advancePhase();
+      await settle();
+      left.concede(GameSide.Player);
+      left.getOutcome();
+      await settle();
+      expect(winners).toEqual([]);
+      live.concede(GameSide.Opponent);
+      await settle();
+      expect(winners).toEqual([GameSide.Player]);
+    });
+
+    it('gives the result of the tab that went on, though it could not save the rest', async () => {
+      const live = await seedLiveSession();
+      const left = await recover(live);
+      const winners = heard();
+      live.advancePhase();
+      await settle();
+      fillDiskOf(live);
+      live.advancePhase();
+      await settle();
+      live.concede(GameSide.Opponent);
+      await settle();
+      expect(winners).toEqual([GameSide.Player]);
+      left.concede(GameSide.Player);
+      await settle();
+      expect(winners).toEqual([GameSide.Player]);
+    });
+
+    const cannotRead = () =>
+      jest
+        .spyOn(matchLogStorage, 'getEventsForMatch')
+        .mockRejectedValueOnce(new Error('The database is closed'));
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 1_100));
+    const lastStored = async ({ getSession }: InteractiveSession) =>
+      (await matchLogStorage.getEventsForMatch(getSession().id)).at(-1)!.id;
+
+    it('keeps a result back while the log cannot be read, and then gives it', async () => {
+      const live = await seedLiveSession();
+      const winners = heard();
+      fillDiskOf(live);
+      live.advancePhase();
+      await settle();
+      cannotRead();
+      live.concede(GameSide.Opponent);
+      let taken: boolean | undefined;
+      void live.isTaken().then((answer) => (taken = answer));
+      await settle();
+      expect(winners).toEqual([]);
+      expect(taken).toBeUndefined();
+      await pause();
+      expect(winners).toEqual([GameSide.Player]);
+      expect(taken).toBe(false);
+    });
+
+    it('gives no result of a tab that another went past, though it could not read that', async () => {
+      const live = await seedLiveSession();
+      const left = await recover(live);
+      const winners = heard();
+      live.advancePhase();
+      await settle();
+      fillDiskOf(left);
+      cannotRead();
+      left.concede(GameSide.Player);
+      await settle();
+      await pause();
+      expect(winners).toEqual([]);
+      expect(await left.isTaken()).toBe(true);
+      live.concede(GameSide.Opponent);
+      await settle();
+      expect(winners).toEqual([GameSide.Player]);
+    });
+
+    it('saves what was missing with the ending once there is room, and stops the other tab', async () => {
+      const live = await seedLiveSession();
+      const left = await recover(live);
+      const winners = heard();
+      fillDiskOf(live);
+      live.advancePhase();
+      await settle();
+      jest.mocked(matchLogStorage.appendEvent).mockRestore();
+      live.concede(GameSide.Opponent);
+      await settle();
+      expect(winners).toEqual([GameSide.Player]);
+      const { events, id } = live.getSession();
+      expect(
+        (await matchLogStorage.getEventsForMatch(id)).map((event) => event.id),
+      ).toEqual(events.map((event) => event.id));
+      expect(
+        await matchLogStorage.getOutcomePublication(id, events.at(-1)!.id),
+      ).toEqual(expect.objectContaining({ state: 'acknowledged' }));
+
+      left.concede(GameSide.Player);
+      await settle();
+      expect(winners).toEqual([GameSide.Player]);
+      expect(await left.isTaken()).toBe(true);
+    });
+
+    it.each(['before', 'at'])(
+      'stores an end after one failed save %s it, for every tab and a reload',
+      async (when) => {
+        const live = await seedLiveSession();
+        const left = await recover(live);
+        const winners = heard();
+        jest
+          .spyOn(IDBObjectStore.prototype, 'add')
+          .mockImplementationOnce(() => {
+            throw DISK_FULL;
+          });
+        if (when === 'before') left.advancePhase();
+        await settle();
+        left.concede(GameSide.Player);
+        await settle();
+        expect(winners).toEqual([GameSide.Opponent]);
+        expect(await lastStored(live)).toBe(
+          left.getSession().events.at(-1)!.id,
+        );
+
+        live.advancePhase();
+        live.concede(GameSide.Opponent);
+        await settle();
+        expect(winners).toEqual([GameSide.Opponent]);
+        expect(await live.isTaken()).toBe(true);
+        expect((await recover(left)).isGameOver()).toBe(true);
+      },
+    );
+
+    it('keeps the receipt of an end saved late until its campaign takes it', async () => {
+      const live = await seedLiveSession();
+      subscribeToCombatOutcome(() => {
+        throw new Error('The campaign is not open');
+      });
+      jest.spyOn(IDBObjectStore.prototype, 'add').mockImplementationOnce(() => {
+        throw DISK_FULL;
+      });
+      live.advancePhase();
+      await settle();
+      live.concede(GameSide.Opponent);
+      await settle();
+      expect(await matchLogStorage.getPendingOutcomes()).toHaveLength(1);
+    });
+
+    it.each([0, 1])(
+      'gives one result, the stored one, when both tabs end at once (tab %i first)',
+      async (first) => {
+        const live = await seedLiveSession();
+        const tabs = [live, await recover(live)];
+        const winners = heard();
+        jest.spyOn(matchLogStorage, 'appendEvent').mockRejectedValue(DISK_FULL);
+        for (const tab of tabs) tab.advancePhase();
+        await settle();
+        jest.mocked(matchLogStorage.appendEvent).mockRestore();
+        const order = first === 0 ? tabs : [...tabs].reverse();
+        for (const tab of order)
+          tab.concede(tab === live ? GameSide.Opponent : GameSide.Player);
+        await settle();
+        expect(winners).toHaveLength(1);
+        const [won] = tabs.filter(
+          (tab) => tab.getResult()?.winner === winners[0],
+        );
+        expect(await lastStored(live)).toBe(won.getSession().events.at(-1)!.id);
+        expect(await Promise.all(order.map((tab) => tab.isTaken()))).toEqual(
+          order.map((tab) => tab !== won),
+        );
+      },
+    );
+
+    it('gives no result when the other tab goes on just after the log was read', async () => {
+      const live = await seedLiveSession();
+      const left = await recover(live);
+      const winners = heard();
+      fillDiskOf(left);
+      left.advancePhase();
+      await settle();
+      jest.mocked(matchLogStorage.appendEvent).mockRestore();
+      const read = matchLogStorage.getEventsForMatch;
+      jest
+        .spyOn(matchLogStorage, 'getEventsForMatch')
+        .mockImplementationOnce(async (id) => {
+          const events = await read(id);
+          live.advancePhase();
+          await matchLogStorage.flushPendingWrites();
+          return events;
+        });
+      left.concede(GameSide.Player);
+      await settle();
+      expect(winners).toEqual([]);
+      expect(await left.isTaken()).toBe(true);
+    });
+
+    it('gives the result at once where nothing can be stored', async () => {
+      Object.defineProperty(globalThis, 'indexedDB', {
+        value: undefined,
+        configurable: true,
+        writable: true,
+      });
+      const winners = heard();
+      const live = makeSession();
+      live.advancePhase();
+      live.concede(GameSide.Opponent);
+      await settle();
+      expect(winners).toEqual([GameSide.Player]);
+    });
+
+    it('does not bring back a battle that was deleted, and still gives its result', async () => {
+      const live = await seedLiveSession();
+      const winners = heard();
+      fillDiskOf(live);
+      live.advancePhase();
+      await settle();
+      jest.mocked(matchLogStorage.appendEvent).mockRestore();
+      await matchLogStorage.deleteEventsForMatch(live.getSession().id);
+      live.concede(GameSide.Opponent);
+      await settle();
+      expect(winners).toEqual([GameSide.Player]);
+      expect(
+        await matchLogStorage.getEventsForMatch(live.getSession().id),
+      ).toEqual([]);
+    });
+  });
+
+  it('gives the result of a battle whose history was replaced', async () => {
+    const live = await seedLiveSession();
+    live.advancePhase();
+    await settle();
+    jest.spyOn(logger, 'error').mockImplementation(() => undefined);
+    const listener = jest.fn();
+    subscribeToCombatOutcome(listener);
+    const { setSession } = (
+      live as unknown as {
+        runtimeContext: { setSession(session: unknown): void };
+      }
+    ).runtimeContext;
+    const session = live.getSession();
+    setSession(
+      hydrateGameSessionFromEvents(
+        session.id,
+        session.events.map((event) => ({ ...event, id: `new-${event.id}` })),
+      ),
+    );
+    live.concede(GameSide.Opponent);
+    await settle();
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
@@ -343,6 +700,7 @@ describe('InteractiveSession persisted outcome publication', () => {
     const listener = jest.fn();
     subscribeToCombatOutcome(listener);
     live.concede(GameSide.Player);
+    await settle();
     const events = [...live.getSession().events];
     await expect(acknowledge.mock.results[0].value).rejects.toThrow(failure);
     expect(live.hasPublishedOutcome()).toBe(false);
@@ -365,6 +723,7 @@ describe('InteractiveSession persisted outcome publication', () => {
   it('acknowledges the same injected storage that supplied the recovered pending receipt', async () => {
     const live = makeSession();
     live.concede(GameSide.Player);
+    await settle();
     const session = live.getSession();
     const storage = new MatchLogStorage({
       dbName: 'injected-publication-backend',
@@ -425,9 +784,84 @@ describe('InteractiveSession persisted outcome publication', () => {
     expect(acknowledge).not.toHaveBeenCalled();
   });
 
+  it('stores a battle fought in one go as owed to its campaign, and shows it without publishing', async () => {
+    const live = makeSession({ campaignId: 'campaign-a', contractId: 'war' });
+    live.concede(GameSide.Player);
+    await matchLogStorage.flushPendingWrites();
+    Object.defineProperty(globalThis, 'indexedDB', {
+      value: new IDBFactory(),
+      configurable: true,
+      writable: true,
+    });
+    matchLogStorage.close();
+    const session = live.getSession();
+    const launch = { campaignId: 'campaign-a' };
+    await persistInteractiveLaunchRecoveryLog(
+      session,
+      matchLogStorage,
+      undefined,
+      undefined,
+      launch,
+    );
+    // A later write, such as the end of the match, keeps the launch record.
+    await matchLogStorage.markMatchCompleted(session.id);
+    expect(await matchLogStorage.getMatchMetadata(session.id)).toMatchObject({
+      status: 'completed',
+      campaignLaunch: launch,
+    });
+    const waiting = await matchLogStorage.getPendingOutcomes();
+    expect(waiting).toEqual([
+      expect.objectContaining({
+        matchId: session.id,
+        terminalEventId: session.events.at(-1)!.id,
+        state: 'pending',
+      }),
+    ]);
+
+    const listener = jest.fn();
+    subscribeToCombatOutcome(listener);
+    const recovered = await recoverInteractiveSession(session.id);
+    recovered.getOutcome();
+    expect(recovered.isGameOver()).toBe(true);
+    expect(listener).not.toHaveBeenCalled();
+    expect(await matchLogStorage.getPendingOutcomes()).toEqual(waiting);
+
+    await matchLogStorage.acknowledgeOutcomePublication(
+      session.id,
+      session.events.at(-1)!.id,
+    );
+    expect(await matchLogStorage.getPendingOutcomes()).toEqual([]);
+  });
+
+  it('stores the unit list of a battle to play, and leaves its result to the battle', async () => {
+    const live = makeSession({ campaignId: 'campaign-a', contractId: 'war' });
+    const session = live.getSession();
+    const launch = {
+      campaignId: 'campaign-a',
+      manifest: { units: {}, complete: true, recordedOn: '3025-01-01' },
+    };
+    await persistInteractiveLaunchRecoveryLog(
+      session,
+      matchLogStorage,
+      undefined,
+      undefined,
+      launch,
+    );
+    expect(await matchLogStorage.getPendingOutcomes()).toEqual([]);
+
+    const recovered = await recoverInteractiveSession(session.id);
+    recovered.concede(GameSide.Player);
+    await matchLogStorage.flushPendingWrites();
+    const stored = await matchLogStorage.getMatchMetadata(session.id);
+    expect(stored).toMatchObject({ playedLaunch: launch });
+    // With it, the result would be the campaign's to fetch.
+    expect(stored).not.toHaveProperty('campaignLaunch');
+  });
+
   it('does not publish replicated completed history that never owned outcome publication', async () => {
     const live = makeSession();
     live.concede(GameSide.Player);
+    await settle();
     const session = live.getSession();
     const storage = new MatchLogStorage({
       dbName: 'replicated-completion',

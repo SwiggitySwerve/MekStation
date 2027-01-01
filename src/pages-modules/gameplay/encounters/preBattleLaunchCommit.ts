@@ -1,49 +1,44 @@
 import type { IPreparedBattleData } from '@/lib/battle-session/preBattleSessionBuilder';
-import type { BattleUnitManifest } from '@/types/campaign/BattleUnitManifest';
+import type {
+  BattleUnitManifest,
+  ICampaignLaunchRecord,
+} from '@/types/campaign/BattleUnitManifest';
 /**
  * Persist the exact opening before navigation. A campaign link must first
  * pass the server's rules check. Standalone play keeps its recovery-first order.
  */
 import type { IGameSession } from '@/types/gameplay';
 
-import { publishCombatOutcome } from '@/engine/combatOutcomeBus';
+import { toast } from '@/components/shared/Toast';
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
-import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
-import {
-  linkEncounterSession,
-  completeEncounterSession,
-} from '@/services/encounter/encounterLifecycleClient';
+import { completeEncounterSession } from '@/services/encounter/encounterLifecycleClient';
 import { recordCampaignBattleUnitManifest } from '@/stores/campaign/campaignBattleUnitManifests';
-import { resultBeingSent } from '@/stores/campaign/campaignResultKeeping';
-import { battleNotStored } from '@/stores/campaign/campaignStorageFull';
+import {
+  BattleResultKept,
+  deliverBattleResult,
+  hasCampaignOutcomeLinkage,
+  linkBattle,
+} from '@/stores/campaign/campaignKeptBattles';
+import { launchManifestNow } from '@/stores/campaign/campaignLaunchManifest';
+import { tellCampaignLeft } from '@/stores/campaign/campaignVisit';
+import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 import { GameSide } from '@/types/gameplay';
-import { logger } from '@/utils/logger';
 
 import { type IPreBattleLaunchLinkage, nonEmpty } from './gameSessionRoute';
 
+export { publishAutoResolvedCampaignOutcome } from '@/stores/campaign/campaignKeptBattles';
+
 export type BattleMode = 'auto' | 'interactive' | 'spectator';
 
-function hasCampaignOutcomeLinkage(
-  linkage: IPreBattleLaunchLinkage | undefined,
-): linkage is IPreBattleLaunchLinkage {
-  return Boolean(
-    nonEmpty(linkage?.contractId) || nonEmpty(linkage?.scenarioId),
-  );
-}
-
-/**
- * T1: a campaign-linked session's launch manifest goes onto the campaign,
- * keyed by session (match) id, before any outcome for it can be published.
- * A failure is logged by the recorder; the outcome then fails loud on apply.
- */
-function recordCampaignLaunchManifest(
+/** What the campaign records of a launch; null for a battle of its own. */
+function launchedUnits(
   session: IGameSession,
   linkage: IPreBattleLaunchLinkage | undefined,
   unitManifest: BattleUnitManifest,
-): void {
-  if (!hasCampaignOutcomeLinkage(linkage)) return;
-  recordCampaignBattleUnitManifest({
+) {
+  if (!hasCampaignOutcomeLinkage(linkage)) return null;
+  return {
     campaignId: nonEmpty(linkage.campaignId),
     matchId: session.id,
     units: unitManifest,
@@ -55,55 +50,64 @@ function recordCampaignLaunchManifest(
         pilotRef: unit.pilotRef,
       })),
     scenarioId: nonEmpty(linkage.scenarioId),
-  });
-}
-
-export function publishAutoResolvedCampaignOutcome(
-  session: IGameSession,
-  linkage?: IPreBattleLaunchLinkage,
-): boolean {
-  if (!hasCampaignOutcomeLinkage(linkage)) {
-    return false;
-  }
-
-  try {
-    const outcome = deriveCombatOutcome(session, {
-      contractId: nonEmpty(linkage.contractId) ?? undefined,
-      scenarioId: nonEmpty(linkage.scenarioId) ?? undefined,
-    });
-    return publishCombatOutcome({ matchId: outcome.matchId, outcome });
-  } catch (error) {
-    logger.warn('Auto-resolve outcome publish failed', {
-      sessionId: session.id,
-      campaignId: linkage.campaignId ?? null,
-      contractId: linkage.contractId ?? null,
-      scenarioId: linkage.scenarioId ?? null,
-      error,
-    });
-    return false;
-  }
+  };
 }
 
 /**
- * Publishes a settled battle's result. One that did not fit in the browser
- * storage counts once the server has it; until then this throws, and the kept
- * launch offers the same result again.
+ * The record a battle keeps of its campaign, made while that campaign is open.
+ * With another one open a settled battle throws: nothing was sent or stored
+ * yet. A battle to play or watch then has none, as it has no unit list.
  */
-async function storeAutoResolvedOutcome(
-  session: IGameSession,
+function campaignLaunchOf(
+  units: ReturnType<typeof launchedUnits>,
+  mode: BattleMode,
+): ICampaignLaunchRecord | undefined {
+  if (!units?.campaignId) return undefined;
+  const { campaign } = getCampaignStore().getState();
+  if (mode !== 'auto') {
+    const manifest = launchManifestNow(campaign, units);
+    return manifest ? { campaignId: units.campaignId, manifest } : undefined;
+  }
+  if (campaign && campaign.id !== units.campaignId)
+    throw new Error(tellCampaignLeft());
+  const manifest = launchManifestNow(campaign, units);
+  return { campaignId: units.campaignId, ...(manifest && { manifest }) };
+}
+
+type LaunchStep = 'link' | 'prepare' | 'record' | 'complete' | 'publish';
+
+/**
+ * The writes of a launch, in order. A battle fought in one go is stored first:
+ * its result must outlast a lost answer. So is a battle of its own, to be
+ * recovered. One still to be played for a campaign has its rules accepted
+ * before anything is stored.
+ */
+function launchSteps(
+  mode: BattleMode,
   linkage: IPreBattleLaunchLinkage | undefined,
-): Promise<boolean> {
-  if (publishAutoResolvedCampaignOutcome(session, linkage)) return true;
-  const sent = resultBeingSent(session.id);
-  if (!sent) return false;
-  const reason = await sent;
-  if (reason !== null) throw new Error(battleNotStored(reason));
-  return true;
+): LaunchStep[] {
+  return [
+    ...(linkage?.campaignId && mode !== 'auto'
+      ? (['link', 'prepare'] as const)
+      : (['prepare', 'link'] as const)),
+    'record',
+    ...(mode === 'auto' ? (['complete', 'publish'] as const) : []),
+  ];
 }
 
 /**
  * Keep the launch and advance only after each acknowledgement. This lets a
  * retry finish the original match, even if the next campaign's rules changed.
+ * A failed step is the next one tried, a finished step never runs again, and
+ * only opening the page repeats. A call during another joins it.
+ *
+ * Each call brings the visit it was asked in. The writes go on when that visit
+ * ends: a linked battle without its log or result could not be recovered. The
+ * battle is shown and opened for the newest call only while its visit lasts.
+ * The answer is false when the battle was stored and not opened.
+ *
+ * A battle belongs to its campaign, whichever is open at the end:
+ * `campaignKeptBattles.RULES.md`.
  */
 export function createBattleLaunchCommit(
   session: IGameSession,
@@ -115,44 +119,65 @@ export function createBattleLaunchCommit(
   }: Pick<IPreparedBattleData, 'unitManifest' | 'assignedCatalogUnits'>,
   activate: (outcomePublished: boolean) => void,
   navigate: () => Promise<void>,
-): () => Promise<void> {
-  let linked = false;
-  let prepared = false;
-  let completed = false;
-  let activated = false;
-  return async () => {
-    if (!linked && linkage?.campaignId) {
-      await linkEncounterSession(session, { restart: true });
-      linked = true;
-    }
-    if (!prepared) {
-      await persistInteractiveLaunchRecoveryLog(
+): (visit: AbortSignal) => Promise<boolean> {
+  let outcomePublished = false;
+  const units = launchedUnits(session, linkage, unitManifest);
+  const launch = campaignLaunchOf(units, mode);
+  let asked = false;
+  const run: Record<LaunchStep, () => Promise<void>> = {
+    link: () => {
+      const again = asked;
+      asked = true;
+      return linkBattle(session, again);
+    },
+    prepare: () =>
+      persistInteractiveLaunchRecoveryLog(
         session,
         undefined,
         assignedCatalogUnits,
         mode === 'spectator' || undefined,
-      );
-      const record = () =>
-        recordCampaignLaunchManifest(session, linkage, unitManifest);
+        ...(launch ? [launch] : []),
+      ),
+    record: async () => {
+      // T1: on the campaign, by match id, before any outcome is published. A
+      // failure is logged by the recorder; the launch record brings it again.
+      const record = () => {
+        if (units) recordCampaignBattleUnitManifest(units);
+      };
       // A settled battle is saved whole in a moment, on the server if need be.
       if (mode === 'auto') writeIfRoom(record);
       else record();
-      prepared = true;
-    }
-    if (!linked) {
-      await linkEncounterSession(session, { restart: true });
-      linked = true;
-    }
-    if (!activated) {
-      if (mode === 'auto' && !completed) {
-        await completeEncounterSession(session);
-        completed = true;
+    },
+    complete: () => completeEncounterSession(session),
+    publish: async () => {
+      try {
+        outcomePublished = await deliverBattleResult(session, linkage, launch);
+      } catch (error) {
+        if (!(error instanceof BattleResultKept)) throw error;
+        // Stored, and counted once its campaign opens: nothing to retry.
+        toast({ message: error.message, variant: 'info', duration: 7000 });
       }
-      activate(
-        mode === 'auto' && (await storeAutoResolvedOutcome(session, linkage)),
-      );
-      activated = true;
+    },
+  };
+  const remaining = launchSteps(mode, linkage);
+  let left: AbortSignal;
+  let shown = false;
+  const advance = async () => {
+    for (let step = remaining[0]; step; step = remaining[0]) {
+      await run[step]();
+      remaining.shift();
     }
+    if (left.aborted) return false;
+    if (!shown) activate(outcomePublished);
+    shown = true;
     await navigate();
+    return true;
+  };
+  let running: Promise<boolean> | null = null;
+  return (visit) => {
+    left = visit;
+    return (running ??= advance().finally(() => {
+      running = null;
+    }));
   };
 }

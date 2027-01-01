@@ -1,6 +1,7 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 
+import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { MISSION_DEPLOY_LIMIT } from '@/lib/campaign/coop/missionPlaces';
 import { encounterPath } from '@/services/encounter/encounterApiPath';
 
@@ -65,7 +66,10 @@ export class CoopReinforcementsRolled extends Error {
 
 const attempts = new WeakMap<object, Map<string, IAttempt>>();
 
-/** A scenario placeholder is not a launched encounter. Resolve a stored session link. */
+/**
+ * The first of these encounters that is linked to a hosted match which is not
+ * over. A placeholder has no link, and one begun in single-player is not hosted.
+ */
 export async function readRecordedCoopEncounter(
   scenarioIds: readonly string[],
   fetchImpl: typeof fetch = fetch,
@@ -92,8 +96,7 @@ export async function readRecordedCoopEncounter(
       throw new Error('The host encounter response is invalid.');
     if (
       'gameSessionId' in encounter &&
-      typeof encounter.gameSessionId === 'string' &&
-      encounter.gameSessionId.trim() &&
+      isCoopMissionMatchId(encounter.gameSessionId) &&
       !overIds.includes(encounter.gameSessionId)
     )
       return id;

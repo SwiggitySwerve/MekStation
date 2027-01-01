@@ -170,7 +170,7 @@ function TerrainFeatureRows({
           )}
           {...sourceAttributes}
         >
-          Building: {buildingDetailLabel}
+          {buildingDetailLabel}
         </div>
       )}
       {cliffExitDetailLabel && (
@@ -349,9 +349,7 @@ export function CompactTerrainRows({
         </div>
       )}
       {building && (
-        <div data-testid={`${testIdPrefix}-building-context`}>
-          Building: {building}
-        </div>
+        <div data-testid={`${testIdPrefix}-building-context`}>{building}</div>
       )}
       {cliffExits && (
         <div data-testid={`${testIdPrefix}-cliff-exits-context`}>

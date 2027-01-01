@@ -59,6 +59,7 @@ import {
   EVENT_JOURNAL_MAX_PAGE_SIZE,
   ROOT_EVENT_BRANCH_ID,
 } from '@/lib/events/journal/EventJournalContract';
+import { SourceCommandPrefix } from '@/lib/events/journal/SourceCommandIds';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
@@ -80,7 +81,7 @@ function replicaPrincipal(streamId: string): IResolvedJournalPrincipal {
  * retried ingest of the same sequence does not mint a second identity.
  */
 function replicaCommandId(streamId: string, deliverySequence: number): string {
-  return `campaign-replica:${streamId}:${deliverySequence}`;
+  return `${SourceCommandPrefix.Replica}${streamId}:${deliverySequence}`;
 }
 
 /**
@@ -241,7 +242,7 @@ export class SQLiteCampaignReplicaStore {
     );
     if (plan !== 'append') return { kind: plan };
     const streamId = campaignReplicaRulesStreamId(campaignId, grantId);
-    const commandId = `campaign-replica-rules:${streamId}:${facts.length + 1}`;
+    const commandId = `${SourceCommandPrefix.ReplicaRules}${streamId}:${facts.length + 1}`;
     const result = await this.rulesJournal.append({
       streamType: CAMPAIGN_REPLICA_STREAM_TYPE,
       streamId,

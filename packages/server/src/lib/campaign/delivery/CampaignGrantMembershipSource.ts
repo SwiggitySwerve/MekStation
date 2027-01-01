@@ -12,6 +12,8 @@
  * clock has passed expiresAt). Any issue, revoke, scope-set change, or
  * expiry flips the epoch without a separate counter column, so the
  * delivery 8-tuple cannot silently continue an old per-grant sequence.
+ * A player whose active grants show different events gets one revision per
+ * view, because one numbering for both leaves gaps on each device.
  * Infrastructure failures raise MembershipSourceUnavailableError;
  * they are never a revocation.
  *
@@ -58,8 +60,7 @@ export function isCampaignGrantActive(
 /**
  * Oldest-issued active grant for this principal. listGrants already
  * orders by issuedAt then grantId; the first active match is stable
- * across restarts. Multiple active grants are not the product model;
- * this pick stays deterministic if they exist.
+ * across restarts.
  */
 export function selectActiveCampaignGrant(
   grants: readonly ICampaignGrant[],
@@ -124,6 +125,21 @@ function membershipRevisionFromGrants(
   return parseInt(sha256(JSON.stringify(material)).slice(0, 12), 16);
 }
 
+/** Which grant's view keeps numbering that a player's grants once shared. */
+export interface ISharedGrantNumbering {
+  keeper(
+    sessionRevision: number,
+    grants: readonly ICampaignGrant[],
+  ): Promise<ICampaignGrant | null>;
+}
+
+/** Grants with the same scopes show the same events. */
+function sameView(left: ICampaignGrant, right: ICampaignGrant): boolean {
+  return (
+    serializeGrantScopes(left.scopes) === serializeGrantScopes(right.scopes)
+  );
+}
+
 /** GM grants that include `gm` mint the gm viewer role; everyone else is player. */
 function viewerRoleForGrant(grant: ICampaignGrant): ViewerRole {
   return grant.scopes.includes('gm') ? 'gm' : 'player';
@@ -138,6 +154,7 @@ export class CampaignGrantMembershipSource implements IMembershipSource {
   public constructor(
     private readonly store: ICampaignGrantStore,
     private readonly clock: CampaignGrantClock,
+    private readonly shared: ISharedGrantNumbering,
   ) {}
 
   /**
@@ -158,18 +175,50 @@ export class CampaignGrantMembershipSource implements IMembershipSource {
   }
 
   /**
+   * The revision to number one grant's deliveries under. It is the session
+   * revision unless the player's active grants show different events. Then
+   * each view has its own, except the view that keeps stored numbering.
+   */
+  private async revisionFor(
+    grant: ICampaignGrant,
+    sessionRevision: number,
+    own: readonly ICampaignGrant[],
+  ): Promise<number> {
+    if (own.every((other) => sameView(other, grant))) return sessionRevision;
+    const keeper = await this.shared.keeper(sessionRevision, own);
+    if (keeper !== null && sameView(keeper, grant)) return sessionRevision;
+    const material = [sessionRevision, serializeGrantScopes(grant.scopes)];
+    return parseInt(sha256(JSON.stringify(material)).slice(0, 12), 16);
+  }
+
+  /**
    * Active grant for this principal in this campaign, or null. A
-   * revoked, expired, or absent grant is no membership.
+   * revoked, expired, or absent grant is no membership. `grantId` names the
+   * grant being served. Without it a player whose grants show different
+   * events is an error, because no single numbering is theirs.
    */
   public async lookupMembership(
     principalId: string,
     campaignSessionId: string,
+    grantId?: string,
   ): Promise<IMembershipRecord | null> {
     const grants = this.grantsFor(campaignSessionId);
     const nowIso = this.clock();
-    const grant = selectActiveCampaignGrant(grants, principalId, nowIso);
-    if (grant === null) return null;
-    const epoch = membershipRevisionFromGrants(grants, nowIso);
+    const own = grants.filter(
+      (row) =>
+        row.participantId === principalId && isCampaignGrantActive(row, nowIso),
+    );
+    const grant = own.find(
+      (row) => grantId === undefined || row.grantId === grantId,
+    );
+    if (grant === undefined) return null;
+    if (grantId === undefined && !own.every((row) => sameView(row, grant)))
+      throw new Error('Membership lookup names no grant for several views');
+    const epoch = await this.revisionFor(
+      grant,
+      membershipRevisionFromGrants(grants, nowIso),
+      own,
+    );
     return {
       principalId,
       principalKind: 'human',

@@ -13,7 +13,10 @@ import {
 } from '@/components/campaign/coop/useCoopParticipants';
 import { useLeaveSignal } from '@/hooks/useLeaveSignal';
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
-import { battleToFight } from '@/lib/campaign/contracts/contractBattles';
+import {
+  battleToFight,
+  isSameBattle,
+} from '@/lib/campaign/contracts/contractBattles';
 import {
   coopLaunchReadiness,
   hasCoopSession,
@@ -55,6 +58,7 @@ import {
   arrivalChoiceWords,
   MissionArrivalControl,
 } from '@/pages-modules/gameplay/campaigns/MissionArrivalControl';
+import { launchedBattleName } from '@/pages-modules/gameplay/campaigns/missionContractDisplay';
 import {
   type IMissionPlayer,
   MissionForcesPanel,
@@ -181,8 +185,14 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
   useEffect(() => {
     if (battlePrompts > 0) void readBattles();
   }, [battlePrompts, readBattles]);
-  const launched = battles.find(({ missionId }) => missionId === missionKey);
-  const battleOpen = !!launched && launched.state !== 'no-result';
+  // Several battles of a contract can run at once. A guest who picked none is
+  // told about another one too; it does not stand in for the one shown.
+  const ofMission = battles.filter(({ missionId }) => missionId === missionKey);
+  const ofThisPage = ofMission.find(({ scenarioId }) =>
+    isSameBattle(mission, scenarioId, battle?.id),
+  );
+  const launched = ofThisPage ?? (battleKey ? undefined : ofMission[0]);
+  const battleOpen = !!ofThisPage && ofThisPage.state !== 'no-result';
   const isGameMaster = useHostsCoopSession(campaign?.coopSession);
   const { list: members } = useCoopParticipants(matchId ?? undefined);
   const rosterUnits = useCampaignRosterStore((state) => state.units);
@@ -662,6 +672,15 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
             sessionId={matchId ?? undefined}
             battle={launched}
             isHost={false}
+            name={
+              ofThisPage
+                ? undefined
+                : launchedBattleName(
+                    mission,
+                    launched.scenarioId,
+                    loadedCampaign.forces,
+                  )
+            }
             onRecorded={readBattles}
           />
         )

@@ -16,11 +16,25 @@ const campaign = [
   'src/__tests__/integration/paidTrainingLostAnswer.test.ts',
 ];
 
+// Use the production socket, save and restart paths only for delivery changes.
+const delivery = [
+  'src/stores/campaign/__tests__/campaignOutcomeDuringFailedCommit.test.ts',
+  'packages/server/src/lib/multiplayer/server/__tests__/combatReconnectSocket.test.ts',
+  'packages/server/src/lib/multiplayer/server/__tests__/ServerMatchHost.generationRecovery.test.ts',
+  'packages/server/src/lib/multiplayer/server/__tests__/campaignGuestViews.socket.test.ts',
+  'src/__tests__/integration/handleRoomCodeGuestJoin.guestMirror.test.ts',
+  'packages/server/src/__tests__/api/campaigns/campaignCommandsRoute.liveHost.test.ts',
+  'src/__tests__/integration/lateTradeSave.test.ts',
+];
+
 export function mechanicsFiles(args) {
   if (args.length === 0) return [...battle, ...campaign];
   if (args.length === 1 && args[0] === 'battle') return battle;
   if (args.length === 1 && args[0] === 'campaign') return campaign;
-  throw new Error('Usage: npm run test:mechanics [-- battle|campaign]');
+  if (args.length === 1 && args[0] === 'delivery') return delivery;
+  throw new Error(
+    'Usage: npm run test:mechanics [-- battle|campaign|delivery]',
+  );
 }
 
 /** Jest can exit zero when only some requested files or tests ran. */

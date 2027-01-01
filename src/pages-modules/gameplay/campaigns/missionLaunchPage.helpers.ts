@@ -6,6 +6,7 @@ import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IMission } from '@/types/campaign/Mission';
 import type { IEncounter, IMapConfiguration } from '@/types/encounter';
 
+import { linkBattleEncounter } from '@/lib/campaign/contracts/contractBattles';
 import {
   battleSetup,
   clearMissionMap,
@@ -128,6 +129,18 @@ export function buildLaunchEncounter(
       scenarioId: battle?.id ?? mission?.scenarioIds[0] ?? missionId,
     },
   };
+}
+
+/** The mission with the encounter opened for it, or for its battle `battleId`. */
+export function withLaunchedEncounter(
+  mission: IMission,
+  encounterId: string,
+  battleId?: string,
+): IMission {
+  const launched = withMissionScenario(mission, encounterId);
+  return battleId
+    ? linkBattleEncounter(launched, battleId, encounterId)
+    : launched;
 }
 
 export function withMissionScenario(

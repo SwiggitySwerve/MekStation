@@ -69,8 +69,17 @@ import {
   SAMPLE_OFFERS,
 } from '@/stores/campaign/__fixtures__/commandFixtures';
 import { chooseBattleLoss } from '@/stores/campaign/battleLossActions';
+import {
+  addAcquisitionRequest,
+  removeAcquisitionRequest,
+} from '@/stores/campaign/campaignCommandActions';
+import {
+  installCampaignPersistenceWiring,
+  uninstallCampaignPersistenceWiring,
+} from '@/stores/campaign/campaignPersistenceWiring';
 import { agreeContractTerms } from '@/stores/campaign/contractNegotiationActions';
 import { defaultOnLoan } from '@/stores/campaign/loanDefaultActions';
+import { saveTrade } from '@/stores/campaign/saveTrade';
 import {
   buyUnit,
   quoteUnitSale,
@@ -82,6 +91,7 @@ import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { campaignDateFrom } from '@/types/campaign/campaignStart';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import {
@@ -90,6 +100,8 @@ import {
 } from '@/types/campaign/markets/marketTypes';
 import { Money } from '@/types/campaign/Money';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
+
+import { skipPauses } from './storeApi.test-helpers';
 
 // A month start draws contract offers, which need the map.
 beforeAll(loadStarMap);
@@ -269,28 +281,310 @@ describe('co-op unit trade', () => {
     _resetCampaignHostRegistry();
   });
 
-  it('commits a purchase: record, journal, host state and guest agree, paid once', async () => {
-    const { entry, guest } = await hostSession();
+  /** Let the server finish, then lose its reply on the way to the host. */
+  function loseAnswer(): () => number {
+    skipPauses();
+    let status = 0;
+    fetchSpy.mockImplementationOnce(async (input, init) => {
+      status = (await routeCampaignFetch(input, init)).status;
+      throw new TypeError('Failed to fetch');
+    });
+    return () => status;
+  }
 
-    expect(await buyUnit('umo-1')).toEqual({ applied: true });
-
-    expect(row().body.finances.balance).toBe(START - PRICE);
-    expect(rowUnits()).toEqual([BOUGHT]);
-    expect(rowForceUnits()).toEqual([BOUGHT]);
-    expect(row().body.unitMarket).toEqual([]);
-    expect(rowTransactions()).toEqual(['tx-purchase-umo-1']);
-    for (const state of [
-      await replayed(live().id),
-      entry.host.getState(),
-      guest.at(-1)!,
-    ]) {
-      expect(state.balance).toBe(START - PRICE);
-      expect(Object.keys(state.rosterUnits)).toEqual([BOUGHT]);
-      expect(Object.values(state.forceUnits ?? {}).flat()).toEqual([BOUGHT]);
-    }
-    expect(await buyUnit('umo-1')).toMatchObject({ applied: false });
-    expect(rowTransactions()).toEqual(['tx-purchase-umo-1']);
+  const serverBusy = async () => ({
+    ok: false,
+    status: 503,
+    json: async () => ({}),
   });
+
+  const orderPart = () =>
+    saveTrade(() =>
+      addAcquisitionRequest({
+        partName: 'Medium Laser',
+        quantity: 1,
+        availability: AvailabilityRating.C,
+        isConsumable: false,
+      }),
+    );
+
+  const rename = () =>
+    campaignStore().getState().updateCampaign({ name: 'Later edit' });
+
+  describe('when the host edits a campaign during a trade', () => {
+    afterEach(uninstallCampaignPersistenceWiring);
+
+    it.each([
+      { trade: 'purchase', status: 400 },
+      { trade: 'purchase', status: 503 },
+      { trade: 'sale', status: 400 },
+    ])(
+      'restores the saved roster after a denied $trade and a failed rename ($status)',
+      async ({ trade, status }) => {
+        await hostSession();
+        if (trade === 'sale') {
+          expect(await buyUnit('umo-1')).toMatchObject({ applied: true });
+        }
+        const before = row();
+        const savedUnits = rowUnits();
+        const sell = async () => {
+          const quote = await quoteUnitSale(BOUGHT);
+          if (quote.kind !== 'price') throw new Error(quote.reason);
+          return sellUnit(BOUGHT, quote.price);
+        };
+        installCampaignPersistenceWiring();
+        let edit: ReturnType<typeof rename> | undefined;
+        fetchSpy
+          .mockImplementationOnce(async () => {
+            edit = rename();
+            return { ok: false, status: 400 };
+          })
+          .mockImplementationOnce(async () => ({ ok: false, status }));
+
+        const result = await (trade === 'sale' ? sell() : buyUnit('umo-1'));
+        expect(await edit).toMatchObject({ committed: false });
+        expect(result.applied).toBe(false);
+        expect(row()).toEqual(before);
+        const expectRestored = () => {
+          expect(live().name).toBe(before.body.name);
+          expect(live().finances.balance.amount).toBe(
+            before.body.finances.balance,
+          );
+          expect(live().forces.get(live().rootForceId)?.unitIds).toEqual(
+            savedUnits,
+          );
+          expect(roster().units.map(({ unitId }) => unitId)).toEqual(
+            savedUnits,
+          );
+          expect(useCampaignPersistenceStore.getState().dirty).toBe(false);
+        };
+        expectRestored();
+        expect(
+          await useCampaignPersistenceStore.getState().loadCampaign(live().id),
+        ).toBe(true);
+        expectRestored();
+        expect((await save()).status).toBe('saved');
+        expect(rowUnits()).toEqual(savedUnits);
+        expect(rowForceUnits()).toEqual(savedUnits);
+        expect(row().body.finances).toEqual(before.body.finances);
+      },
+    );
+
+    it.each([false, true])(
+      'confirms an unanswered order only if the queued rename kept it (saved: %s)',
+      async (saved) => {
+        const { guest } = await hostSession();
+        const before = row();
+        installCampaignPersistenceWiring();
+        skipPauses();
+        let edit: ReturnType<typeof rename> | undefined;
+        fetchSpy.mockImplementationOnce(async () => {
+          edit = rename();
+          throw new TypeError('Failed to fetch');
+        });
+        if (!saved)
+          fetchSpy.mockImplementationOnce(async () => ({
+            ok: false,
+            status: 400,
+          }));
+
+        const placed = await orderPart();
+        expect(await edit).toMatchObject({ committed: saved });
+        expect(placed.applied).toBe(saved);
+        expect(live().shoppingList?.items ?? []).toEqual(
+          row().body.shoppingList?.items ?? [],
+        );
+        expect(live().finances.balance.amount).toBe(
+          row().body.finances.balance,
+        );
+        if (saved) {
+          expect(row().body.name).toBe('Later edit');
+          expect(row().body.shoppingList?.items).toHaveLength(1);
+          expect(rowTransactions()).toHaveLength(1);
+          expect(guest.at(-1)?.balance).toBeLessThan(START);
+        } else {
+          expect(row()).toEqual(before);
+          expect(guest).toEqual([]);
+        }
+      },
+    );
+  });
+
+  it.each([400, 503])(
+    'keeps a stored order exactly once when its answer is lost and the rename fails with %i',
+    async (status) => {
+      await hostSession();
+      installCampaignPersistenceWiring();
+      skipPauses();
+      const before = row();
+      let edit: ReturnType<typeof rename> | undefined;
+      let code = 0;
+      try {
+        fetchSpy
+          .mockImplementationOnce(async (input, init) => {
+            code = (await routeCampaignFetch(input, init)).status;
+            edit = rename();
+            throw new TypeError('Failed to fetch');
+          })
+          .mockImplementationOnce(async () => ({ ok: false, status }));
+        const ordered = await orderPart();
+        expect(await edit).toMatchObject({ committed: false });
+        expect(code).toBe(200);
+        expect(ordered.applied).toBe(true);
+        expect(row().version).toBe(before.version + 1);
+        expect(rowTransactions()).toHaveLength(1);
+        expect(live().name).toBe(before.body.name);
+        expect(live().shoppingList?.items).toHaveLength(1);
+        expect(live().finances.transactions.map(({ id }) => id)).toEqual(
+          rowTransactions(),
+        );
+        expect(live().finances.balance.amount).toBe(
+          row().body.finances.balance,
+        );
+        expect(useCampaignPersistenceStore.getState().dirty).toBe(false);
+        const stored = row().body;
+        expect((await save()).status).toBe('saved');
+        expect(row().body.finances).toEqual(stored.finances);
+        expect(row().body.shoppingList).toEqual(stored.shoppingList);
+      } finally {
+        uninstallCampaignPersistenceWiring();
+      }
+    },
+  );
+
+  it('reports a queued rename lost when the refused purchase installs a server copy', async () => {
+    const { memberWire } = await hostSession();
+    const version = row().version;
+    let edit: ReturnType<typeof rename> | undefined;
+    let refusal = 0;
+    fetchSpy.mockImplementationOnce(async (input, init) => {
+      edit = rename();
+      const reply = await routeCampaignFetch(input, {
+        ...init,
+        headers: { Authorization: `Bearer ${memberWire}` },
+      });
+      refusal = reply.status;
+      return reply;
+    });
+
+    expect(await buyUnit('umo-1')).toMatchObject({ applied: false });
+    const outcome = await edit;
+    expect(refusal).toBe(409);
+    expect(live().name).toBe('Co-op Trade');
+    expect(row().body.name).toBe('Co-op Trade');
+    expect(rowUnits()).toEqual([]);
+    expect(rowForceUnits()).toEqual([]);
+    expect(row().body.finances.balance).toBe(START);
+    expect(outcome).toMatchObject({ committed: false });
+    expect(row().version).toBe(version);
+    expect(live().finances.balance.amount).toBe(START);
+    expect(await rename()).toMatchObject({ committed: true });
+    expect(row().body.name).toBe('Later edit');
+    expect(row().version).toBe(version + 1);
+    expect(rowUnits()).toEqual([]);
+    expect(rowForceUnits()).toEqual([]);
+    expect(row().body.finances.balance).toBe(START);
+  });
+
+  it('saves one part order and its cancellation in one revision each', async () => {
+    const { guest } = await hostSession();
+    const version = row().version;
+    expect(await orderPart()).toMatchObject({ applied: true });
+    const ordered = row();
+    expect(ordered.body.shoppingList?.items).toHaveLength(1);
+    expect(ordered.version).toBe(version + 1);
+    expect(guest.at(-1)?.balance).toBe(ordered.body.finances.balance);
+    const id = ordered.body.shoppingList!.items[0].id;
+    expect(await saveTrade(() => removeAcquisitionRequest(id))).toMatchObject({
+      applied: true,
+    });
+    expect(row().body.shoppingList?.items).toEqual([]);
+    expect(row().version).toBe(version + 2);
+    expect(guest.at(-1)?.balance).toBe(row().body.finances.balance);
+  });
+
+  it.each(['refused', 'busy'])(
+    'takes back a part order after a single %s reply',
+    async (answer) => {
+      const { memberWire, guest } = await hostSession();
+      const before = row();
+      fetchSpy.mockImplementationOnce(
+        answer === 'busy'
+          ? serverBusy
+          : (input, init) =>
+              routeCampaignFetch(input, {
+                ...init,
+                headers: { Authorization: `Bearer ${memberWire}` },
+              }),
+      );
+      expect(await orderPart()).toMatchObject({ applied: false });
+      expect(row()).toEqual(before);
+      expect(live().finances.balance.amount).toBe(START);
+      expect(live().shoppingList?.items ?? []).toEqual([]);
+      expect(guest).toEqual([]);
+
+      await campaignStore()
+        .getState()
+        .updateCampaign({ name: 'After refusal' });
+      expect(row().body.name).toBe('After refusal');
+      expect(row().body.finances).toEqual(before.body.finances);
+      expect(row().body.shoppingList?.items ?? []).toEqual([]);
+    },
+  );
+
+  it.each([false, true])(
+    'keeps a stored part order once after a lost answer (busy on retry: %s)',
+    async (busy) => {
+      const { guest } = await hostSession();
+      const status = loseAnswer();
+      if (busy) fetchSpy.mockImplementationOnce(serverBusy);
+      expect(await orderPart()).toMatchObject({ applied: true });
+      expect(status()).toBe(200);
+      const ordered = row();
+      expect(ordered.body.finances.balance).toBeLessThan(START);
+      expect(ordered.body.finances.transactions).toHaveLength(1);
+      expect(ordered.body.shoppingList?.items).toHaveLength(1);
+      expect(live().shoppingList).toEqual(ordered.body.shoppingList);
+      expect(live().finances.balance.amount).toBe(
+        ordered.body.finances.balance,
+      );
+      expect(guest.at(-1)?.balance).toBe(ordered.body.finances.balance);
+      expect((await save()).status).toBe('saved');
+      expect(row().body.finances).toEqual(ordered.body.finances);
+      expect(row().body.shoppingList).toEqual(ordered.body.shoppingList);
+    },
+  );
+
+  it.each(['arrives', 'is lost'])(
+    'commits a purchase once when its answer %s: record, journal, host and guest agree',
+    async (answer) => {
+      const { entry, guest } = await hostSession();
+      const status = answer === 'is lost' ? loseAnswer() : undefined;
+
+      expect(await buyUnit('umo-1')).toEqual({ applied: true });
+      if (status) expect(status()).toBe(200);
+
+      expect(row().body.finances.balance).toBe(START - PRICE);
+      expect(rowUnits()).toEqual([BOUGHT]);
+      expect(rowForceUnits()).toEqual([BOUGHT]);
+      expect(row().body.unitMarket).toEqual([]);
+      expect(rowTransactions()).toEqual(['tx-purchase-umo-1']);
+      for (const state of [
+        await replayed(live().id),
+        entry.host.getState(),
+        guest.at(-1)!,
+      ]) {
+        expect(state.balance).toBe(START - PRICE);
+        expect(Object.keys(state.rosterUnits)).toEqual([BOUGHT]);
+        expect(Object.values(state.forceUnits ?? {}).flat()).toEqual([BOUGHT]);
+      }
+      expect(await buyUnit('umo-1')).toMatchObject({ applied: false });
+      expect(rowTransactions()).toEqual(['tx-purchase-umo-1']);
+      expect(row().body.finances.balance).toBe(START - PRICE);
+      expect(live().finances.balance.amount).toBe(START - PRICE);
+      expect(roster().units.map(({ unitId }) => unitId)).toEqual([BOUGHT]);
+    },
+  );
 
   it('commits a sale: unit, force place and money, once', async () => {
     const { guest } = await hostSession();
@@ -382,23 +676,54 @@ describe('co-op unit trade', () => {
     expect(live().forces.get(live().rootForceId)?.unitIds).toEqual([]);
   });
 
-  it('charges once when the answer to a purchase is lost', async () => {
-    await hostSession();
-    fetchSpy.mockImplementationOnce(async (input, init) => {
-      await routeCampaignFetch(input, init);
-      throw new Error('connection lost');
-    });
+  it.each([
+    { status: 401, retry: false },
+    { status: 401, retry: true },
+    { status: 400, retry: false },
+  ])(
+    'keeps a purchase whole when another host edit saves it after a $status refusal (retry: $retry)',
+    async ({ status, retry }) => {
+      const { guest } = await hostSession();
+      let edit: ReturnType<typeof rename> | undefined;
+      let refusal = 0;
+      if (retry) {
+        skipPauses();
+        fetchSpy.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      }
+      fetchSpy.mockImplementationOnce(async (input, init) => {
+        // This save queues behind the purchase and still carries the unit.
+        edit = rename();
+        const reply =
+          status === 401
+            ? await routeCampaignFetch(input, { ...init, headers: {} })
+            : { ok: false, status: 400 };
+        refusal = reply.status;
+        return reply;
+      });
 
-    expect(await buyUnit('umo-1')).toMatchObject({ applied: false });
-    expect(rowTransactions()).toEqual(['tx-purchase-umo-1']);
+      const purchase = await buyUnit('umo-1');
+      expect(await edit).toMatchObject({ committed: true });
+      expect(refusal).toBe(status);
+      expect(row().body.name).toBe('Later edit');
+      expect(live().name).toBe('Later edit');
+      expect(roster().units.map(({ unitId }) => unitId)).toEqual([BOUGHT]);
+      expect(live().forces.get(live().rootForceId)?.unitIds).toEqual([BOUGHT]);
+      expect(live().finances.balance.amount).toBe(START - PRICE);
+      expect(Object.keys(guest.at(-1)!.rosterUnits)).toEqual([BOUGHT]);
+      expect(guest.at(-1)?.balance).toBe(START - PRICE);
+      expect(purchase).toMatchObject({
+        applied: false,
+        reason: expect.stringContaining('Check the save status'),
+      });
 
-    expect(await buyUnit('umo-1')).toMatchObject({ applied: false });
-
-    expect(rowTransactions()).toEqual(['tx-purchase-umo-1']);
-    expect(row().body.finances.balance).toBe(START - PRICE);
-    expect(live().finances.balance.amount).toBe(START - PRICE);
-    expect(roster().units.map(({ unitId }) => unitId)).toEqual([BOUGHT]);
-  });
+      // The next ordinary save used to persist the charge without the unit.
+      expect((await save()).status).toBe('saved');
+      expect(rowUnits()).toEqual([BOUGHT]);
+      expect(rowForceUnits()).toEqual([BOUGHT]);
+      expect(rowTransactions()).toEqual(['tx-purchase-umo-1']);
+      expect(row().body.finances.balance).toBe(START - PRICE);
+    },
+  );
 
   it('charges once when two tabs of the host buy one offer', async () => {
     await hostSession();
@@ -591,7 +916,10 @@ describe('co-op unit trade', () => {
     await waitFor(() =>
       expect(row().body.contractMarket?.declinedOfferIds).toEqual([offer.id]),
     );
-    expect(screen.queryByTestId(`offer-card-${offer.id}`)).toBeNull();
+    // The offer stands until the answer to the save is back on the page.
+    await waitFor(() =>
+      expect(screen.queryByTestId(`offer-card-${offer.id}`)).toBeNull(),
+    );
   });
 
   it('saves negotiated terms before the campaign host signs the contract', async () => {
@@ -613,7 +941,9 @@ describe('co-op unit trade', () => {
       'pay',
       -1,
     ) as IContractTermSteps;
-    expect(agreeContractTerms(offer.id, agreed)).toEqual({ applied: true });
+    expect(await agreeContractTerms(offer.id, agreed)).toEqual({
+      applied: true,
+    });
     let signedOver: unknown;
     const transport = {
       matchId: MATCH,

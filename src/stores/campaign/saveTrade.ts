@@ -3,12 +3,20 @@
  * save of its own. The server judges a trade by the record it stores, and
  * refuses a whole save for one trade in it.
  */
+import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
+
 import type { ICommandActionResult } from './campaignCommandActions';
 
 import { logAction } from './campaignActionLog';
 import { hireCandidate } from './campaignCommandActions';
 import { syncCampaignPilotRecords } from './campaignPilotRecords';
+import { tradeWaiting } from './campaignTradeConfirmation';
+import { whileOpen } from './campaignVisit';
+import { isPromiseLike } from './maybePromise';
+import { restoreTradeCampaign } from './restoreTradeCampaign';
 import { saveBeforeTrade } from './saveBeforeTrade';
+import { stageTradeCopy } from './storedCampaignCopy';
+import { settleTrade } from './tradeSettlement';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
@@ -23,21 +31,22 @@ export async function saveTrade<R extends ICommandActionResult>(
   trade: () => R | Promise<R>,
 ): Promise<R | ICommandActionResult> {
   const { legacyUnadopted } = useCampaignPersistenceStore.getState();
-  const unsaved = legacyUnadopted ? null : await saveBeforeTrade();
+  const unsaved = legacyUnadopted
+    ? null
+    : ((await saveBeforeTrade()) ?? tradeWaiting());
   if (unsaved) return { applied: false, reason: unsaved };
   const store = getCampaignStore();
   const { campaign: before } = store.getState();
+  const isOpen = whileOpen();
+  const saveBefore = useCampaignPersistenceStore.getState();
   const { pilots: pilotsBefore } = useCampaignRosterStore.getState();
   let result: R;
   try {
-    result = await trade();
+    const made =
+      before && !legacyUnadopted ? stageTradeCopy(before.id, trade) : trade();
+    result = isPromiseLike(made) ? await made : made;
   } catch (error) {
-    try {
-      store.setState({ campaign: before });
-    } catch {
-      // Not even that write fits: the store has the campaign back, and the
-      // browser still holds the one from before the trade.
-    }
+    if (isOpen()) writeIfRoom(() => store.setState({ campaign: before }));
     return {
       applied: false,
       reason: error instanceof Error ? error.message : String(error),
@@ -47,22 +56,27 @@ export async function saveTrade<R extends ICommandActionResult>(
 
   const { campaign: traded } = store.getState();
   const { pilots } = useCampaignRosterStore.getState();
-  const saved = await useCampaignPersistenceStore.getState().saveCampaign();
-  if (saved.status === 'saved') return result;
-
-  if (store.getState().campaign === traded) {
-    store.setState({ campaign: before });
-    const roster = useCampaignRosterStore.getState();
-    if (roster.pilots === pilots)
-      roster.replacePilotsForCampaign(before.id, pilotsBefore);
-  }
-  return {
-    applied: false,
-    reason:
-      saved.status === 'error'
-        ? saved.errorMessage
-        : 'The save was refused. Reload the page and look again.',
-  };
+  const saved = await settleTrade(
+    before,
+    isOpen,
+    () =>
+      store.getState().campaign === traded &&
+      useCampaignRosterStore.getState().pilots === pilots,
+    () => {
+      if (store.getState().campaign !== traded) return;
+      const roster = useCampaignRosterStore.getState();
+      if (roster.pilots === pilots && pilots !== pilotsBefore)
+        writeIfRoom(() =>
+          roster.replacePilotsForCampaign(before.id, pilotsBefore),
+        );
+      restoreTradeCampaign(before.id, saveBefore, () =>
+        store.setState({ campaign: before }),
+      );
+    },
+  );
+  return saved.status === 'saved'
+    ? result
+    : { applied: false, reason: saved.reason };
 }
 
 /**
@@ -73,13 +87,14 @@ export async function hireFromMarket(
   offerId: string,
 ): Promise<ICommandActionResult> {
   const entries: Parameters<typeof logAction>[0][] = [];
+  const isOpen = whileOpen();
   const result = await saveTrade(() =>
     hireCandidate(offerId, (entry) => entries.push(entry)),
   );
   if (result.applied) {
+    // The log is shared by all campaigns. Pilot records belong to this visit.
     entries.forEach(logAction);
-    // A mission launch tries again if it fails.
-    void syncCampaignPilotRecords();
+    if (isOpen()) void syncCampaignPilotRecords();
   }
   return result;
 }

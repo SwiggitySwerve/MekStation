@@ -12,7 +12,11 @@ import {
   Input,
   Textarea,
 } from '@/components/ui';
-import { readRecipe, recipeText } from '@/utils/gameplay/battlefield/recipe';
+import {
+  readRecipe,
+  recipeText,
+  WORKS_ELSEWHERE,
+} from '@/utils/gameplay/battlefield/recipe';
 
 import { LockedValue } from './LockedValue';
 
@@ -22,10 +26,12 @@ const COPIED_MS = 2000;
 
 /** Takes a pasted map code, or says why it cannot be used. */
 function UseCodeDialog({
+  takesWorks,
   takesLong,
   onUse,
   onClose,
 }: {
+  readonly takesWorks: boolean;
   readonly takesLong: boolean;
   readonly onUse: (recipe: IBattlefieldRecipe) => void;
   readonly onClose: () => void;
@@ -35,6 +41,7 @@ function UseCodeDialog({
   const use = () => {
     const read = readRecipe(code);
     if ('error' in read) return setError(read.error);
+    if (read.recipe.works && !takesWorks) return setError(WORKS_ELSEWHERE);
     if (!takesLong && read.recipe.halfWidth !== undefined)
       return setError(
         'This map code is of a long map. It cannot be used here.',
@@ -84,6 +91,7 @@ export function MapNumberRow({
   disabled,
   lockedBy,
   takesCodes,
+  takesWorks,
   takesLong,
   numbered,
   onNumber,
@@ -94,6 +102,8 @@ export function MapNumberRow({
   readonly lockedBy?: string;
   /** Whether a pasted code may take the place of the map. */
   readonly takesCodes: boolean;
+  /** Whether that code may ask for works. */
+  readonly takesWorks: boolean;
   /** Whether a code may be of a long map. */
   readonly takesLong: boolean;
   /** The same choices under another number. */
@@ -184,6 +194,7 @@ export function MapNumberRow({
       </p>
       {using && (
         <UseCodeDialog
+          takesWorks={takesWorks}
           takesLong={takesLong}
           onClose={() => setUsing(false)}
           onUse={onCode}

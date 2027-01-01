@@ -180,12 +180,18 @@ function stubServer(server: FakeServer): void {
           server.storedFence.rootPublicRevision
       ) {
         return Promise.resolve(
-          conflictResponse(body.baseVersion, server.record),
+          conflictResponse(
+            server.record?.version ?? body.baseVersion,
+            server.record,
+          ),
         );
       }
       if (server.putStatus === 409) {
         return Promise.resolve(
-          conflictResponse(body.baseVersion + 1, server.record),
+          conflictResponse(
+            server.record?.version ?? body.baseVersion + 1,
+            server.record,
+          ),
         );
       }
       return Promise.resolve({

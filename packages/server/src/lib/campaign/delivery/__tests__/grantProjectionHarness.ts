@@ -45,6 +45,7 @@ import {
   type ICampaignJournalEnvelope,
 } from '../../sync/JournalCampaignEventStore';
 import { CampaignGrantMembershipSource } from '../CampaignGrantMembershipSource';
+import { SharedGrantNumbering } from '../sharedGrantNumbering';
 
 export const ISSUER_PUBLIC_KEY = 'aXNzdWVyLXB1YmxpYy1rZXktZml4dHVyZQ==';
 export const ISSUED_AT = '2026-08-22T16:00:00.000Z';
@@ -117,16 +118,20 @@ async function openCampaignDeliveryHarnessAt(
   const db = getSQLiteService().getDatabase();
   const grantStore = new SQLiteCampaignGrantStore(db);
   const clock = new InjectedCampaignClock();
-  const membership = new CampaignGrantMembershipSource(grantStore, function () {
-    return clock.now();
-  });
-  const resolver = new AuthorizedViewerResolver(membership);
   const journal = new SQLiteEventJournal<ICampaignJournalEnvelope>(
     db,
     function () {
       return EVENT_TS;
     },
   );
+  const membership = new CampaignGrantMembershipSource(
+    grantStore,
+    function () {
+      return clock.now();
+    },
+    new SharedGrantNumbering(db, journal),
+  );
+  const resolver = new AuthorizedViewerResolver(membership);
   const deliveryStore = new SQLiteDeliveryEpochStore(db, function () {
     return ISSUED_AT;
   });

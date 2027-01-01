@@ -36,11 +36,18 @@ import {
   CreateMultiplayerMatchBodySchema,
   type CreateMultiplayerMatchBody,
 } from '@/lib/api/securitySchemas';
-import { commitCampaignCreationCheckpoint } from '@/lib/campaign/authority/campaignCreationCheckpoint';
+import {
+  CampaignCreationRefusedError,
+  type ICampaignCreationCheckpointPorts,
+  prepareCampaignCreationCheckpoint,
+} from '@/lib/campaign/authority/campaignCreationCheckpoint';
 import { campaignCreationCheckpointPorts } from '@/lib/campaign/authority/campaignCreationCheckpointPorts';
 import { isCampaignJournalAuthorityEnabled } from '@/lib/campaign/sync/campaignJournalAuthorityEnabled';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
-import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import {
+  getCampaignHostRegistry,
+  isCampaignHosted,
+} from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { concealedRoster } from '@/lib/multiplayer/server/concealedRoster';
 import { CoopMissionRefusal } from '@/lib/multiplayer/server/coopMissionAdmission';
 import {
@@ -271,18 +278,18 @@ function buildMatchMeta(
 }
 
 /**
- * Commits the campaign creation checkpoint for a co-op host. A refusal throws,
- * so that the caller closes the match; without durable ports nothing is
- * written.
+ * Checks the campaign creation checkpoint for a co-op host and returns its
+ * writes, for the moment the host is ready. A refusal throws, so that the
+ * caller closes the match; without durable ports there is nothing to write.
  */
-async function commitCoopCampaignAuthority(
+async function prepareCoopCampaignAuthority(
+  ports: ICampaignCreationCheckpointPorts | null,
   campaignId: string,
   matchId: string,
   hostPlayerId: string,
-): Promise<void> {
-  const ports = campaignCreationCheckpointPorts();
-  if (!ports) return;
-  const checkpoint = await commitCampaignCreationCheckpoint(ports, {
+): Promise<(() => void) | undefined> {
+  if (!ports) return undefined;
+  const checkpoint = await prepareCampaignCreationCheckpoint(ports, {
     campaignId,
     sessionId: matchId,
     gmParticipantId: hostPlayerId,
@@ -290,10 +297,16 @@ async function commitCoopCampaignAuthority(
     committedAt: new Date().toISOString(),
   });
   if (checkpoint.kind === 'failed') {
-    throw new Error(
-      `Campaign creation checkpoint failed at ${checkpoint.stage}: ${checkpoint.reason}`,
-    );
+    throw new CampaignCreationRefusedError(checkpoint.stage, checkpoint.reason);
   }
+  return checkpoint.commit;
+}
+
+/** True when `error` says that the campaign is hosted, which is then sent. */
+function sentCampaignHosted(res: NextApiResponse, error: unknown): boolean {
+  if (!isCampaignHosted(error)) return false;
+  res.status(409).json({ error: error.message, code: error.code });
+  return true;
 }
 
 async function handler(
@@ -404,8 +417,24 @@ async function handler(
   if (await rejectOverCapacity(res, store, hostPlayerId)) return;
 
   const playerIds = normalizePlayerIds(body, hostPlayerId);
-  let meta = buildMatchMeta(body, hostPlayerId, playerIds, units);
+  const ports = body.coopCampaign ? campaignCreationCheckpointPorts() : null;
+  let meta: IMatchMeta = {
+    ...buildMatchMeta(body, hostPlayerId, playerIds, units),
+    ...(ports && { coopOpensWithSeat: true }),
+  };
 
+  let release = (): void => undefined;
+  if (body.coopCampaign) {
+    try {
+      release = await getCampaignHostRegistry().reserveStart(
+        body.coopCampaign.campaignId,
+        hostPlayerId,
+      );
+    } catch (error) {
+      if (sentCampaignHosted(res, error)) return;
+      throw error;
+    }
+  }
   try {
     meta = await createMatchWithRoomCodeRetry(store, meta);
     // A saved design is read when the battle's opening is stored, so it opens
@@ -430,28 +459,45 @@ async function handler(
         throw new Error('Co-op campaign registration requires a room code');
       }
       // Umbrella 10.1: every authority piece the campaign depends on
-      // commits BEFORE the 201. A refusal throws into the catch below,
-      // which already closes the match - so a failed checkpoint leaves
-      // no half-created campaign for the lobby to navigate into.
-      await commitCoopCampaignAuthority(
-        body.coopCampaign.campaignId,
-        meta.matchId,
-        hostPlayerId,
+      // commits BEFORE the 201, and as the last step: whoever holds the seat
+      // may command the campaign. A failure before it, a stop included,
+      // leaves a match that `coopOpensWithSeat` keeps closed.
+      const { matchId } = meta;
+      const { campaignId } = body.coopCampaign;
+      await getCampaignHostRegistry().register(
+        matchId,
+        {
+          campaignId,
+          hostPlayerId,
+          roomCode: meta.roomCode,
+          state: body.coopCampaign.state,
+          arbitrationMode: body.coopCampaign.arbitrationMode,
+        },
+        {
+          prepare: () =>
+            prepareCoopCampaignAuthority(
+              ports,
+              campaignId,
+              matchId,
+              hostPlayerId,
+            ),
+        },
       );
-      await getCampaignHostRegistry().register(meta.matchId, {
-        campaignId: body.coopCampaign.campaignId,
-        hostPlayerId,
-        roomCode: meta.roomCode,
-        state: body.coopCampaign.state,
-        arbitrationMode: body.coopCampaign.arbitrationMode,
-      });
     }
   } catch (e) {
-    await store.closeMatch(meta.matchId).catch(() => undefined);
+    // A co-op session that is only closed could still be opened again.
+    await (
+      body.coopCampaign
+        ? getCampaignHostRegistry().markEnded(meta.matchId)
+        : store.closeMatch(meta.matchId)
+    ).catch(() => undefined);
+    if (sentCampaignHosted(res, e)) return;
     res.status(500).json({
       error: e instanceof Error ? e.message : 'Failed to create match',
     });
     return;
+  } finally {
+    release();
   }
 
   res.status(201).json({

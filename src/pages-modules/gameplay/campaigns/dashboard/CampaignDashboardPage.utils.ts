@@ -1,8 +1,19 @@
+import type { CampaignSaveSnapshot } from '@/stores/campaign/campaignSaveState';
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { CoopSessionMode } from '@/types/campaign/CoopSession';
 
 import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 
 import type { CampaignMissionHistoryItem } from './CampaignDashboardPage.types';
+
+/** Who saves the edits that wait: a host by hand, solo play by itself. */
+export function pendingSaveAction(
+  mode: CoopSessionMode | undefined,
+  { dirty, saveState }: Pick<CampaignSaveSnapshot, 'dirty' | 'saveState'>,
+): 'manual' | 'automatic' | null {
+  if (!dirty || saveState !== 'idle' || mode === 'guest') return null;
+  return mode === 'host' ? 'manual' : 'automatic';
+}
 
 /**
  * How many missions are over: those of the roster's history with a result,
@@ -20,19 +31,4 @@ export function finishedMissionCount(
     if (isTerminalMissionStatus(mission.status)) ids.add(id);
   });
   return ids.size;
-}
-
-export function getMissionResultBadge(
-  result: CampaignMissionHistoryItem['result'],
-): 'success' | 'red' | 'warning' | 'muted' {
-  switch (result) {
-    case 'victory':
-      return 'success';
-    case 'defeat':
-      return 'red';
-    case 'draw':
-      return 'warning';
-    default:
-      return 'muted';
-  }
 }

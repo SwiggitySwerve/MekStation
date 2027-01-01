@@ -62,3 +62,33 @@ describe('terrain tooltip line of sight', () => {
     expect(screen.queryByText(/Blocks LOS/)).not.toBeInTheDocument();
   });
 });
+
+it('calls a bunker a bunker, with its level and strength', () => {
+  const bunker = {
+    ...hex(),
+    features: [
+      {
+        type: TerrainType.Building,
+        level: 1,
+        constructionFactor: 120,
+        buildingId: 'bunker-0-0',
+      },
+    ],
+  };
+  const view = render(<TerrainHoverTooltip terrain={bunker} />);
+  expect(
+    screen.getByTestId('hex-terrain-tooltip-building-id'),
+  ).toHaveTextContent(/^Bunker: level 1, CF 120$/);
+  view.unmount();
+  render(
+    <CompactTerrainRows
+      terrain={bunker}
+      testIdPrefix="t"
+      terrainTestId="t-terrain"
+      showCover={false}
+    />,
+  );
+  expect(screen.getByTestId('t-building-context')).toHaveTextContent(
+    /^Bunker: level 1, CF 120$/,
+  );
+});

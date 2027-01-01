@@ -17,6 +17,7 @@ import type { IRefitWork } from './refitWork';
 import { deliveredLot } from '../acquisition/shoppingList';
 import { partIdFor } from '../partIdentity';
 import { deserializeCampaignBody } from '../persistence/serializeCampaign';
+import { REFUND } from '../repair/orderPayment';
 import { refitPrice } from '../repair/supplyPrice';
 import { refitDifficulty } from './refitCheck';
 import { refitCostsQuality } from './refitClass';
@@ -130,7 +131,7 @@ function paidFor(
 ): number {
   const amount = (entry: string): number =>
     finances.transactions.find((one) => one.id === entry)?.amount ?? 0;
-  return amount(`tx-order-${id}`) - amount(`tx-refund-${id}`);
+  return amount(`tx-order-${id}`) - amount(`${REFUND}${id}`);
 }
 
 /** Why the refits of a save cannot be taken, if they cannot. */

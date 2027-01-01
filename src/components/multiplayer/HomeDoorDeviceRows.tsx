@@ -417,7 +417,7 @@ export function HomeDoorDeviceRows({
             <span id={forgetEffect}>
               {inBattle
                 ? `Forgotten devices may disconnect and must ask again. ${completed ? 'Close Guest Access' : 'Turn Off Network'} disconnects all.`
-                : 'Forgotten devices may disconnect and must ask again or use a code. Turn Off disconnects all.'}
+                : 'Forgotten devices may disconnect and must ask again or use a code. Turn Off Network disconnects all.'}
             </span>
           </p>
           {numbers.some(Boolean) && (

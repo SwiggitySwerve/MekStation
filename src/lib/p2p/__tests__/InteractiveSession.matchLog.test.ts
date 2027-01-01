@@ -13,7 +13,7 @@ jest.mock('@/lib/p2p/matchLogStorage', () => {
     matchLogStorage: {
       appendEvent: jest.fn(),
       markMatchCompleted: jest.fn(),
-      getEventsForMatch: jest.fn(),
+      getEventsForMatch: jest.fn(async () => []),
       getLastSequence: jest.fn(),
     },
   };

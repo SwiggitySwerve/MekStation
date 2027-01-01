@@ -35,7 +35,7 @@ export interface IPendingWrite {
   readonly campaignId: string;
   /** The server row version the local edits were built on. */
   readonly baseVersion: number;
-  /** The local edit counter; compared only against `flush.editSeq`. */
+  /** The edit counter of this copy, which can precede a later attempted trade. */
   readonly editSeq: number;
   /** The last discard-time flush. */
   readonly flush?: ISentWrite;
@@ -49,6 +49,11 @@ export interface IPendingWrite {
    * Each was sent, and any of them may be what the server row holds.
    */
   readonly earlier?: readonly ISentWrite[];
+  /**
+   * Only on a co-op host's copy, which has no other marker: another window left
+   * it, the server has moved on, and the host has yet to choose between them.
+   */
+  readonly review?: true;
 }
 
 /**
@@ -111,6 +116,7 @@ export function parsePendingWrite(value: unknown): IPendingWrite | null {
     ...(flush ? { flush } : {}),
     ...(save ? { save } : {}),
     ...(earlier.length > 0 ? { earlier } : {}),
+    ...(marker.review === true ? { review: true as const } : {}),
   };
 }
 
@@ -131,6 +137,7 @@ export function pendingWritesEqual(
     a.campaignId === b.campaignId &&
     a.baseVersion === b.baseVersion &&
     a.editSeq === b.editSeq &&
+    a.review === b.review &&
     sentWritesEqual(a.flush, b.flush) &&
     sentWritesEqual(a.save, b.save) &&
     a.earlier?.length === b.earlier?.length &&
@@ -157,7 +164,9 @@ export interface IPendingWriteSource {
  *
  * - `null`: nothing is owed (clean), or this copy has no ordinary save to be
  *   behind on (co-op, unadopted legacy, another campaign's state).
- * - `undefined`: LEAVE the stored marker alone before the first read. Preserve
+ * - `undefined`: LEAVE the stored marker alone, always while a host's review is
+ *   open: only a clean state of that campaign ends it. Also before the first
+ *   read. Preserve
  *   an existing claim; a first edit without a claim may use the persisted cache
  *   base, but never manufacture a base when neither source exists.
  * - a marker otherwise. `flush`, `save` and `earlier` are kept only while they
@@ -168,7 +177,23 @@ export function derivePendingWrite(
   previous: IPendingWrite | null,
   sent: Pick<IPendingWrite, 'flush' | 'save'> = {},
 ): IPendingWrite | null | undefined {
-  if (!source.dirty) return null;
+  if (
+    previous?.review &&
+    previous.campaignId === source.liveCampaignId &&
+    (source.dirty || source.campaignId !== previous.campaignId)
+  )
+    return undefined;
+  if (!source.dirty) {
+    // A wizard can reset the new page before it has read the stored campaign.
+    // Its clean state says nothing about edits owed by that earlier copy.
+    const unread =
+      !source.liveIsCoop &&
+      !source.legacyUnadopted &&
+      previous !== null &&
+      previous.campaignId === source.liveCampaignId &&
+      previous.campaignId !== source.campaignId;
+    return unread ? undefined : null;
+  }
   const campaignId = source.campaignId ?? source.liveCampaignId;
   if (
     campaignId === null ||
@@ -178,19 +203,52 @@ export function derivePendingWrite(
   ) {
     return null;
   }
-  // Preserve an existing claim until load decides it. With no old claim, a
-  // pre-load edit can claim the persisted copy's base, never the unread row.
-  if (source.baseVersion <= 0 && previous !== null) return undefined;
+  // An unread copy keeps its known base. Only an actual request to create
+  // a new row can establish a base of zero, never a pre-load edit alone.
+  const held = previous?.campaignId === campaignId ? previous : null;
+  const creating =
+    source.baseVersion === 0 &&
+    source.cachedBaseVersion === undefined &&
+    (!previous || held?.baseVersion === 0) &&
+    (sent.save?.baseVersion === 0 ||
+      sent.flush?.baseVersion === 0 ||
+      held?.save?.baseVersion === 0 ||
+      held?.flush?.baseVersion === 0);
+  if (source.baseVersion <= 0 && previous !== null && !creating)
+    return undefined;
   const baseVersion =
-    source.baseVersion > 0 ? source.baseVersion : source.cachedBaseVersion;
-  if (baseVersion === undefined || baseVersion <= 0) return undefined;
+    source.baseVersion > 0 || creating
+      ? source.baseVersion
+      : source.cachedBaseVersion;
+  if (baseVersion === undefined || (baseVersion <= 0 && !creating))
+    return undefined;
+  return withWriteEvidence(
+    { campaignId, baseVersion, editSeq: source.editSeq },
+    held,
+    sent,
+  );
+}
+
+/** The same bounded history serves explicit saves, edits and closing flushes. */
+export function withWriteEvidence(
+  {
+    campaignId,
+    baseVersion,
+    editSeq,
+  }: Pick<IPendingWrite, 'campaignId' | 'baseVersion' | 'editSeq'>,
+  previous: IPendingWrite | null,
+  sent: Pick<IPendingWrite, 'save' | 'flush'>,
+): IPendingWrite {
   const held = previous?.campaignId === campaignId ? previous : null;
   const atBase = (write?: ISentWrite) =>
     write?.baseVersion === baseVersion ? write : undefined;
-  const flush = sent.flush ?? atBase(held?.flush);
-  const save = sent.save ?? atBase(held?.save);
+  const flush = atBase(sent.flush) ?? atBase(held?.flush);
+  const save = atBase(sent.save) ?? atBase(held?.save);
   const replaced = (['flush', 'save'] as const)
-    .filter((kind) => sent[kind] && !sentWritesEqual(sent[kind], held?.[kind]))
+    .filter(
+      (kind) =>
+        atBase(sent[kind]) && !sentWritesEqual(sent[kind], held?.[kind]),
+    )
     .map((kind) => held?.[kind]);
   let earlier = [...(held?.earlier ?? []), ...replaced].filter(
     (write): write is ISentWrite => write?.baseVersion === baseVersion,
@@ -202,7 +260,7 @@ export function derivePendingWrite(
   return {
     campaignId,
     baseVersion,
-    editSeq: source.editSeq,
+    editSeq,
     ...(flush ? { flush } : {}),
     ...(save ? { save } : {}),
     ...(earlier.length > 0 ? { earlier } : {}),
@@ -212,6 +270,8 @@ export function derivePendingWrite(
 export type PendingWriteConflictCause =
   /** The copy cannot prove which server instance it was built on. */
   | 'instance-unproven'
+  /** The local copy would omit or rewrite a payment the server already holds. */
+  | 'ledger-diverged'
   /** Another writer, a rollback or a restore moved the row. */
   | 'version-moved';
 
@@ -251,6 +311,37 @@ export interface IPendingWriteDecisionInput {
   /** An earlier document may have edited before adopting a token, leaving
    * the old marker intact. Check the copy only after proving our own write. */
   readonly localCopyMatchesFlush: () => boolean;
+  /** Lazy: only check the stored payment history before keeping unsaved edits. */
+  readonly localLedgerMatches: () => boolean;
+}
+
+function sentWrites(marker: IPendingWrite): ISentWrite[] {
+  return [marker.flush, marker.save, ...(marker.earlier ?? [])].filter(
+    (sent): sent is ISentWrite => sent !== undefined,
+  );
+}
+
+/** A restored copy can predate a delivery that is still on its way to the
+ * server. New edits must follow even that delivery's last attempt. */
+export function lastEditSeq(marker: IPendingWrite): number {
+  return sentWrites(marker).reduce(
+    (last, sent) => Math.max(last, sent.editSeq),
+    marker.editSeq,
+  );
+}
+
+/** The write of ours that a server row at `version` is. Digests it only once. */
+export function landedWrite(
+  marker: IPendingWrite,
+  version: number,
+  digestOf: () => string,
+): ISentWrite | undefined {
+  // Only a write one version behind the row can be it.
+  const possible = sentWrites(marker).filter(
+    (sent) => version === sent.baseVersion + 1,
+  );
+  const digest = possible.length > 0 ? digestOf() : undefined;
+  return possible.find((sent) => sent.digest === digest);
 }
 
 /** The section 3 decision table, in order. */
@@ -262,15 +353,29 @@ export function decidePendingWrite(
     marker === null ||
     marker.campaignId !== record.campaignId ||
     input.liveCampaignId !== marker.campaignId ||
-    input.liveIsCoop
+    (input.liveIsCoop && !marker.review)
   ) {
     return { kind: 'none' };
   }
-  // The version comparison means nothing across hosts: two servers are both
-  // at revision 7 and are not the same campaign.
+  if (marker.review) {
+    return {
+      kind: 'conflict',
+      cause: 'version-moved',
+      localBaseVersion: marker.baseVersion,
+    };
+  }
+  // A creation has no server key yet. Only the first row with the exact
+  // request digest below can establish that key. All other writes must
+  // prove the same instance before their versions mean anything.
+  const firstRow =
+    marker.baseVersion === 0 &&
+    input.cachedInstanceId === null &&
+    !!record.instanceId &&
+    record.version === 1;
   if (
-    input.cachedInstanceId === null ||
-    input.cachedInstanceId !== (record.instanceId ?? null)
+    !firstRow &&
+    (input.cachedInstanceId === null ||
+      input.cachedInstanceId !== (record.instanceId ?? null))
   ) {
     return {
       kind: 'conflict',
@@ -278,26 +383,25 @@ export function decidePendingWrite(
       localBaseVersion: marker.baseVersion,
     };
   }
-  // Only a write one version behind the row can be it; digest the row once.
-  const possible = [
-    marker.flush,
-    marker.save,
-    ...(marker.earlier ?? []),
-  ].filter(
-    (sent): sent is ISentWrite =>
-      sent !== undefined && record.version === sent.baseVersion + 1,
-  );
-  const digest = possible.length > 0 ? input.digestOf() : undefined;
-  const landed = possible.find((sent) => sent.digest === digest);
-  if (landed !== undefined) {
-    return marker.editSeq === landed.editSeq &&
-      !input.editedBeforeLoad &&
-      input.localCopyMatchesFlush()
-      ? { kind: 'adopt-flushed' }
-      : { kind: 'keep-local', viaFlush: true };
+  const landed = landedWrite(marker, record.version, input.digestOf);
+  if (
+    landed &&
+    marker.editSeq === landed.editSeq &&
+    !input.editedBeforeLoad &&
+    input.localCopyMatchesFlush()
+  ) {
+    return { kind: 'adopt-flushed' };
   }
-  if (record.version === marker.baseVersion) {
-    return { kind: 'keep-local', viaFlush: false };
+  if (landed || record.version === marker.baseVersion) {
+    // A previous browser may have undone a trade after losing its answer,
+    // even if it then adopted the version of the server's accepted trade.
+    return input.localLedgerMatches()
+      ? { kind: 'keep-local', viaFlush: landed !== undefined }
+      : {
+          kind: 'conflict',
+          cause: 'ledger-diverged',
+          localBaseVersion: marker.baseVersion,
+        };
   }
   return {
     kind: 'conflict',

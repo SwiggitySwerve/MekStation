@@ -114,6 +114,7 @@ describe('campaign save reducer', () => {
     });
     const rolledBack = reduceCampaignSaveState(edited, {
       type: 'coop-rollback-settled',
+      undone: true,
     });
     expect(rolledBack).toMatchObject({
       saveState: 'conflict',

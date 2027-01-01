@@ -279,8 +279,8 @@ export default function PersonnelPage(): React.ReactElement {
           />
         </HostOnly>
       )}
-      <CapturedPeopleCard campaign={campaign} />
-      <PrisonersCard campaign={campaign} />
+      <CapturedPeopleCard key={`captured-${campaign.id}`} campaign={campaign} />
+      <PrisonersCard key={`prisoners-${campaign.id}`} campaign={campaign} />
       {pilots.length === 0 ? (
         <EmptyState
           title="No Pilots in This Campaign Roster"

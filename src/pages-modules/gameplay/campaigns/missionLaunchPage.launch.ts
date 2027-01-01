@@ -19,7 +19,7 @@ import {
 } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { requestCoopSettlement } from '@/lib/campaign/coop/requestCoopSettlement';
-import { isOpeningAnother } from '@/stores/campaign/campaignVisit';
+import { CAMPAIGN_LEFT, whileStaying } from '@/stores/campaign/campaignVisit';
 import {
   recordCoopMissionOutcome,
   recordFinishedCoopMissions,
@@ -46,6 +46,7 @@ import {
   requirePilotRecords,
   surfacePageLaunchFailure,
 } from './missionLaunchPage.guards';
+import { withLaunchedEncounter } from './missionLaunchPage.helpers';
 import { launchSinglePlayerMissionFromPage } from './missionLaunchPage.solo';
 
 export { syncLaunchedMission };
@@ -79,7 +80,7 @@ export interface ILaunchMissionInput {
   readonly onLaunched?: () => void;
   /** These forces rolled now; the launch waits until the player read it. */
   readonly onReinforcementsRolled?: (forces: readonly string[]) => void;
-  /** Solo: aborted when the player leaves; the launch then opens nothing. */
+  /** Aborted when the player leaves the page; the launch then opens nothing. */
   readonly left: AbortSignal;
 }
 
@@ -99,9 +100,7 @@ export async function launchMissionFromPage(
 
   if (hasCoopSession(input.campaign)) {
     if (input.campaign.coopSession.mode === 'guest') {
-      await joinRecordedCoopMission(input).catch((error: unknown) =>
-        surfacePageLaunchFailure(error, input.setLaunchError),
-      );
+      await joinRecordedCoopMission(input);
       return;
     }
     if (!input.matchId || !input.contributions) {
@@ -166,13 +165,18 @@ async function launchCoopMissionFromPage(
     setLaunchError(unstarted);
     return;
   }
+  // An answer for a visit that ended changes and opens nothing. The attempt
+  // keeps the battle, and launching again goes on from there.
+  const isHere = whileStaying(campaign.id);
+  // Now, not after a wait: the refusal shown by then is another launch's.
+  useCampaignPersistenceStore.getState().clearLaunchConflict();
   // A contract holds several battles. The last one must be on it before the
   // next launch, which would otherwise reopen the finished battle.
   if (isStagedContract(campaign.missions.get(missionKey))) {
     try {
       await recordCoopMissionOutcome(campaign.id, missionKey);
     } catch (error) {
-      surfacePageLaunchFailure(error, setLaunchError);
+      surfacePageLaunchFailure(error, setLaunchError, isHere);
       return;
     }
   }
@@ -210,14 +214,16 @@ async function launchCoopMissionFromPage(
       // The server starts each unit from its saved record.
       await recordFinishedCoopMissions(missionKey);
       await requirePilotRecords();
-      return prepareCoopMission(latest);
+      const launch = await prepareCoopMission(latest, isHere);
+      if (!isHere()) throw new Error(CAMPAIGN_LEFT);
+      return launch;
     },
     setIsLaunching,
     checkpoint: async (receipt, resync) => {
       if (!receipt.encounterId)
         throw new Error('Mission launch returned no encounter id.');
       if (
-        isOpeningAnother(campaign.id) ||
+        !isHere() ||
         !(await useCampaignPersistenceStore
           .getState()
           .loadCampaign(campaign.id))
@@ -240,13 +246,19 @@ async function launchCoopMissionFromPage(
         );
       }
       try {
-        await syncLaunchedMission(
-          current,
-          missionKey,
-          receipt.encounterId,
+        const { encounterId } = receipt;
+        await syncLaunchedMission({
           store,
-          battle?.id,
-        );
+          isHere,
+          change: ({ missions: open }) => {
+            const mission = open.get(missionKey);
+            if (!mission)
+              throw new Error(
+                'The mission is no longer available. Resync the campaign before retrying the checkpoint.',
+              );
+            return withLaunchedEncounter(mission, encounterId, battle?.id);
+          },
+        });
       } catch (error) {
         if (useCampaignPersistenceStore.getState().saveState === 'conflict') {
           throw new CoopMissionCheckpointConflict(
@@ -257,14 +269,17 @@ async function launchCoopMissionFromPage(
       }
     },
     navigate: async (receipt) => {
-      if (!input.settle)
+      if (!input.settle) {
+        if (!isHere() || input.left.aborted) return;
         return router.push(
           // The host is the game master: from command HQ they watch the battle.
           coopDestination(campaign.id, missionKey, true, receipt),
         );
+      }
       if (!receipt.missionMatchId)
         throw new Error('Mission launch returned no match id.');
       await requestCoopSettlement(matchId, receipt.missionMatchId);
+      if (!isHere() || input.left.aborted) return;
       // The mission's card shows how far the server is.
       return router.push(
         `/gameplay/campaigns/${encodeURIComponent(campaign.id)}/missions`,
@@ -274,7 +289,7 @@ async function launchCoopMissionFromPage(
   if (outcome.kind === 'failed') {
     if (outcome.error instanceof CoopReinforcementsRolled) {
       if (
-        !isOpeningAnother(campaign.id) &&
+        isHere() &&
         (await useCampaignPersistenceStore.getState().loadCampaign(campaign.id))
       )
         input.onReinforcementsRolled?.(outcome.error.forces);
@@ -284,9 +299,12 @@ async function launchCoopMissionFromPage(
         );
     } else if (outcome.error instanceof CoopMissionLaunchRefusal) {
       setLaunchError(coopMissionFailureText(outcome.error.message));
-    } else surfacePageLaunchFailure(outcome.error, setLaunchError);
+    } else surfacePageLaunchFailure(outcome.error, setLaunchError, isHere);
   } else if (outcome.kind === 'complete') {
     setLaunchError(null);
     input.onLaunched?.();
-  }
+  } else
+    setLaunchError(
+      'The server has not answered the last launch yet. Try again in a moment.',
+    );
 }

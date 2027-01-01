@@ -348,9 +348,14 @@ export function ToastProvider({
  */
 let toastRef: ToastContextValue | null = null;
 
-export function toast(config: Omit<ToastConfig, 'id'>): void {
+/** Returns what withdraws this toast, for one that can stop being true. */
+export function toast(
+  config: Omit<ToastConfig, 'id'>,
+): (() => void) | undefined {
   if (toastRef) {
-    toastRef.showToast(config);
+    const { dismissToast, showToast } = toastRef;
+    const id = showToast(config);
+    return () => dismissToast(id);
   } else {
     logger.warn(
       'Toast: No toast provider found. Make sure ToastProvider is mounted.',

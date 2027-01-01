@@ -34,7 +34,7 @@ import {
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { logger } from '@/utils/logger';
 
-import { settleBattle } from '../contracts/contractBattles';
+import { battleOfResult, settleBattle } from '../contracts/contractBattles';
 import { recordContractResult } from '../contracts/contractCompletion';
 import { enemyKeepsField } from '../contracts/interception';
 import { fatigueAfterBattle, fatigueOptions } from '../fatigue/fatigue';
@@ -565,13 +565,18 @@ export function applyContractDelta(
 
   // A staged contract runs to its end date; a battle only counts towards it.
   if (hasContractLifecycleRule(mission, 'stagedCompletion')) {
+    // A battle scores once, by the result counted first. A hosted match can end
+    // after the battle was decided alone. Its result stays on the list, because
+    // the ids of the next hosted matches follow the number of results.
+    const decidedBy = battleOfResult(mission, outcome)?.matchId;
+    const isSecond = decidedBy !== undefined && decidedBy !== outcome.matchId;
     const recorded = recordContractResult(
       settleBattle(mission, outcome),
       {
         matchId: outcome.matchId,
         appliedOn: campaign.currentDate.toISOString(),
         result:
-          outcome.endReason === CombatEndReason.Aborted
+          isSecond || outcome.endReason === CombatEndReason.Aborted
             ? 'unscored'
             : battleResultForSide(outcome.report.winner),
       },

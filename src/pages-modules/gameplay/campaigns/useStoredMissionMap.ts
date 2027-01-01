@@ -1,6 +1,6 @@
 /**
  * The map of a solo battle that was opened before. Its launch opens the stored
- * encounter again while the same units go, so that map is the one to show.
+ * encounter again while the same units and pilots go, so that map is the one to show.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -47,10 +47,11 @@ export function useStoredMissionMap(
       force.campaign.id,
       force.missionKey,
       force.battle,
-      force.rosterUnits.map(({ unitId, unitRef, sourceVersion }) => [
+      force.rosterUnits.map(({ unitId, unitRef, sourceVersion, pilotId }) => [
         unitId,
         unitRef,
         sourceVersion,
+        pilotId,
       ]),
     ]);
 

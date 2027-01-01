@@ -17,7 +17,7 @@ import { logger } from '@/utils/logger';
 
 import type { AssignedForceUnit } from './materializeCampaignMissionEncounter.forceUnits';
 
-import { isBattleEncounter } from '../contracts/contractBattles';
+import { encountersOf } from '../contracts/contractBattles';
 import {
   encounterExists,
   encounterFieldsUnits,
@@ -52,14 +52,7 @@ export async function reusableEncounter({
   const mission = campaign.missions.get(missionId);
   const fought = [...contractBattleIds(mission), ...lostBattleIds(campaign)];
   // A battle opens its own encounter, never one that belongs to another.
-  const reusable = battle
-    ? battle.encounterId
-      ? [battle.encounterId]
-      : []
-    : (mission?.scenarioIds ?? []).filter(
-        (id) => !isBattleEncounter(mission, id),
-      );
-  for (const scenarioId of reusable) {
+  for (const scenarioId of encountersOf(mission, battle)) {
     if (!(await encounterExists(scenarioId, fetchImpl))) continue;
     if (await encounterWasFought(scenarioId, fought, fetchImpl)) continue;
     const validation = await validateExistingEncounter(scenarioId, fetchImpl);

@@ -29,6 +29,8 @@ import {
   useCampaignStore as campaignStore,
 } from '../useCampaignStore';
 import { battleWithoutUnits } from './battleWithoutUnits.test-helpers';
+import { serveCampaign } from './fakeCampaignRecord.test-helpers';
+import { finishCampaignSave } from './finishCampaignSave.test-helpers';
 
 const CONTRACT = 'contract-1';
 // A two-month contract: 1 + ln(1 + sqrt(2 / 6)) (FactionStandings.java:1321-1323).
@@ -63,6 +65,7 @@ function start(trackFactionStanding = true): void {
   resetCampaignStore();
   useCampaignRosterStore.getState().reset();
   useCampaignPersistenceStore.getState().reset();
+  serveCampaign();
   state().createCampaign('Gray Dawn', 'mercenary', {
     ...applyPreset(CampaignPreset.STANDARD, CampaignType.MERCENARY),
     trackFactionStanding,
@@ -101,8 +104,8 @@ beforeEach(() => {
   jest.useFakeTimers();
   registerBuiltinProcessors(campaignDayStores);
 });
-afterEach(() => {
-  jest.useRealTimers();
+afterEach(async () => {
+  await finishCampaignSave();
   resetCampaignStore();
 });
 

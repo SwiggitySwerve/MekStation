@@ -87,11 +87,39 @@ it('shows the score, what it is made of and what it pays for', () => {
     'text-emerald-400',
   );
   expect(screen.getByTestId('reputation-breaches')).toHaveClass('text-red-400');
+  expect(
+    screen.getByTestId('reputation-score').previousElementSibling,
+  ).toHaveTextContent(/^Current Score$/);
+  // Its parts are written like the costs beside them.
+  expect(screen.getByTestId('reputation-successes')).toHaveClass(
+    'tabular-nums',
+  );
+  expect(screen.getByTestId('reputation-successes')).not.toHaveClass(
+    'font-mono',
+  );
+  expect(card().querySelector('dl:last-of-type')).toHaveClass('*:text-sm');
   expect(card()).toHaveTextContent('Contracts Won (3)');
+  expect(card()).toHaveTextContent('Starting Score+1');
   expect(card()).toHaveTextContent('Pays for 1 raise on every contract');
   // Nothing to say about what never happened.
   expect(screen.queryByTestId('reputation-loans')).not.toBeInTheDocument();
   expect(screen.queryByTestId('reputation-unreadable')).not.toBeInTheDocument();
+});
+
+it('leaves no empty list under a score that nothing made', () => {
+  const campaign = state().campaign!;
+  state().switchCampaign({
+    ...campaign,
+    options: { ...campaign.options, reputationInBargaining: true },
+  });
+  // Nobody is hired yet, so not even the point every company starts with.
+  useCampaignRosterStore.setState({ campaignId: campaign.id, pilots: [] });
+  render(<ReputationCard />);
+  expect(screen.getByTestId('reputation-score')).toHaveTextContent(/^0$/);
+  const note = screen.getByText(/^A score above 0 pays for raises/);
+  expect(note.parentElement).toHaveClass('text-sm');
+  for (const list of card().querySelectorAll('dl'))
+    expect(list).not.toBeEmptyDOMElement();
 });
 
 it('says that an old contract without a date counts for nothing', () => {

@@ -53,18 +53,15 @@ export function ScenarioTemplateCard({
   template,
 }: ScenarioTemplateCardProps): ReactElement {
   return (
-    <Card
-      className="border-accent/20 bg-accent/5 mb-6"
-      data-testid="scenario-template-card"
-    >
+    <Card className="mb-6" data-testid="scenario-template-card">
       <div className="p-4">
-        <h3 className="text-accent text-sm font-semibold">
+        <h3 className="text-text-theme-secondary text-sm font-semibold">
           Scenario: {template.name}
         </h3>
         <p className="text-text-theme-muted mt-1 text-sm">
           {template.description}
         </p>
-        <div className="mt-4 grid grid-cols-1 gap-3 text-sm md:grid-cols-2">
+        <div className="mt-3 grid grid-cols-2 gap-3 text-sm lg:grid-cols-4">
           <div data-testid="scenario-template-objective">
             <span className="text-text-theme-muted block text-xs">
               Default Objective
@@ -75,7 +72,7 @@ export function ScenarioTemplateCard({
           </div>
           <div data-testid="scenario-template-map-default">
             <span className="text-text-theme-muted block text-xs">
-              Battlefield
+              Default Battlefield
             </span>
             <span className="text-text-theme-primary">
               {formatMapDefault(template.defaultMapConfig)}
@@ -83,7 +80,7 @@ export function ScenarioTemplateCard({
           </div>
           <div data-testid="scenario-template-unit-target">
             <span className="text-text-theme-muted block text-xs">
-              Force Target
+              Suggested Force
             </span>
             <span className="text-text-theme-primary">
               {template.suggestedUnitCount}{' '}
@@ -91,7 +88,9 @@ export function ScenarioTemplateCard({
             </span>
           </div>
           <div data-testid="scenario-template-bv-band">
-            <span className="text-text-theme-muted block text-xs">BV Band</span>
+            <span className="text-text-theme-muted block text-xs">
+              Suggested Battle Value
+            </span>
             <span className="text-text-theme-primary">
               {formatSuggestedBvRange(template)}
             </span>

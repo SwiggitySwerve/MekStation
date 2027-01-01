@@ -19,6 +19,7 @@ import type { CoopParticipant } from '@/lib/campaign/coop/coopParticipants';
 import {
   _resetCampaignSyncTransportsForTest,
   connectCampaignSyncTransport,
+  getActiveCampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
 import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import {
@@ -48,8 +49,8 @@ const UNNAMED: CoopParticipant = {
   connected: false,
 };
 
-function installServer() {
-  let members = [GM, SAM, UNNAMED];
+function installServer(host: CoopParticipant = GM) {
+  let members = [host, SAM, UNNAMED];
   const calls: { url: string; auth?: string }[] = [];
   jest.spyOn(global, 'fetch').mockImplementation(async (input, init) => {
     calls.push({
@@ -95,6 +96,13 @@ function connect() {
     socketFactory: () => socket,
   });
   return {
+    /** The network drops the socket; the transport starts to retry. */
+    lose: () => act(async () => socket.onclose?.({})),
+    /** The retry opens a socket again. */
+    reopen: () => act(async () => socket.onopen?.({})),
+    /** The transport gives up for good. */
+    close: () =>
+      act(async () => getActiveCampaignSyncTransport(MATCH_ID)?.close()),
     intents: () =>
       sent.flatMap((message) =>
         message.kind === 'CampaignHostIntent' && message.intent
@@ -113,6 +121,20 @@ function connect() {
       }),
   };
 }
+
+/** The opening view the session answers a host's join with. */
+const OPENING = {
+  kind: 'CampaignSnapshot',
+  event: {
+    type: 'CampaignSnapshotPublished',
+    sequence: -1,
+    campaignId: 'campaign-1',
+    ts: '2026-12-31T08:00:00.000Z',
+    authorPlayerId: GM.participantId,
+    scope: 'campaign',
+    payload: { matchId: MATCH_ID, revision: 0 },
+  },
+};
 
 const rowOf = (name: string): HTMLElement =>
   screen.getByText(name).closest('li')!;
@@ -156,7 +178,11 @@ describe('the host players list', () => {
       auth: 'Bearer wire',
     });
     expect(screen.getByRole('heading', { name: 'Players' })).toBeVisible();
-    expect(rowOf('You')).toHaveTextContent('Game Master');
+    expect(rowOf('You')).toHaveTextContent('Host');
+    // Yellow is for a warning or the next step; being the host is neither.
+    expect(within(rowOf('You')).getByText('Host')).not.toHaveClass(
+      'text-accent',
+    );
     expect(within(rowOf('You')).queryByRole('button')).toBeNull();
     expect(rowOf('Sam')).toHaveTextContent('Connected');
     expect(rowOf('Sam')).not.toHaveTextContent('Not Connected');
@@ -165,6 +191,92 @@ describe('the host players list', () => {
     expect(
       screen.getAllByRole('button', { name: 'Remove Player' }),
     ).toHaveLength(2);
+  });
+
+  it('keeps its place while the list has not come, but not without a sign-in', async () => {
+    const answer = jest.spyOn(global, 'fetch');
+    answer.mockReturnValue(new Promise(() => undefined));
+    const panel = (
+      <CoopPlayersPanel
+        coopSession={createHostCoopSession('ABC234', MATCH_ID)}
+      />
+    );
+    const { unmount } = render(panel);
+    expect(screen.getByRole('heading', { name: 'Players' })).toBeVisible();
+    expect(screen.getByText('Loading players…')).toBeVisible();
+    expect(screen.queryByText(/Connected/)).toBeNull();
+    unmount();
+
+    answer.mockRestore();
+    installServer();
+    const shown = render(panel);
+    await screen.findByText('Sam');
+    expect(screen.queryByText('Loading players…')).toBeNull();
+    shown.unmount();
+
+    window.sessionStorage.clear();
+    expect(render(panel).container).toBeEmptyDOMElement();
+  });
+
+  /** The list the server gives before this window has joined the session. */
+  const early = { ...GM, displayName: 'Dana', connected: false };
+
+  it('marks the host as you and shows them connected once the session answers this window', async () => {
+    installServer(early);
+    render(
+      <CoopPlayersPanel
+        coopSession={createHostCoopSession('ABC234', MATCH_ID)}
+      />,
+    );
+    await screen.findByText('Dana (You)');
+    expect(rowOf('Dana (You)')).toHaveTextContent('Not Connected');
+
+    // The page opens the connection after this panel is on screen.
+    const session = connect();
+    await session.say({ kind: 'Heartbeat' });
+    expect(rowOf('Dana (You)')).toHaveTextContent('Not Connected');
+    await session.say(OPENING);
+    expect(rowOf('Dana (You)')).not.toHaveTextContent('Not Connected');
+    expect(rowOf('Dana (You)')).toHaveTextContent('Connected');
+    // This window knows nothing about the other players.
+    expect(rowOf('Guest 2')).toHaveTextContent('Not Connected');
+  });
+
+  it.each(['lose', 'close'] as const)(
+    'shows the host as not connected again after %s',
+    async (end) => {
+      // The list was read while connected and cannot be read again now.
+      installServer({ ...early, connected: true });
+      const session = connect();
+      render(
+        <CoopPlayersPanel
+          coopSession={createHostCoopSession('ABC234', MATCH_ID)}
+        />,
+      );
+      await screen.findByText('Dana (You)');
+      await session.say(OPENING);
+      expect(rowOf('Dana (You)')).not.toHaveTextContent('Not Connected');
+
+      await session[end]();
+      expect(rowOf('Dana (You)')).toHaveTextContent('Not Connected');
+      expect(rowOf('Sam')).not.toHaveTextContent('Not Connected');
+    },
+  );
+
+  it('goes by the list again after a rejoin that brings no news', async () => {
+    installServer({ ...early, connected: true });
+    const session = connect();
+    render(
+      <CoopPlayersPanel
+        coopSession={createHostCoopSession('ABC234', MATCH_ID)}
+      />,
+    );
+    await screen.findByText('Dana (You)');
+    await session.say(OPENING);
+    await session.lose();
+    expect(rowOf('Dana (You)')).toHaveTextContent('Not Connected');
+    await session.reopen();
+    expect(rowOf('Dana (You)')).not.toHaveTextContent('Not Connected');
   });
 
   it('removes a player only after the host confirms, then reads the list again', async () => {

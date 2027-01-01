@@ -55,6 +55,10 @@ interface CampaignNavigationProps {
   belowCurrentPage?: boolean;
   /** Show the complete co-op preview warning before the mission choices. */
   missionLaunch?: boolean;
+  /** Shared Access supplies the warning on the dashboard at every width. */
+  availabilityInPage?: boolean;
+  /** The page's save bar stands right below and shows the save state. */
+  saveStatusInPage?: boolean;
   /**
    * Co-op session metadata. When set, the navigation renders the
    * "Co-op session" badge with the local user's role (Host / Guest)
@@ -76,6 +80,8 @@ export function CampaignNavigation({
   deleteOriginal,
   belowCurrentPage = false,
   missionLaunch = false,
+  availabilityInPage = false,
+  saveStatusInPage = false,
   coopSession,
 }: CampaignNavigationProps): React.ReactElement {
   const hostsSession = useHostsCoopSession(coopSession);
@@ -88,6 +94,7 @@ export function CampaignNavigation({
   const coopBadgeLabel = coopRole
     ? `Co-op session: ${coopRole}`
     : 'Co-op session';
+  const showRoomLabel = missionLaunch || availabilityInPage;
 
   const base = `/gameplay/campaigns/${campaignId}`;
   // Each page's path ends in its ID; the dashboard is the campaign itself.
@@ -181,7 +188,7 @@ export function CampaignNavigation({
           aria-current={isActive ? 'true' : undefined}
           // A heading there, not a control.
           tabIndex={sections.open ? -1 : undefined}
-          className={`rounded-control flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm transition-colors marker:content-none max-sm:pointer-events-none max-sm:bg-transparent max-sm:pb-0 max-sm:text-xs pointer-coarse:min-h-11 max-sm:pointer-coarse:min-h-0 [&::-webkit-details-marker]:hidden ${
+          className={`rounded-control flex cursor-pointer list-none items-center gap-2 px-3 py-2 transition-colors marker:content-none max-sm:pointer-events-none max-sm:bg-transparent max-sm:pb-0 max-sm:text-xs pointer-coarse:min-h-11 max-sm:pointer-coarse:min-h-0 [&::-webkit-details-marker]:hidden ${
             isActive
               ? 'bg-accent/10 text-accent font-semibold'
               : 'text-text-theme-secondary hover:bg-surface-raised hover:text-text-theme-primary font-normal'
@@ -207,7 +214,7 @@ export function CampaignNavigation({
 
   return (
     <div
-      className={`border-edge-box relative border-b max-sm:border-0 ${missionLaunch ? 'mb-3' : 'mb-6 max-sm:mb-4'} ${savesHere && !missionLaunch ? 'pt-4 md:pointer-fine:pt-0' : ''}`}
+      className={`border-edge-box relative border-b max-sm:border-0 ${missionLaunch ? 'mb-3' : 'mb-6 max-sm:mb-4'} ${savesHere && !missionLaunch && !saveStatusInPage ? 'pt-4 md:pointer-fine:pt-0' : ''}`}
     >
       {savesHere && (
         // The launch page reserves space only while a save needs attention.
@@ -219,6 +226,7 @@ export function CampaignNavigation({
         >
           <CampaignSaveIndicator
             withRecoveryNotice
+            announceOnly={saveStatusInPage}
             campaignId={campaignId}
             className="min-h-[44px] md:pointer-fine:min-h-6"
           />
@@ -292,8 +300,8 @@ export function CampaignNavigation({
         {coopSession ? (
           <span
             className={
-              missionLaunch
-                ? 'text-text-theme-primary ml-auto inline-flex flex-wrap items-baseline gap-x-3 text-sm font-semibold max-sm:basis-full'
+              showRoomLabel
+                ? `text-text-theme-primary ml-auto inline-flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm font-semibold max-sm:basis-full ${availabilityInPage ? 'max-sm:order-first max-sm:ml-0' : ''}`
                 : 'border-accent text-accent bg-surface-deep/60 rounded-control ml-auto inline-flex items-center border px-1 py-1 text-xs leading-4 font-semibold tracking-normal uppercase max-sm:order-first max-sm:ml-0 max-sm:basis-full sm:px-3 sm:tracking-wider'
             }
             data-testid="coop-session-badge"
@@ -302,10 +310,10 @@ export function CampaignNavigation({
             {coopBadgeLabel}
             {hostsSession && coopSession.roomCode ? (
               <span className="text-text-theme-secondary">
-                {missionLaunch && 'Room Code '}
+                {showRoomLabel && 'Room Code '}
                 <span
                   className={
-                    missionLaunch
+                    showRoomLabel
                       ? 'text-text-theme-primary font-mono'
                       : 'ml-1 font-mono normal-case sm:ml-2'
                   }
@@ -316,7 +324,9 @@ export function CampaignNavigation({
               </span>
             ) : null}
             {!missionLaunch && (
-              <span className="ml-1 inline-flex sm:hidden">
+              <span
+                className={`ml-1 inline-flex ${availabilityInPage ? '' : 'sm:hidden'}`}
+              >
                 <ModeAvailabilityNotice
                   mode="coop"
                   compact
@@ -328,7 +338,7 @@ export function CampaignNavigation({
           </span>
         ) : null}
       </nav>
-      {coopSession && (
+      {coopSession && !availabilityInPage && (
         <div className={missionLaunch ? undefined : 'hidden sm:block'}>
           <ModeAvailabilityNotice mode="coop" />
         </div>

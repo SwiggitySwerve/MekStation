@@ -43,6 +43,7 @@ export async function chooseBattleLoss(
     return refuse(result.reason ?? 'The campaign could not be saved.');
   const money = formatCBills(offer.amount);
   logUnitEvent(
+    campaign,
     takesMoney ? 'wreck-paid' : 'wreck-kept',
     `${offer.matchId}-${unitId}`,
     takesMoney

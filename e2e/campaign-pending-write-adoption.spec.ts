@@ -20,6 +20,7 @@
  *   Faulted: the original SW-blocked cases route the campaign PUT through
  *     `injectFault`. The landed-flush cases route the campaign GET through it:
  *     aborted (a read that fails) or held (a read that cannot race the flush).
+ *     The S2 guard holds the tab's PUT until the second writer's has landed.
  *     A write lost while its document goes away is lost at the connection:
  *     every page here reaches the server through a loopback relay, which is
  *     cut while discarding to about:blank; the application then loads online.
@@ -44,16 +45,18 @@
 import {
   expect,
   type APIRequestContext,
-  type Browser,
   type BrowserContext,
   type Page,
   type Request,
 } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 import { isJsonRecord, putBaseVersion } from './helpers/browserWriteComparison';
 import {
   advanceDayInUi,
   campaignDateText,
+  holdSaves,
+  moveServerOn,
   openDashboard,
   recordCampaignPuts,
   seedSavedCampaign,
@@ -171,22 +174,20 @@ function liveCampaign(
   });
 }
 
-/** Both states intentionally appear in navigation; Saved and Idle do not. */
+/** The dashboard's save bar shows the state once; navigation only announces it. */
 async function expectSaveLabelAgreement(
   page: Page,
-  label: 'Save failed' | 'Conflict',
+  label: 'Save Failed' | 'Conflict',
 ): Promise<void> {
   const cardLabel = page
     .getByTestId('campaign-save-status-card')
     .getByText(label, { exact: true });
-  const navigation = page.getByRole('link', { name: /^Campaign save:/ });
   await expect(cardLabel).toBeVisible();
-  await expect(navigation).toBeVisible();
-  await expect(navigation).toHaveAccessibleName(
-    new RegExp(`^Campaign save: ${label}[.] .*View save details[.]$`),
-  );
-  await expect(navigation.getByText(label, { exact: true })).toHaveText(
-    await cardLabel.innerText(),
+  await expect(
+    page.getByRole('status', { name: 'Campaign save status' }),
+  ).toHaveText(new RegExp(`^${label}(?:[.]|$)`));
+  await expect(page.getByRole('link', { name: /^Campaign save:/ })).toHaveCount(
+    0,
   );
 }
 
@@ -298,32 +299,6 @@ async function reloadOverLandedFlush(
   return { editedDate: expectedDate, landed };
 }
 
-/**
- * A second writer that moves the server two days past `fromDate` through the
- * real UI in its own browser context, and returns the date it wrote.
- */
-async function moveServerOn(
-  browser: Browser,
-  baseURL: string | undefined,
-  campaignId: string,
-): Promise<string> {
-  const writerContext = await browser.newContext({
-    baseURL,
-    serviceWorkers: 'block',
-  });
-  try {
-    const writer = await writerContext.newPage();
-    await openDashboard(writer, campaignId);
-    const written = waitForCampaignPut(writer, campaignId);
-    await advanceDayInUi(writer);
-    const writerDate = await advanceDayInUi(writer);
-    expect((await written).status()).toBe(200);
-    return writerDate;
-  } finally {
-    await writerContext.close();
-  }
-}
-
 test('a write the network dropped is pushed by the reloaded document, with no further edit @campaign', async ({
   page,
   context,
@@ -341,9 +316,9 @@ test('a write the network dropped is pushed by the reloaded document, with no fu
     .poll(() => fault.aborted, { timeout: 10_000 })
     .toBeGreaterThan(0);
   await expect(
-    page.getByTestId('campaign-save-status-card').getByText('Save failed'),
+    page.getByTestId('campaign-save-status-card').getByText('Save Failed'),
   ).toBeVisible();
-  await expectSaveLabelAgreement(page, 'Save failed');
+  await expectSaveLabelAgreement(page, 'Save Failed');
   expect((await serverRecord(request, campaignId)).version).toBe(
     before.version,
   );
@@ -392,7 +367,7 @@ test('a write the network dropped is pushed by the reloaded document, with no fu
   await expect(
     page
       .getByTestId('campaign-save-status-card')
-      .getByText('Recovered unsaved changes'),
+      .getByText('Recovered Unsaved Changes'),
   ).toBeHidden();
   expect(await campaignDateText(page)).toBe(mutatedDate);
   expect(await storedMarker(page)).toBeNull();
@@ -439,6 +414,9 @@ test('S3: a stale tab reloads over a server that moved on, keeps its day, and as
   ).toBeHidden();
   // The local day stays visible, and the card names both sides.
   expect(await campaignDateText(page)).toBe(localDate);
+  await expect(page.getByTestId('campaign-pending-write-local')).toBeHidden();
+  await conflict.getByText('Compare Save Details').click();
+  await expect(page.getByTestId('campaign-pending-write-local')).toBeVisible();
   await expect(page.getByTestId('campaign-pending-write-local')).toContainText(
     `version ${before.version}`,
   );
@@ -462,10 +440,27 @@ test('S3: a stale tab reloads over a server that moved on, keeps its day, and as
   await expect(conflict).toBeVisible({ timeout: 20_000 });
   expect(await campaignDateText(page)).toBe(localDate);
 
+  // The download contains the held day, without writing either copy.
+  const downloading = page.waitForEvent('download');
+  await page.getByTestId('campaign-conflict-download-btn').click();
+  const file = await downloading;
+  const copy: unknown = JSON.parse(await readFile(await file.path(), 'utf8'));
+  expect(copy).toMatchObject({
+    id: campaignId,
+    currentDate: (await liveCampaign(page)).currentDate,
+  });
+  expect(copy).not.toHaveProperty('signIn');
+  expect(copy).not.toHaveProperty('originDeviceId');
+  expect(await serverRecord(request, campaignId)).toEqual(moved);
+  expect(puts).toHaveLength(0);
+
   // The explicit choice, and only then, discards the local day.
   await page.getByRole('button', { name: 'Use Server Version' }).click();
+  expect(await campaignDateText(page)).toBe(localDate);
+  await page.getByTestId('campaign-conflict-confirm-server-btn').click();
   await expect.poll(() => campaignDateText(page)).toBe(writerDate);
   await expect(conflict).toBeHidden();
+  await expect(page.getByText('Server save loaded.')).toBeVisible();
   await expect(
     page
       .getByTestId('campaign-save-status-card')
@@ -483,13 +478,18 @@ test('S2 guard: a live stale tab that edits is refused by the version fence, and
 }) => {
   const campaignId = await seedSavedCampaign(page, 'Pending Write S2');
   const before = await serverRecord(request, campaignId);
+  // The tab's own save is on its way when the other writer's lands.
+  const heldSave = await holdSaves(page, campaignId);
+  const localDate = await advanceDayInUi(page);
+  await heldSave.reached;
   const writerDate = await moveServerOn(browser, baseURL, campaignId);
   const moved = await serverRecord(request, campaignId);
   expect(moved.version).toBe(before.version + 1);
+  expect(writerDate).not.toBe(localDate);
 
   // The tab was never reloaded, so it still believes it holds `before`.
   const refused = waitForCampaignPut(page, campaignId);
-  await advanceDayInUi(page);
+  await heldSave.release();
   expect((await refused).status()).toBe(409);
 
   const generic = page.getByTestId('campaign-save-conflict');

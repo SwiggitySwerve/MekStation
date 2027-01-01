@@ -47,3 +47,36 @@ it('shows how many of the contract battles were fought', () => {
     screen.getByTestId('active-contract-objectives-progress'),
   ).toHaveTextContent('1 / 3 battles fought');
 });
+
+it.each([
+  ['Garrison Duty for House Davion', 'Davion', false],
+  ['Raid for Clan Wolf', 'Wolf', false],
+  ['Raid for the Taurian Concordat', 'Taurian Concordat', false],
+  // A name of its own does not say who pays.
+  ['Hold the Line', 'Davion', true],
+  ['Raid against House Davion', 'Davion', true],
+  ['Raid for House Davion', 'Liao', true],
+])('names the employer of "%s" (%s) once', (name, employer, ownFact) => {
+  render(
+    <ActiveContractCard
+      campaignId="campaign-1"
+      summary={{
+        contract: {
+          id: 'contract-1',
+          name,
+          employer,
+          daysRemaining: 329,
+          battlesFought: 1,
+          battlesTotal: 1,
+        },
+      }}
+    />,
+  );
+  expect(screen.getByText(name)).toBeVisible();
+  expect(screen.queryAllByTitle('Employer')).toHaveLength(ownFact ? 1 : 0);
+  if (ownFact) expect(screen.getByText(employer)).toBeVisible();
+  // Every battle so far is fought, but the contract still runs.
+  expect(
+    screen.getByTestId('active-contract-days-remaining'),
+  ).toHaveTextContent('329 days remaining');
+});

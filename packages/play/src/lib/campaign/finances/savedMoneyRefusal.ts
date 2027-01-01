@@ -37,7 +37,8 @@ import {
   trainingOfTransaction,
   type ISkillTraining,
 } from '../progression/skillTrainingEntry';
-import { orderRefund } from '../repair/orderPayment';
+import { orderRefund, REFUND } from '../repair/orderPayment';
+import { savedLedgerRefusal } from './savedLedger';
 
 /** The sale price of a stored unit, worked out from the design on the server. */
 export type StoredUnitSalePrice = (
@@ -46,14 +47,8 @@ export type StoredUnitSalePrice = (
 ) => IUnitSaleValue['price'] | undefined;
 
 const ORDER = 'tx-order-';
-const REFUND = 'tx-refund-';
 const UNIT_SALE = 'tx-sale-';
 const PART_SALE = /^tx-part-sale-(.+)-\d+$/;
-
-const sameEntry = (
-  a: SerializedTransaction,
-  b: SerializedTransaction | undefined,
-): boolean => a.id === b?.id && a.type === b.type && a.amount === b.amount;
 
 const signed = ({ type, amount }: SerializedTransaction): number =>
   signFor(type as TransactionType) * amount;
@@ -101,20 +96,18 @@ export function savedMoneyRefusal(
   hosted: boolean,
 ): string | undefined {
   const before = stored.finances.transactions;
-  // The co-op ledger also moves by commands of the campaign host, which the
-  // stored row can lag behind; there only the trades are checked.
   const shared = isShared(stored, incoming, hosted);
+  const refusal = savedLedgerRefusal(
+    before,
+    incoming.finances.transactions,
+    shared,
+  );
+  if (refusal) return refusal;
   const added = addedEntries(stored, incoming, shared);
   if (added.some(({ amount }) => !Number.isFinite(amount)))
     return 'An entry of the finances has no valid amount.';
   const net = added.reduce((sum, entry) => sum + signed(entry), 0);
   if (!shared) {
-    if (
-      !before.every((one, i) =>
-        sameEntry(one, incoming.finances.transactions[i]),
-      )
-    )
-      return 'Earlier entries of the finances were changed.';
     // A balance saved with a fraction loses it with its next entry.
     const due = stored.finances.balance + net;
     if (!(Math.abs(incoming.finances.balance - due) < 1))
@@ -381,7 +374,6 @@ function refundRefusal(
   for (const { id } of refunds) {
     const orderId = id.slice(REFUND.length);
     if (
-      ledger.filter((one) => one.id === id).length > 1 ||
       incoming.shoppingList?.items.some((one) => one.id === orderId) ||
       incoming.refitOrders?.some(
         (one) => one.id === orderId && one.status !== 'cancelled',

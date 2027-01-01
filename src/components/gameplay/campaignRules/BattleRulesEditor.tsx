@@ -3,7 +3,13 @@
  * the parent owns validation on save, cancel and publishing. It renders no
  * form, so it can live inside the parent's campaign form.
  */
-import { useId, useRef, useState, type ReactElement } from 'react';
+import {
+  useId,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 
 import type { HouseRulesDraft } from '@/types/gameplay/HouseRules';
 
@@ -29,12 +35,19 @@ export interface IBattleRulesEditorProps {
   readonly value: HouseRulesDraft;
   readonly onChange: (next: HouseRulesDraft) => void;
   readonly disabled?: boolean;
+  /**
+   * The step that ends a draft of saved rules, right after the choices. The
+   * editor is then headed Draft Rules, and whoever passes this says which
+   * battles a change reaches.
+   */
+  readonly finish?: ReactNode;
 }
 
 export function BattleRulesEditor({
   value,
   onChange,
   disabled = false,
+  finish,
 }: IBattleRulesEditorProps): ReactElement {
   const id = useId();
   const [status, setStatus] = useState('');
@@ -106,7 +119,7 @@ export function BattleRulesEditor({
           tabIndex={-1}
           className="text-text-theme-primary focus-visible:ring-text-theme-primary rounded-tag text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none"
         >
-          Battle Rules
+          {finish ? 'Draft Rules' : 'Battle Rules'}
         </h3>
         <p id={`${id}-count`} className="text-text-theme-muted text-xs">
           {baseName} ·{' '}
@@ -117,10 +130,12 @@ export function BattleRulesEditor({
           </span>
         </p>
       </div>
-      <p className="text-text-theme-muted mt-1 text-xs">
-        Changes apply to battles launched after you save the campaign. Battles
-        already started keep their recorded rules.
-      </p>
+      {!finish && (
+        <p className="text-text-theme-muted mt-1 text-xs">
+          Changes apply to battles launched after you save the campaign. Battles
+          already started keep their recorded rules.
+        </p>
+      )}
 
       {errors.length > 0 && (
         <Notice className="mt-3">
@@ -164,6 +179,8 @@ export function BattleRulesEditor({
           />
         ))}
       </div>
+
+      {finish && <div className="mt-3 space-y-3">{finish}</div>}
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button

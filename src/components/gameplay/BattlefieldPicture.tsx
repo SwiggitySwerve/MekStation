@@ -20,7 +20,12 @@ import {
   lowerThirdPoints,
 } from './battlefieldPicture.geometry';
 import { StillGround, UNDER_ICE } from './battlefieldPicture.ground';
-import { FordDots, GroundMark, StartMark } from './battlefieldPicture.marks';
+import {
+  FordDots,
+  GroundMark,
+  StartMark,
+  WorksMark,
+} from './battlefieldPicture.marks';
 import {
   edgeStep,
   hexName,
@@ -149,8 +154,11 @@ export function KeySample({
           <StartMark x={0} y={0} color={swatch.outline} />
         </>
       )}
-      {swatch.kind !== 'edge' && swatch.kind !== 'start' && swatch.mark && (
+      {'mark' in swatch && swatch.mark && (
         <GroundMark mark={swatch.mark} x={0} y={0} under={ground} />
+      )}
+      {swatch.kind === 'works' && (
+        <WorksMark works={swatch.works} x={0} y={0} />
       )}
       {swatch.kind === 'ford' && <FordDots x={0} y={0} />}
       {swatch.kind === 'edge' && (
@@ -364,7 +372,18 @@ export const BattlefieldPicture = memo(function BattlefieldPicture({
               );
             }),
           )}
-          {/* A numbered hex shows its number only. */}
+          {placed.map(
+            ({ hex, x, y }) =>
+              hex.works && (
+                <WorksMark
+                  key={`${hex.q},${hex.r}`}
+                  works={hex.works}
+                  x={x}
+                  y={y}
+                />
+              ),
+          )}
+          {/* A numbered hex shows its number, not its ground. */}
           {placed.map(
             ({ hex, x, y }) =>
               hex.mark &&

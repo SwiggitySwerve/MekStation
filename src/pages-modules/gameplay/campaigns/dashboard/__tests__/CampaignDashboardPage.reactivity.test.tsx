@@ -25,6 +25,10 @@ jest.mock('@/lib/campaign/fetchAssignedDesign', () => ({
   fetchAssignedDesign: jest.fn(async () => ({ kind: 'unbound' })),
 }));
 
+jest.mock('@/lib/campaign/readiness/useReadinessAuthority', () => ({
+  useReadinessAuthority: () => ({ kind: 'snapshot' }),
+}));
+
 jest.mock('next/router', () => ({
   useRouter: () => ({
     push: mockRouterPush,
@@ -61,6 +65,7 @@ jest.mock('@/lib/campaign/readiness/missionReadinessProjection', () => ({
 }));
 
 jest.mock('@/components/ui', () => ({
+  buttonClasses: jest.requireActual('@/components/ui/Button').buttonClasses,
   Notice: jest.requireActual('@/components/ui/Notice').Notice,
   PageLayout: ({
     title,
@@ -88,6 +93,7 @@ jest.mock('@/components/ui', () => ({
     onClick?: () => void;
   }) => <button onClick={onClick}>{children}</button>,
   EmptyState: ({ title }: { title: string }) => <div>{title}</div>,
+  LoadingState: () => null,
   Badge: ({ children }: { children?: React.ReactNode }) => (
     <span>{children}</span>
   ),
@@ -163,6 +169,7 @@ jest.mock('@/stores/campaign/useCampaignPersistenceStore', () => {
     clearLaunchConflict: () => undefined,
   };
   return {
+    stopOpeningAnother: jest.fn(),
     hasUnsettledCampaignPersistence: () => false,
     useCampaignPersistenceStore: Object.assign(
       (selector: (state: typeof persistenceState) => unknown) =>
@@ -177,8 +184,8 @@ jest.mock('@/stores/campaign/useCampaignPersistenceStore', () => {
 });
 
 const mockRosterState = {
-  units: [],
-  pilots: [],
+  units: [] as typeof mockSelectedRosterUnits,
+  pilots: [] as { pilotId: string; pilotName: string; status: string }[],
   missionCount: 0,
   createMission: mockRosterCreateMission,
   getMissionHistory: () => [],
@@ -202,20 +209,22 @@ jest.mock('@/stores/campaign/useCampaignStore', () => {
   };
 });
 
+import { CampaignOwnedForceStaleError } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.ownedForces';
 import {
   noteCampaignBlocked,
   useCampaignDamageStore,
 } from '@/stores/campaign/campaignRepair';
+import { noteOpenCampaign } from '@/stores/campaign/campaignVisit';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { createHostCoopSession } from '@/types/campaign/CoopSession';
+import { createContract } from '@/types/campaign/Mission';
 
 import CampaignDashboardPage from '../CampaignDashboardPage';
 import { CampaignRosterCard } from '../CampaignDashboardPage.sections';
 
 async function waitForLaunchReady() {
   await waitFor(() =>
-    expect(
-      screen.getByText(/selected for generated mission/),
-    ).toBeInTheDocument(),
+    expect(screen.getByText('1 unit will deploy.')).toBeInTheDocument(),
   );
 }
 
@@ -229,6 +238,10 @@ function selectReadyLocust(): void {
       pilotId: 'pilot-alpha',
       readiness: 'Ready',
     },
+  ];
+  mockRosterState.units = mockSelectedRosterUnits;
+  mockRosterState.pilots = [
+    { pilotId: 'pilot-alpha', pilotName: 'Ada', status: 'active' },
   ];
 }
 
@@ -248,6 +261,8 @@ describe('CampaignDashboardPage reactivity', () => {
     mockResetPersistence.mockReset();
     mockReadinessCanLaunch = false;
     mockSelectedRosterUnits = [];
+    mockRosterState.units = [];
+    mockRosterState.pilots = [];
     global.fetch = jest.fn(async (input: RequestInfo | URL) => {
       if (!String(input).startsWith('/api/units')) {
         throw new Error(`unexpected fetch ${String(input)}`);
@@ -329,8 +344,11 @@ describe('CampaignDashboardPage reactivity', () => {
       />,
     );
     expect(
-      screen.getAllByText('No pilot assigned. Assign one before launch.'),
-    ).toHaveLength(1);
+      projection.units[0].reasons.map(({ severity, code }) => [severity, code]),
+    ).toContainEqual(['blocker', 'pilot_unassigned']);
+    // The button beside it says what to do.
+    expect(screen.getAllByText('No pilot assigned.')).toHaveLength(1);
+    expect(screen.queryByText(/Assign one before launch/)).toBeNull();
     // Undamaged, but it cannot go out: never a green "Ready".
     expect(screen.queryByText('Ready')).not.toBeInTheDocument();
     expect(screen.getByText('blocked')).toBeInTheDocument();
@@ -491,6 +509,195 @@ describe('CampaignDashboardPage reactivity', () => {
     expect(mockRouterPush).toHaveBeenCalledTimes(state === 'waiting' ? 1 : 0);
   });
 
+  it.each([
+    ['refusal', 'another campaign'],
+    ['refusal', 'this campaign again'],
+    ['encounter', 'another campaign'],
+    ['encounter', 'this campaign again'],
+    ['save', 'another campaign'],
+    ['save', 'this campaign again'],
+  ])(
+    'keeps a late %s off the page of a player who opened %s',
+    async (answered, then) => {
+      mockReadinessCanLaunch = true;
+      selectReadyLocust();
+      mockReportLaunchConflict.mockClear();
+      const own = mockCampaignStore.getState().campaign!;
+      /** Before the page is drawn again, so its leave signal still rests. */
+      const goOn = () => {
+        const other = { ...own, id: 'other', missions: new Map() };
+        noteOpenCampaign({ campaign: other }, { campaign: own });
+        mockCampaignStore.setState({ campaign: other });
+        if (then === 'another campaign') return;
+        noteOpenCampaign({ campaign: own }, { campaign: other });
+        mockCampaignStore.setState({ campaign: { ...own } });
+      };
+      const withdraw = jest.fn();
+      mockMaterializeCampaignMissionEncounter.mockImplementation(async () => {
+        if (answered !== 'save') goOn();
+        if (answered === 'refusal')
+          throw new CampaignOwnedForceStaleError('STALE_REVISION', 'moved', {
+            branchId: 'root',
+            revision: 9,
+            effectiveGeneration: 1,
+          });
+        return { encounterId: 'encounter-ready', withdraw };
+      });
+      if (answered === 'save')
+        mockPersistCampaign.mockImplementation(async () => {
+          goOn();
+          return { status: 'saved' };
+        });
+      render(<CampaignDashboardPage />);
+      await waitForLaunchReady();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Generate Mission' }),
+      );
+      await waitFor(() =>
+        expect(mockMaterializeCampaignMissionEncounter).toHaveBeenCalled(),
+      );
+      await act(async () => undefined);
+      expect(mockCampaignStore.getState().campaign?.missions.size).toBe(0);
+      expect(mockReportLaunchConflict).not.toHaveBeenCalled();
+      expect(mockRouterPush).not.toHaveBeenCalled();
+      expect(mockPersistCampaign).toHaveBeenCalledTimes(
+        answered === 'save' ? 1 : 0,
+      );
+      expect(mockRosterCreateMission).toHaveBeenCalledTimes(
+        answered === 'save' ? 1 : 0,
+      );
+      expect(withdraw).toHaveBeenCalledTimes(answered === 'encounter' ? 1 : 0);
+    },
+  );
+
+  it.each([
+    ['solo', undefined],
+    ['co-op', createHostCoopSession('ROOM1', 'match-1')],
+  ])(
+    'adds a generated mission to the %s campaign as it is by then',
+    async (_kind, coopSession) => {
+      mockReadinessCanLaunch = true;
+      selectReadyLocust();
+      const store = () => mockCampaignStore.getState();
+      const signed = createContract({
+        id: 'signed',
+        name: 'Signed meanwhile',
+        employerId: 'davion',
+        targetId: 'liao',
+      });
+      store().switchCampaign({ ...store().campaign!, coopSession });
+      mockMaterializeCampaignMissionEncounter.mockImplementation(async () => {
+        // The campaign is read again: it was changed in another window.
+        store().switchCampaign(
+          {
+            ...store().campaign!,
+            name: 'Renamed meanwhile',
+            missions: new Map([['signed', signed]]),
+          },
+          'server',
+        );
+        return { encounterId: 'encounter-ready' };
+      });
+      render(<CampaignDashboardPage />);
+      await waitForLaunchReady();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Generate Mission' }),
+      );
+      await waitFor(() => expect(mockRouterPush).toHaveBeenCalled());
+      const { name, missions } = store().campaign!;
+      expect(name).toBe('Renamed meanwhile');
+      expect(Array.from(missions.values(), (one) => one.name)).toEqual([
+        'Signed meanwhile',
+        'Mission 1',
+      ]);
+    },
+  );
+
+  it('records no generated mission for a pilot who left meanwhile', async () => {
+    mockReadinessCanLaunch = true;
+    selectReadyLocust();
+    const withdraw = jest.fn();
+    mockMaterializeCampaignMissionEncounter.mockImplementation(async () => {
+      // The days the player let pass while the server was slow.
+      mockRosterState.pilots = mockRosterState.pilots.map((pilot) => ({
+        ...pilot,
+        status: 'on-leave',
+      }));
+      return { encounterId: 'encounter-ready', withdraw };
+    });
+    render(<CampaignDashboardPage />);
+    await waitForLaunchReady();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Generate Mission' }),
+    );
+    expect(
+      await screen.findByText(/Ada is on leave and cannot deploy/),
+    ).toBeInTheDocument();
+    expect(withdraw).toHaveBeenCalledTimes(1);
+    expect(mockCampaignStore.getState().campaign?.missions.size).toBe(0);
+    expect(mockRosterCreateMission).not.toHaveBeenCalled();
+    expect(mockPersistCampaign).not.toHaveBeenCalled();
+    expect(mockRouterPush).not.toHaveBeenCalled();
+  });
+
+  it('records no generated mission for a campaign that is hosted meanwhile', async () => {
+    mockReadinessCanLaunch = true;
+    selectReadyLocust();
+    const withdraw = jest.fn();
+    mockMaterializeCampaignMissionEncounter.mockImplementation(async () => {
+      const { campaign, switchCampaign } = mockCampaignStore.getState();
+      switchCampaign(
+        {
+          ...campaign!,
+          coopSession: createHostCoopSession('ROOM1', 'match-1'),
+        },
+        'server',
+      );
+      return { encounterId: 'encounter-ready', withdraw };
+    });
+    render(<CampaignDashboardPage />);
+    await waitForLaunchReady();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Generate Mission' }),
+    );
+    expect(
+      await screen.findByText(/: The co-op session of this campaign changed/),
+    ).toBeInTheDocument();
+    expect(withdraw).toHaveBeenCalledTimes(1);
+    expect(mockCampaignStore.getState().campaign?.missions.size).toBe(0);
+    expect(mockRosterCreateMission).not.toHaveBeenCalled();
+    expect(mockRouterPush).not.toHaveBeenCalled();
+  });
+
+  it('records no generated mission when a listener opens another campaign', async () => {
+    mockReadinessCanLaunch = true;
+    selectReadyLocust();
+    const own = mockCampaignStore.getState().campaign!;
+    const other = { ...own, id: 'other', missions: new Map() };
+    mockMaterializeCampaignMissionEncounter.mockResolvedValue({
+      encounterId: 'encounter-ready',
+    });
+    render(<CampaignDashboardPage />);
+    await waitForLaunchReady();
+    const stop = mockCampaignStore.subscribe(({ campaign }) => {
+      if (!campaign?.missions.size) return;
+      stop();
+      noteOpenCampaign({ campaign: other }, { campaign: own });
+      mockCampaignStore.setState({ campaign: other });
+    });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Generate Mission' }),
+    );
+    await waitFor(() =>
+      expect(mockCampaignStore.getState().campaign?.id).toBe('other'),
+    );
+    await act(async () => undefined);
+    expect(mockCampaignStore.getState().campaign?.missions.size).toBe(0);
+    expect(mockRosterCreateMission).not.toHaveBeenCalled();
+    expect(mockPersistCampaign).not.toHaveBeenCalled();
+    expect(mockRouterPush).not.toHaveBeenCalled();
+  });
+
   it('escapes a materialized encounter id when routing a generated campaign mission', async () => {
     mockReadinessCanLaunch = true;
     selectReadyLocust();
@@ -577,26 +784,63 @@ describe('CampaignDashboardPage reactivity', () => {
     expect(mockRouterPush).not.toHaveBeenCalled();
   });
 
-  it('blocks a custom selection before materializing a dashboard mission', async () => {
-    mockReadinessCanLaunch = true;
-    mockSelectedRosterUnits = [
-      {
-        unitId: 'unit-custom',
-        unitName: 'Custom Atlas',
-        unitRef: 'locust-lct-1v',
-        unitSource: 'custom',
-        pilotId: 'pilot-alpha',
-        readiness: 'Ready',
-      },
-    ];
-    render(<CampaignDashboardPage />);
-    await waitForLaunchReady();
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Generate Mission' }),
-    );
-    expect(
-      await screen.findByTestId('generate-mission-error'),
-    ).toHaveTextContent('cannot launch yet');
-    expect(mockMaterializeCampaignMissionEncounter).not.toHaveBeenCalled();
-  });
+  it.each(['stays', 'switches', 'returns'])(
+    'keeps a late custom design refusal with its visit when the player %s',
+    async (destination) => {
+      const { fetchAssignedDesign } = jest.requireMock<{
+        fetchAssignedDesign: jest.Mock;
+      }>('@/lib/campaign/fetchAssignedDesign');
+      mockReadinessCanLaunch = true;
+      mockSelectedRosterUnits = [
+        {
+          unitId: 'unit-custom',
+          unitName: 'Custom Atlas',
+          unitRef: 'locust-lct-1v',
+          unitSource: 'custom',
+          pilotId: 'pilot-alpha',
+          readiness: 'Ready',
+        },
+      ];
+      const own = mockCampaignStore.getState().campaign!;
+      const other = {
+        ...own,
+        id: 'other',
+        name: 'Bravo Company',
+        missions: new Map(),
+      };
+      const page = render(<CampaignDashboardPage />);
+      await waitForLaunchReady();
+      const gate = Promise.withResolvers<void>();
+      fetchAssignedDesign.mockClear();
+      fetchAssignedDesign.mockImplementationOnce(async () => {
+        await gate.promise;
+        return { kind: 'unbound' };
+      });
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Generate Mission' }),
+      );
+      expect(fetchAssignedDesign).toHaveBeenCalledTimes(1);
+      const open = (next: typeof own, previous: typeof own) => {
+        noteOpenCampaign({ campaign: next }, { campaign: previous });
+        mockRouteCampaignId = next.id;
+        act(() => mockCampaignStore.setState({ campaign: next }));
+        page.rerender(<CampaignDashboardPage />);
+      };
+      if (destination !== 'stays') open(other, own);
+      if (destination === 'returns') open({ ...own }, other);
+      await act(async () => gate.resolve());
+      if (destination === 'stays') {
+        expect(screen.getByTestId('generate-mission-error')).toHaveTextContent(
+          'cannot launch yet',
+        );
+      } else {
+        expect(
+          screen.queryByTestId('generate-mission-error'),
+        ).not.toBeInTheDocument();
+      }
+      expect(mockMaterializeCampaignMissionEncounter).not.toHaveBeenCalled();
+      expect(mockPersistCampaign).not.toHaveBeenCalled();
+      expect(mockRouterPush).not.toHaveBeenCalled();
+    },
+  );
 });

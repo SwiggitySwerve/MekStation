@@ -4,16 +4,20 @@ import type {
 } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 
-import { battleToFight } from '@/lib/campaign/contracts/contractBattles';
+import {
+  battleToFight,
+  encountersOf,
+} from '@/lib/campaign/contracts/contractBattles';
 import { readRecordedCoopEncounter } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { battleOnGround } from '@/lib/campaign/scenario/battleOnGround';
 import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
 import { loadStarMap } from '@/lib/starmap/starMap';
+import { whileStaying } from '@/stores/campaign/campaignVisit';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { lostBattleIds } from '@/types/campaign/BattleCorrection';
-import { contractBattleIds } from '@/types/campaign/Mission';
+import { contractBattleIds, isContract } from '@/types/campaign/Mission';
 import {
   hiddenInformationOf,
   hidesInformation,
@@ -24,6 +28,10 @@ import type {
   ICoopLaunchMissionInput,
 } from './missionLaunchPage.launch';
 
+import {
+  requireVisit,
+  surfacePageLaunchFailure,
+} from './missionLaunchPage.guards';
 import { buildLaunchEncounter, unitsOnMap } from './missionLaunchPage.helpers';
 import { launchOnItsSite } from './missionLaunchPage.site';
 
@@ -42,12 +50,14 @@ export function coopDestination(
   });
 }
 
+/** A guest opens the battle of this page that the host recorded. A failure is shown, not thrown. */
 export async function joinRecordedCoopMission(
   input: ILaunchMissionInput,
 ): Promise<void> {
   const {
     campaign,
     missionKey,
+    battleKey,
     store,
     router,
     localChoice,
@@ -55,6 +65,7 @@ export async function joinRecordedCoopMission(
     setLaunchError,
   } = input;
   if (!campaign || !missionKey) return;
+  const isHere = whileStaying(campaign.id);
   setIsLaunching(true);
   setLaunchError(null);
   try {
@@ -75,17 +86,21 @@ export async function joinRecordedCoopMission(
         'The campaign session changed. Reopen this mission to join.',
       );
     }
+    const mission = current.missions.get(missionKey);
+    // Counted meanwhile, it is over, and no other battle takes its place.
+    const battle =
+      mission && isContract(mission)
+        ? mission.battles?.find(({ id }) => id === battleKey)
+        : undefined;
     const encounterId =
       localChoice === 'deploy'
         ? await readRecordedCoopEncounter(
-            current.missions.get(missionKey)?.scenarioIds ?? [],
+            encountersOf(mission, battle),
             undefined,
-            [
-              ...contractBattleIds(current.missions.get(missionKey)),
-              ...lostBattleIds(current),
-            ],
+            [...contractBattleIds(mission), ...lostBattleIds(current)],
           )
         : null;
+    if (!isHere() || input.left.aborted) return;
     const navigated = await router.push(
       coopDestination(campaign.id, missionKey, localChoice === 'deploy', {
         encounterId: encounterId ?? undefined,
@@ -93,6 +108,8 @@ export async function joinRecordedCoopMission(
     );
     if (navigated === false)
       throw new Error('Navigation was cancelled. Retry to join the mission.');
+  } catch (error) {
+    surfacePageLaunchFailure(error, setLaunchError, isHere);
   } finally {
     setIsLaunching(false);
   }
@@ -117,11 +134,13 @@ async function battleOfLaunch({
 
 export async function prepareCoopMission(
   input: ICoopLaunchMissionInput,
+  isHere: () => boolean,
 ): Promise<CoopMissionLaunchOperation> {
   const { campaign, missionKey, matchId, store, contributions } = input;
   const { launchCoopMission, prepareCoopMissionLaunch } =
     await import('@/lib/campaign/coop/launchCoopMission');
-  useCampaignPersistenceStore.getState().clearLaunchConflict();
+  // The roster read next is the one of the open campaign.
+  requireVisit(isHere);
   // The browser's co-op session knows no design references; the roster does.
   const roster = useCampaignRosterStore.getState();
   const units = contributions
@@ -154,6 +173,7 @@ export async function prepareCoopMission(
             },
           )
         : launchCoopMission,
+    waitingResults: () => store.getState().pendingBattleOutcomes,
     forcesArriveLater: input.forcesArriveLater,
     ...(input.hidden && { hidden: hiddenInformationOf(input.hidden) }),
     beforeLaunch: () => {

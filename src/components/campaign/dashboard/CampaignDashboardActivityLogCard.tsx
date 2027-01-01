@@ -6,14 +6,14 @@
  * not read — the server already scoped the body.
  */
 
-import Link from 'next/link';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import type { ICampaignActivityDisplayRow } from '@/lib/campaign/activity/campaignActivityDisplay';
 import type { CampaignActivityFeedState } from '@/lib/campaign/hooks/useCampaignActivityFeed';
 import type { ActivityLogCategory } from '@/types/campaign/ActivityLog';
 
-import { KindSign } from '@/components/ui/LogKind';
+import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
+import { useTabKeyboardNavigation } from '@/hooks/useKeyboardNavigation';
 import {
   activityCategoriesFor,
   campaignActivityFeedNotice,
@@ -22,6 +22,7 @@ import {
 import { CATEGORY_LABELS } from '../campaignLogLine';
 import { CampaignLogRow } from '../CampaignLogRow';
 import { CampaignPanel } from '../CampaignPanel';
+import { CampaignDashboardLink } from './CampaignDashboardLink';
 
 export interface IActivityLogCardProps {
   readonly campaignId: string;
@@ -29,17 +30,107 @@ export interface IActivityLogCardProps {
   readonly feed: CampaignActivityFeedState;
 }
 
+/**
+ * One row of kinds. Where it is wider than the card it scrolls sideways, and
+ * an edge that hides more kinds fades. The shared `Tabs` scrolls its chosen
+ * tab into view when it appears, which would move the page down to this card.
+ */
+function ActivityTabs({
+  idBase,
+  categories,
+  active,
+  onChange,
+}: {
+  readonly idBase: string;
+  readonly categories: readonly ActivityLogCategory[];
+  readonly active: ActivityLogCategory;
+  readonly onChange: (category: ActivityLogCategory) => void;
+}): React.ReactElement {
+  const row = useRef<HTMLDivElement>(null);
+  const [moreLeft, setMoreLeft] = useState(false);
+  const [moreRight, setMoreRight] = useState(false);
+  const measure = (): void => {
+    if (!row.current) return;
+    const { scrollLeft, scrollWidth, clientWidth } = row.current;
+    setMoreLeft(scrollLeft > 1);
+    setMoreRight(scrollLeft + clientWidth < scrollWidth - 1);
+  };
+  useEffect(() => {
+    measure();
+    // The tabs grow when the font arrives, the row with the window.
+    const observer = new ResizeObserver(measure);
+    for (const box of [row.current, ...(row.current?.children ?? [])])
+      if (box) observer.observe(box);
+    return () => observer.disconnect();
+  }, [categories.length]);
+
+  const choose = (category: ActivityLogCategory): void => {
+    onChange(category);
+    const tab = row.current?.children[categories.indexOf(category)];
+    if (!(tab instanceof HTMLElement)) return;
+    tab.focus({ preventScroll: true });
+    tab.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  };
+  const onKeyDown = useTabKeyboardNavigation(
+    categories.map((id) => ({ id })),
+    active,
+    (id) => choose(id as ActivityLogCategory),
+  );
+
+  return (
+    <div className="border-edge-box border-b">
+      <div
+        ref={row}
+        role="tablist"
+        aria-label="Kind of Activity"
+        onKeyDown={onKeyDown}
+        onScroll={measure}
+        className={`flex scroll-px-12 overflow-x-auto ${moreLeft ? 'mask-l-from-[calc(100%-3rem)]' : ''} ${moreRight ? 'mask-r-from-[calc(100%-3rem)]' : ''}`}
+      >
+        {categories.map((cat) => (
+          <button
+            key={cat}
+            type="button"
+            role="tab"
+            id={`${idBase}-tab-${cat}`}
+            data-testid={`activity-log-tab-${cat}`}
+            aria-selected={cat === active}
+            aria-controls={`${idBase}-panel`}
+            tabIndex={cat === active ? 0 : -1}
+            onClick={() => choose(cat)}
+            className={`${CONTROL_HEIGHT} focus-visible:ring-accent shrink-0 rounded-none border-b-2 px-2 py-1 text-sm focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset ${
+              cat === active
+                ? 'border-accent text-accent'
+                : 'text-text-theme-secondary hover:text-text-theme-primary border-transparent'
+            }`}
+          >
+            {CATEGORY_LABELS[cat]}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function ActivityLogCard({
   campaignId,
   rows,
   feed,
 }: IActivityLogCardProps): React.ReactElement {
-  const [activeCategory, setActiveCategory] =
-    useState<ActivityLogCategory>('battle');
+  const idBase = useId();
+  const [chosen, setChosen] = useState<ActivityLogCategory>('battle');
+  const categories = activityCategoriesFor(rows);
+  // The game master's kind goes when its last row does.
+  const activeCategory = categories.includes(chosen) ? chosen : 'battle';
   const notice = campaignActivityFeedNotice(feed);
   const sourceLabel = feed.source === 'local' ? feed.sourceLabel : undefined;
+  // The ten newest rows of this kind, the latest first.
   const filtered = useMemo(
-    () => rows.filter((entry) => entry.category === activeCategory).slice(-10),
+    () =>
+      rows
+        .filter((entry) => entry.category === activeCategory)
+        .slice(-10)
+        .reverse(),
     [rows, activeCategory],
   );
 
@@ -55,70 +146,55 @@ export function ActivityLogCard({
         )
       }
       footer={
-        <Link
-          prefetch={false}
-          href={`/gameplay/campaigns/${campaignId}/log`}
-          className="inline-flex items-center text-xs text-sky-400 hover:text-sky-200 pointer-coarse:min-h-11"
-        >
-          View Full Log →
-        </Link>
+        <CampaignDashboardLink href={`/gameplay/campaigns/${campaignId}/log`}>
+          View Full Log
+        </CampaignDashboardLink>
       }
     >
       {notice && (
         <p
           data-testid={notice.testid}
-          className="text-text-theme-secondary text-xs"
+          className="text-text-theme-secondary text-sm"
         >
           {notice.message}
         </p>
       )}
       {(!notice || notice.keepsEntries) && (
         <>
-          <nav
-            role="tablist"
-            className="border-edge-box -mb-px flex flex-wrap gap-1 border-b"
+          <ActivityTabs
+            idBase={idBase}
+            categories={categories}
+            active={activeCategory}
+            onChange={setChosen}
+          />
+          <div
+            role="tabpanel"
+            id={`${idBase}-panel`}
+            aria-labelledby={`${idBase}-tab-${activeCategory}`}
           >
-            {activityCategoriesFor(rows).map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                role="tab"
-                data-testid={`activity-log-tab-${cat}`}
-                aria-selected={cat === activeCategory}
-                onClick={() => setActiveCategory(cat)}
-                className={
-                  cat === activeCategory
-                    ? 'border-b-2 border-sky-400 px-2 py-1 text-xs text-sky-200 pointer-coarse:min-h-11 pointer-coarse:min-w-11'
-                    : 'text-text-theme-secondary hover:text-text-theme-primary px-2 py-1 text-xs pointer-coarse:min-h-11 pointer-coarse:min-w-11'
-                }
+            {filtered.length === 0 ? (
+              <p
+                data-testid="activity-log-empty"
+                className="text-text-theme-secondary mt-3 text-sm"
               >
-                {CATEGORY_LABELS[cat]}
-              </button>
-            ))}
-          </nav>
-          {filtered.length === 0 ? (
-            <p
-              data-testid="activity-log-empty"
-              className="text-text-theme-muted mt-3 text-xs"
-            >
-              No {CATEGORY_LABELS[activeCategory].toLowerCase()} entries yet.
-            </p>
-          ) : (
-            <div className="mt-2">
-              {filtered.map((entry) => (
-                <CampaignLogRow
-                  key={entry.id}
-                  entry={entry}
-                  data-testid={`activity-log-entry-${entry.id}`}
-                  result={
-                    <>
-                      <KindSign kind="date" /> {entry.date ?? entry.campaignDay}
-                    </>
-                  }
-                />
-              ))}
-            </div>
-          )}
+                No {CATEGORY_LABELS[activeCategory].toLowerCase()} entries yet.
+              </p>
+            ) : (
+              // The rows start and end at the edges of the card's other lines
+              // and are written in the size of the tabs above them.
+              <div className="-mx-2 mt-2 text-pretty *:border-l-0 *:text-sm *:leading-5">
+                {filtered.map((entry) => (
+                  <CampaignLogRow
+                    key={entry.id}
+                    entry={entry}
+                    resultFirst
+                    data-testid={`activity-log-entry-${entry.id}`}
+                    result={entry.date ?? `Day ${entry.campaignDay}`}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
         </>
       )}
     </CampaignPanel>

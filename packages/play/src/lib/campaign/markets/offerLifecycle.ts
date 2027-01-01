@@ -8,6 +8,7 @@ import type {
 } from '@/types/campaign/markets/marketTypes';
 import type { Money } from '@/types/campaign/Money';
 
+import { dayAdvanceRefusal } from '@/lib/campaign/dayAdvanceRefusal';
 import { unitPriceTech } from '@/lib/finances/equipmentPrice';
 import { groupMayBuy } from '@/lib/finances/priceSettings';
 import {
@@ -44,9 +45,7 @@ export function localMarketRefusal(
   dayAdvanceInFlight = false,
 ): string | undefined {
   if (campaign.coopSession) return COOP_MARKET_REFUSAL;
-  if (dayAdvanceInFlight)
-    return 'Wait for the campaign clock to finish advancing.';
-  return undefined;
+  return dayAdvanceRefusal(dayAdvanceInFlight);
 }
 
 /** A co-op guest reads the host's offers and cannot act on them. */

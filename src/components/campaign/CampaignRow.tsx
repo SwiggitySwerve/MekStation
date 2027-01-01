@@ -8,6 +8,8 @@ interface CampaignRowProps {
   readonly facts?: React.ReactNode;
   /** What needs a line of its own under the facts. */
   readonly children?: React.ReactNode;
+  /** The children take the width of the row, also under its actions. */
+  readonly wide?: boolean;
   /** Badges and buttons at the right edge; below the text on a phone. */
   readonly actions?: React.ReactNode;
   /** Short actions stay beside the name on a phone too. */
@@ -26,6 +28,7 @@ export function CampaignRow({
   title,
   facts,
   children,
+  wide = false,
   actions,
   inline = false,
   level = 3,
@@ -61,11 +64,12 @@ export function CampaignRow({
             {facts}
           </div>
         )}
-        {children}
+        {!wide && children}
       </div>
       {actions && (
         <div className="flex flex-wrap items-center gap-2">{actions}</div>
       )}
+      {wide && <div className="basis-full empty:hidden">{children}</div>}
     </li>
   );
 }

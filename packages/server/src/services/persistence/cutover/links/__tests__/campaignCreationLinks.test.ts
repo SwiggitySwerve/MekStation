@@ -3,9 +3,8 @@
  * inventory and the copy rehearsal.
  *
  * The stores are written by their owners: the match create route makes the
- * hosted match that registers the campaign, runs
- * `commitCampaignCreationCheckpoint` and registers the host. The checkpoint
- * binds the GM seat and records each tactical slot's force under the
+ * hosted match that registers the campaign, prepares the creation checkpoint
+ * and registers the host, which commits it. The checkpoint binds the GM seat and records each tactical slot's force under the
  * reserved `CAMPAIGN_CREATION_MISSION_ID`. Nothing in that path writes a
  * `campaign_session` row, and the reserved id is not a mission in the
  * envelope, so neither may be read as damage.

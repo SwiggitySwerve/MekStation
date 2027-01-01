@@ -17,7 +17,6 @@ import {
   campaignFromBackup,
   lossOfBackup,
 } from '@/lib/campaign/battle/battleCorrection';
-import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { campaignSaveNow } from '@/services/campaignPersistence/CampaignBattleSaves';
 import {
@@ -44,14 +43,15 @@ import {
   writeCampaignBackup,
   type ICampaignBackup,
 } from './campaignBackupFiles';
+import { CampaignNotOpenedError, checkCampaign } from './campaignHealth';
 import {
-  campaignLaunchHeadPorts,
-  resolveCampaignLaunchHead,
-} from './campaignLaunchHead';
+  readLogWithoutMarker,
+  requireLogRead,
+} from './campaignLogWithoutMarker';
 import { readCampaignJournalState } from './campaignRecordJournalState';
 import { campaignSnapshotCommand } from './campaignSourceGenesis';
 import { isCampaignSourceHere } from './localCampaignSource';
-import { resolveCampaignAuthorityFromStores } from './resolveCampaignAuthorityFromStores';
+import { resolveStoredCampaignAuthority } from './resolveCampaignAuthorityFromStores';
 
 /** Whether the campaign is this computer's own and has never had a log. */
 export function lacksSharedLog(
@@ -91,26 +91,47 @@ function firstSnapshot(
   return command.kind === 'ready' ? toJournalBatch(command) : null;
 }
 
-/** Entries without a marker can be continued: whole, and on the first line. */
-async function canContinueLog(
-  journal: SQLiteEventJournal<ICampaignJournalEnvelope>,
-  campaignId: string,
-): Promise<boolean> {
-  const head = resolveCampaignLaunchHead(campaignLaunchHeadPorts(), campaignId);
-  if (head.kind === 'no-authoritative-stream') return true;
-  if (head.kind !== 'head' || head.branchId !== ROOT_EVENT_BRANCH_ID)
-    return false;
-  const authority = await resolveCampaignAuthorityFromStores(
-    {
-      readMarker: () => ({
-        kind: 'ok',
-        marker: createJournalNativeMarker(campaignId),
-      }),
-      journal: () => journal,
-    },
+const NOT_OPENED = {
+  orders:
+    'Co-op paused. The saved campaign may be missing earlier orders. Both the save and the orders are intact.',
+  damaged:
+    "Co-op paused. This campaign's history is damaged. Your save is unchanged.",
+  unfit:
+    'Co-op paused. Check whether a unit belongs to two of your forces. Your save is unchanged.',
+} as const;
+
+/** A log without a marker that no save goes on from: none says what it has. */
+const isUnsettled = (
+  log: ReturnType<typeof readLogWithoutMarker>,
+): log is 'orders' | 'damaged' => log === 'orders' || log === 'damaged';
+
+/**
+ * Whether the saved row stands beside a log it cannot join. `requireSharedLog`
+ * opens no room for it, now or later. Nor does it open one while the log cannot
+ * be read, so that counts too, and never fails the answer that says it.
+ */
+export function standsApartFromLog(
+  db: Database.Database,
+  record: SerializedCampaign,
+): boolean {
+  if (!lacksSharedLog(db, record)) return false;
+  try {
+    return isUnsettled(readLogWithoutMarker(db, record.campaignId));
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Why a campaign without a marker cannot go on from its log beside a save that
+ * does not say what it includes. Throws when the log could not be read.
+ */
+export function unsettledLogRefusal(campaignId: string): string {
+  const log = readLogWithoutMarker(
+    getSQLiteService().getDatabase(),
     campaignId,
   );
-  return authority.kind === 'journal';
+  return NOT_OPENED[log === 'damaged' ? log : 'orders'];
 }
 
 /**
@@ -122,6 +143,56 @@ export async function addSharedLog(
   campaignId: string,
   isHosted: () => boolean,
 ): Promise<ICampaignBackupInfo | null> {
+  const added = await tryAddSharedLog(campaignId, isHosted);
+  return typeof added === 'string' ? null : added;
+}
+
+/**
+ * Throws `CampaignNotOpenedError` when what a host would start from is damaged:
+ * the marker or the log, and without a marker the saved campaign. With a log a
+ * damaged save does not matter here. Any other error: a read failed.
+ */
+export function requireIntactCampaign(campaignId: string): void {
+  const db = getSQLiteService().getDatabase();
+  const read = readCampaignMigrationMarker(campaignId, db);
+  if (read.kind === 'not_found') {
+    const { damage } = checkCampaign(campaignId, db);
+    if (damage) throw new CampaignNotOpenedError(damage.detail);
+    return;
+  }
+  const authority = resolveStoredCampaignAuthority(db, campaignId, read);
+  requireLogRead(db, campaignId, authority);
+  // Nothing writes a marker in another state: it does not say what counts.
+  if (authority.kind !== 'journal')
+    throw new CampaignNotOpenedError(NOT_OPENED.damaged);
+}
+
+/**
+ * Gives a campaign whose old session is opened again the log it lacks, so that
+ * its host goes on from the save and not from the day it was first hosted.
+ * Throws `CampaignNotOpenedError` for one that must stay closed, any other
+ * error when trying again can help. Neither changes the campaign or its log.
+ * The caller holds the campaign's turn (`CampaignHostRegistry.inTurn`); none is
+ * taken here.
+ */
+export async function requireSharedLog(
+  campaignId: string,
+  isHosted: () => boolean,
+): Promise<void> {
+  const db = getSQLiteService().getDatabase();
+  const added = await tryAddSharedLog(campaignId, isHosted);
+  if (typeof added === 'string')
+    throw new CampaignNotOpenedError(NOT_OPENED[added]);
+  const stored = readCampaign(campaignId);
+  if (stored.kind === 'ok' && lacksSharedLog(db, stored.record))
+    throw new Error(`Campaign ${campaignId} was saved while it got its log`);
+}
+
+/** `addSharedLog`, or what stands in its way. */
+async function tryAddSharedLog(
+  campaignId: string,
+  isHosted: () => boolean,
+): Promise<ICampaignBackupInfo | keyof typeof NOT_OPENED | null> {
   const db = getSQLiteService().getDatabase();
   const madeAt = new Date().toISOString();
   const journal = new SQLiteEventJournal<ICampaignJournalEnvelope>(
@@ -136,16 +207,15 @@ export async function addSharedLog(
       ? stored.record
       : null;
   };
-  if (!isOpen() || !(await canContinueLog(journal, campaignId))) return null;
+  if (!isOpen()) return null;
+  // Without a marker no save says which orders of its log it includes.
+  const log = readLogWithoutMarker(db, campaignId);
+  if (isUnsettled(log)) return log;
 
   const save = campaignSaveNow(db, campaignId);
   const before = isOpen();
-  if (
-    !save ||
-    !before ||
-    !firstSnapshot(db, before, save.journalRevision, madeAt)
-  )
-    return null;
+  if (!save || !before) return null;
+  if (!firstSnapshot(db, before, save.journalRevision, madeAt)) return 'unfit';
   const backup: ICampaignBackup = { ...save, madeAt };
   const file = writeCampaignBackup(db, backup);
   let added = false;

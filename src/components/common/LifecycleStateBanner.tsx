@@ -19,6 +19,7 @@ import React from 'react';
 
 import type { LifecycleState } from '@/lib/lifecycle/lifecycleState';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { LIFECYCLE_TONE } from '@/lib/lifecycle/lifecycleState';
 
 export interface LifecycleStateBannerProps {
@@ -34,6 +35,30 @@ export interface LifecycleStateBannerProps {
    * shared `data-state` WITHOUT breaking the readers of the old one.
    */
   readonly extraDataAttributes?: Readonly<Record<string, string>>;
+  /**
+   * Draws `live` as a plain line with the sync icon. For a page that also has
+   * a save bar, where a green box reads as "saved". Every other state keeps
+   * its coloured box.
+   */
+  readonly plainWhenLive?: boolean;
+  /**
+   * Draws the given state as `plainWhenLive` draws `live`, for trouble that the
+   * page already shows elsewhere together with its remedy.
+   */
+  readonly plain?: boolean;
+  /**
+   * Only reads `live` out, for a panel beside one that already shows the
+   * connection. Every other state keeps its coloured box.
+   */
+  readonly quietWhenLive?: boolean;
+  /** Space around the strip where it is shown. */
+  readonly className?: string;
+  /**
+   * The strip explains a title that already names the state with its icon: the
+   * plain live line is quiet and has no icon. Every other state keeps its
+   * coloured box, in larger text.
+   */
+  readonly titled?: boolean;
 }
 
 /** The always-on posture strip. */
@@ -42,7 +67,14 @@ export function LifecycleStateBanner({
   message,
   testId,
   extraDataAttributes,
+  plain = false,
+  plainWhenLive = false,
+  quietWhenLive = false,
+  className = '',
+  titled = false,
 }: LifecycleStateBannerProps): React.ReactElement {
+  const quiet = quietWhenLive && state === 'live';
+  const asLine = plain || (plainWhenLive && state === 'live');
   return (
     <p
       data-testid={testId}
@@ -65,8 +97,21 @@ export function LifecycleStateBanner({
       // may announce only the changed words, which turns "you are up to
       // date" into a fragment that means nothing on its own.
       aria-atomic="true"
-      className={`rounded-control mb-3 border px-3 py-2 text-xs ${LIFECYCLE_TONE[state]}`}
+      className={
+        quiet
+          ? 'sr-only'
+          : asLine
+            ? `text-sm ${titled ? 'text-text-theme-secondary mt-0.5 text-pretty' : 'text-text-theme-primary mb-2 flex items-start gap-2'} ${className}`
+            : `rounded-control border px-3 py-2 ${titled ? 'mt-2 text-sm' : 'mb-3 text-xs'} ${LIFECYCLE_TONE[state]} ${className}`
+      }
     >
+      {asLine && !titled && (
+        <AppIcon
+          name="network"
+          size="inline"
+          className="text-text-theme-secondary mt-0.5 shrink-0"
+        />
+      )}
       {message}
     </p>
   );

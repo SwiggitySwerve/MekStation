@@ -16,6 +16,8 @@ export interface ILOSResult {
   readonly blockingTerrain?: TerrainType;
   /** Pure terrain elevation that blocks LOS without a blocking terrain feature */
   readonly blockingElevation?: number;
+  /** Set by `sightOfShot`: seen, but a building keeps shots off this infantry. */
+  readonly infantryProtected?: true;
   /** All intervening hexes (excluding endpoints) */
   readonly interveningHexes: readonly IHexCoordinate[];
   /** Intervening terrain that affects LOS as a to-hit/visibility modifier */

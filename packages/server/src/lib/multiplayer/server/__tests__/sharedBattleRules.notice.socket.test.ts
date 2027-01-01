@@ -49,15 +49,15 @@ async function seated(fixture: Fixture) {
 /** A GM-only fact, so every later full-state snapshot is withheld from players. */
 async function commitGmFact(fixture: Fixture, gm: ObservedSocket) {
   const { entry } = fixture;
-  const arrived = nextFrame(gm, 'PilotHired');
+  const arrived = nextFrame(gm, 'ParticipantRemoved');
   await entry.host._commitEventsForTests([
     {
-      type: 'PilotHired',
+      type: 'ParticipantRemoved',
       campaignId: entry.campaignId,
       ts: new Date().toISOString(),
       authorPlayerId: fixture.host.playerId,
       scope: 'gm',
-      payload: { pilot: { pilotId: SECRET, name: SECRET }, cost: 0 },
+      payload: { participantId: SECRET },
     },
   ]);
   await arrived;

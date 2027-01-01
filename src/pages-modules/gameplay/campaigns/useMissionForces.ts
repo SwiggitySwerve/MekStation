@@ -4,9 +4,13 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IMissionForceChosenPayload } from '@/types/campaign/CampaignSync';
 import type { MissionHostChoices } from '@/types/multiplayer/Protocol';
 
+import { bindHostCampaignMirror } from '@/components/campaign/coop/hostCampaignMirror';
 import { promptsBattlesRead } from '@/components/campaign/coop/useCoopBattles';
 import { promptsRulesRead } from '@/components/campaign/coop/useSharedBattleRules';
-import { connectStoredCampaignSyncTransport } from '@/lib/campaign/coop/campaignSyncTransport';
+import {
+  connectStoredCampaignSyncTransport,
+  getActiveCampaignSyncTransport,
+} from '@/lib/campaign/coop/campaignSyncTransport';
 import {
   boundCampaignSyncTransport,
   followCampaignSyncSeat,
@@ -21,6 +25,8 @@ import {
   subscribeCoopParticipation,
 } from '@/lib/campaign/coop/coopRuntimeSession';
 import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
+import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
+import { bindGuestCampaignViews } from '@/stores/campaign/guestCampaignView';
 import { ForceRole } from '@/types/campaign/enums';
 
 import {
@@ -83,6 +89,7 @@ export function useMissionForces(
   const matchId = getCoopMatchId(session) ?? null;
   const campaignId = campaign?.id;
   const role = session?.mode;
+  const hosts = useHostsCoopSession(session);
   const roomCode = session?.roomCode;
   const seatPlayerId = matchId
     ? readCoopCampaignToken(matchId)?.playerId
@@ -119,6 +126,8 @@ export function useMissionForces(
   const [othersUnconfirmed, setOthersUnconfirmed] = useState(false);
   const [rulesPrompts, setRulesPrompts] = useState(0);
   const [battlePrompts, setBattlePrompts] = useState(0);
+  // Host: counts the connections closed to be sent a baseline again.
+  const [baselinesAsked, setBaselinesAsked] = useState(0);
 
   const showLocalPick = useCallback((pick: MissionForcePick): void => {
     localPickRef.current = pick;
@@ -178,16 +187,36 @@ export function useMissionForces(
       missionId,
       setRecords,
     );
-    connectStoredCampaignSyncTransport({
+    const live = getActiveCampaignSyncTransport(matchId);
+    const connection = connectStoredCampaignSyncTransport({
       expectedCampaignId: campaignId,
       matchId,
       role,
       roomCode,
     });
+    // The connection stays open for the pages after this one, so the game
+    // master's mirror starts with it. One opened before the server said that
+    // this browser hosts has none, and connects again for a new baseline.
+    const askForBaseline = (): void => {
+      connection?.close();
+      setBaselinesAsked((count) => count + 1);
+    };
+    const mirror =
+      hosts && connection
+        ? bindHostCampaignMirror({
+            campaignId,
+            matchId,
+            transport: connection,
+            reused: connection === live,
+            onNeedsBaseline: askForBaseline,
+          })
+        : undefined;
+    if (mirror?.behind) askForBaseline();
     // G2-RESEAT-1: A's listener is detached before B's is attached, so a
     // late A frame publishes nothing; B is told the current pick once.
     const stopFollowing = seat
       ? followCampaignSyncSeat(seat, (transport) => {
+          if (seat.role === 'guest') bindGuestCampaignViews(transport);
           const sendAskedForOthers = (): void =>
             askedForOthersRef.current.forEach((pick, forPlayerId) =>
               transport.sendParticipation(
@@ -298,10 +327,13 @@ export function useMissionForces(
     return () => {
       stopRecords();
       stopFollowing();
+      mirror?.release();
     };
   }, [
+    baselinesAsked,
     campaignId,
     forgetAskedForOthers,
+    hosts,
     matchId,
     missionId,
     noteAskedForOther,

@@ -279,7 +279,7 @@ function lightUrbanBlock(rng: ISceneryRandom): ISceneryBuilding[] {
 }
 
 export function populateScenery(
-  theme: SceneryTheme,
+  theme: Exclude<SceneryTheme, 'bunker'>,
   rng: ISceneryRandom,
 ): ISceneryProp[] {
   const placer = createPlacer(rng, 1.06);

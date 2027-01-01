@@ -40,6 +40,8 @@ import {
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
+import { send } from './campaignRouteFetch.test-helpers';
+
 const REF = 'atlas-as7-d';
 const UNIT = {
   id: REF,
@@ -101,7 +103,10 @@ function candidateForBattle(unitId = 'enemy-atlas'): ISalvageCandidate {
 
 registerTempCampaignDatabase('mekstation-salvage-enrollment-');
 let statuses: number[];
-let rejectPut: number | undefined;
+/** Takes the place of the server for one kind of request; `ask` still reaches it. */
+let answers: Partial<
+  Record<string, (ask: () => Promise<Response>) => Promise<Response>>
+>;
 let lastAnswer: unknown;
 let liveEntry: ICampaignHostRegistryEntry | undefined;
 const originalFetch = global.fetch;
@@ -112,7 +117,7 @@ beforeEach(() => {
   useCampaignRosterStore.getState().reset();
   useCampaignPersistenceStore.getState().reset();
   statuses = [];
-  rejectPut = undefined;
+  answers = {};
   liveEntry = undefined;
   window.sessionStorage.clear();
   jest.spyOn(getCanonicalUnitService(), 'getIndex').mockResolvedValue([
@@ -130,27 +135,12 @@ beforeEach(() => {
       const url = String(input);
       if (!url.startsWith('/api/campaigns/'))
         throw new Error(`Unexpected fetch ${url}`);
-      const method = init?.method === 'PUT' ? 'PUT' : 'GET';
-      const response =
-        rejectPut && method === 'PUT'
-          ? { status: rejectPut, json: { error: 'injected save refusal' } }
-          : await callId(
-              method,
-              decodeURIComponent(url.split('/').at(-1)!),
-              init?.body ? JSON.parse(String(init.body)) : undefined,
-              undefined,
-              {
-                authorization:
-                  new Headers(init?.headers).get('Authorization') ?? undefined,
-              },
-            );
-      lastAnswer = response;
+      // The route settles a failed save by its method and the ID in its headers.
+      const ask = () => send(url, init);
+      const response = await (answers[init?.method ?? 'GET']?.(ask) ?? ask());
+      lastAnswer = await response.json();
       statuses.push(response.status);
-      return {
-        ok: response.status >= 200 && response.status < 300,
-        status: response.status,
-        json: async () => response.json,
-      } as Response;
+      return response;
     },
   );
 });
@@ -385,38 +375,145 @@ it('accepting twice preserves one roster entry, one force membership, and recove
   ).toEqual(candidateForBattle().recovery?.combatState);
 });
 
-it.each([false, true])(
-  'a failed save leaves no partial enrollment (co-op: %s)',
-  async (coop) => {
+const failed = (status: number) =>
+  ({ ok: false, status, json: async () => ({}) }) as Response;
+
+/** Every place that says whether the salvaged unit has joined. */
+function enrollment(campaign: ICampaign) {
+  const stored = readCampaign(campaign.id);
+  if (stored.kind !== 'ok') throw new Error(stored.kind);
+  const { campaign: page, forcesStore } = getCampaignStore().getState();
+  const cached = (name: string) =>
+    JSON.parse(window.localStorage.getItem(name)!).state;
+  const { campaign: copy, pendingTradeBase } = cached('campaign-store');
+  const joined = (ids: readonly string[]) => ids.includes('enemy-atlas');
+  const units = (list: readonly { unitId: string }[]) =>
+    joined(list.map((unit) => unit.unitId));
+  const root = campaign.rootForceId;
+  const { body } = stored.record;
+  return {
+    page: [
+      units(useCampaignRosterStore.getState().units),
+      joined(page!.forces.get(root)!.unitIds),
+      joined(forcesStore!.getState().getForce(root)!.unitIds),
+      'enemy-atlas' in page!.unitCombatStates,
+      selectSalvageBay(page)[0].status === 'accepted',
+    ],
+    cache: [
+      units(cached('campaign-roster-store').units),
+      'enemy-atlas' in copy.unitCombatStates,
+    ],
+    /** The browser copy waits for the server's word and is no cache hit. */
+    provisional: pendingTradeBase !== undefined,
+    server: [
+      units(body.rosterProjection!.units),
+      'enemy-atlas' in body.unitCombatStates,
+    ],
+    version: stored.record.version,
+  };
+}
+
+const all = (is: boolean, version: number) => ({
+  page: [is, is, is, is, is],
+  cache: [is, is],
+  provisional: false,
+  server: [is, is],
+  version,
+});
+
+describe.each([false, true])('a failed save (co-op: %s)', (coop) => {
+  it('leaves no partial enrollment once the server rules the save out', async () => {
     const campaign = await seed(coop);
-    rejectPut = 500;
-    const result = await setSalvageItemStatus('enemy-atlas', 'accepted');
-    expect(result.applied).toBe(false);
-    expect(
-      useCampaignRosterStore.getState().units.map((unit) => unit.unitId),
-    ).toEqual(['existing-unit']);
-    expect(
-      getCampaignStore().getState().campaign?.forces.get(campaign.rootForceId)
-        ?.unitIds,
-    ).toEqual(['existing-unit']);
-    expect(
-      getCampaignStore().getState().campaign?.unitCombatStates['enemy-atlas'],
-    ).toBeUndefined();
-    expect(
-      getCampaignStore()
-        .getState()
-        .forcesStore?.getState()
-        .getForce(campaign.rootForceId)?.unitIds,
-    ).toEqual(['existing-unit']);
-    const cache = JSON.parse(window.localStorage.getItem('campaign-store')!);
-    expect(
-      cache.state.campaign.unitCombatStates['enemy-atlas'],
-    ).toBeUndefined();
+    const { version } = enrollment(campaign);
+    let late!: () => Promise<Response>;
+    answers.PUT = async (ask) => {
+      late = ask;
+      return failed(500);
+    };
+    const requests = statuses.length;
+    expect(await setSalvageItemStatus('enemy-atlas', 'accepted')).toEqual({
+      applied: false,
+      reason: 'MekStation answered with error 500',
+    });
+    expect(statuses.slice(requests)).toEqual([500, 200]);
+    expect(enrollment(campaign)).toEqual(all(false, version));
+    // The save itself arrives after all, and is refused.
+    expect((await late()).status).toBe(422);
+    expect(enrollment(campaign)).toEqual(all(false, version));
     expect(
       (await replayed(campaign.id)).rosterUnits['enemy-atlas'],
     ).toBeUndefined();
-  },
-);
+    // Accepting it again enrolls it once.
+    answers = {};
+    expect(await setSalvageItemStatus('enemy-atlas', 'accepted')).toEqual({
+      applied: true,
+    });
+    expect(enrollment(campaign)).toEqual(all(true, version + 1));
+  });
+
+  it('leaves no partial enrollment after a definite refusal', async () => {
+    const campaign = await seed(coop);
+    const { version } = enrollment(campaign);
+    answers.PUT = async () => failed(400);
+    const requests = statuses.length;
+    expect(
+      (await setSalvageItemStatus('enemy-atlas', 'accepted')).applied,
+    ).toBe(false);
+    // Nothing to settle: the server is not asked.
+    expect(statuses.slice(requests)).toEqual([400]);
+    expect(enrollment(campaign)).toEqual(all(false, version));
+  });
+
+  it('enrolls the unit once when the server had stored it before the error', async () => {
+    const campaign = await seed(coop);
+    const { version } = enrollment(campaign);
+    let puts = 0;
+    answers.PUT = async (ask) => {
+      const answer = await ask();
+      return ++puts === 1 ? failed(500) : answer;
+    };
+    expect(await setSalvageItemStatus('enemy-atlas', 'accepted')).toEqual({
+      applied: true,
+    });
+    expect(enrollment(campaign)).toEqual(all(true, version + 1));
+    await coldReload(campaign.id);
+    expect(
+      useCampaignRosterStore.getState().units.map((unit) => unit.unitId),
+    ).toEqual(['existing-unit', 'enemy-atlas']);
+  });
+
+  it.each(['had stored it', 'gets it later', 'never got it'])(
+    'keeps the whole enrollment while nobody can say that the server %s',
+    async (what) => {
+      const campaign = await seed(coop);
+      const { version } = enrollment(campaign);
+      let late!: () => Promise<Response>;
+      answers.PUT = async (ask) => {
+        late = ask;
+        if (what === 'had stored it') expect((await ask()).status).toBe(200);
+        return failed(500);
+      };
+      answers.PATCH = async () => failed(503);
+      expect(await setSalvageItemStatus('enemy-atlas', 'accepted')).toEqual({
+        applied: false,
+        reason: expect.stringMatching(/may already have stored it/),
+      });
+      const stored = what === 'had stored it';
+      expect(enrollment(campaign)).toEqual({
+        ...all(true, stored ? version + 1 : version),
+        provisional: true,
+        server: [stored, stored],
+      });
+      if (what === 'gets it later') expect((await late()).status).toBe(200);
+      // Save Now finds it stored, or stores it. It never joins twice.
+      answers = {};
+      expect(
+        (await useCampaignPersistenceStore.getState().saveCampaign()).status,
+      ).toBe('saved');
+      expect(enrollment(campaign)).toEqual(all(true, version + 1));
+    },
+  );
+});
 
 it.each([false, true])(
   'a real stale-version conflict leaves no partial enrollment (co-op: %s)',
@@ -578,21 +675,6 @@ it.each([
   expect(getCampaignStore().getState().campaign).toBe(before);
   expect(useCampaignRosterStore.getState().units).toBe(beforeRoster);
   expect(statuses).toHaveLength(requests);
-});
-
-it('can retry acceptance after a save failure without leaving a stale force projection', async () => {
-  await seed();
-  rejectPut = 500;
-  expect((await setSalvageItemStatus('enemy-atlas', 'accepted')).applied).toBe(
-    false,
-  );
-  rejectPut = undefined;
-  expect((await setSalvageItemStatus('enemy-atlas', 'accepted')).applied).toBe(
-    true,
-  );
-  expect(
-    useCampaignRosterStore.getState().units.map((unit) => unit.unitId),
-  ).toEqual(['existing-unit', 'enemy-atlas']);
 });
 
 it('a local commit exception restores roster and force membership before any PUT', async () => {

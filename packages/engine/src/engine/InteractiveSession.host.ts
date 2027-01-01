@@ -5,6 +5,7 @@
  * before any page runs. With none, as on the server, nothing is saved.
  */
 import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
+import type { ICampaignLaunchRecord } from '@/types/campaign/BattleUnitManifest';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
@@ -13,6 +14,12 @@ import type {
   IOutcomePublicationRecord,
   IPendingOutcomePublication,
 } from './combatOutcomeJournal';
+
+/**
+ * The name of the error with which a match log refuses an event because another
+ * tab has gone on with the match. The battle is then settled there, not here.
+ */
+export const MATCH_TAKEN_ERROR = 'MatchLogTakenError';
 
 /** The parts of a saved match log that a session reads and writes. */
 export interface IInteractiveMatchLog {
@@ -27,6 +34,8 @@ export interface IInteractiveMatchLog {
   getMatchMetadata(matchId: string): Promise<
     | {
         readonly assignedCatalogUnits?: readonly IAssignedCatalogUnit[];
+        readonly campaignLaunch?: ICampaignLaunchRecord;
+        readonly playedLaunch?: ICampaignLaunchRecord;
       }
     | undefined
   >;
@@ -35,6 +44,9 @@ export interface IInteractiveMatchLog {
     readonly status?: 'active' | 'completed';
     readonly assignedCatalogUnits?: readonly IAssignedCatalogUnit[];
     readonly watched?: true;
+    readonly campaignLaunch?: ICampaignLaunchRecord;
+    readonly linkConfirmed?: boolean;
+    readonly playedLaunch?: ICampaignLaunchRecord;
   }): Promise<unknown>;
   markMatchCompleted(matchId: string, completedAt?: string): Promise<unknown>;
   getOutcomePublication(
