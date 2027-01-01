@@ -1209,3 +1209,45 @@ it('has the options once more among the marked maps, for a phone', async () => {
   const options = within(list).getByRole('button', { name: NONE });
   expect(options.closest('.md\\:hidden')).not.toBeNull();
 }, 20_000);
+
+it('offers River Tunnel among the terrains, with its map and its units', async () => {
+  mockIndex = [
+    {
+      ...entry('foot-platoon-rifle', 'Foot Platoon', 'Rifle'),
+      family: 'infantry',
+    },
+    entry('wolverine-wvr-6r', 'Wolverine', 'WVR-6R'),
+    entry('commando-com-2d', 'Commando', 'COM-2D'),
+    entry('jenner-jr7-d', 'Jenner', 'JR7-D'),
+    ...PAIR,
+  ];
+  render(<SandboxPage />);
+  await screen.findByText('Hunchback HBK-4G');
+  fireEvent.change(screen.getByLabelText('Terrain'), {
+    target: { value: 'river-tunnel' },
+  });
+  expect(
+    await screen.findByText(
+      'Foot Platoon Rifle, Hunchback HBK-4G, Wolverine WVR-6R, Commando COM-2D',
+    ),
+  ).toBeInTheDocument();
+  expect(sideOf('Enemy Units')).toHaveTextContent(
+    'Centurion CN9-A, Jenner JR7-D, Commando COM-2D',
+  );
+  // One map of one size.
+  expect(screen.queryByLabelText('Size')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'New Map' })).toBeNull();
+  // Three standing entrances, and one sample in the key.
+  expect(screen.getAllByTestId('mark-tunnel')).toHaveLength(4);
+  expect(screen.getByText('Tunnel Entrance')).toBeInTheDocument();
+  expect(readSandboxSetup()?.map).toEqual({ kind: 'river-tunnel' });
+
+  cleanup();
+  render(<SandboxPage />);
+  expect(screen.getByLabelText('Terrain')).toHaveValue('river-tunnel');
+  fireEvent.change(screen.getByLabelText('Terrain'), {
+    target: { value: TerrainPreset.Clear },
+  });
+  expect(screen.getByLabelText('Size')).toBeInTheDocument();
+  expect(readSandboxSetup()?.map).toMatchObject({ kind: 'preset' });
+});
