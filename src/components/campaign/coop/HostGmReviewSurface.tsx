@@ -156,6 +156,7 @@ export function HostGmReviewSurface({
   // Only then is it sure that proposals arrive here and can be answered.
   const live = lifecycle === undefined || lifecycle.state === 'live';
   const idle = pending.length === 0;
+  const signedOut = lifecycle?.connectionGap === 'signed-out';
 
   return (
     <div
@@ -171,7 +172,9 @@ export function HostGmReviewSurface({
         // Nothing is seen below the title then, unless `children` bring a line.
         className={idle && live ? '[&>div:last-child]:mt-0' : undefined}
         actions={
-          idle && (
+          // What waits is unknown to a window that is not signed in.
+          idle &&
+          !signedOut && (
             <p
               data-testid="host-gm-review-empty"
               className="text-text-theme-secondary text-sm"
@@ -200,7 +203,8 @@ export function HostGmReviewSurface({
 
         {/* Whether the server will take a decision. Trouble is shown in its
           box; the good state is only read out, because Players shows that
-          this window is connected. */}
+          this window is connected. A missing sign-in is one line: Shared
+          Access warns of it above and has the button. */}
         {lifecycle && (
           // The proposals below show that they wait; the words are read out.
           <div className={lifecycle.state === 'pending' ? 'sr-only' : ''}>
@@ -209,7 +213,9 @@ export function HostGmReviewSurface({
               state={lifecycle.state}
               message={lifecycle.message}
               quietWhenLive
-              className="mt-3"
+              plain={signedOut}
+              titled={signedOut}
+              className={signedOut ? '' : 'mt-3'}
             />
           </div>
         )}

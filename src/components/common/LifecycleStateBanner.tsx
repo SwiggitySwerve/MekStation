@@ -42,6 +42,11 @@ export interface LifecycleStateBannerProps {
    */
   readonly plainWhenLive?: boolean;
   /**
+   * Draws the given state as `plainWhenLive` draws `live`, for trouble that the
+   * page already shows elsewhere together with its remedy.
+   */
+  readonly plain?: boolean;
+  /**
    * Only reads `live` out, for a panel beside one that already shows the
    * connection. Every other state keeps its coloured box.
    */
@@ -62,13 +67,14 @@ export function LifecycleStateBanner({
   message,
   testId,
   extraDataAttributes,
+  plain = false,
   plainWhenLive = false,
   quietWhenLive = false,
   className = '',
   titled = false,
 }: LifecycleStateBannerProps): React.ReactElement {
   const quiet = quietWhenLive && state === 'live';
-  const plain = plainWhenLive && state === 'live';
+  const asLine = plain || (plainWhenLive && state === 'live');
   return (
     <p
       data-testid={testId}
@@ -94,12 +100,12 @@ export function LifecycleStateBanner({
       className={
         quiet
           ? 'sr-only'
-          : plain
+          : asLine
             ? `text-sm ${titled ? 'text-text-theme-secondary mt-0.5 text-pretty' : 'text-text-theme-primary mb-2 flex items-start gap-2'} ${className}`
             : `rounded-control border px-3 py-2 ${titled ? 'mt-2 text-sm' : 'mb-3 text-xs'} ${LIFECYCLE_TONE[state]} ${className}`
       }
     >
-      {plain && !titled && (
+      {asLine && !titled && (
         <AppIcon
           name="network"
           size="inline"

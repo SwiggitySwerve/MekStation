@@ -11,6 +11,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import React from 'react';
 import { useStore } from 'zustand';
@@ -345,7 +346,7 @@ describe('ending a co-op session', () => {
     expect(screen.getByTestId('sign-in-coop-session-dialog')).toBeVisible();
   });
 
-  it('makes signing in the one loud step while signed out, and claims no save', () => {
+  it('names the missing sign-in, makes it the one loud step and keeps the end red and apart', () => {
     const server = installServer();
     seed(createHostCoopSession('ABC234', MATCH_ID));
     const { unmount } = render(<Page />);
@@ -356,15 +357,21 @@ describe('ending a co-op session', () => {
     const end = screen.getByRole('button', { name: 'End Session' });
 
     expect(controls).toHaveTextContent(
-      'You are not signed in as the host here. Sign in to save changes and receive proposals.',
+      'You are not signed in as the host here.You must sign in to save changes.',
     );
     expect(controls).not.toHaveTextContent(/\bsaved\b|\blost\b/i);
     expect(signInButton).toHaveClass('bg-accent');
-    expect(end).not.toHaveClass('text-danger');
-    expect(end).toHaveClass('border-transparent');
-    expect(signInButton.nextElementSibling).toBe(end);
+    // Red without a frame: neither a second loud button nor a Cancel.
+    expect(end).toHaveClass('text-danger', 'border-transparent!');
+    expect(end).not.toHaveClass('bg-accent');
+    // Signing in stands in the notice; the end is after it, on its own line.
+    const notice = within(controls).getByRole('status');
+    expect(notice).toHaveClass('w-full');
+    expect(notice).toContainElement(signInButton);
+    expect(notice).not.toContainElement(end);
+    expect(notice.nextElementSibling).toBe(end);
 
-    // Quiet, and still a question first.
+    // Still a question first.
     fireEvent.click(end);
     expect(screen.getByTestId('end-coop-session-dialog')).toBeVisible();
     expect(server.calls).toEqual([]);

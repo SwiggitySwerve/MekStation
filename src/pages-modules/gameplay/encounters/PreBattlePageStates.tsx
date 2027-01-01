@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 
 import {
   Button,
@@ -61,21 +61,32 @@ export function PreBattleNotFound({
 }: {
   readonly home: EncounterHome;
 }): React.ReactElement {
+  // The start that found this out was far down the page, and the place scrolled
+  // to stays when this short page replaces it: its words would be out of view.
+  const top = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    top.current?.scrollIntoView?.({ block: 'start' });
+  }, []);
   return (
-    <PageLayout title="Encounter Not Found" data-testid="pre-battle-not-found">
-      <Notice
-        action={
-          <Link
-            href={home.backLink}
-            prefetch={false}
-            className={buttonClasses('primary')}
-          >
-            {home.backLabel}
-          </Link>
-        }
+    <div ref={top}>
+      <PageLayout
+        title="Encounter Not Found"
+        data-testid="pre-battle-not-found"
       >
-        This encounter no longer exists. Go back and choose another.
-      </Notice>
-    </PageLayout>
+        <Notice
+          action={
+            <Link
+              href={home.backLink}
+              prefetch={false}
+              className={buttonClasses('primary')}
+            >
+              {home.backLabel}
+            </Link>
+          }
+        >
+          This encounter no longer exists. Go back and choose another.
+        </Notice>
+      </PageLayout>
+    </div>
   );
 }

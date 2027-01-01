@@ -202,7 +202,7 @@ describe('CampaignCoopRouteSurfaceConnected creator binding (P2CG1G2)', () => {
     const strip = () => screen.getByTestId('gm-lifecycle-state');
     const signedOut = mount('host', true);
     await settled();
-    expect(strip()).toHaveTextContent(/not signed in as the host here/i);
+    expect(strip()).toHaveTextContent(/^Sign in as host to receive/);
     expect(strip()).toHaveAttribute('data-state', 'blocked');
     signedOut.unmount();
 

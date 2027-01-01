@@ -186,12 +186,18 @@ export function CampaignAccessRow({
   const hostControls = coopSession && hostsSession && (
     <CoopSessionControls compact coopSession={coopSession} />
   );
+  // Beside the first line of the notice, not halfway down it.
+  const titleAtTop =
+    hostControls && needsHostSignIn(getCoopMatchId(coopSession));
   const row = (
     // A guest has no save bar between this row and the line of the navigation.
     <div
       className={`${dashboardRow} ${coopSession?.mode === 'guest' ? 'sm:border-t-0' : ''}`}
     >
-      <h2 id={headingId} className="text-text-theme-primary text-card">
+      <h2
+        id={headingId}
+        className={`text-text-theme-primary text-card ${titleAtTop ? 'sm:self-start' : ''}`}
+      >
         Shared Access
       </h2>
       {!coopSession && (

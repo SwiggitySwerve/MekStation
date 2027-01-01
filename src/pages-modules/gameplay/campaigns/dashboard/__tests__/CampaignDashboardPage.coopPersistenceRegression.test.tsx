@@ -499,7 +499,21 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
     expect(row).toContainElement(end);
     expect(row).not.toHaveClass('sm:border-t-0');
     // This window holds no sign-in, so the way back in stands there too.
-    expect(row).toHaveTextContent('You are not signed in as the host here');
+    expect(
+      screen.getAllByText('You are not signed in as the host here.'),
+    ).toHaveLength(1);
+    expect(row).toHaveTextContent(
+      'You are not signed in as the host here.You must sign in to save changes.',
+    );
+    // Its lines start at the left, the first one beside the title.
+    expect(
+      within(row).getByRole('heading', { name: 'Shared Access' }),
+    ).toHaveClass('sm:self-start');
+    expect(
+      within(access).getByRole('region', { name: 'Guest Proposals' }),
+    ).toHaveTextContent(
+      /^Guest ProposalsSign in as host to receive shared updates and answer proposals\.$/,
+    );
     expect(within(access).getAllByTestId('coop-session-controls')).toHaveLength(
       1,
     );

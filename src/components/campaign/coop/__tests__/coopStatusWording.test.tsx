@@ -87,7 +87,6 @@ describe('the host’s co-op panel', () => {
 
   it.each([
     ['reconnecting', 'reconnecting', /is being restored/i],
-    ['signed-out', 'blocked', /not signed in as the host/i],
     ['closed', 'blocked', /no longer connected/i],
   ] as const)(
     'keeps the coloured box of a %s window',
@@ -100,6 +99,21 @@ describe('the host’s co-op panel', () => {
       expect(status).not.toHaveClass('sr-only');
     },
   );
+
+  it('asks a signed-out host to sign in with one calm line, and lists nothing', () => {
+    showHost({ connectionGap: 'signed-out' });
+    const status = screen.getByTestId('gm-lifecycle-state');
+    expect(status).toHaveTextContent(
+      /^Sign in as host to receive shared updates and answer proposals\.$/,
+    );
+    // Shared Access says what is wrong and has the button; nothing is lost.
+    expect(status).not.toHaveClass('border');
+    expect(status).not.toHaveClass('sr-only');
+    expect(status).toHaveAttribute('data-state', 'blocked');
+    expect(screen.getAllByRole('status')).toContain(status);
+    // What waits is unknown here, so nothing says that nothing does.
+    expect(screen.queryByTestId('host-gm-review-empty')).toBeNull();
+  });
 
   it('says in one line that no proposal waits', () => {
     showHost();
@@ -116,7 +130,6 @@ describe('the host’s co-op panel', () => {
   });
 
   it.each([
-    { connectionGap: 'signed-out' },
     { connectionGap: 'closed' },
     { lastRefusalCode: 'PROJECTION_REBUILDING' },
   ] as const)(

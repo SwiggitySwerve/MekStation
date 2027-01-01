@@ -137,6 +137,8 @@ export interface IGmLifecyclePosture {
    */
   readonly commandsEnabled: boolean;
   readonly recovery: IGmRecoveryAction | null;
+  /** Set while the window does not hear the server, and says why. */
+  readonly connectionGap?: GmConnectionGap;
 }
 
 /** Why the host's window does not hear the session's server right now. */
@@ -205,7 +207,7 @@ const GM_MESSAGES: Readonly<
 /** What the host reads while the window does not hear the server. */
 const GM_GAP_MESSAGES: Readonly<Record<GmConnectionGap, string>> = {
   'signed-out':
-    'You are not signed in as the host here. Proposals and other news do not arrive until you sign in.',
+    'Sign in as host to receive shared updates and answer proposals.',
   reconnecting:
     'The connection was lost and is being restored. Changes may be missing here.',
   closed:
@@ -476,6 +478,7 @@ export function deriveGmLifecyclePosture(
       progressionEnabled: returns,
       commandsEnabled: returns,
       recovery: null,
+      connectionGap: input.connectionGap,
     };
   }
   if (input.refusal !== null) {

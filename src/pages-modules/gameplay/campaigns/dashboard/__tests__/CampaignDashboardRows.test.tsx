@@ -131,16 +131,19 @@ describe('Shared Access', () => {
     ]);
   });
 
-  it('keeps a missing sign-in at the top on a phone, because nothing can be saved', () => {
-    expect(showAccess(390, 'match-1')).toEqual([
-      'Shared Access',
-      'You are not signed in',
-      'Sign In as Host',
-      'End Session',
-      'Home Network',
-      'Co-op Preview Limits',
-    ]);
-  });
+  it.each([390, 768, 1440])(
+    'keeps a missing sign-in at the top at %i px, because nothing can be saved',
+    (width) => {
+      expect(showAccess(width, 'match-1')).toEqual([
+        'Shared Access',
+        'You are not signed in',
+        'Sign In as Host',
+        'End Session',
+        'Home Network',
+        'Co-op Preview Limits',
+      ]);
+    },
+  );
 });
 
 const missions = {

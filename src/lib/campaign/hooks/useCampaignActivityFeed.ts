@@ -12,6 +12,7 @@ import type { CampaignSeat } from '@/lib/events/storeCapabilityPorts';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { getActiveCampaignSyncTransport } from '@/lib/campaign/coop/campaignSyncTransport';
+import { lacksHostSession } from '@/lib/campaign/coop/hostSessionHandover';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import {
   activityBelongsTo,
@@ -25,6 +26,10 @@ export const LOCAL_CAMPAIGN_ACTIVITY_SOURCE_LABEL =
 
 export const CAMPAIGN_ACTIVITY_NEEDS_IDENTITY_MESSAGE =
   'Rejoin this co-op session to load the shared campaign log.';
+
+/** The same for the session's host, in the words of their button. */
+const CAMPAIGN_ACTIVITY_NEEDS_HOST_MESSAGE =
+  'Sign in as host to load the shared campaign log.';
 
 export type CampaignActivityFeedState =
   | {
@@ -220,10 +225,12 @@ function localFeed(
   };
 }
 
-function needsIdentityFeed(): CampaignActivityFeedState {
+function needsIdentityFeed(signedOutHost: boolean): CampaignActivityFeedState {
   return {
     source: 'needs-identity',
-    message: CAMPAIGN_ACTIVITY_NEEDS_IDENTITY_MESSAGE,
+    message: signedOutHost
+      ? CAMPAIGN_ACTIVITY_NEEDS_HOST_MESSAGE
+      : CAMPAIGN_ACTIVITY_NEEDS_IDENTITY_MESSAGE,
   };
 }
 
@@ -244,6 +251,10 @@ export function useCampaignActivityFeed(
   const participantId = identity.kind === 'pair' ? identity.participantId : '';
   const store = useCampaignStore();
   const activityLog = useStore(store, (state) => state.activityLog);
+  const coopMode = useStore(
+    store,
+    (state) => state.campaign?.coopSession?.mode,
+  );
   const viewerKey = campaignActivityFeedCacheKey(
     campaignId,
     sessionId,
@@ -318,7 +329,10 @@ export function useCampaignActivityFeed(
     [activityLog, campaignId, identity.kind],
   );
   if (local) return local;
-  if (identity.kind === 'needs-identity') return needsIdentityFeed();
+  if (identity.kind === 'needs-identity')
+    return needsIdentityFeed(
+      coopMode === 'host' && lacksHostSession(sessionId),
+    );
   return authoritative?.key === viewerKey
     ? authoritative.outcome
     : loadingFeed();

@@ -165,8 +165,14 @@ it('takes every start away once the server says the encounter is gone', async ()
       { success: false, error: 'Encounter not found', errorCode: 'NOT_FOUND' },
       400,
     );
+  expect(scrolledTo).not.toHaveBeenCalled();
   await press(auto());
   const page = screen.getByTestId('pre-battle-not-found');
+  // The start was far down; the short page is read from its title on.
+  expect(scrolledTo.mock.calls).toEqual([[{ block: 'start' }]]);
+  const [top] = scrolledTo.mock.contexts as HTMLElement[];
+  expect(top).toBeInTheDocument();
+  expect(top).toContainElement(page);
   expect(page).toHaveTextContent('This encounter no longer exists.');
   expect(
     within(page).getByRole('link', { name: 'Back to Encounters' }),
@@ -175,9 +181,14 @@ it('takes every start away once the server says the encounter is gone', async ()
   expect(screen.queryByTestId('auto-resolve-btn')).not.toBeInTheDocument();
   expect(screen.queryByTestId('launch-skirmish-btn')).not.toBeInTheDocument();
 
+  // Drawing it again does not pull a reader back to the top.
+  turnTo('enc-a');
+  expect(scrolledTo).toHaveBeenCalledTimes(1);
+
   // Only this one is gone.
   turnTo('enc-b');
   expect(auto()).toBeEnabled();
+  expect(scrolledTo).toHaveBeenCalledTimes(1);
 });
 
 it('keeps the words of any other refusal, and the other ways to start', async () => {

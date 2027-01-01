@@ -82,18 +82,23 @@ export function CoopSessionControls({
   if (coopSession && !hostsSession) return null;
   const hosting = coopSession !== undefined;
   const inviteOnly = compact && !hosting;
-  const layout = compact ? 'sm:justify-end' : hosting ? 'my-6' : 'mt-3';
   const matchId = getCoopMatchId(coopSession);
   const signedOut = hosting && needsHostSignIn(matchId);
-  const explanation = !inviteOnly && (
+  // Signed out, End Session starts the line below the notice.
+  const layout = compact
+    ? signedOut
+      ? ''
+      : 'sm:justify-end'
+    : hosting
+      ? 'my-6'
+      : 'mt-3';
+  const explanation = !inviteOnly && !signedOut && (
     <p
       className={`text-text-theme-secondary text-sm ${compact ? 'max-sm:w-full' : ''}`}
     >
-      {signedOut
-        ? 'You are not signed in as the host here. Sign in to save changes and receive proposals.'
-        : hosting
-          ? 'Ending the session disconnects everyone. The campaign stays yours.'
-          : 'Play this campaign with friends at home or at this computer.'}
+      {hosting
+        ? 'Ending the session disconnects everyone. The campaign stays yours.'
+        : 'Play this campaign with friends at home or at this computer.'}
     </p>
   );
 
@@ -106,37 +111,40 @@ export function CoopSessionControls({
       className={`flex flex-wrap items-center gap-3 focus:outline-none ${layout}`}
     >
       {compact && explanation}
-      {/* One group, so that neither button wraps to a line of its own. */}
-      <div
-        className={`flex flex-wrap items-center gap-2 ${inviteOnly ? 'w-full' : ''}`}
-      >
-        {signedOut && (
-          <Button
-            variant="primary"
-            onClick={() => setAction('sign-in')}
-            data-testid="sign-in-coop-session-btn"
-          >
-            Sign In as Host
-          </Button>
-        )}
-        <Button
-          fullWidth={inviteOnly}
-          // Signing in is the next step then; ending still asks first.
-          variant={signedOut ? 'ghost' : hosting ? 'danger' : 'secondary'}
-          // Like Delete Campaign: no frame that outshines a calm save.
-          className={
-            compact && hosting && !signedOut
-              ? 'border-transparent! px-0! hover:underline'
-              : undefined
-          }
-          onClick={() => setAction(hosting ? 'end' : 'host')}
-          data-testid={
-            hosting ? 'end-coop-session-btn' : 'host-coop-session-btn'
+      {signedOut && (
+        <Notice
+          tone="warning"
+          quietWarning
+          className="w-full"
+          title="You are not signed in as the host here."
+          action={
+            <Button
+              variant="primary"
+              onClick={() => setAction('sign-in')}
+              data-testid="sign-in-coop-session-btn"
+            >
+              Sign In as Host
+            </Button>
           }
         >
-          {hosting ? 'End Session' : 'Host Co-op Session'}
-        </Button>
-      </div>
+          You must sign in to save changes.
+        </Notice>
+      )}
+      <Button
+        fullWidth={inviteOnly}
+        variant={hosting ? 'danger' : 'secondary'}
+        // Like Delete Campaign: no frame that outshines a calm save or the
+        // button to sign in.
+        className={
+          hosting && (compact || signedOut)
+            ? 'border-transparent! px-0! hover:underline'
+            : undefined
+        }
+        onClick={() => setAction(hosting ? 'end' : 'host')}
+        data-testid={hosting ? 'end-coop-session-btn' : 'host-coop-session-btn'}
+      >
+        {hosting ? 'End Session' : 'Host Co-op Session'}
+      </Button>
       {!compact && explanation}
       {action && (
         <CoopSessionDialog

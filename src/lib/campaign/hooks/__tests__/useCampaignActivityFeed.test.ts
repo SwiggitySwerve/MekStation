@@ -10,6 +10,7 @@ import {
   _resetCampaignSyncTransportsForTest,
   registerCampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
+import { rememberHostedCoopMatch } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import {
   _resetCampaignActivityFeedInFlightForTest,
   campaignActivityFeedCacheKey,
@@ -23,7 +24,10 @@ import {
 } from '@/stores/campaign/useCampaignStore';
 import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { createCampaign } from '@/types/campaign/Campaign';
-import { createHostCoopSession } from '@/types/campaign/CoopSession';
+import {
+  createGuestCoopSession,
+  createHostCoopSession,
+} from '@/types/campaign/CoopSession';
 
 const CAMPAIGN_ID = 'campaign-activity-feed';
 const MATCH_ID = 'match-activity-feed';
@@ -122,6 +126,7 @@ describe('useCampaignActivityFeed', () => {
     _resetCampaignSyncTransportsForTest();
     resetCampaignStore();
     clientSafeStorage.removeItem('campaign-store');
+    window.localStorage.clear();
     globalThis.fetch = originalFetch;
   });
 
@@ -177,9 +182,42 @@ describe('useCampaignActivityFeed', () => {
       });
     });
     const { result } = renderHook(() => useCampaignActivityFeed(CAMPAIGN_ID));
-    expect(result.current.source).toBe('needs-identity');
+    // Another browser's host record: this one has no host sign-in to offer.
+    expect(result.current).toEqual({
+      source: 'needs-identity',
+      message: 'Rejoin this co-op session to load the shared campaign log.',
+    });
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [
+      'host',
+      createHostCoopSession('ROOM1', MATCH_ID),
+      'Sign in as host to load the shared campaign log.',
+    ],
+    [
+      'guest',
+      createGuestCoopSession(MATCH_ID, 'ROOM1'),
+      'Rejoin this co-op session to load the shared campaign log.',
+    ],
+  ])(
+    'names the way back in of a signed-out %s in the browser that hosts',
+    (_mode, coopSession, message) => {
+      rememberHostedCoopMatch(MATCH_ID, PLAYER_ID);
+      act(() => {
+        useCampaignStore().setState({
+          campaign: {
+            ...createCampaign('Signed Out Co.', 'mercenary'),
+            coopSession,
+          },
+        });
+      });
+      const { result } = renderHook(() => useCampaignActivityFeed(CAMPAIGN_ID));
+      expect(result.current).toEqual({ source: 'needs-identity', message });
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
 
   it('pair fetches with sessionId and participantId and yields entries plus viewerSeat', async () => {
     loadCoopPair();
