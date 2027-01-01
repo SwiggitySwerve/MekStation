@@ -93,6 +93,17 @@ describe.each(GREAT)('the %s map', (size) => {
     }
   });
 
+  it('has up to a side stream for every 26 hexes its river crosses', () => {
+    const grounds = groundsOf(size, 'valley', 'river');
+    expect(
+      Math.max(...grounds.map(({ rivers }) => rivers.length - 1)),
+    ).toBeGreaterThan(1);
+    for (const { board, rivers } of grounds)
+      expect(rivers.length - 1).toBeLessThanOrEqual(
+        Math.round((2 * (board.halfLong + board.halfWide)) / 26),
+      );
+  });
+
   it('repeats no noise from one side to the other', () => {
     const { count, at, q, r } = boardOf(board);
     const noise = noiseField(boardOf(board), new SeededRandom(1), 2, 1);
