@@ -11,7 +11,7 @@ import path from 'node:path';
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
-import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
+import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { buildMatchHostBootstrapFromMeta } from '@/lib/multiplayer/server/matchUnitBootstrap';
 import { ServerMatchHost } from '@/lib/multiplayer/server/ServerMatchHost';
 import { buildHostSession } from '@/lib/multiplayer/server/ServerMatchHostBootstrap';
@@ -56,14 +56,14 @@ async function openOnTunnelGround(
   );
   const app = getSQLiteService({ path: path.join(dataDir, 'mekstation.db') });
   app.initialize();
-  const store = new DurableMatchStore({
-    path: path.join(dataDir, 'matches.db'),
-    capabilityDb: () => app.getDatabase(),
-  });
+  const matches = path.join(dataDir, 'matches.db');
+  process.env.MULTIPLAYER_STORE = 'durable';
+  process.env.MULTIPLAYER_DB_PATH = matches;
+  const store = getDefaultMatchStore();
   try {
     const lobby = await store.getMatchMeta(matchId);
     const seats = lobby.seats!.map((seat) => ({ ...seat, ready: true }));
-    writeMeta(path.join(dataDir, 'matches.db'), {
+    writeMeta(matches, {
       ...lobby,
       status: 'active',
       roomCode: undefined,
@@ -105,7 +105,6 @@ async function openOnTunnelGround(
     });
     await host.whenOpeningSaved();
   } finally {
-    store.close();
     app.close();
   }
 }

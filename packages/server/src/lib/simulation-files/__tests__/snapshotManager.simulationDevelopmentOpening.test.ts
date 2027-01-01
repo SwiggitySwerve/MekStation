@@ -89,7 +89,7 @@ describe('simulation snapshot recorded opening', () => {
     delete saved.events[0].payload.units;
     fs.writeFileSync(file, JSON.stringify(saved));
     expect(() => manager.loadSnapshot(file)).toThrow(
-      'houseRules, mapHalfWidth, campaignCondition, crewFatigue, arrivesOnTurn, playedBy, startHex, aboard and turnSequence require a recorded battle opening',
+      'houseRules, mapHalfWidth, campaignCondition, crewFatigue, arrivesOnTurn, playedBy, startHex, aboard, tunnels and turnSequence require a recorded battle opening',
     );
   });
 });
