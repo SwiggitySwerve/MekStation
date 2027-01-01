@@ -8,7 +8,7 @@ import { LANDFORMS, SITE_CLIMATES } from '@/types/battlefield/SiteProfile';
 import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 
 import { siteProfile } from '../climate';
-import { GENERATOR_VERSION } from '../generate';
+import { GENERATOR_VERSION, generateBattlefield } from '../generate';
 import { canMake } from '../pairs';
 import { battlefieldRecipeSchema, readRecipe, recipeText } from '../recipe';
 import {
@@ -388,6 +388,16 @@ describe('changing one choice', () => {
 });
 
 describe('a site that is kept as it is', () => {
+  it('gives up a settlement that cannot stand on the new size', () => {
+    const town = { ...OLD, site: { ...OLD.site, settlement: 'town' } } as const;
+    const long = changeSite({ recipe: town }, undefined, {
+      size: RECTANGLE_SIZES.long,
+    });
+    expect(long.recipe.site.settlement).toBe('none');
+    expect(long.dropped).toMatchObject([{ key: 'settlement', value: 'town' }]);
+    expect(generateBattlefield(long.recipe).ok).toBe(true);
+  });
+
   it('keeps its values as choices once one is changed', () => {
     const { recipe } = changeSite({ recipe: OLD }, undefined, {
       choices: { landform: 'hills' },

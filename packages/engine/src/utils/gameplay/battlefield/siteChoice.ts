@@ -284,7 +284,10 @@ export function changeSite(
     !change.choices &&
     !change.levels &&
     !change.world &&
-    !choicesRefusal({ landform: site.landform }, size)
+    !choicesRefusal(
+      { landform: site.landform, settlement: site.settlement },
+      size,
+    )
   )
     return {
       ...withWorks({ recipe: withSize(recipe, size) }, worksOf(map)),

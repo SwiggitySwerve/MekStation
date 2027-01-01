@@ -14,7 +14,7 @@ import {
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { TerrainPreset } from '@/types/encounter';
 import { GameSide, MovementType } from '@/types/gameplay';
-import { withSize } from '@/utils/gameplay/battlefield/recipe';
+import { changeSite } from '@/utils/gameplay/battlefield/siteChoice';
 import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 
 jest.mock('@/services/units/CustomUnitApiService', () => ({
@@ -102,7 +102,9 @@ it('resets a long battle on its own hexes, after a fresh page load too', async (
     ...readSandboxSetup()!,
     map: {
       kind: 'generated',
-      recipe: withSize(FIRST_RECIPE, RECTANGLE_SIZES.long),
+      recipe: changeSite({ recipe: FIRST_RECIPE }, undefined, {
+        size: RECTANGLE_SIZES.long,
+      }).recipe,
     },
   });
   await load('sandbox');
