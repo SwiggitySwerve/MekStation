@@ -351,9 +351,15 @@ describe('the life of a guest proposal', () => {
     },
   );
 
-  it('judges a proposal as before while the log cannot be read', async () => {
+  it('takes no proposal while the log cannot be read, and the same one after', async () => {
     const { arbiter, host } = await openArbiter('host-review');
-    jest.spyOn(host, 'hasCommittedIntent').mockRejectedValue(new Error('no'));
+    jest
+      .spyOn(host, 'hasCommittedIntent')
+      .mockRejectedValueOnce(new Error('no'));
+    await expect(arbiter.submitProposal(spend(50_000, 'p'))).rejects.toThrow(
+      'no',
+    );
+    expect(arbiter.getPendingProposals()).toEqual([]);
     await expect(
       arbiter.submitProposal(spend(50_000, 'p')),
     ).resolves.toMatchObject({ status: 'pending' });

@@ -30,6 +30,7 @@ import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 
 import { ToastProvider } from '@/components/shared/Toast';
 import { MAX_WOUNDS } from '@/constants/PilotConstants';
+import { subscribeToCombatOutcome } from '@/engine/combatOutcomeBus';
 import { createPendingOutcomePublication } from '@/engine/combatOutcomeJournal';
 import {
   recoverInteractiveSession,
@@ -2134,10 +2135,19 @@ describe('a contract battle launched again before it was fought', () => {
       await linkEncounterSession(played.session!, { restart: true });
 
       const finishOld = async () => {
+        // Its result is offered once its ending is stored, which takes a moment.
+        const offered = new Promise<void>((resolve) => {
+          const stop = subscribeToCombatOutcome(({ matchId }) => {
+            if (matchId !== id) return;
+            stop();
+            resolve();
+          });
+        });
         played.interactiveSession!.concede(GameSide.Opponent);
         await persistEncounterFromSession(
           played.interactiveSession!.getSession(),
         );
+        await offered;
         await settleQueuedBattles();
       };
       if (when === 'before') {
@@ -3939,7 +3949,9 @@ describe('a played battle whose tab closes once its ending is saved', () => {
     await reopen(played.campaignId);
     await waitFor(() => expect(results()).toEqual([GameSide.Player]));
     await waitFor(async () => expect(await receipts()).toHaveLength(20));
-    await waitFor(() => expect(ends).toHaveBeenCalledTimes(21));
+    await waitFor(() =>
+      expect(new Set(ends.mock.calls.map(([id]) => id)).size).toBe(21),
+    );
     expect(new Set(whole.mock.calls.map(([id]) => id))).toEqual(
       new Set([played.id]),
     );

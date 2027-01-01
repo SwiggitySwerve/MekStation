@@ -1094,8 +1094,7 @@ function hostRosterOver(
     live.coopSession?.mode !== 'host' ||
     mine.campaignId !== id ||
     reopenedHostTrade(id) ||
-    carriedTrades(baseVersion).length > 0 ||
-    !hostChangedOnlyRoster(id)
+    carriedTrades(baseVersion).length > 0
   )
     return null;
   const before = rosterOf(id, savedRosterOrEmpty(id, lastPersistedRoster));
@@ -1103,6 +1102,7 @@ function hostRosterOver(
     return !isDayOnPage() && hostChangedOnlyRoster(id, before)
       ? 'unchanged'
       : null;
+  if (!hostChangedOnlyRoster(id)) return null;
   // restoreRosterProjection keeps the roster of this campaign when the
   // server has never stored one. Only a real projection can replace it.
   if (!row.body.rosterProjection) return 'unchanged';

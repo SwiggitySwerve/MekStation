@@ -438,7 +438,10 @@ describe('usePreBattleLaunch campaign revision binding', () => {
           message,
         });
         expect(hook.onRetryChange).toHaveBeenLastCalledWith(null);
-        expect(persistInteractiveLaunchRecoveryLog).not.toHaveBeenCalled();
+        // One that was fought is stored first: its link may only seem refused.
+        expect(persistInteractiveLaunchRecoveryLog).toHaveBeenCalledTimes(
+          first === 'auto' ? 1 : 0,
+        );
         expect(recordCampaignBattleUnitManifest).not.toHaveBeenCalled();
         hook.rerender();
         await act(async () => hook.result.current('interactive'));
