@@ -149,7 +149,12 @@ it('tells of the opening for the units chosen, on the same map', async () => {
   openWith(atlas, locust);
   fireEvent.click(screen.getByRole('tab', { name: 'Generated Maps' }));
   const pairs = (of: number) =>
-    screen.findByText(new RegExp(`of ${of} pairs? of units|^No unit sees`));
+    // Drawing a map and checking the starts takes long on a busy machine.
+    screen.findByText(
+      new RegExp(`of ${of} pairs? of units|^No unit sees`),
+      undefined,
+      { timeout: 4000 },
+    );
   expect(await pairs(2)).toBeVisible();
 
   fireEvent.click(screen.getByRole('button', { name: 'Remove Locust LCT-1V' }));

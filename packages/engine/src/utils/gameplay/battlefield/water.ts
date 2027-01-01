@@ -21,6 +21,7 @@ import {
   DRY,
   between,
   clamp,
+  isFrozen,
   isStart,
   parts,
   pick,
@@ -92,57 +93,30 @@ const HEIGHT_PRICE = 8;
 const START_PRICE = 20;
 
 /**
- * The course of a river on a sea coast or an island: from one of the dry hexes
- * farthest from the sea, at the map's edge on a coast, down to the sea, keeping
- * low. None where no ground lies 4 hexes inland.
- */
-function riverToSea(draft: IBattlefieldDraft): void {
-  const { board, random, site, height, depth } = draft;
-  const { gap } = spreadFrom(board, wetHexes(draft));
-  const inland = range(board.count).filter(
-    (i) => depth[i] === DRY && (site.landform === 'islands' || board.onEdge[i]),
-  );
-  const most = Math.max(...inland.map((i) => gap[i]!));
-  if (most < 4) return;
-  const wander = noiseField(board, random, 4);
-  const line = cheapestWay(
-    board,
-    [
-      pick(
-        random,
-        inland.filter((i) => gap[i]! >= most - 1),
-      ),
-    ],
-    (i) => depth[i] !== DRY,
-    (_, to) =>
-      1 +
-      Math.max(0, height[to]!) * HEIGHT_PRICE +
-      (1 + wander[to]!) * 1.5 +
-      (board.onEdge[to] ? 6 : 0) +
-      (isStart(board, to) ? 2 : 0),
-  );
-  if (line) draft.rivers.push(withoutLoops(board, line));
-}
-
-/**
  * The course of a river the shape did not lay: from edge to edge, winding from
  * one side to the other on flat ground and keeping low where it is not. The
  * first course without a straight stretch longer than the radius; if each of
- * them has one, the course with the shortest.
+ * them has one, the course with the shortest. A frozen river runs across the
+ * field with small bends and pays for coming near a start row, so that no unit
+ * starts on its ice where the ground allows it.
  */
 function findRiver(draft: IBattlefieldDraft): void {
   const { board, random } = draft;
-  // A shape that laid a sea leaves one way for it to go.
-  if (wetHexes(draft).length > 0) return riverToSea(draft);
+  const frozen = isFrozen(draft.site);
   const nearStart =
-    board.radius <= 5 ? startRowOf('player', board.radius) - 2 : Infinity;
+    board.radius <= 5 || frozen
+      ? startRowOf('player', board.radius) - 2
+      : Infinity;
   let best: number[] = [];
   let least = Infinity;
   for (let n = 0; n < COURSES && least > board.radius; n++) {
     const line = course(
       draft,
-      pick(random, [...ACROSS_THE_FIELD, ...SIDE_TO_SIDE]),
-      between(random, 0.35, 0.55),
+      pick(
+        random,
+        frozen ? ACROSS_THE_FIELD : [...ACROSS_THE_FIELD, ...SIDE_TO_SIDE],
+      ),
+      frozen ? between(random, 0.1, 0.25) : between(random, 0.35, 0.55),
       (i) =>
         Math.max(0, draft.height[i]!) * HEIGHT_PRICE +
         (Math.abs(board.r[i]!) >= nearStart ? START_PRICE : 0),
@@ -180,7 +154,8 @@ function fallAlong(
 /**
  * Cuts a river, or a dry bed, into the ground. Its surface only ever steps
  * down, one level at a time. Without `fall` it lies a level under the ground,
- * not below level 0 nor below the water or bed it joins.
+ * not below level 0 nor below the water or bed it joins. A frozen river does
+ * not broaden onto a start row.
  */
 function cutRiver(
   draft: IBattlefieldDraft,
@@ -210,11 +185,18 @@ function cutRiver(
     if (isNew(i)) cells.set(i, surface[at]!);
   });
   const own = new Set(line);
+  const frozen = isFrozen(site);
   line.forEach((i, at) => {
     // Grows broader downstream; the added hexes have the level of this one.
     const grown = broad + (at / line.length) * 0.5 + wide[i]! * 0.7;
     const extra = grown > 1.2 ? 2 : grown > 0.6 ? 1 : 0;
-    board.near[i]!.filter((n) => !cells.has(n) && isNew(n) && !own.has(n))
+    board.near[i]!.filter(
+      (n) =>
+        !cells.has(n) &&
+        isNew(n) &&
+        !own.has(n) &&
+        !(frozen && isStart(board, n)),
+    )
       .toSorted((x, y) => wide[y]! - wide[x]!)
       .slice(0, extra)
       .forEach((n) => cells.set(n, surface[at]!));
@@ -325,16 +307,14 @@ function sideStream(draft: IBattlefieldDraft, river: readonly number[]): void {
 
 /**
  * Cuts the river whose course the shape laid, or one found along low ground,
- * maybe with a side stream (none where it runs to a sea), and lays fords where
- * there is water. The floor of a course the shape laid falls along the river.
- * Nothing where a sea leaves no room for a river.
+ * maybe with a side stream (none into a frozen river), and lays fords where there is water. The floor of a
+ * course the shape laid falls along the river.
  */
 export function rivers(draft: IBattlefieldDraft): void {
   const { board, random, site } = draft;
   const flatFloor = draft.rivers.length > 0;
   if (!flatFloor) findRiver(draft);
-  const main = draft.rivers[0];
-  if (!main) return;
+  const main = draft.rivers[0]!;
   const broad =
     site.landform === 'mountains'
       ? -0.4
@@ -348,9 +328,7 @@ export function rivers(draft: IBattlefieldDraft): void {
     board.radius > 8 &&
     site.landform !== 'canyon' &&
     site.landform !== 'mountains' &&
-    // A side stream knows nothing of the sea, and would run uphill out of it.
-    site.landform !== 'coast' &&
-    site.landform !== 'islands' &&
+    !isFrozen(site) &&
     random.next() < 0.65
   )
     sideStream(draft, main);

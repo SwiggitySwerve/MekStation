@@ -98,12 +98,11 @@ it('keeps a setup with an empty side, which is no battle yet', () => {
   expect(readSandboxSetup()).toBeNull();
 });
 
+const USUAL = { woods: 'usual', hills: 'usual' } as const;
+
 /** A stored setup whose generated map this version cannot draw. */
 const withMap = (change: object) => {
-  const site = trialSite('valley', 'river', {
-    woods: 'usual',
-    hills: 'usual',
-  });
+  const site = trialSite('valley', 'river', USUAL);
   const recipe = { site, seed: 9, radius: 12, generatorVersion: 1 };
   return {
     ...setup,
@@ -115,6 +114,10 @@ const siteOf = () => withMap({}).map.recipe.site;
 it.each([
   ['another version', { generatorVersion: 0 }],
   ['a site not offered', { site: { ...siteOf(), water: 'lake' } }],
+  [
+    'islands too small to draw',
+    { site: trialSite('islands', 'sea', USUAL), radius: 5 },
+  ],
 ])('keeps all but the map of %s', (_what, change) => {
   localStorage.setItem(KEY, JSON.stringify(withMap(change)));
 

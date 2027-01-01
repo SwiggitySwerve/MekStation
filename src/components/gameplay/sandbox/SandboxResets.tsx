@@ -4,8 +4,9 @@
  */
 import React, { useEffect, useRef } from 'react';
 
-import type { ISandboxResets } from '@/types/battlefield/SandboxSetup';
-
+import { FOCUS_RING } from '@/components/gameplay/AttackIntentComposer/composer.theme';
+import { AppIcon } from '@/components/ui/AppIcon';
+import { PUT_BACK, RESET_WORDS, WHEN_LOST } from '@/lib/sandbox/resetWords';
 import { useSandboxUnits } from '@/lib/sandbox/useSandboxUnits';
 
 import { BattleCheck, BattleSelect } from '../compactBattle/BattleFields';
@@ -13,23 +14,12 @@ import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { BattleAction, BattleSection } from '../compactBattle/BattleWindow';
 import { useResets, useResetsForm } from './useResetsForm';
 
-const PUT_BACK = [
-  ['damage', 'Damage'],
-  ['heat', 'Heat'],
-  ['ammo', 'Ammo'],
-] as const;
-
-const WHEN_LOST: { value: ISandboxResets['unitLost']; label: string }[] = [
-  { value: 'nothing', label: 'Nothing' },
-  { value: 'respawn', label: 'Respawn' },
-  { value: 'restart', label: 'Start Again' },
-];
-
 /** While the form is shown the sandbox panel holds nothing else. */
 export function SandboxResets(): React.ReactElement {
   const { setShown, save } = useResetsForm();
   const { resets } = useResets();
   const units = useSandboxUnits();
+  const then = WHEN_LOST.find(({ value }) => value === resets.unitLost)?.then;
   const dismissPanel = useBattleSurface()?.dismissPanel;
   const close = useRef<HTMLButtonElement>(null);
 
@@ -47,7 +37,7 @@ export function SandboxResets(): React.ReactElement {
     <div className="w-full min-w-0 px-1" data-sandbox-resets>
       <BattleSection
         role="group"
-        aria-label="Automatic Resets"
+        aria-label={RESET_WORDS.title}
         data-takes-over
         className="px-2 pb-1 text-sm"
         onKeyDown={(event) => {
@@ -58,7 +48,7 @@ export function SandboxResets(): React.ReactElement {
         }}
       >
         <div className="flex items-center justify-between gap-2">
-          <strong>Automatic Resets</strong>
+          <strong>{RESET_WORDS.title}</strong>
           <BattleAction
             ref={close}
             icon="close"
@@ -70,7 +60,7 @@ export function SandboxResets(): React.ReactElement {
         </div>
         <fieldset className="m-0 min-w-0 border-0 p-0">
           <legend className="text-tactical-text-secondary p-0 text-xs">
-            Restore Both Sides at the Start of Each Round
+            {RESET_WORDS.eachRound}
           </legend>
           <div className="flex flex-wrap justify-between gap-x-3 [&_label]:gap-1">
             {PUT_BACK.map(([key, name]) => (
@@ -89,31 +79,28 @@ export function SandboxResets(): React.ReactElement {
           </div>
           {resets.eachTurn.damage && (
             <p className="text-tactical-text-secondary m-0 text-xs">
-              Lost torsos and some critical hits stay.
+              {RESET_WORDS.damageStays}
             </p>
           )}
         </fieldset>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-tactical-text-secondary text-xs">
-            Restore Everyone Now
-          </span>
-          <BattleAction
-            icon="repair"
-            label="Restore Everyone"
-            className="-mr-3"
-            onClick={() => units?.restoreEveryone()}
-          />
-        </div>
+        <button
+          type="button"
+          className={`text-tactical-text rounded-control flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 p-0 ${FOCUS_RING}`}
+          onClick={() => units?.restoreEveryone()}
+        >
+          Restore Everyone Now
+          <AppIcon name="repair" className="size-5" />
+        </button>
         <div className="border-edge-box border-t pt-2">
           <div
             aria-hidden="true"
             className="text-tactical-text-secondary mb-1 text-xs"
           >
-            When Any Unit Is Destroyed or Ejects
+            {RESET_WORDS.whenLost}
           </div>
           <BattleSelect
             hideLabel
-            label="When Any Unit Is Destroyed or Ejects"
+            label={RESET_WORDS.whenLost}
             className="min-h-11 min-w-0 flex-1 truncate bg-transparent"
             options={WHEN_LOST}
             value={resets.unitLost}
@@ -124,14 +111,9 @@ export function SandboxResets(): React.ReactElement {
               if (chosen) save({ ...resets, unitLost: chosen.value });
             }}
           />
-          {resets.unitLost === 'respawn' && (
+          {then && (
             <p className="text-tactical-text-secondary mt-1 mb-0 text-xs">
-              It comes back where it started, next round.
-            </p>
-          )}
-          {resets.unitLost === 'restart' && (
-            <p className="text-tactical-text-secondary mt-1 mb-0 text-xs">
-              Same map and units, new dice.
+              {then}
             </p>
           )}
         </div>

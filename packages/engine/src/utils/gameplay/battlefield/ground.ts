@@ -16,7 +16,7 @@ import { valley } from './shapes/valley';
 import { settle } from './slopes';
 import { isLake, isRiver, rivers } from './water';
 
-/** The landforms that can be made. */
+/** The shape of each landform that can be made. */
 const SHAPES: Partial<Record<Landform, (draft: IBattlefieldDraft) => void>> = {
   plain,
   hills,
@@ -24,10 +24,6 @@ const SHAPES: Partial<Record<Landform, (draft: IBattlefieldDraft) => void>> = {
   coast,
   islands,
 };
-
-/** Whether there is a shape for a landform, so that a map of it can be made. */
-export const canMake = (landform: Landform): boolean =>
-  SHAPES[landform] !== undefined;
 
 /**
  * The ground of a site on a board of this radius. The same site, radius and

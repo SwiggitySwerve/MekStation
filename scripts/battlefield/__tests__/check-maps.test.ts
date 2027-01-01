@@ -53,5 +53,37 @@ it.each([
 
 it('leaves out the sizes a landform cannot be made on', () => {
   expect(parseArgs(['--landform', 'coast']).radii).toEqual([8, 12, 17]);
-  expect(parseArgs(['--landform', 'islands']).radii).toEqual([5, 8, 12, 17]);
+  expect(parseArgs(['--landform', 'islands']).radii).toEqual([8, 12, 17]);
+  expect(() => parseArgs(['--landform', 'islands', '--radius', '5'])).toThrow(
+    'Islands need a map of radius 8 or more.',
+  );
+});
+
+it('takes the pairs of a climate that can be made', () => {
+  const of = (landform: string, climate: string) =>
+    parseArgs(['--landform', landform, '--climate', climate]).waters;
+  expect(of('plain', 'frozen')).toEqual([
+    'none',
+    'frozen_lake',
+    'frozen_river',
+  ]);
+  // In either order.
+  expect(
+    parseArgs([
+      '--climate',
+      'dry',
+      '--landform',
+      'valley',
+      '--water',
+      'dry_bed',
+    ]).waters,
+  ).toEqual(['dry_bed']);
+});
+
+it.each([
+  [['--climate', 'mild']],
+  // An airless site has no river, a valley needs one.
+  [['--climate', 'airless']],
+])('refuses %j', (argv) => {
+  expect(() => parseArgs(argv)).toThrow(Error);
 });

@@ -177,6 +177,11 @@ it('does not offer a coast on a tiny map, and says why beside the size', () => {
     'A coast needs a map of radius 8 or more.',
   );
   choose('Landform', 'islands');
+  expect(tiny()).toBeDisabled();
+  expect(field('Size')).toHaveAccessibleDescription(
+    'Islands need a map of radius 8 or more.',
+  );
+  choose('Landform', 'plain');
   expect(tiny()).toBeEnabled();
 });
 

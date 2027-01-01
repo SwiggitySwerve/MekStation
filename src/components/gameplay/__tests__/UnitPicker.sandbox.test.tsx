@@ -91,9 +91,9 @@ it('claims no Battle Value where the catalog gives none', () => {
 it('folds the catalog on a phone once the side has a unit', () => {
   picker(true);
   // Wide screens keep it open: the fold holds below `md` only.
-  expect(catalog()).toHaveClass('max-md:hidden');
+  expect(catalog()).toHaveClass('hidden');
   fireEvent.click(another()!);
-  expect(catalog()).not.toHaveClass('max-md:hidden');
+  expect(catalog()).not.toHaveClass('hidden');
   expect(another()).toBeNull();
 });
 
@@ -101,12 +101,12 @@ it('folds it again after the next unit', () => {
   const view = picker(true);
   fireEvent.click(another()!);
   view.rerender(element(true, [atlas, { ...atlas, unitId: 'second' }]));
-  expect(catalog()).toHaveClass('max-md:hidden');
+  expect(catalog()).toHaveClass('hidden');
 });
 
 it('keeps the catalog of an empty side open', () => {
   picker(true, []);
-  expect(catalog()).not.toHaveClass('max-md:hidden');
+  expect(catalog()).not.toHaveClass('hidden');
   expect(another()).toBeNull();
 });
 
@@ -217,9 +217,9 @@ it('offers Replace beside Remove in the sandbox only', () => {
 
 it('opens the folded list for Replace and says whose place is taken', async () => {
   const { onAdd, onReplace } = swap([atlas]);
-  expect(catalog()).toHaveClass('max-md:hidden');
+  expect(catalog()).toHaveClass('hidden');
   replaceAtlas();
-  expect(catalog()).not.toHaveClass('max-md:hidden');
+  expect(catalog()).not.toHaveClass('hidden');
   expect(replacing()).toHaveTextContent('Replacing Atlas AS7-D');
   fireEvent.click(await addLocust());
   expect(onReplace).toHaveBeenCalledWith(
@@ -251,7 +251,7 @@ it('ends Replace at Cancel, and the next Add adds', async () => {
   replaceAtlas();
   fireEvent.click(within(replacing()!).getByRole('button', { name: 'Cancel' }));
   expect(replacing()).toBeNull();
-  expect(catalog()).toHaveClass('max-md:hidden');
+  expect(catalog()).toHaveClass('hidden');
   fireEvent.click(await addLocust());
   expect(onAdd).toHaveBeenCalled();
   expect(onReplace).not.toHaveBeenCalled();

@@ -17,6 +17,7 @@ import {
   wetHexes,
 } from './draft';
 import { steepest } from './slopes';
+import { isSea } from './water';
 
 /** The `count`, rounded, of these hexes with the highest score. */
 function take(
@@ -79,7 +80,11 @@ export function cover(draft: IBattlefieldDraft): void {
       nearWater(i) * (1 - site.moisture) -
       Math.max(0, draft.level[i]! - 4) * 0.35 -
       Math.max(0, slope[i]! - 1) * 0.3;
-    const bare = site.plants === 'jungle' ? nearStartRows(draft) : () => false;
+    // Only by a sea: the jungle maps of the other landforms stay as they were.
+    const bare =
+      isSea(site) && site.plants === 'jungle'
+        ? nearStartRows(draft)
+        : () => false;
     // No trees on a field of rough the shape laid.
     const soil = land.filter((i) => draft.ground[i] === undefined && !bare(i));
     take(soil, score, land.length * site.vegetation).forEach((i, rank, all) => {

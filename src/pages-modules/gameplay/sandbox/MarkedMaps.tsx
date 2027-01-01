@@ -1,0 +1,194 @@
+/**
+ * The maps marked in this browser: Good and Bad for each landform, and two of
+ * them side by side, each to be fought on with the units chosen.
+ */
+import React, { useMemo, useState } from 'react';
+
+import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
+
+import { BattlefieldPicture } from '@/components/gameplay/BattlefieldPicture';
+import { Button, Disclosure, Select } from '@/components/ui';
+import { type IMapMark } from '@/lib/sandbox/mapMarks';
+import { type IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
+import { titleWords } from '@/utils/formatting/titleWords';
+import { battlefieldOf } from '@/utils/gameplay/battlefield/generate';
+import { readRecipe } from '@/utils/gameplay/battlefield/recipe';
+
+import { CHECKING_STARTS, NO_MAP } from './fightReasons';
+import { mapPictureOf } from './mapPictureOf';
+import { warningsOf } from './MapReport';
+import { useStartCheck } from './useStartCheck';
+
+/** A mark whose map this version can draw. */
+interface IMarked extends IMapMark {
+  readonly of: IBattlefieldRecipe;
+}
+
+const markText = ({ mark, note }: IMapMark): string =>
+  `${titleWords(mark)}${note ? `: ${note}` : ''}`;
+
+const nameOf = ({ site, seed, radius }: IBattlefieldRecipe): string =>
+  `Map ${seed}, ${titleWords(site.landform)}, ${titleWords(site.water)}, Radius ${radius}`;
+
+function ComparedMap({
+  marked,
+  forces,
+  fightReason,
+  onFightOn,
+}: {
+  readonly marked: IMarked;
+  readonly forces: Pick<ISandboxSetup, 'player' | 'opponent'>;
+  readonly fightReason?: string;
+  readonly onFightOn: (recipe: IBattlefieldRecipe) => void;
+}): React.ReactElement {
+  const { of: recipe } = marked;
+  const result = useMemo(() => battlefieldOf(recipe), [recipe]);
+  const picture = useMemo(
+    () => (result.ok ? mapPictureOf(result.battlefield) : undefined),
+    [result],
+  );
+  const { player, opponent } = forces;
+  const starts = useStartCheck(
+    useMemo(
+      () =>
+        fightReason || !result.ok
+          ? undefined
+          : { player, opponent, map: { kind: 'generated' as const, recipe } },
+      [fightReason, result, player, opponent, recipe],
+    ),
+  );
+  const reason =
+    fightReason ??
+    (!result.ok ? NO_MAP : starts.checking ? CHECKING_STARTS : starts.reason);
+  const reasonId = `${React.useId()}-reason`;
+  return (
+    <div data-testid="compared-map" className="flex min-w-0 flex-col gap-1">
+      <p className="text-text-theme-primary text-sm">{nameOf(recipe)}</p>
+      {picture && (
+        // No taller than leaves the choice and Fight in the window.
+        <div className="w-full max-w-[max(16rem,calc((100dvh_-_22rem)*0.87))]">
+          <BattlefieldPicture picture={picture} label={nameOf(recipe)} />
+        </div>
+      )}
+      <p className="text-text-theme-secondary text-sm break-words">
+        {markText(marked)}
+      </p>
+      {result.ok &&
+        warningsOf(result.battlefield).map((text) => (
+          <p key={text} className="text-text-theme-secondary text-xs">
+            {text}
+          </p>
+        ))}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={!!reason}
+          aria-describedby={reason ? reasonId : undefined}
+          onClick={() => onFightOn(recipe)}
+        >
+          Fight on This Map
+        </Button>
+        {reason && (
+          <p id={reasonId} className="text-text-theme-muted text-sm">
+            {reason}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function MarkedMaps({
+  marks,
+  forces,
+  fightReason,
+  onFightOn,
+}: {
+  readonly marks: readonly IMapMark[];
+  readonly forces: Pick<ISandboxSetup, 'player' | 'opponent'>;
+  readonly fightReason?: string;
+  readonly onFightOn: (recipe: IBattlefieldRecipe) => void;
+}): React.ReactElement | null {
+  const [open, setOpen] = useState(false);
+  /** The maps of the two sides, the newest two when the list is opened. */
+  const [chosen, setChosen] = useState<readonly (string | undefined)[]>([]);
+  // The newest first. A map of another version cannot be drawn.
+  const marked = useMemo(
+    () =>
+      [...marks].reverse().flatMap((mark): IMarked[] => {
+        const read = readRecipe(mark.recipe);
+        return 'recipe' in read ? [{ ...mark, of: read.recipe }] : [];
+      }),
+    [marks],
+  );
+  if (marked.length === 0) return null;
+  const landforms = Array.from(
+    new Set(marked.map(({ of }) => of.site.landform)),
+  ).sort();
+  // Each side keeps its map while that one is marked; a side without takes the
+  // newest that the other does not hold.
+  const held = [0, 1].map((side) =>
+    marked.find(({ recipe }) => recipe === chosen[side]),
+  );
+  const free = marked.filter((one) => !held.includes(one));
+  const two = held.flatMap((one) => {
+    const shown = one ?? free.shift();
+    return shown ? [shown] : [];
+  });
+
+  return (
+    <Disclosure
+      title={`Marked Maps (${marked.length})`}
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        // Kept from the start, so that a mark changed later moves neither.
+        if (next) setChosen(two.map((one) => one.recipe));
+      }}
+      data-testid="marked-maps"
+    >
+      <ul className="text-text-theme-primary mb-3 flex flex-wrap gap-x-4 text-sm tabular-nums">
+        {landforms.map((landform) => {
+          const of = marked.filter((one) => one.of.site.landform === landform);
+          const good = of.filter((one) => one.mark === 'good').length;
+          return (
+            <li key={landform}>
+              {`${titleWords(landform)}: ${good} good, ${of.length - good} bad`}
+            </li>
+          );
+        })}
+      </ul>
+      {open && (
+        <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+          {two.map((one, side) => (
+            <div key={side} className="flex min-w-0 flex-col gap-2">
+              <Select
+                label={side === 0 ? 'First Map' : 'Second Map'}
+                value={one.recipe}
+                onChange={(event) =>
+                  setChosen(
+                    two.map((shown, at) =>
+                      at === side ? event.target.value : shown.recipe,
+                    ),
+                  )
+                }
+                options={marked.map((option) => ({
+                  value: option.recipe,
+                  label: `${nameOf(option.of)}, ${titleWords(option.mark)}`,
+                }))}
+              />
+              <ComparedMap
+                key={one.recipe}
+                marked={one}
+                forces={forces}
+                fightReason={fightReason}
+                onFightOn={onFightOn}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+    </Disclosure>
+  );
+}

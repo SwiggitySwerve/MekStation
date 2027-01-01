@@ -229,7 +229,10 @@ function keyEntries(hexes: readonly IPictureHex[]): IKeyEntry[] {
       (hex) => (hex.frozen ? TerrainType.Ice : hex.terrain) === type,
     );
     if (type === TerrainType.Water) {
-      const depths = Array.from(new Set(here.map((hex) => hex.depth ?? 1)));
+      // Depths of 3 and more are drawn alike and keyed once.
+      const depths = Array.from(
+        new Set(here.map((hex) => Math.min(hex.depth ?? 1, 3))),
+      );
       return depths
         .sort((a, b) => a - b)
         .map((depth) =>
@@ -238,8 +241,8 @@ function keyEntries(hexes: readonly IPictureHex[]): IKeyEntry[] {
             : ground(
                 // Plain `water` is depth 1 and keeps the id it always had.
                 depth === 1 ? 'terrain-water' : `terrain-water-${depth}`,
-                `Water, Depth ${depth}`,
-                WATER_DEPTH_COLORS[Math.min(depth, 3)]!,
+                `Water, Depth ${depth < 3 ? depth : '3+'}`,
+                WATER_DEPTH_COLORS[depth]!,
               ),
         );
     }

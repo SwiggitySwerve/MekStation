@@ -283,7 +283,9 @@ it('keeps Reset Battle in the one row, without a red frame', () => {
   open('sandbox');
   render(menu());
   expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Restore Everyone' })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Restore Everyone Now' }),
+  ).toBeNull();
   expect(button('Reset Battle').className).not.toContain('border-red');
   expect(button('New Map').querySelector('[data-icon-name]')).toHaveAttribute(
     'data-icon-name',

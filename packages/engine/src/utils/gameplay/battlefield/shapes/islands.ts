@@ -11,6 +11,7 @@ import {
   between,
   clamp,
   isStart,
+  pick,
   range,
   wetHexes,
 } from '../draft';
@@ -24,6 +25,15 @@ const BEACHHEAD = 8;
 const CHANNEL = 1.3;
 /** unless the noise of the shore is this high there. */
 const NECK = 0.45;
+
+/** 0, 20 and 40 degrees from the line of a start row, either way. */
+const TILTS: readonly Direction[] = [
+  [1, 0],
+  [0.9396926, 0.3420201],
+  [0.9396926, -0.3420201],
+  [0.7660444, 0.6427876],
+  [0.7660444, -0.6427876],
+];
 
 interface IIsle {
   readonly u: number;
@@ -56,8 +66,8 @@ function isles(draft: IBattlefieldDraft): IIsle[] {
       R * 0.18 + between(random, 1.8, 3),
       between(random, 1.4, 2.6),
     ),
-    // Along the row, so that it has room to start on.
-    axis: [1, 0] as Direction,
+    // Near the line of the row, so that it has room to start on.
+    axis: pick(random, TILTS),
   }));
   const pairs = R <= 8 ? 1 + random.nextInt(2) : 2 + random.nextInt(2);
   for (let n = 0; n < pairs; n++) {

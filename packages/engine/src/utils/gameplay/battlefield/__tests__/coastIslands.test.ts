@@ -3,7 +3,7 @@ import type { BattlefieldRadius } from '@/types/battlefield/Battlefield';
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { type IHexTerrain, TerrainType } from '@/types/gameplay/TerrainTypes';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
 
 import { spreadFrom } from '../board';
@@ -18,13 +18,14 @@ import {
 import { generateBattlefield } from '../generate';
 import { makeGround } from '../ground';
 import { guaranteeFaults } from '../guarantees';
+import { LEAST_RADIUS } from '../pairs';
 import { readRecipe, recipeText } from '../recipe';
-import { LEAST_RADIUS, TRIAL_SITES } from '../trialSites';
+import { TRIAL_SITES } from '../trialSites';
 import { waterFaults } from '../water';
 
 const SEEDS = range(40).map((i) => i + 1);
 const COAST_RADII = [8, 12, 17] as const;
-const ISLAND_RADII = [5, 8, 12, 17] as const;
+const ISLAND_RADII = [8, 12, 17] as const;
 
 const coastSite = (): ISiteProfile => TRIAL_SITES.coast!.sea!;
 const islandSite = (): ISiteProfile => TRIAL_SITES.islands!.sea!;
@@ -103,17 +104,10 @@ describe.each([
 });
 
 describe.each(ISLAND_RADII)('islands of radius %i', (radius) => {
-  // The smallest map is land along both rows; the sea still has to show.
-  it('are a quarter water or more', () => {
+  it('are a third water or more', () => {
     for (const d of mapsOf('islands', radius))
-      expect(wetHexes(d).length).toBeGreaterThanOrEqual(d.board.count / 4);
+      expect(wetHexes(d).length).toBeGreaterThanOrEqual(d.board.count / 3);
   });
-
-  if (radius >= 8)
-    it('are a third water or more', () => {
-      for (const d of mapsOf('islands', radius))
-        expect(wetHexes(d).length).toBeGreaterThanOrEqual(d.board.count / 3);
-    });
 
   it('keep 6 dry hexes on each start row', () => {
     for (const d of mapsOf('islands', radius))
@@ -133,24 +127,17 @@ describe.each(ISLAND_RADII)('islands of radius %i', (radius) => {
   });
 });
 
-it('gives a map of radius 8 or more for a coast, and no smaller one', () => {
-  expect(LEAST_RADIUS).toEqual({ coast: 8 });
-  const site = coastSite();
+it.each([
+  ['coast', coastSite, 'A coast needs a map of radius 8 or more.'],
+  ['islands', islandSite, 'Islands need a map of radius 8 or more.'],
+] as const)('makes no %s below radius 8, and says why', (_, siteOf, why) => {
+  expect(LEAST_RADIUS).toEqual({ coast: 8, islands: 8, mountains: 8 });
+  const site = siteOf();
   expect(() => generateBattlefield({ site, seed: 1, radius: 5 })).toThrow(
-    new RangeError('A coast needs a map of radius 8 or more.'),
+    new RangeError(why),
   );
-});
-
-it('refuses a map code for a coast that is too small, and says why', () => {
-  const code = recipeText({
-    site: coastSite(),
-    seed: 3,
-    radius: 5,
-    generatorVersion: 1,
-  });
-  expect(readRecipe(code)).toEqual({
-    error: 'A coast needs a map of radius 8 or more.',
-  });
+  const recipe = { site, seed: 3, radius: 5, generatorVersion: 1 } as const;
+  expect(readRecipe(recipeText(recipe))).toEqual({ error: why });
 });
 
 it.each([
@@ -183,24 +170,6 @@ it.each([
       : [];
   });
   expect(warned).toEqual([]);
-});
-
-// A landform river on a sea site is offered nowhere yet; a caller that asks
-// makes one that runs from high inland ground down to the sea.
-it.each([coastSite, islandSite])('runs a river down to the sea', (siteOf) => {
-  const site = { ...siteOf(), water: 'river' as const };
-  let rivers = 0;
-  for (const seed of SEEDS) {
-    const d = make(site, seed, 12);
-    const line = d.rivers[0];
-    if (!line) continue;
-    rivers++;
-    const sea = make(siteOf(), seed, 12);
-    expect(sea.depth[line.at(-1)!]).not.toBe(DRY);
-    expect(sea.depth[line[0]!]).toBe(DRY);
-    expect(waterFaults(d)).toEqual([]);
-  }
-  expect(rivers).toBeGreaterThanOrEqual(30);
 });
 
 /** Share of all hexes under water. */
@@ -256,6 +225,42 @@ const largestIsland = (d: IBattlefieldDraft): number => {
   const sizes = landParts(d).map((part) => part.length);
   return Math.max(...sizes) / sizes.reduce((sum, n) => sum + n, 0);
 };
+
+const dryOf = (d: IBattlefieldDraft) =>
+  hexes(d).filter((i) => d.depth[i] === DRY);
+const meanLevel = (d: IBattlefieldDraft, of: readonly number[]) =>
+  mean(of.map((i) => d.level[i]!));
+
+/** Mean level of the dry hexes 4 or more from the sea. */
+const inlandHeight = (d: IBattlefieldDraft): number => {
+  const { gap } = spreadFrom(d.board, wetHexes(d));
+  return meanLevel(
+    d,
+    dryOf(d).filter((i) => gap[i]! >= 4),
+  );
+};
+
+/** Whether some dry hex stands 3 levels or more above a neighbour. */
+const hasCliff = (d: IBattlefieldDraft): boolean =>
+  dryOf(d).some((i) =>
+    d.board.near[i]!.some((n) => d.level[i]! - d.level[n]! >= 3),
+  );
+
+const topLevel = (d: IBattlefieldDraft): number =>
+  Math.max(...dryOf(d).map((i) => d.level[i]!));
+
+/** Levels the stepping stones stand above the hexes beside the sea. */
+const stoneRise = (d: IBattlefieldDraft): number => {
+  const dry = dryOf(d);
+  const shore = dry.filter((i) =>
+    d.board.near[i]!.some((n) => d.depth[n] !== DRY),
+  );
+  const stones = dry.filter((i) => d.grove.has(i));
+  return meanLevel(d, stones) - meanLevel(d, shore);
+};
+
+const isFord = (hex: IHexTerrain): boolean =>
+  hex.features.some((f) => f.type === TerrainType.Water && f.level === 0);
 
 /*
  * What makes each kind of map what it is, as the mean of 40 seeds at radius 12.
@@ -320,6 +325,38 @@ describe('on average, at radius 12', () => {
     },
   );
 
+  // 40-seed means: 1.98 to 2.18 levels, and 0.60 to 0.88 of coasts.
+  it('a coast rises inland and often ends in a cliff', () => {
+    within(mean(coasts().map(inlandHeight)), [1.9, 2.3]);
+    within(coasts().filter(hasCliff).length / 40, [0.55, 0.92]);
+  });
+
+  // 40-seed means: 3.23 to 3.43 levels, and the stones 0.29 to 0.34 above.
+  it('islands rise high, the stepping stones above the shore', () => {
+    within(mean(isles().map(topLevel)), [3.1, 3.55]);
+    within(mean(isles().map(stoneRise)), [0.25, 0.4]);
+  });
+
+  // 40-seed means 4.2 to 5.3 ford hexes, and 1 map in 400 with a third way
+  // for wheels. Were sea crossed like a river: 10 and nearly every map.
+  it('islands are joined by few, short fords', () => {
+    const fords: number[] = [];
+    let third = 0;
+    for (const seed of SEEDS) {
+      const result = generateBattlefield({
+        site: islandSite(),
+        seed,
+        radius: 12,
+      });
+      if (!result.ok) throw new Error(`No map for seed ${seed}`);
+      const { hexes: made, figures } = result.battlefield;
+      fords.push(made.filter(isFord).length);
+      if (figures.routes.wheeled > 2) third++;
+    }
+    within(mean(fords), [3.8, 5.8]);
+    expect(third).toBeLessThanOrEqual(2);
+  });
+
   it('islands give each side a part of the beach', () => {
     within(isles().filter(sharesBeach).length / 40, [0.9, 1]);
   });
@@ -352,8 +389,8 @@ describe('on average, at radius 12', () => {
 it.each([
   ['coast', 8, [4038972461, 3027863184]],
   ['coast', 12, [1247224628, 44054176]],
-  ['islands', 8, [1700529036, 150979238]],
-  ['islands', 12, [1960031902, 1706078910]],
+  ['islands', 8, [4037608530, 4083735169]],
+  ['islands', 12, [773836839, 3545750510]],
 ] as const)('makes the pinned maps: %s, radius %i', (on, radius, hashes) => {
   expect(
     [1, 2].map((seed) => {

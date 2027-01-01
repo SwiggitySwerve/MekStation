@@ -14,6 +14,7 @@ import { readSandboxSetup, saveSandboxSetup } from '@/lib/sandbox/sandboxSetup';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameSide, GameStatus, type IGameSession } from '@/types/gameplay';
 import { newMapNumber } from '@/types/gameplay/BattleLimits';
+import { listed } from '@/utils/formatting/listed';
 import { plural } from '@/utils/formatting/plural';
 import { getUnitExitReason } from '@/utils/gameplay/unitOperability';
 import { SANDBOX_BATTLE_ID } from '@/utils/gameplay/unsavedBattles';
@@ -68,10 +69,6 @@ function noteLost(session: IGameSession, known: Set<string>): string[] {
   }
   return added;
 }
-
-/** "a", "a and b" or "a, b and c". */
-const listed = (parts: readonly string[]): string =>
-  [parts.slice(0, -1).join(', '), parts.at(-1)].filter(Boolean).join(' and ');
 
 /**
  * The new battle and why it was started: the first unit lost and the round, and

@@ -1,7 +1,7 @@
 /**
- * The sandbox battle's panel: one row of tools for the whole battle, then every
- * place of both forces. A unit is brought back or taken away here; a press that
- * ends the battle so far asks first.
+ * The sandbox battle's panel: one row of tools for the whole battle, the lost
+ * units of both forces, then the standing ones by side. A unit is brought back
+ * or taken away here; a press that cannot be taken back asks first.
  */
 import React, { useEffect, useRef, useState } from 'react';
 
@@ -105,30 +105,38 @@ function MapRating(): React.ReactElement | null {
 function PlaceRow({
   place,
   name,
+  mark,
   onRespawn,
   onChooseHex,
   onTakeAway,
 }: {
   readonly place: ISandboxPlace;
   readonly name: string;
+  /** Whose unit it is, where the list's heading does not say. */
+  readonly mark?: GameSide;
   readonly onRespawn: () => void;
   readonly onChooseHex: () => void;
   readonly onTakeAway: () => void;
 }): React.ReactElement {
-  const { state, left, reason, canComeBack, canTakeAway } = place;
-  // Spares matter for a unit that is lost, has used one, or has none.
-  const counted = !!state || place.unitId !== place.slot || left === 0;
-  const line = [state, counted && `${plural(left, 'Spare')} Left`]
-    .filter(Boolean)
-    .join(' · ');
+  const { state, left, linked, reason, canComeBack, canTakeAway } = place;
+  // Spares matter for a unit that is lost, has used one, or has none. A unit
+  // with C3 never had any, and its reason says so.
+  const counted =
+    !linked && (!!state || place.unitId !== place.slot || left === 0);
+  const spares = left ? `${plural(left, 'Spare')} Left` : 'No Spares Left';
+  const line = [state, counted && spares].filter(Boolean).join(' · ');
   return (
     <li
       data-sandbox-place={place.slot}
+      data-sandbox-side={place.side}
       className="flex min-h-11 items-center justify-between gap-2"
     >
       <span className="min-w-0">
-        <span className="block truncate" title={name}>
-          {name}
+        <span className="flex items-center gap-2">
+          {mark && <SideMark side={mark} compact />}
+          <span className="truncate" title={name}>
+            {name}
+          </span>
         </span>
         {line && (
           <span className="text-tactical-text-secondary block text-xs">
@@ -141,36 +149,55 @@ function PlaceRow({
           </span>
         )}
       </span>
-      <span className="flex shrink-0 gap-2">
-        {state && (
-          <>
-            <BattleAction
-              icon="respawn"
-              data-place-action="respawn"
-              label={`Respawn ${name}`}
-              disabled={!canComeBack}
-              onClick={onRespawn}
-            />
-            <BattleAction
-              icon="location-plus"
-              label={`Choose Hex for ${name}`}
-              disabled={!canComeBack}
-              onClick={onChooseHex}
-            />
-          </>
+      {/* Each button has its column in every row. */}
+      <span
+        data-place-actions
+        className="grid shrink-0 grid-cols-[repeat(3,2.75rem)]"
+      >
+        {state ? (
+          <BattleAction
+            icon="respawn"
+            data-place-action="respawn"
+            label={`Respawn ${name}`}
+            disabled={!canComeBack}
+            onClick={onRespawn}
+          />
+        ) : (
+          <span />
         )}
-        {canTakeAway && (
+        {state ? (
+          <BattleAction
+            icon="location-plus"
+            label={`Choose Hex for ${name}`}
+            disabled={!canComeBack}
+            onClick={onChooseHex}
+          />
+        ) : (
+          <span />
+        )}
+        {canTakeAway ? (
           <BattleAction
             icon="sign-out"
             data-place-action="take-away"
             label={`Take Away ${name}`}
             onClick={onTakeAway}
           />
+        ) : (
+          <span />
         )}
       </span>
     </li>
   );
 }
+
+/** What the panel asks before it acts. */
+type IQuestion = Pick<
+  ISandboxAction,
+  'question' | 'label' | 'detail' | 'testId' | 'run'
+> & {
+  /** The button the focus returns to after Cancel. */
+  readonly opener: string;
+};
 
 /** Draws nothing outside a sandbox battle that is being fought. */
 export function SandboxPanel({
@@ -187,34 +214,41 @@ export function SandboxPanel({
   const form = useResetsForm((state) => state.shown);
   const setForm = useResetsForm((state) => state.setShown);
   const { on } = useResets();
-  const [asking, setAsking] = useState<ISandboxAction>();
+  const [asking, setAsking] = useState<IQuestion>();
   const [refusal, setRefusal] = useState<string>();
   const panel = useRef<HTMLDivElement>(null);
   /** The button to focus again once its question is left. */
   const cancelled = useRef<string>(undefined);
   useEffect(() => {
     if (asking || !cancelled.current) return;
-    panel.current
-      ?.querySelector<HTMLButtonElement>(`[data-tool="${cancelled.current}"]`)
-      ?.focus();
+    panel.current?.querySelector<HTMLButtonElement>(cancelled.current)?.focus();
     cancelled.current = undefined;
   }, [asking]);
-  const { sorted, onPointerDown } = useLostFirst(units?.places ?? []);
+  const { grouped, settled, onPointerDown } = useLostFirst(units?.places ?? []);
   /** The place whose button was pressed, and the button that follows it. */
   const followed = useRef<[slot: string, action: string]>(undefined);
   useEffect(() => {
+    // Only once the row stands where it will: it may still move to the group.
     const [slot, action] = followed.current ?? [];
-    if (!slot) return;
+    if (!slot || !settled || asking) return;
     followed.current = undefined;
-    const next = panel.current?.querySelector<HTMLButtonElement>(
-      `[data-sandbox-place="${slot}"] [data-place-action="${action}"]:not(:disabled)`,
-    );
-    (
-      next ??
+    const next =
+      panel.current?.querySelector<HTMLButtonElement>(
+        `[data-sandbox-place="${slot}"] [data-place-action="${action}"]:not(:disabled)`,
+      ) ??
       panel.current?.querySelector<HTMLButtonElement>(
         '[data-tool="sandbox-resets"]',
-      )
-    )?.focus();
+      );
+    next?.focus({ preventScroll: true });
+    // The list stands at its very top, or else starts on a whole row.
+    const list = next?.closest<HTMLElement>('[data-battle-scroll]');
+    if (!next || !list) return;
+    // A unit taken away has moved to the group at the top.
+    if (action === 'respawn') list.scrollTop = 0;
+    const view = list.getBoundingClientRect();
+    const at = next.getBoundingClientRect();
+    if (at.top < view.top || at.bottom > view.bottom)
+      next.closest('li')?.scrollIntoView({ block: 'start' });
   });
 
   const finished = useGameplaySelector(
@@ -234,7 +268,7 @@ export function SandboxPanel({
           testId={asking.testId}
           onDismiss={() => setAsking(undefined)}
           onCancel={() => {
-            cancelled.current = asking.testId;
+            cancelled.current = asking.opener;
             setAsking(undefined);
           }}
           onConfirm={() => {
@@ -276,6 +310,46 @@ export function SandboxPanel({
     if (!refused) followed.current = [slot, next];
   };
 
+  /** Taking away a unit that cannot come back asks first. */
+  const takeAway = (place: ISandboxPlace, name: string): void => {
+    const act = (): void => press(place.slot, 'respawn', units.takeAway);
+    if (place.left > 0) return act();
+    setAsking({
+      question: `Take away ${name}?`,
+      label: 'Take Away',
+      detail: 'It cannot come back in this battle.',
+      testId: 'sandbox-take-away',
+      run: act,
+      opener: `[data-sandbox-place="${place.slot}"] [data-place-action="take-away"]`,
+    });
+  };
+  const list = (places: readonly ISandboxPlace[], marked = false) => (
+    // On a phone the rows stand a target apart.
+    <ul className="m-0 flex list-none flex-col p-0 [@media(min-width:768px)_and_(min-height:500px)]:gap-2">
+      {places.map((place) => {
+        const unitName = names(place.unitId);
+        return (
+          <PlaceRow
+            key={place.slot}
+            place={place}
+            name={unitName}
+            mark={
+              marked
+                ? SIDES.find(({ side }) => side === place.side)!.mark
+                : undefined
+            }
+            onRespawn={() => press(place.slot, 'take-away', units.respawn)}
+            onTakeAway={() => takeAway(place, unitName)}
+            onChooseHex={() => {
+              dismiss();
+              units.chooseHex(place.slot, unitName);
+            }}
+          />
+        );
+      })}
+    </ul>
+  );
+
   return (
     <BattleSection
       ref={panel}
@@ -296,7 +370,10 @@ export function SandboxPanel({
         )}
         {actions.map((action) =>
           tool(action.icon, action.label, action.testId, () =>
-            setAsking(action),
+            setAsking({
+              ...action,
+              opener: `[data-tool="${action.testId}"]`,
+            }),
           ),
         )}
         <GmToolsLink
@@ -310,8 +387,17 @@ export function SandboxPanel({
           {refusal}
         </p>
       )}
+      {grouped.size > 0 && (
+        <section aria-label="Lost">
+          <h3 className="m-0 font-semibold">Lost</h3>
+          {list(
+            units.places.filter(({ slot }) => grouped.has(slot)),
+            true,
+          )}
+        </section>
+      )}
       {SIDES.map(({ side, mark, name, none }) => {
-        const places = sorted.filter((place) => place.side === side);
+        const places = units.places.filter((place) => place.side === side);
         return (
           <section key={side} aria-label={name}>
             <h3 className="m-0 flex items-center gap-2 font-semibold">
@@ -323,28 +409,7 @@ export function SandboxPanel({
                 {`${none} A new design needs Change Setup.`}
               </p>
             )}
-            <ul className="m-0 flex list-none flex-col gap-2 p-0">
-              {places.map((place) => {
-                const unitName = names(place.unitId);
-                return (
-                  <PlaceRow
-                    key={place.slot}
-                    place={place}
-                    name={unitName}
-                    onRespawn={() =>
-                      press(place.slot, 'take-away', units.respawn)
-                    }
-                    onTakeAway={() =>
-                      press(place.slot, 'respawn', units.takeAway)
-                    }
-                    onChooseHex={() => {
-                      dismiss();
-                      units.chooseHex(place.slot, unitName);
-                    }}
-                  />
-                );
-              })}
-            </ul>
+            {list(places.filter(({ slot }) => !grouped.has(slot)))}
           </section>
         );
       })}

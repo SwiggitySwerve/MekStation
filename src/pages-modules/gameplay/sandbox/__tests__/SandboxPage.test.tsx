@@ -10,6 +10,7 @@ import {
 
 import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
 
+import { SandboxResets } from '@/components/gameplay/sandbox/SandboxResets';
 import { countMapMarks } from '@/lib/sandbox/mapMarks';
 import { forgetHeldSandboxSetup } from '@/lib/sandbox/sandboxSetup';
 import {
@@ -839,4 +840,180 @@ it('lets the computer finish crippled units unless it is switched off', () => {
   expect(
     screen.getByRole('checkbox', { name: 'Computer Finishes Crippled Units' }),
   ).not.toBeChecked();
+});
+
+/** Opens the sheet of many maps of the generated kind. */
+async function openMany() {
+  fireEvent.click(screen.getByRole('tab', { name: 'Generated Maps' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Many Maps' }));
+  return screen.findByTestId('many-maps');
+}
+
+it('offers One Map and Many Maps for generated maps alone', () => {
+  render(<SandboxPage />);
+  expect(screen.queryByRole('button', { name: 'Many Maps' })).toBeNull();
+  fireEvent.click(screen.getByRole('tab', { name: 'Generated Maps' }));
+  expect(screen.getByRole('button', { name: 'One Map' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  expect(screen.queryByTestId('many-maps')).toBeNull();
+});
+
+it('holds Fight while many maps are shown, and says what to do', async () => {
+  render(<SandboxPage />);
+  add('Your Units');
+  add('Enemy Units');
+  await openMany();
+  expect(fight()).toBeDisabled();
+  expect(screen.getByText('Open one map to fight on it.')).toBeInTheDocument();
+});
+
+it('shows in One Map the mark set in the sheet, and keeps it over a reload', async () => {
+  const first = render(<SandboxPage />);
+  await openMany();
+  fireEvent.click(
+    await screen.findByRole(
+      'button',
+      { name: 'Bad, Map 1' },
+      { timeout: 8000 },
+    ),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Open Map 1' }));
+  const bad = () => screen.findByRole('button', { name: 'Bad' });
+  expect(await bad()).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.queryByTestId('many-maps')).toBeNull();
+  first.unmount();
+  forgetHeldSandboxSetup();
+  render(<SandboxPage />);
+  expect(await bad()).toHaveAttribute('aria-pressed', 'true');
+}, 20_000);
+
+it('opens the pressed map, and returns to the same sheet', async () => {
+  render(<SandboxPage />);
+  await openMany();
+  fireEvent.click(
+    await screen.findByRole(
+      'button',
+      { name: 'Open Map 3' },
+      { timeout: 8000 },
+    ),
+  );
+  expect(await screen.findByLabelText('Map Number')).toHaveValue('3');
+  expect(readSandboxDraft()?.map).toMatchObject({
+    kind: 'generated',
+    recipe: { seed: 3 },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Many Maps' }));
+  expect(
+    await screen.findByRole(
+      'button',
+      { name: 'Open Map 1' },
+      { timeout: 8000 },
+    ),
+  ).toBeInTheDocument();
+}, 20_000);
+
+const savedWith = (resets: object) =>
+  saveSandboxSetup({
+    version: 1,
+    player: [
+      { unitId: 'a', designation: 'Atlas', tonnage: 100, bv: 1, pilot: null },
+    ],
+    opponent: [
+      { unitId: 'b', designation: 'Locust', tonnage: 20, bv: 1, pilot: null },
+    ],
+    map: { kind: 'preset', terrain: TerrainPreset.Clear, radius: 5 },
+    seed: 3,
+    resets: resets as never,
+  });
+const RESETS = {
+  unitLost: 'restart',
+  eachTurn: { damage: true, heat: false, ammo: false },
+};
+const LINE = 'Damage restored each round. Starts again after a loss.';
+
+const NONE = 'No automatic resets.';
+const resetsButton = (name: string = NONE) =>
+  screen.getByRole('button', { name });
+const form = () => screen.queryByRole('dialog', { name: 'Automatic Resets' });
+const box = (name: string) => within(form()!).getByRole('checkbox', { name });
+const whenLost = () =>
+  within(form()!).getByLabelText('When Any Unit Is Destroyed or Ejects');
+
+it('says beside Fight which resets are on, and starts nothing when pressed', () => {
+  savedWith(RESETS);
+  render(<SandboxPage />);
+  const line = resetsButton(LINE);
+  expect(fight().parentElement).toContainElement(line);
+  expect(form()).toBeNull();
+  fireEvent.click(line);
+  expect(form()).not.toBeNull();
+  expect(box('Damage')).toBeChecked();
+  expect(box('Heat')).not.toBeChecked();
+  expect(box('Ammo')).not.toBeChecked();
+  expect(whenLost()).toHaveValue('restart');
+  expect(form()).toHaveTextContent('Lost torsos and some critical hits stay.');
+  expect(form()).toHaveTextContent('Same map and units, new dice.');
+  expect(mockPush).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+  expect(form()).toBeNull();
+});
+
+it('saves a reset changed on the setup page at once, for the battle', () => {
+  render(<SandboxPage />);
+  add('Your Units');
+  add('Enemy Units');
+  fireEvent.click(resetsButton());
+  fireEvent.click(box('Heat'));
+  expect(readSandboxSetup()?.resets?.eachTurn.heat).toBe(true);
+  fireEvent.change(whenLost(), { target: { value: 'respawn' } });
+  expect(form()).toHaveTextContent(
+    'It comes back where it started, next round.',
+  );
+  const chosen = {
+    unitLost: 'respawn',
+    eachTurn: { damage: false, heat: true, ammo: false },
+  };
+  expect(readSandboxSetup()?.resets).toEqual(chosen);
+  fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+  expect(
+    resetsButton('Heat restored each round. Lost units respawn.'),
+  ).toBeInTheDocument();
+  // Another choice and Fight keep it.
+  fireEvent.change(screen.getByLabelText('Size'), { target: { value: '12' } });
+  fireEvent.click(fight());
+  expect(readSandboxSetup()?.resets).toEqual(chosen);
+});
+
+it('takes a reset while Fight is off, before anything else is chosen', () => {
+  render(<SandboxPage />);
+  expect(fight()).toBeDisabled();
+  fireEvent.click(resetsButton());
+  fireEvent.click(box('Ammo'));
+  expect(readSandboxDraft()?.resets?.eachTurn.ammo).toBe(true);
+  expect(box('Ammo')).toBeChecked();
+  cleanup();
+  forgetHeldSandboxSetup();
+  render(<SandboxPage />);
+  expect(resetsButton('Ammo restored each round.')).toBeInTheDocument();
+});
+
+it('shows on the setup page a reset changed in the battle', () => {
+  savedWith(RESETS);
+  const battle = render(<SandboxResets />);
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Damage' }));
+  battle.unmount();
+  render(<SandboxPage />);
+  expect(resetsButton('Starts again after a loss.')).toBeInTheDocument();
+});
+
+it('takes a reset in Many Maps', async () => {
+  savedWith(RESETS);
+  render(<SandboxPage />);
+  fireEvent.click(screen.getByRole('tab', { name: 'Generated Maps' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Many Maps' }));
+  fireEvent.click(resetsButton(LINE));
+  fireEvent.click(box('Heat'));
+  expect(readSandboxSetup()?.resets?.eachTurn.heat).toBe(true);
 });
