@@ -314,7 +314,7 @@ const ECONOMY: readonly ICampaignOptionMeta[] = [
     ...toggle(
       'hpgStations',
       'HPG Stations',
-      'Worlds with a large interstellar radio station draw more important work and better enemies.',
+      'Worlds with a class A or B interstellar radio station draw more important work. The better the class, the tougher the enemies.',
     ),
     // Absent in the defaults, which a save without it reads.
     defaultValue: defaults.hpgStations ?? false,
