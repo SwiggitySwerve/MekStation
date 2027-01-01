@@ -212,8 +212,9 @@ function rejectedProposal(
  * across a lost connection of this window: the server never took it, and it
  * says after every join whether the GM is there. One that was under way when
  * the connection dropped is sent again as well: the server answers a proposal
- * it knows with how it stands, and commits nothing twice. Rejects when the
- * server turned it away while it was rebuilding the campaign.
+ * it knows with how it stands, and commits nothing twice. Rejects with what to
+ * tell the player when the server refused it for any other reason. The rules:
+ * "What ends the guest's wait" in `campaignProposalLifecycle.RULES.md`.
  */
 export function submitGuestProposalOverTransport(
   transport: ICampaignSyncTransport,
@@ -252,35 +253,14 @@ export function submitGuestProposalOverTransport(
     };
     try {
       offFrame = transport.onFrame((message) => {
-        if (
-          message.kind === 'Error' &&
-          message.code === 'MATCH_PAUSED' &&
-          message.intentId === proposal.proposalId
-        ) {
-          sendsAgain = true;
-          return;
-        }
-        if (
-          message.kind === 'Error' &&
-          message.code === 'PROJECTION_REBUILDING' &&
-          message.intentId === proposal.proposalId
-        ) {
-          stop(() =>
-            reject(
-              new Error(
-                'the server is rebuilding the campaign. Propose it again in a moment.',
-              ),
-            ),
-          );
-          return;
-        }
-        // A server that only refuses a used id cannot say what became of it.
-        if (
-          message.kind === 'Error' &&
-          message.code === 'INVALID_INTENT' &&
-          message.intentId === proposal.proposalId
-        ) {
-          disconnected();
+        if (message.kind === 'Error') {
+          if (message.intentId !== proposal.proposalId) return;
+          if (message.code === 'MATCH_PAUSED') sendsAgain = true;
+          // A server that only refuses a used id cannot say what became of it.
+          else if (message.code === 'INVALID_INTENT') disconnected();
+          // It may be saved, and its decision still comes.
+          else if (message.code !== 'STORE_FAILURE')
+            stop(() => reject(new Error(refusalText(message.code))));
           return;
         }
         if (message.kind === 'MatchResumed' && sendsAgain) {
@@ -320,6 +300,21 @@ export function submitGuestProposalOverTransport(
       disconnected();
     }
   });
+}
+
+/** What a guest reads about a proposal that the server did not take. */
+function refusalText(code: string): string {
+  switch (code) {
+    case 'PROJECTION_REBUILDING':
+      return 'the server is rebuilding the campaign. Propose it again in a moment.';
+    // Said about days only. One sent again may have passed already.
+    case 'CAMPAIGN_NOT_CONVERGED':
+      return 'not every player has caught up with the campaign yet. Check the date, then propose it again in a moment.';
+    case 'AUTH_REJECTED':
+      return 'the server takes no proposals from you in this session. Ask the game master to let you in again.';
+    default:
+      return `the server refused it (${code}).`;
+  }
 }
 
 function isPendingProposalResult(value: unknown): boolean {

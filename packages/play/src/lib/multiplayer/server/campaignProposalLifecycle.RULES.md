@@ -71,3 +71,20 @@ The connection that sent the order stays open and is answered from the log, by t
 - The same order sent again meanwhile waits too and gets the same answer. Any other order is not tried: it gets `not-saved`.
 - A sender who left is not answered, and nobody else hears of the order. The event is published all the same.
 - Only a failure that may leave something unread in the log is treated like this. Any other still ends the connection.
+
+## What ends the guest's wait
+
+The guest's page (`submitGuestProposalOverTransport`) shows a proposal as waiting until one of these arrives for its own id.
+A frame that names another id, or none, changes nothing.
+
+| The server says                                   | The page                                                   |
+| ------------------------------------------------- | ---------------------------------------------------------- |
+| a decision other than `pending`                   | shows it                                                   |
+| `MATCH_PAUSED`                                    | waits, and sends the same proposal again on `MatchResumed` |
+| `STORE_FAILURE`                                   | waits: the order may be saved, and its decision follows    |
+| `INVALID_INTENT` (an older server, for a used id) | ends it as `session-closed`                                |
+| any other error                                   | ends it with the reason in words                           |
+
+- Any other error is above all `CAMPAIGN_NOT_CONVERGED`, `AUTH_REJECTED` or `PROJECTION_REBUILDING`.
+- The page does not send a refused proposal again by itself. The player may, which makes a new proposal with a new id.
+- A lost connection does not end the wait while the page is still connecting again.

@@ -10,6 +10,7 @@ import path from 'node:path';
 
 import type { ICampaignSyncWebSocket } from '@/lib/campaign/coop/campaignSyncTransport';
 import type {
+  GmArbitrationMode,
   GuestProposalResult,
   IGuestProposal,
 } from '@/types/campaign/CoopCampaign';
@@ -25,6 +26,7 @@ import {
 } from '@/lib/multiplayer/server/__tests__/campaignGrantChannel.test-helpers';
 import { bindCampaignSyncConnection } from '@/lib/multiplayer/server/bindCampaignSyncConnection';
 import { CampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import { createCampaignSessionMembershipPort } from '@/lib/multiplayer/server/campaignSessionMembershipPort';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -74,11 +76,15 @@ const proposal: IGuestProposal = {
   },
 };
 
-async function openTable() {
+async function openTable(
+  arbitrationMode: GmArbitrationMode = 'host-review',
+  membership?: ReturnType<typeof createCampaignSessionMembershipPort>,
+) {
   const entry = await registry.register(MATCH_ID, {
     campaignId: CAMPAIGN_ID,
     hostPlayerId: 'pid_gm',
     roomCode: 'ABC234',
+    arbitrationMode,
     state: { ...createEmptyCampaignState(CAMPAIGN_ID), balance: START },
   });
   const serve = (socket: MockWireSocket, verifiedPlayerId: string) =>
@@ -89,6 +95,7 @@ async function openTable() {
       verifiedPlayerId,
       logger: quietLogger,
       grantChannel: null,
+      membership,
     });
   const seat = async (playerId: string): Promise<MockWireSocket> => {
     const socket = new MockWireSocket();
@@ -181,11 +188,14 @@ async function openTable() {
     await jest.advanceTimersByTimeAsync(2 * RECONNECT_MAX_MS);
     await flush();
   };
-  let answer: GuestProposalResult | undefined;
-  const propose = async (): Promise<void> => {
-    void submitGuestProposalOverTransport(transport, proposal).then(
+  let answer: GuestProposalResult | Error | undefined;
+  const propose = async (order = proposal): Promise<void> => {
+    void submitGuestProposalOverTransport(transport, order).then(
       (result) => {
         answer = result;
+      },
+      (refusal: Error) => {
+        answer = refusal;
       },
     );
     await flush();
@@ -297,5 +307,42 @@ describe('a guest who lost the connection with a proposal open', () => {
     registry.dispose(MATCH_ID);
     await table.restore();
     expect(table.answer()).toMatchObject({ reason: 'session-closed' });
+  });
+});
+
+describe('a guest whose proposal the server does not take', () => {
+  it('hears that a day waits for the other players', async () => {
+    const table = await openTable('auto-approve');
+    const day: IGuestProposal = {
+      ...proposal,
+      intent: {
+        kind: 'AdvanceDay',
+        campaignId: CAMPAIGN_ID,
+        intentId: 'intent-p',
+        payload: {},
+      },
+    };
+    // The other players have not confirmed this one.
+    await table.entry.host.applyHostIntent({
+      ...proposal.intent,
+      intentId: 'before-the-day',
+    });
+    await table.propose(day);
+    await jest.advanceTimersByTimeAsync(60_000);
+    expect(table.answer()).toMatchObject({
+      message: expect.stringContaining('not every player has caught up'),
+    });
+    expect(table.entry.host.getState().day).toBe(0);
+  });
+
+  it('hears that they have no seat any more', async () => {
+    const membership = createCampaignSessionMembershipPort();
+    const table = await openTable('host-review', membership);
+    jest.spyOn(membership, 'isActive').mockReturnValue(false);
+    await table.propose();
+    expect(table.answer()).toMatchObject({
+      message: expect.stringContaining('takes no proposals from you'),
+    });
+    expect(table.entry.arbiter.getPendingProposals()).toEqual([]);
   });
 });
