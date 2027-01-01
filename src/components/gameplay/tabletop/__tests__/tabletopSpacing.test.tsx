@@ -8,6 +8,7 @@ import type { IMechToken } from '@/types/gameplay';
 
 import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
 import { rotateMapPoint } from '@/components/gameplay/HexMapDisplay/projection';
+import { hexToPixel } from '@/components/gameplay/HexMapDisplay/renderHelpers';
 import { projectTabletopVertex } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import { HEX_HEIGHT } from '@/constants/hexMap';
 import { WeightClass } from '@/types/enums/WeightClass';
@@ -105,7 +106,12 @@ function expectCentered(unit: IMechToken) {
   const midpoint = (axis: number) =>
     points.reduce((sum, point) => sum + point[axis], 0) / points.length;
   const drawn = onBoard(base, midpoint(0), midpoint(1));
-  const hex = onBoard(screen.getByTestId(`tabletop-tile-${q}-${r}`));
+  const centre = hexToPixel(unit.position);
+  const hex = onBoard(
+    screen.getByTestId(`tabletop-tile-${q}-${r}`),
+    centre.x,
+    centre.y,
+  );
   expect(drawn.x).toBeCloseTo(hex.x, 6);
   expect(drawn.y).toBeCloseTo(hex.y, 6);
 }

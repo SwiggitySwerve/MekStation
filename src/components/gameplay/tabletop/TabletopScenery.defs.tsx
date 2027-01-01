@@ -2,7 +2,7 @@
  * Shared defs for tabletop scenery: one soft contact shadow, cylinder
  * gradients and screen-upright faceted trees and stones. Round props look
  * the same from every heading and the light is fixed to the screen, so one
- * symbol per variant serves every camera turn; each hex adds only `<use>`.
+ * symbol per variant serves every camera turn.
  */
 import React from 'react';
 
@@ -17,7 +17,6 @@ import {
 } from './sceneryPalette';
 
 export const SCENERY_SHADOW_ID = 'tabletop-scenery-shadow';
-const SHADOW_GRADIENT_ID = 'tabletop-scenery-shadow-fade';
 
 export function sceneryTreeId(variant: number): string {
   return `tabletop-scenery-tree-${variant}`;
@@ -226,16 +225,11 @@ function Rock({
 export function TabletopSceneryDefs(): React.ReactElement {
   return (
     <>
-      <radialGradient id={SHADOW_GRADIENT_ID}>
+      <radialGradient id={SCENERY_SHADOW_ID}>
         <stop offset="0%" stopColor={SCENERY_SHADOW} stopOpacity={0.42} />
         <stop offset="62%" stopColor={SCENERY_SHADOW} stopOpacity={0.2} />
         <stop offset="100%" stopColor={SCENERY_SHADOW} stopOpacity={0} />
       </radialGradient>
-      <circle
-        id={SCENERY_SHADOW_ID}
-        r={1}
-        fill={`url(#${SHADOW_GRADIENT_ID})`}
-      />
       {TANK_TINTS.map((tint, variant) => (
         <linearGradient key={tint} id={sceneryCylinderGradientId(variant)}>
           <stop offset="0%" stopColor={shadeColor(tint, 0.92)} />

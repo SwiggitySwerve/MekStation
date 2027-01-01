@@ -42,7 +42,7 @@ interface IGroundTextureProps {
   readonly hex: IHexCoordinate;
   readonly terrainLookup: ReadonlyMap<string, IHexTerrain>;
   readonly kind: TabletopSurfaceKind;
-  /** Tabletop cells translate to their centre before painting the tile. */
+  /** The heading of a tabletop board; its fills already carry relief. */
   readonly tabletopHeading?: MapIsometricRotationStep;
 }
 
@@ -185,7 +185,7 @@ function GroundTransition({
           data-ground-edge="fringe"
           d={driftPath(hex, edges, layer)}
           fill={fill}
-          opacity={DRIFT_OPACITY}
+          fillOpacity={DRIFT_OPACITY}
         />
       ))}
       <path
@@ -303,18 +303,15 @@ function BankReeds({
     <path
       data-ground-edge="reeds"
       d={stands}
-      transform={
-        tabletopHeading !== undefined ? undefined : `translate(${x} ${y})`
-      }
+      transform={`translate(${x} ${y})`}
       fill={fill}
-      opacity={0.62}
+      fillOpacity={0.62}
     />
   );
 }
 
 export function GroundTexture(props: IGroundTextureProps): React.ReactElement {
   const { hex, kind, terrainLookup, tabletopHeading } = props;
-  const local = tabletopHeading !== undefined;
   const { x, y } = hexToPixel(hex);
   const wet = kind === 'shallowWater' || kind === 'deepWater';
   const { banks, reeds, transitions } = wet
@@ -327,23 +324,21 @@ export function GroundTexture(props: IGroundTextureProps): React.ReactElement {
   const ink = terrainInk[kind];
   return (
     <g pointerEvents="none" aria-hidden="true">
-      <g transform={local ? `translate(${-x} ${-y})` : undefined}>
-        <path d={hexPath(x, y)} fill={groundPaint(kind)} />
-        {transitions.map((transition) => (
-          <GroundTransition
-            key={transition.fill}
-            hex={hex}
-            transition={transition}
-          />
-        ))}
-      </g>
+      <path d={hexPath(x, y)} fill={groundPaint(kind)} />
+      {transitions.map((transition) => (
+        <GroundTransition
+          key={transition.fill}
+          hex={hex}
+          transition={transition}
+        />
+      ))}
       {banks.length > 0 && (
         <path
           data-ground-edge={wet ? 'shore' : 'bank'}
           d={shorelinePath(hex, banks)}
-          transform={local ? undefined : `translate(${x} ${y})`}
+          transform={`translate(${x} ${y})`}
           fill={wet ? ink.light : ink.dark}
-          opacity={wet ? 0.45 : 0.16}
+          fillOpacity={wet ? 0.45 : 0.16}
         />
       )}
       {reeds.length > 0 && (

@@ -76,6 +76,13 @@ function pointsOf(path: Element) {
   return numbers.flatMap((x, i) => (i % 2 ? [] : [{ x, y: numbers[i + 1] }]));
 }
 
+/** The points of a path that is drawn around the centre of its hex. */
+function fromCentre(path: Element, hex: IHexCoordinate) {
+  const { x, y } = hexToPixel(hex);
+  expect(path).toHaveAttribute('transform', `translate(${x} ${y})`);
+  return pointsOf(path);
+}
+
 describe('ground transitions', () => {
   it('trades colour and brush marks across a level border', () => {
     const rows = lookup(cell(HERE, GRASS), cell(THERE, WOODS));
@@ -91,24 +98,22 @@ describe('ground transitions', () => {
       // Both sides must reach an even mix where they meet, or a line remains.
       const clear = edges
         .filter((path) => path.getAttribute('fill') === fill)
-        .reduce((left, p) => left * (1 - Number(p.getAttribute('opacity'))), 1);
+        .reduce(
+          (left, p) => left * (1 - Number(p.getAttribute('fill-opacity'))),
+          1,
+        );
       expect(clear).toBeCloseTo(0.5, 1);
     }
   });
 
   it('paints in board space, so a brush mark crosses the border unbroken', () => {
     const rows = lookup(cell(HERE, SAND), cell(THERE, WOODS));
-    const { x, y } = hexToPixel(HERE);
     const flat = edgesOf(HERE, rows);
     const local = edgesOf(HERE, rows, true);
     expect(flat.length).toBeGreaterThan(0);
     expect(attributes(local, 'd')).toEqual(attributes(flat, 'd'));
-    for (const path of flat) expect(path.closest('[transform]')).toBeNull();
-    for (const path of local)
-      expect(path.closest('[transform]')).toHaveAttribute(
-        'transform',
-        `translate(${-x} ${-y})`,
-      );
+    for (const path of [...flat, ...local])
+      expect(path.closest('[transform]')).toBeNull();
   });
 
   it('matches the relief already in a raised tabletop neighbour', () => {
@@ -269,7 +274,7 @@ describe('ground transitions', () => {
         const path = container.querySelector('[data-ground-edge="reeds"]')!;
         const corner = tabletopHexVertex(0).x;
         const apothem = tabletopHexVertex(1).y;
-        for (const { x, y } of pointsOf(path)) {
+        for (const { x, y } of fromCentre(path, HERE)) {
           expect(Math.abs(y)).toBeLessThan(apothem);
           expect(
             Math.abs(x) / corner + Math.abs(y) / (2 * apothem),
@@ -311,13 +316,11 @@ describe('ground transitions', () => {
           terrainInk[surfaceKindFor(own).kind].dark,
         );
         // Outlines are absolute, so every number pair is a board point.
-        const { x, y } = hexToPixel(hex);
         const corner = tabletopHexVertex(0).x;
         const apothem = tabletopHexVertex(1).y;
-        for (const point of pointsOf(path)) {
+        for (const point of fromCentre(path, hex)) {
           const dx = Math.abs(point.x);
           const dy = Math.abs(point.y);
-          expect(path.getAttribute('transform')).toBe(`translate(${x} ${y})`);
           expect(
             Math.max(dy / apothem, dx / corner + dy / (2 * apothem)),
           ).toBeLessThanOrEqual(1);
