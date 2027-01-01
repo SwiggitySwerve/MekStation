@@ -86,6 +86,16 @@ describe('a generated board', () => {
     expect(mapOf(id)).toMatchObject({ board, origin });
   });
 
+  it('keeps the planet it was chosen on, also in a copy, until told there is none', () => {
+    const place = { system: 'tharkad', date: '3025-01-01' };
+    const id = newEncounter();
+    update(id, { board, origin, place });
+    const copy = getEncounterService().cloneEncounter(id, 'Copy');
+    for (const each of [id, copy.id!]) expect(mapOf(each).place).toEqual(place);
+    update(id, { board, origin, place: null });
+    expect(mapOf(id)).not.toHaveProperty('place');
+  });
+
   it('loses the old origin with a new board, and both with null or a new terrain', () => {
     const id = newEncounter();
     const other = { ...board, name: 'Ridge', hexes: [] };

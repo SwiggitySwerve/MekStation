@@ -49,6 +49,11 @@ interface IEncounterBattleInput {
   readonly mapConfig?: IMapConfiguration;
   /** The player gives the orders. Only such a battle hides anything. */
   readonly fights?: boolean;
+  /**
+   * Nothing is launched or forecast, so finished battles of the campaign that
+   * wait to be settled are left waiting.
+   */
+  readonly onlyLooks?: boolean;
 }
 
 interface IPreparedEncounterBattle {
@@ -74,6 +79,7 @@ export async function prepareEncounterBattle({
   gameConfig,
   mapConfig,
   fights = false,
+  onlyLooks = false,
 }: IEncounterBattleInput): Promise<IPreparedEncounterBattle> {
   assertUsableBoard(mapConfig ?? {});
   if (resolved.conflict)
@@ -90,7 +96,7 @@ export async function prepareEncounterBattle({
   // A linked roster means that campaign is the live one, so its records say
   // what each unit has left, once its finished battles are on them.
   const roster = await linkedCampaignRoster(resolved, playerForce);
-  if (roster) await settleQueuedBattles();
+  if (roster && !onlyLooks) await settleQueuedBattles();
   // The campaign's people and units, when this battle is one of its own.
   const own = roster ? useCampaignRosterStore.getState() : undefined;
   const shared = roster ? getCampaignStore().getState().campaign : null;

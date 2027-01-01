@@ -2,6 +2,7 @@
 import { z } from 'zod';
 
 import type {
+  IBattlefield,
   IBattlefieldOrigin,
   IBattlefieldRecipe,
 } from '@/types/battlefield/Battlefield';
@@ -9,6 +10,7 @@ import type { IImportedBoard, IMapConfiguration } from '@/types/encounter';
 
 import { sha256Sync, toCanonicalJson } from '@/utils/events/hashUtils';
 
+import { asImportedBoard } from './asBoard';
 import { GENERATOR_VERSION } from './generate';
 import { battlefieldRecipeSchema } from './recipe';
 
@@ -34,6 +36,24 @@ export function hashHexes({
       features: [...hex.features].sort((a, b) => a.type.localeCompare(b.type)),
     }));
   return sha256Sync(toCanonicalJson({ radius, hexes: sorted })).slice(0, 8);
+}
+
+export interface IStoredMap {
+  readonly board: IImportedBoard;
+  readonly origin: IBattlefieldOrigin;
+}
+
+/** A generated map as an encounter stores it. */
+export function storedMapOf({
+  recipe,
+  hexes,
+}: Pick<IBattlefield, 'recipe' | 'hexes'>): IStoredMap {
+  const board = asImportedBoard(
+    hexes,
+    recipe.radius,
+    generatedMapName(recipe.seed),
+  );
+  return { board, origin: { recipe, hexesHash: hashHexes(board) } };
 }
 
 /**

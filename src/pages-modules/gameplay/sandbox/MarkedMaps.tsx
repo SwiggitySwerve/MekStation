@@ -9,6 +9,7 @@ import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
 import { BattlefieldPicture } from '@/components/gameplay/BattlefieldPicture';
 import { frameOf } from '@/components/gameplay/battlefieldPicture.geometry';
 import { useLaidOutSize } from '@/components/gameplay/battlefieldPicture.starts';
+import { heightWarningOf } from '@/components/gameplay/mapPicker/openingWords';
 import { Button, Disclosure, Select } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { type IMapMark } from '@/lib/sandbox/mapMarks';
@@ -21,12 +22,7 @@ import { readRecipe } from '@/utils/gameplay/battlefield/recipe';
 import { CopyMarks } from './CopyMarks';
 import { CHECKING_STARTS, NO_MAP } from './fightReasons';
 import { mapPictureOf, startZonesOf } from './mapPictureOf';
-import {
-  heightWarningOf,
-  MapWarning,
-  RATED_FILL,
-  warningsOf,
-} from './MapReport';
+import { MapWarning, RATED_FILL, warningsOf } from './MapReport';
 import { useStartCheck } from './useStartCheck';
 
 /** A mark whose map this version can draw. */

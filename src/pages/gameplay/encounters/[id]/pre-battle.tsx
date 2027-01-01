@@ -5,12 +5,13 @@ import { useRouter } from 'next/router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 
-import type { IEncounter } from '@/types/encounter';
+import type { IEncounter, IMapConfiguration } from '@/types/encounter';
 import type { IForce } from '@/types/force';
 import type { IPilot } from '@/types/pilot';
 import type { IForceSummary } from '@/utils/gameplay/forceSummary';
 
 import { ForceComparisonPanel } from '@/components/gameplay/ForceComparisonPanel';
+import { MatchActionBar } from '@/components/multiplayer/MatchActionBar';
 import { useToast } from '@/components/shared/Toast';
 import { Button, Card, PageLayout, Notice } from '@/components/ui';
 import { useBattleWorkerEarly } from '@/hooks/useBattleWorkerEarly';
@@ -36,6 +37,7 @@ import {
   findForceById,
   getEncounterTemplate,
 } from '@/pages-modules/gameplay/encounters/encounterDetailPage.helpers';
+import { LaunchRow } from '@/pages-modules/gameplay/encounters/LaunchRow';
 import { ModeSelection } from '@/pages-modules/gameplay/encounters/ModeSelection';
 import { withMovedStarts } from '@/pages-modules/gameplay/encounters/movedStarts';
 import {
@@ -55,15 +57,28 @@ import {
 } from '@/pages-modules/gameplay/encounters/PreBattlePageStates';
 import { ScenarioRulesEditor } from '@/pages-modules/gameplay/encounters/ScenarioRulesEditor';
 import { ScenarioTemplateCard } from '@/pages-modules/gameplay/encounters/ScenarioTemplateCard';
-import { SkirmishLauncher } from '@/pages-modules/gameplay/encounters/SkirmishLauncher';
+import {
+  SkirmishLauncher,
+  SLOTS_PER_SIDE,
+} from '@/pages-modules/gameplay/encounters/SkirmishLauncher';
 import { useEncounterEdits } from '@/pages-modules/gameplay/encounters/useEncounterEdits';
+import {
+  useEncounterMap,
+  WAITING_FOR_MAP,
+} from '@/pages-modules/gameplay/encounters/useEncounterMap';
 import { useIsContractBattle } from '@/pages-modules/gameplay/encounters/useIsContractBattle';
+import {
+  useBattleCheck,
+  useSkirmishCheck,
+} from '@/pages-modules/gameplay/encounters/useLaunchChecks';
+import { useLeftMap } from '@/pages-modules/gameplay/encounters/useLeftMap';
 import {
   usePreBattleLaunch,
   type ILaunchRetry,
   type IPreBattleLaunchOptions,
 } from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
 import { usePreBattleSkirmish } from '@/pages-modules/gameplay/encounters/usePreBattleSkirmish';
+import { useSkirmishStarts } from '@/pages-modules/gameplay/encounters/useSkirmishStarts';
 import { useStartRides } from '@/pages-modules/gameplay/encounters/useStartRides';
 import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGameSession';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -313,17 +328,56 @@ export default function PreBattlePage(): React.ReactElement {
     ? buildGameConfigFromEncounter(encounter, launchLinkage)
     : undefined;
   const mission = recordedMission(launchGameConfig?.victoryConditions);
+  // Its units always need pilots of the vault.
+  const offersSkirmish =
+    !resolvedCampaign.campaignId && !resolvedCampaign.conflict;
+  // A campaign's battles keep the ground their contract or mission gives.
+  const choosesMap =
+    isInitialized &&
+    offersSkirmish &&
+    !isContractBattle &&
+    !encounter?.soloOperation;
   const { withEdits, change, isSaving } = useEncounterEdits(
     encounter?.id,
     async (edit) => {
       const stored = encounterId && getEncounter(encounterId)?.mapConfig;
       if (!stored) return;
-      const moved = await withMovedStarts(edit, stored, mission);
+      // With a choice of maps the page makes the map anew itself.
+      const moved = choosesMap
+        ? { edit }
+        : await withMovedStarts(edit, stored, mission);
       if (moved.note)
         showToast({ message: moved.note, variant: 'warning', duration: 0 });
       await updateEncounter(encounterId, moved.edit);
     },
   );
+  const edited = encounter && withEdits(encounter);
+  // Solo operations have no hidden information yet.
+  const hidden =
+    !encounter?.soloOperation && !!edited?.mapConfig.hiddenInformation;
+  const saveMap = (next: Partial<IMapConfiguration>) => {
+    if (edited) change({ mapConfig: { ...edited.mapConfig, ...next } });
+  };
+  const map = useEncounterMap({
+    encounterId: encounter?.id,
+    config: edited?.mapConfig,
+    hidden,
+    mission,
+    isEnabled: choosesMap,
+    isSaving,
+    save: saveMap,
+  });
+  const isMapUnsure = useLeftMap({
+    encounterId: encounter?.id,
+    config: edited?.mapConfig,
+    hidden,
+    mission,
+    isEnabled: isInitialized && !choosesMap,
+    save: saveMap,
+  });
+  const notReady =
+    map.reason ??
+    (isMapUnsure ? WAITING_FOR_MAP : isSaving ? 'Saving' : undefined);
   const rules = useEncounterBattleRules(encounter?.id, resolvedCampaign);
 
   const {
@@ -366,6 +420,7 @@ export default function PreBattlePage(): React.ReactElement {
     playerForce,
     opponentForce,
     mapConfig: encounter?.mapConfig,
+    choosesMap,
     gameConfig: launchGameConfig,
     reviewedRules: rules.review,
     onRetryChange: setUnfinished,
@@ -391,10 +446,38 @@ export default function PreBattlePage(): React.ReactElement {
     router,
   });
 
-  // Its units always need pilots of the vault.
-  const offersSkirmish =
-    !resolvedCampaign.campaignId && !resolvedCampaign.conflict;
-  const edited = encounter && withEdits(encounter);
+  const startsOn = useSkirmishStarts(
+    skirmishPlayerUnits,
+    skirmishOpponentUnits,
+    SLOTS_PER_SIDE,
+    edited?.mapConfig.hiddenInformation,
+    map.isGenerated,
+  );
+  const skirmish = useSkirmishCheck(
+    offersSkirmish ? encounter : undefined,
+    skirmishPlayerUnits,
+    skirmishOpponentUnits,
+    notReady,
+  );
+  const canFight =
+    !retry &&
+    !!encounter?.playerForce &&
+    !!encounter.opponentForce &&
+    rules.ready &&
+    !pilotsMissing;
+  const fight = useBattleCheck(
+    {
+      encounter,
+      playerForce,
+      opponentForce,
+      pilots,
+      reviewedRules: rules.review,
+      campaignId,
+      missionId,
+    },
+    canFight && choosesMap && !notReady && !isResolving,
+  );
+
   const aboard = edited?.mapConfig.aboard;
   const playerRides = useStartRides(
     playerForce,
@@ -433,6 +516,7 @@ export default function PreBattlePage(): React.ReactElement {
   const hasBothForces = Boolean(
     encounter.playerForce && encounter.opponentForce,
   );
+  const picked = skirmishPlayerUnits.length + skirmishOpponentUnits.length > 0;
   const settingsLocked = isResolving || isSkirmishLaunching || !!retry;
   const startSettings = {
     arrivals: edited.mapConfig.arrivals,
@@ -450,6 +534,21 @@ export default function PreBattlePage(): React.ReactElement {
     }),
     aboard,
   };
+  const skirmishRow = (
+    <LaunchRow
+      label="Launch Skirmish"
+      // Set forces are what the page's own launch is for.
+      variant={hasBothForces ? 'secondary' : 'primary'}
+      reason={skirmish.reason}
+      reasonTestId="skirmish-validation-error"
+      opening={skirmish.opening}
+      isBusy={isSkirmishLaunching}
+      onLaunch={() => {
+        if (skirmish.config) void launchSkirmish(skirmish.config);
+      }}
+      data-testid="launch-skirmish-btn"
+    />
+  );
   const breadcrumbs = buildEncounterBreadcrumbs(
     encounter.name,
     resolvedCampaign.campaignId,
@@ -467,7 +566,7 @@ export default function PreBattlePage(): React.ReactElement {
 
       <PageLayout
         title={`Pre-Battle: ${encounter.name}`}
-        subtitle="Review forces and choose your battle mode"
+        subtitle="Review forces and terrain before launch."
         breadcrumbs={breadcrumbs}
         backLink={encounterHref}
         backLabel="Back to Encounter"
@@ -526,9 +625,11 @@ export default function PreBattlePage(): React.ReactElement {
           showMap={!offersSkirmish}
           soloOperation={encounter.soloOperation}
           mission={mission}
-          onChange={(next) => {
-            change({ mapConfig: { ...edited.mapConfig, ...next } });
-          }}
+          map={choosesMap ? map : undefined}
+          // The rows alone where the units of the set forces start, and where
+          // the exact hexes would tell of a hidden enemy.
+          startsOn={hidden || (hasBothForces && !picked) ? undefined : startsOn}
+          onChange={saveMap}
         />
 
         <Card className="mb-6">
@@ -578,12 +679,16 @@ export default function PreBattlePage(): React.ReactElement {
               onAddOpponentUnit={addOpponentUnit}
               onRemoveOpponentUnit={removeOpponentUnit}
               onAssignOpponentPilot={assignOpponentPilot}
-              onLaunch={(config) => {
-                void launchSkirmish(config);
-              }}
               isLaunching={isSkirmishLaunching}
-              isSaving={isSaving}
-            />
+              startsOn={startsOn}
+              hasOwnMap={choosesMap && map.kind === 'generated'}
+            >
+              {hasBothForces && (
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  {skirmishRow}
+                </div>
+              )}
+            </SkirmishLauncher>
           </div>
         )}
 
@@ -618,7 +723,7 @@ export default function PreBattlePage(): React.ReactElement {
             </button>
           </div>
         )}
-        {!retry && hasBothForces && rules.ready && !pilotsMissing && (
+        {canFight && (
           <div className="mb-6">
             <ModeSelection
               onAutoResolve={() => void launchBattle('auto')}
@@ -627,9 +732,26 @@ export default function PreBattlePage(): React.ReactElement {
               onNetworked1v1={startNetworked1v1}
               networked1v1DisabledReason={networked1v1Error}
               isResolving={isResolving}
-              isSaving={isSaving}
+              isSaving={!!notReady || (!hidden && !!fight.reason)}
+              cannotPlay={!!fight.reason}
             />
           </div>
+        )}
+        {(hasBothForces ? canFight : offersSkirmish) && (
+          <MatchActionBar docked>
+            {hasBothForces ? (
+              <LaunchRow
+                label="Launch Battle"
+                reason={notReady ?? fight.reason}
+                opening={fight.opening}
+                isBusy={isResolving}
+                onLaunch={() => void launchBattle('interactive')}
+                data-testid="launch-battle-btn"
+              />
+            ) : (
+              skirmishRow
+            )}
+          </MatchActionBar>
         )}
       </PageLayout>
     </>

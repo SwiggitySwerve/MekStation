@@ -101,7 +101,7 @@ it('draws no preview of an unreadable board in the skirmish setup', () => {
       onAddOpponentUnit={nothing}
       onRemoveOpponentUnit={nothing}
       onAssignOpponentPilot={nothing}
-      onLaunch={nothing}
+      startsOn={() => []}
       onNewMap={nothing}
     />
   );

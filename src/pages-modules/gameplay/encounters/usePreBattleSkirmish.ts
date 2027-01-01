@@ -185,7 +185,8 @@ function buildGameUnits(
   return withForceLeaders(units);
 }
 
-async function createInteractiveSkirmishSession(
+/** The battle a launch opens. Saves and publishes nothing. */
+export async function createInteractiveSkirmishSession(
   config: ISkirmishLaunchConfig,
   encounter: IEncounter,
   seedOverride?: number,

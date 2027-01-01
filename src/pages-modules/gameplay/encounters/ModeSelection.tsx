@@ -22,6 +22,8 @@ interface ModeSelectionProps {
   isResolving: boolean;
   /** A setting is still being saved: a battle would start with the old one. */
   isSaving?: boolean;
+  /** Only the battle the player fights cannot start; the page says why. */
+  cannotPlay?: boolean;
 }
 
 export function ModeSelection({
@@ -32,6 +34,7 @@ export function ModeSelection({
   networked1v1DisabledReason,
   isResolving,
   isSaving = false,
+  cannotPlay = false,
 }: ModeSelectionProps): React.ReactElement {
   const reasonId = React.useId();
   const modeDisabled = isModeDisabled('p2p');
@@ -72,7 +75,7 @@ export function ModeSelection({
 
           <PressCard
             onClick={onInteractive}
-            disabled={isResolving || isSaving}
+            disabled={isResolving || isSaving || cannotPlay}
             className="disabled:cursor-wait disabled:opacity-60"
             data-testid="play-manually-btn"
           >

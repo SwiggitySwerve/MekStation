@@ -404,10 +404,11 @@ export function DeploymentZonePreview({
     </aside>
   );
 
+  // Alone or with choices beside it, the map stands in a section that names it.
+  const isCard = !!startsOn && !beside;
   const preview = (
     <>
-      {/* Alone, the map stands in a section that already names it. */}
-      {startsOn && <CardSection title="Deployment Preview" className="mb-1" />}
+      {isCard && <CardSection title="Deployment Preview" className="mb-1" />}
       {/* The key stands beside the map only where the map stays large. */}
       <div className="grid grid-cols-1 gap-1 @md:gap-4 @2xl:grid-cols-[1fr_auto]">
         <div className="min-w-0" data-testid="map-column">
@@ -503,7 +504,7 @@ export function DeploymentZonePreview({
       </div>
     </>
   );
-  return startsOn ? (
+  return isCard ? (
     // No wider than the map at the window's height and the key beside it.
     <div
       className="mx-auto mb-6"

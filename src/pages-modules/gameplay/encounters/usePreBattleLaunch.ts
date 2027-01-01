@@ -7,13 +7,15 @@ import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { SpectatorMode } from '@/stores/useGameplayStore';
 import type { IMapConfiguration } from '@/types/encounter';
 import type { IForce } from '@/types/force';
-import type { IGameSession } from '@/types/gameplay';
+import type { IGameCreatedPayload, IGameSession } from '@/types/gameplay';
 import type { IPilot } from '@/types/pilot';
 
 import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
 import { useLeaveSignal } from '@/hooks/useLeaveSignal';
+import { withDesignNames } from '@/lib/battle-session/preBattleSessionBuilder';
 import { resolveLaunchCampaign } from '@/lib/campaign/encounter/preBattleLaunchLinkage';
 import { playBattleInWorker } from '@/lib/encounters/playRunsInWorker';
+import { noStartReason } from '@/lib/gameplay/noStartReason';
 import { EncounterSessionRefused } from '@/services/encounter/EncounterLifecycle';
 import {
   reviewedEncounterRules,
@@ -55,6 +57,11 @@ export interface IPreBattleLaunchOptions {
   playerForce: IForce | undefined;
   opponentForce: IForce | undefined;
   mapConfig: IMapConfiguration | undefined;
+  /**
+   * The page offers the map, so a battle in which a unit has no place to start
+   * is refused. Elsewhere the player could not change it.
+   */
+  choosesMap?: boolean;
   gameConfig?: EncounterBattleConfig;
   linkage?: IPreBattleLaunchLinkage;
   reviewedRules?: EncounterRulePreview;
@@ -92,6 +99,7 @@ export async function launchPreBattle(
     playerForce,
     opponentForce,
     mapConfig,
+    choosesMap,
     gameConfig,
     linkage,
     reviewedRules,
@@ -188,6 +196,14 @@ export async function launchPreBattle(
       ? interactive.getSession()
       : await playBattleInWorker(battle, left);
     if (!session) return;
+    const noStart =
+      choosesMap &&
+      noStartReason(
+        await withDesignNames(
+          session.events[0]!.payload as IGameCreatedPayload,
+        ),
+      );
+    if (noStart) throw new Error(noStart);
     const resume = createBattleLaunchCommit(
       session,
       mode,
