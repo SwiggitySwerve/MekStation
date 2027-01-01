@@ -333,6 +333,11 @@ describe('a unit on foot shut in at its start', () => {
     expect(start).not.toEqual(SECOND);
     expect(startOf(battleFrom(session))).toEqual(start);
   });
+
+  it('leaves a platoon with glider wings on the ledge, for it drops off', () => {
+    const glider = { ...squad, abilities: ['pl_glider'] };
+    expect(startOf(battle(ledge, glider))).toEqual(FIRST);
+  });
 });
 
 describe('a force too wide for its row', () => {

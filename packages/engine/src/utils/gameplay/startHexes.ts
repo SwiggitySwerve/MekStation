@@ -55,6 +55,7 @@ import { terrainFeaturesFromTag } from './movement/terrainFeatureQueries';
 import { isWaterDepthCostExemptMotive } from './movement/terrainRules';
 import { vehicleTerrainFacts } from './movement/vehicleTerrain';
 import { createGridFromHexTerrain } from './sessionTerrain';
+import { hasSPA } from './spaModifiers/canonicalize';
 import { groundedDropShipFootprint, isDropShipUnit } from './unitFootprint';
 import { DEFAULT_SENSOR_RANGE } from './visibility';
 
@@ -83,6 +84,10 @@ function starterOf(unit: IGameUnit): IStarter {
         waterCapability: { fullyAmphibious: true },
       }),
       pilotAbilities: unit.abilities,
+      ...(infantry &&
+        hasSPA(unit.abilities ?? [], 'pl_glider') && {
+          infantryTraits: { glides: true },
+        }),
       vehicleTerrain: vehicleTerrainFacts(unit),
       ...(infantry &&
         (movementType === 'walk'
@@ -146,13 +151,15 @@ const GROUND_BOUND: ReadonlySet<string> = new Set([
  * the hexes it can reach are at least half as many as those of the largest
  * connected ground. Of two banks of a river each will do; a clearing in heavy
  * woods will not, and nor will a ledge it cannot climb from. Jumping is not
- * counted. Units that move in any other way are not checked.
+ * counted. Units that move in any other way are not checked, nor is a platoon
+ * with glider wings, which drops off any height.
  */
 function waysOut(
   grid: IHexGrid,
   { movementType, context }: IStarter,
 ): (hex: IHexCoordinate) => boolean {
-  if (!GROUND_BOUND.has(movementType)) return () => true;
+  if (!GROUND_BOUND.has(movementType) || context.infantryTraits?.glides)
+    return () => true;
   const enters = (to: IHexCoordinate, from?: IHexCoordinate) =>
     getHex(grid, to) !== undefined &&
     getMovementStepCostBreakdown(grid, to, movementType, from, context)
