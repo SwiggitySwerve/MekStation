@@ -115,6 +115,7 @@ import {
   getEventsFromSeq,
   handleReconnectRequest,
   handleSessionJoin,
+  sendJoinClose,
   sendReplay,
 } from '@/lib/multiplayer/server/ServerMatchHostReplay';
 import { ServerMatchSocketLifecycle } from '@/lib/multiplayer/server/ServerMatchSocketLifecycle';
@@ -128,6 +129,7 @@ import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameSide, GameStatus } from '@/types/gameplay/GameSessionInterfaces';
 import { isPlayingSeat } from '@/types/multiplayer/Lobby';
 import {
+  HEARTBEAT_TIMEOUT_MS,
   type IErrorCode,
   type IIntent,
   type IEventMessage,
@@ -140,6 +142,8 @@ import {
   GIVES_UP,
   nowIso,
   RECONNECTING_MS,
+  RETRY_COMMITTED_ORDER,
+  RETRY_PENDING_ADMISSION,
 } from '@/types/multiplayer/Protocol';
 import { itemAt } from '@/utils/indexed';
 import { logger } from '@/utils/logger';
@@ -165,6 +169,7 @@ import {
 } from './lobby/sealedPicks';
 import { updateMatchSeats } from './lobby/seatUpdate';
 import { lobbyUpdate } from './lobbyUpdate';
+import { admitMatchIntent } from './matchIntentIdentity';
 import {
   deriveMatchJournalAuthorityStartedHead,
   type IMatchJournalAuthorityStartedHead,
@@ -207,14 +212,17 @@ import {
   broadcastUndeliveredEvent as broadcastUndeliveredEventWithContext,
   persistInitialEvents,
 } from './ServerMatchHostEvents';
+import { HeldOrder } from './ServerMatchHostHeldOrder';
 import { handleIntent as handleIntentWithContext } from './ServerMatchHostIntent';
 import {
   commitJournalAuthorityCommand,
   resumeCommittedCommand,
 } from './ServerMatchHostJournalAuthority';
+import { commitLegacyCommand } from './ServerMatchHostLegacyCommand';
 import {
   concedeSides,
   handleLobbyIntent as handleLobbyIntentWithContext,
+  type ForfeitAdmission,
   type IPreparedBattle,
 } from './ServerMatchHostLobbyIntents';
 import { resumePendingPublications } from './ServerMatchHostPublication';
@@ -243,6 +251,22 @@ import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorizatio
 /** In `lostConnections`: whoever has not joined yet; no player id is empty. */
 const NOBODY_YET = '';
 
+/**
+ * Whether the answer has the client repeat this very order by itself. It also
+ * holds the errors of the server's own orders, which no client repeats.
+ */
+const toldToRepeat = (
+  answer: readonly IServerMessage[],
+  orderId: string,
+): boolean =>
+  answer.some(
+    (message) =>
+      message.kind === 'Error' &&
+      message.intentId === orderId &&
+      (message.recoveryAction === RETRY_COMMITTED_ORDER ||
+        message.recoveryAction === RETRY_PENDING_ADMISSION),
+  );
+
 export class ServerMatchHost {
   private readonly viewerResolver: AuthorizedViewerResolver;
 
@@ -262,7 +286,7 @@ export class ServerMatchHost {
   private closed = false;
   private divergenceDetected = false;
   private lastJournalRecovery: JournalAuthorityRecovery | null = null;
-  private pendingJournalCommandId?: string;
+  private readonly heldOrder = new HeldOrder();
   private journalAuthorityEnabled: boolean;
   private admissionRefusal: IJournalAuthorityAdmissionRefusal | null;
   private readonly rollbackBlockReason: MatchRollbackBlockedReason | null;
@@ -297,7 +321,39 @@ export class ServerMatchHost {
    */
   private isPaused = false;
   private opponentEpoch = 0;
-  private opponentFaulted = false;
+  /** An order in effect whose delivery still needs a successful outbox drain. */
+  private unsentOrder?: string;
+  /** A computer fault, recoverable automatically only for a saved order. */
+  private opponentFault?: { readonly order: string | undefined };
+
+  /**
+   * A saved order can be waiting for adoption or for delivery. The computer
+   * must not play past either. Other faults wait for a player to return.
+   */
+  private get opponentFaulted(): boolean {
+    if (!this.opponentFault) return false;
+    const { order } = this.opponentFault;
+    return (
+      order === undefined ||
+      order === this.pendingJournalCommandId ||
+      order === this.unsentOrder
+    );
+  }
+
+  private set opponentFaulted(faulted: boolean) {
+    this.opponentFault = faulted
+      ? { order: this.pendingJournalCommandId ?? this.unsentOrder }
+      : undefined;
+  }
+
+  /** True once after the order behind a halt has been sent or removed. */
+  private claimEndOfHalt(): boolean {
+    if (this.closed || !this.opponentFault || this.opponentFaulted)
+      return false;
+    this.opponentFault = undefined;
+    return true;
+  }
+
   private campaignPause: CampaignSyncSession | null = null;
   private releaseCampaignPause: (() => void) | undefined;
 
@@ -629,7 +685,7 @@ export class ServerMatchHost {
     }
     // Pass 0 for terminal combat: a crash after the terminal transaction but
     // before notification resumes from the row before this host accepts work.
-    await host.publishDurableCombatOutcome();
+    if (!(await host.publishDurableCombatOutcome())) host.sendUnsentLater();
     return host;
   }
 
@@ -846,8 +902,7 @@ export class ServerMatchHost {
    * activated branch. A failed rebuild must not call this.
    */
   adoptServedBranch = (branchId: string): void => {
-    if (this.liveServedBranchId !== branchId)
-      this.pendingJournalCommandId = undefined;
+    if (this.liveServedBranchId !== branchId) this.heldOrder.leaveBranch();
     this.liveServedBranchId = branchId;
     this.wentBackTo = readWentBackTo(
       this.matchId,
@@ -919,7 +974,8 @@ export class ServerMatchHost {
    * fact. The context is built here, so it carries the rebuilt session
    * and replay ceiling. Resync marks are left as they are: the player's
    * next SessionJoin still resumes from the rebuilt head. A replay that
-   * throws is logged; the rebuild itself has already completed.
+   * throws is logged and closes its socket, whose page then joins again;
+   * the rebuild itself has already completed.
    */
   private replayRebuiltStreamToAttachedViewers = async (
     joining?: IMatchSocket,
@@ -950,6 +1006,9 @@ export class ServerMatchHost {
           '[ServerMatchHost] replaying a new stream to an attached viewer failed; it resyncs on its next join',
           error,
         );
+        // Its numbers start again: left attached, it would get the next event
+        // as the first of a stream whose opening it never got.
+        this.tearDownRefusedJoin(socket);
       }
     }
   };
@@ -1145,15 +1204,76 @@ export class ServerMatchHost {
     });
   };
 
+  /**
+   * Also in a battle without a journal while a saved order is held back: the
+   * server's own commands always take this path. It sends the held order first
+   * and refuses new ones until then. On the older path they would be decided
+   * on a state the store has left behind, and that conflict ends the battle.
+   */
+  private ordersUseJournal(): boolean {
+    return (
+      this.journalAuthorityEnabled ||
+      this.pendingJournalCommandId !== undefined ||
+      this.unsentOrder !== undefined
+    );
+  }
+
+  /**
+   * A forfeit takes the admission of every other order, or a used id would
+   * reach the store as a conflict, which ends the battle without a result.
+   * Only its viewer head is left out: the host gives up the battle as it is.
+   * The journal's context is asked in an older battle too, because a repeat
+   * of a forfeit gets its receipt in both.
+   */
+  private async admitForfeit(
+    envelope: IIntent,
+    connectionKey?: string,
+  ): Promise<ForfeitAdmission> {
+    const ctx = buildIntentContext(this.internals(true, connectionKey));
+    const admission = await admitMatchIntent(ctx, {
+      ...envelope,
+      expectedHead: undefined,
+    });
+    if (admission.kind === 'refused') return admission;
+    if (admission.kind === 'committed') {
+      const { messages } = await resumeCommittedCommand(
+        ctx,
+        ctx.journalAuthority!,
+        envelope,
+        admission.receipt,
+      );
+      return { kind: 'answered', messages };
+    }
+    return {
+      kind: 'fresh',
+      commit: (sides) =>
+        this.commitConcession(
+          envelope,
+          sides,
+          admission.intentFingerprint,
+          connectionKey,
+        ),
+    };
+  }
+
   /** Commit a server-made end of the game like any other order. */
   private async commitConcession(
-    envelope: Pick<IIntent, 'playerId' | 'intentId'>,
+    envelope: IIntent,
     sides: readonly GameSide[],
+    intentFingerprint?: string,
     connectionKey?: string,
-  ): Promise<readonly IServerMessage[] | null> {
-    if (!this.journalAuthorityEnabled) return null;
+  ): Promise<readonly IServerMessage[]> {
+    const ctx = buildIntentContext(this.internals(false, connectionKey));
+    if (!ctx.journalAuthority)
+      return commitLegacyCommand(
+        ctx,
+        envelope,
+        () => concedeSides(ctx.session, sides),
+        undefined,
+        intentFingerprint,
+      );
     const result = await commitJournalAuthorityCommand(
-      buildIntentContext(this.internals(false, connectionKey)),
+      ctx,
       envelope,
       (deps) =>
         decideCommandBatch(
@@ -1161,6 +1281,7 @@ export class ServerMatchHost {
           (scratch) => concedeSides(scratch, sides),
           deps,
         ),
+      intentFingerprint,
     );
     return result.messages;
   }
@@ -1172,20 +1293,46 @@ export class ServerMatchHost {
     this.pendingPeers.clearPending(playerId);
     this.unitControl.noteLost(playerId);
     const messages = await this.settleUnitControl();
-    // Another seat may still be awaited; the pause then names only that one.
-    if (this.isPaused && !this.closed) this.broadcastPauseState();
+    // A handover can already be in effect while delivery still holds the
+    // pause. Only the code that lifts it may announce a resume.
+    if (this.isPaused && !this.closed) {
+      const waiting = this.pauseSnapshot();
+      if (waiting) this.broadcast(waiting);
+    }
     return messages;
   };
 
-  /** Whoever decides has given the units of an awaited seat to `standIn`. */
+  /** Open answers are to be counted again with the next settlement. */
+  private recountAnswers = false;
+
+  /**
+   * Whoever decides has given the units of an awaited seat to `standIn`. Null
+   * while a saved order is held or still to be sent, this one or one before it:
+   * the answers stand and are counted again once it is out, so it is no failure.
+   */
   private letPlay = async (
     slotId: string,
     standIn: string,
-  ): Promise<readonly IServerMessage[]> => {
+  ): Promise<readonly IServerMessage[] | null> => {
     // A match that names no unit owners waits by the seat alone.
     for (const { playerId, slotIds } of this.pendingPeers.getAllPending())
       if (slotIds.includes(slotId)) this.pendingPeers.clearPending(playerId);
-    return this.unitControl.handOver(slotId, standIn);
+    const messages = await this.unitControl
+      .handOver(slotId, standIn)
+      .catch((error: unknown) => {
+        // It is in effect; only its delivery is still owed.
+        if (this.unsentOrder !== undefined) return null;
+        throw error;
+      });
+    const owed = this.pendingJournalCommandId ?? this.unsentOrder;
+    if (
+      messages &&
+      (owed === undefined ||
+        !messages.some((message) => message.kind === 'Error'))
+    )
+      return messages;
+    this.recountAnswers = true;
+    return null;
   };
 
   /** The seats the last pause of a hosted match named. */
@@ -1347,25 +1494,38 @@ export class ServerMatchHost {
   private async presenceChanged(): Promise<void> {
     const waited = this.isPaused;
     await this.settleUnitControl();
+    await this.countAnswers();
+    if (!waited || this.isPaused) return;
+    await this.driveOpponent();
+    await this.settleUnitControl();
+  }
+
+  /** Counts the open answers, tells what that settled and whom it waits for. */
+  private async countAnswers(): Promise<void> {
     const counted = await countVotes(buildLobbyContext(this.internals())).catch(
       (error) => {
         logger.error('[ServerMatchHost] answers not carried out', error);
+        this.recountAnswers = true;
         return null;
       },
     );
     if (counted) this.broadcast(this.lobbyNow(counted.meta));
     if (counted || this.unitControl.waitsWithoutTime())
       await this.refreshWait();
-    if (!waited || this.isPaused) return;
-    await this.driveOpponent();
-    await this.settleUnitControl();
   }
 
-  /** Commit the unit handovers due now and lift a pause they resolve. */
+  /**
+   * Commit the unit handovers due now and lift a pause they resolve. Answers
+   * that could not be settled before are counted again.
+   */
   private async settleUnitControl(): Promise<readonly IServerMessage[]> {
     await this.endQuestions();
     const messages = await this.unitControl.settle();
     if (messages.length > 0) this.maybeResume();
+    if (this.recountAnswers) {
+      this.recountAnswers = false;
+      await this.countAnswers();
+    }
     return messages;
   }
 
@@ -1670,9 +1830,15 @@ export class ServerMatchHost {
       if (!delivered) this.lifecycle.detach(socket);
     });
 
+  private get pendingJournalCommandId(): string | undefined {
+    return this.heldOrder.commandId;
+  }
+
   /** A committed command can outlive its author. Resume in the match queue
    * before building the next viewer's context. No connection key is bound,
-   * so a private reply can never reach the seat that triggered recovery. */
+   * so a private reply can never reach the seat that triggered recovery.
+   * The order may have been a handover the battle was waiting for: nothing is
+   * left to settle then, so the pause ends or names the others here. */
   private async retryPendingPublication(
     submittedId?: string,
   ): Promise<boolean> {
@@ -1687,6 +1853,7 @@ export class ServerMatchHost {
     const ctx = buildIntentContext(this.internals());
     const journal = ctx.journalAuthority;
     if (!journal) return false;
+    const awaited = this.unitControl.unattendedSlots().length;
     try {
       const receipt = await this.store.getCommandReceipt?.(this.matchId, id);
       if (
@@ -1706,10 +1873,15 @@ export class ServerMatchHost {
         { playerId: receipt.actorId, intentId: id },
         receipt,
       );
-      return (
-        result.recovery === null && this.pendingJournalCommandId === undefined
-      );
+      if (
+        result.recovery !== null ||
+        this.pendingJournalCommandId !== undefined
+      )
+        return false;
+      return true;
     } catch {
+      // Adoption can succeed before the outbox acknowledges delivery.
+      if (this.pendingJournalCommandId === undefined) this.sendUnsentLater();
       // An error from a receipt lookup may include a private order id.
       logger.warn(
         '[ServerMatchHost] committed batch still awaiting publication',
@@ -1718,6 +1890,19 @@ export class ServerMatchHost {
         },
       );
       return false;
+    } finally {
+      // Taken over, even if marking its delivery failed: what waited for it
+      // is over. A receipt that does not match leaves it held.
+      if (!this.closed && this.pendingJournalCommandId === undefined) {
+        const haltEnded = this.claimEndOfHalt();
+        if (
+          !this.maybeResume() &&
+          (haltEnded ||
+            (this.isPaused &&
+              this.unitControl.unattendedSlots().length !== awaited))
+        )
+          this.broadcastPauseState();
+      }
     }
   }
 
@@ -1789,9 +1974,17 @@ export class ServerMatchHost {
       await this.retryPendingRewindRebuild(socket);
       await this.retryPendingPublication();
       const streamNoted = this.fogStreamChanges.last(playerId) !== undefined;
-      const otherStream =
-        (await this.fogStreamChanges.changed(playerId)) &&
-        this.deliveryCursors.issued(playerId) > 0;
+      let changed: boolean;
+      try {
+        changed = await this.fogStreamChanges.changed(playerId);
+      } catch {
+        sendJoinClose(buildReplayContext(this.internals()), socket, {
+          kind: 'unavailable',
+        });
+        this.tearDownRefusedJoin(socket);
+        return;
+      }
+      const otherStream = changed && this.deliveryCursors.issued(playerId) > 0;
       if (otherStream) {
         this.deliveryCursors.forget(playerId);
         // Only this join noticed: tabs that got the old stream start again too.
@@ -1935,6 +2128,7 @@ export class ServerMatchHost {
         const retry =
           arrived &&
           this.opponentFaulted &&
+          this.opponentFault?.order === undefined &&
           (await this.isSeatedParticipant(playerId));
         if (retry) this.opponentFaulted = false;
         await this.settleUnitControl();
@@ -1953,12 +2147,33 @@ export class ServerMatchHost {
    * survives a rejected intent: each link resolves its own errors into
    * frames, and the tail swallows rejections so one failure cannot wedge
    * every later command.
+   *
+   * A step that failed may have left events unsent, and one that answered
+   * normally may have left a held order. Either way the server tries again by
+   * itself (`sendUnsentLater`), so no battle waits for somebody's next order.
+   * A sender whose client was told to repeat the held order has time for that,
+   * as long as a silent connection is kept (`isRepeated`). No other step waits.
    */
   private intentChain: Promise<unknown> = Promise.resolve();
 
-  private queueCommand<T>(run: () => Promise<T>): Promise<T> {
+  private queueCommand<T>(
+    run: () => Promise<T>,
+    isRepeated?: (answer: T, heldId: string) => boolean,
+  ): Promise<T> {
     const queued = this.intentChain.then(run, run);
-    this.intentChain = queued.catch(() => this.sendUnsentLater());
+    this.intentChain = queued.then(
+      (answer) => {
+        // Its sender's repeat or a rewind has ended it, not a retry.
+        if (this.claimEndOfHalt()) this.broadcastPauseState();
+        const held = this.pendingJournalCommandId;
+        if (this.unsentOrder !== undefined) this.sendUnsentLater();
+        else if (held !== undefined)
+          this.sendUnsentLater(
+            isRepeated?.(answer, held) ? HEARTBEAT_TIMEOUT_MS : 0,
+          );
+      },
+      () => this.sendUnsentLater(),
+    );
     return queued;
   }
 
@@ -2029,16 +2244,24 @@ export class ServerMatchHost {
 
   private unsentRetry?: ReturnType<typeof setTimeout>;
   private unsentAttempts = 0;
+  /** The timer that runs still leaves the order to its sender. */
+  private leftToSender = false;
 
   /**
    * A command that failed may have saved events it could not send, for want of
    * a read. The next order would send them; this does not wait for one. The
-   * pause doubles with each failure, up to ten seconds.
+   * pause doubles with each failure, up to ten seconds. A time left to the
+   * sender counts as no failure, and ends as soon as anything else asks.
    */
-  private sendUnsentLater(): void {
-    if (this.closed || this.unsentRetry !== undefined) return;
-    const pause = Math.min(250 * 2 ** this.unsentAttempts, 10_000);
-    this.unsentAttempts += 1;
+  private sendUnsentLater(forSender = 0): void {
+    if (this.closed) return;
+    if (this.unsentRetry !== undefined) {
+      if (forSender > 0 || !this.leftToSender) return;
+      clearTimeout(this.unsentRetry);
+    }
+    this.leftToSender = forSender > 0;
+    const pause = forSender || Math.min(250 * 2 ** this.unsentAttempts, 10_000);
+    if (!this.leftToSender) this.unsentAttempts += 1;
     this.unsentRetry = setTimeout(() => {
       this.unsentRetry = undefined;
       void this.queueCommand(this.sendUnsent).catch((error) => {
@@ -2056,17 +2279,57 @@ export class ServerMatchHost {
     await this.retryPendingPublication();
     if (this.pendingJournalCommandId !== undefined)
       throw new Error('A saved order still waits to be sent');
+    await this.finishDelivery();
+    if (this.closed) return;
+    await this.settleUnitControl();
+    // The handover may already have taken effect on the failed attempt.
+    // In that case settling again has no new messages to lift the pause.
+    if (
+      this.unsentOrder === undefined &&
+      this.pendingJournalCommandId === undefined
+    )
+      this.maybeResume();
+    await this.driveOpponent();
+  };
+
+  /**
+   * In a battle without a journal, sends what is owed before the next order is
+   * looked at, so that the order takes the older path as always. If that fails,
+   * the order takes the journal path, which first tries to send again and
+   * refuses the order if it cannot.
+   */
+  private async sendOwedWithoutJournal(): Promise<boolean> {
+    if (
+      this.journalAuthorityEnabled ||
+      this.unsentOrder === undefined ||
+      this.pendingRewindRebuild ||
+      this.closed
+    )
+      return false;
+    try {
+      await this.finishDelivery();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** An arriving order and the timer both send the older events first. */
+  private finishDelivery = async (): Promise<void> => {
     await this.resumePendingEventPublications();
     await markMatchCompleted(
       this.store,
       this.matchId,
       this.session.getSession().events,
     );
-    if (this.journalAuthorityEnabled) await this.publishDurableCombatOutcome();
-    else this.tryPublishOutcome();
-    await this.settleUnitControl();
-    await this.driveOpponent();
+    // Even a pre-journal battle can have a terminal batch in the outbox
+    // when its concession followed a server handover. Retire that row first.
+    if (!(await this.publishDurableCombatOutcome()))
+      throw new Error('A campaign has not taken the result of the battle');
+    if (!this.journalAuthorityEnabled) this.tryPublishOutcome();
+    this.unsentOrder = undefined;
     this.unsentAttempts = 0;
+    if (this.claimEndOfHalt()) this.broadcastPauseState();
   };
 
   private async bindCampaignPause(sessionId: string): Promise<void> {
@@ -2159,69 +2422,76 @@ export class ServerMatchHost {
       source === 'socket' ||
       (connectionKey !== undefined &&
         this.intentConnections.has(connectionKey));
-    return this.queueCommand(async () => {
-      // An order can wait behind another command while its seat moves.
-      // A lost socket alone leaves that device's session valid.
-      if (sessionCurrent && !sessionCurrent()) return [];
-      await this.retryPendingRewindRebuild();
-      // A recovered order may start an automated activation even when the
-      // arriving command will be refused for naming the previous view.
-      if (await this.retryPendingPublication(envelope.intentId))
-        await this.driveOpponent();
-      // An order from the player's own connection says that they are back.
-      if (
-        verifiedPrincipalId === undefined ||
-        verifiedPrincipalId === envelope.playerId
-      )
-        await this.noteHere(envelope.playerId, true);
-      const waitsWithoutTime = this.unitControl.waitsWithoutTime();
-      // A takeover the store refused is tried again before the next order.
-      // So is a decision, unless this order is one: it is counted by itself.
-      if (this.unitControl.unattendedSlots().length > 0)
-        await (isAwayIntent(envelope.intent) || !this.isPaused
-          ? this.settleUnitControl()
-          : this.presenceChanged());
-      const messages = await handleIntentWithContext(
-        {
-          ...buildIntentContext(this.internals(false, connectionKey)),
-          privateHead: fromSocket,
-          viewerHead:
-            fromSocket || envelope.expectedHead !== undefined
-              ? this.viewerHead(envelope.playerId)
-              : undefined,
-        },
-        envelope,
-        connectionKey,
-        verifiedPrincipalId,
-      );
-      if (
-        messages.some((message) => message.kind === 'Error') ||
-        // A seat handed to the computer mid-battle may already be due to act.
-        !messages.some(
-          (message) =>
-            message.kind === 'Event' || message.kind === 'LobbyUpdated',
+    return this.queueCommand(
+      async () => {
+        // An order can wait behind another command while its seat moves.
+        // A lost socket alone leaves that device's session valid.
+        if (sessionCurrent && !sessionCurrent()) return [];
+        await this.retryPendingRewindRebuild();
+        // A recovered order may start an automated activation even when the
+        // arriving command will be refused for naming the previous view.
+        if (
+          (await this.retryPendingPublication(envelope.intentId)) ||
+          (await this.sendOwedWithoutJournal())
         )
-      )
-        return messages;
-      await this.restartChangedStreams();
-      this.acknowledgeOrder(envelope, messages, connectionKey);
-      // The order may have opened the phase in which units change hands, and
-      // so may the opponent's reply.
-      const answered = [...messages, ...(await this.settleUnitControl())];
-      // A launch can leave a player away for whom nobody waits yet.
-      if (messages.some((message) => message.kind === 'LobbyUpdated'))
-        await this.startMissingReconnectTimes();
-      answered.push(
-        ...(await this.driveOpponent()),
-        ...(await this.settleUnitControl()),
-      );
-      // The order may have ended the battle while it waited for somebody.
-      const { status } = this.session.getSession().currentState;
-      if (this.isPaused && (waitsWithoutTime || status !== GameStatus.Active))
-        await this.refreshWait();
-      this.compareWithRecord();
-      return answered;
-    });
+          await this.driveOpponent();
+        // An order from the player's own connection says that they are back.
+        if (
+          verifiedPrincipalId === undefined ||
+          verifiedPrincipalId === envelope.playerId
+        )
+          await this.noteHere(envelope.playerId, true);
+        const waitsWithoutTime = this.unitControl.waitsWithoutTime();
+        // A takeover the store refused is tried again before the next order.
+        // So is a decision, unless this order is one: it is counted by itself.
+        if (this.unitControl.unattendedSlots().length > 0)
+          await (isAwayIntent(envelope.intent) || !this.isPaused
+            ? this.settleUnitControl()
+            : this.presenceChanged());
+        const messages = await handleIntentWithContext(
+          {
+            ...buildIntentContext(this.internals(false, connectionKey)),
+            privateHead: fromSocket,
+            viewerHead:
+              fromSocket || envelope.expectedHead !== undefined
+                ? this.viewerHead(envelope.playerId)
+                : undefined,
+          },
+          envelope,
+          connectionKey,
+          verifiedPrincipalId,
+        );
+        if (
+          messages.some((message) => message.kind === 'Error') ||
+          // A seat handed to the computer mid-battle may already be due to act.
+          !messages.some(
+            (message) =>
+              message.kind === 'Event' || message.kind === 'LobbyUpdated',
+          )
+        )
+          return messages;
+        await this.restartChangedStreams();
+        this.acknowledgeOrder(envelope, messages, connectionKey);
+        // The order may have opened the phase in which units change hands, and
+        // so may the opponent's reply.
+        const answered = [...messages, ...(await this.settleUnitControl())];
+        // A launch can leave a player away for whom nobody waits yet.
+        if (messages.some((message) => message.kind === 'LobbyUpdated'))
+          await this.startMissingReconnectTimes();
+        answered.push(
+          ...(await this.driveOpponent()),
+          ...(await this.settleUnitControl()),
+        );
+        // The order may have ended the battle while it waited for somebody.
+        const { status } = this.session.getSession().currentState;
+        if (this.isPaused && (waitsWithoutTime || status !== GameStatus.Active))
+          await this.refreshWait();
+        this.compareWithRecord();
+        return answered;
+      },
+      (answer, heldId) =>
+        heldId === envelope.intentId && toldToRepeat(answer, heldId),
+    );
   };
 
   /**
@@ -2345,13 +2615,23 @@ export class ServerMatchHost {
    * Gives the battle to the server, which fights it itself: takes no more
    * orders, sends everybody away with the reason, and answers what the battle
    * is fought on once the order under way has finished.
+   *
+   * Null while a saved order is held: without it the battle would be fought on
+   * from a state its record has left behind. It is first tried to be sent, and
+   * if that fails the battle goes on being served. An order held only after the
+   * stop is in the record from which the next host is built.
    */
   handOver = async (refusal: {
     code: IErrorCode;
     reason: string;
-  }): Promise<IHandedOverBattle> => {
+  }): Promise<IHandedOverBattle | null> => {
+    if (this.pendingJournalCommandId !== undefined) {
+      await this.queueCommand(() => this.retryPendingPublication());
+      if (this.pendingJournalCommandId !== undefined) return null;
+    }
     this.stopServing(refusal);
     await this.whenIdle();
+    if (this.pendingJournalCommandId !== undefined) return null;
     return {
       session: this.session.getSession(),
       playerUnits: this.journalPlayerUnits,
@@ -2383,14 +2663,20 @@ export class ServerMatchHost {
   };
 
   /**
-   * Publish the terminal campaign handoff only from its durable row. This is
-   * intentionally separate from the legacy engine-primary bus path: legacy
-   * event-at-a-time commits have no terminal transaction to join.
+   * A saved result belongs to its durable row. The event-at-a-time
+   * fallback has no transaction and keeps the engine's close safeguard.
+   * False when a campaign failed to take it. The order that ended the battle
+   * stands all the same, so this throws nothing at its sender: the result is
+   * owed like an unsent order and offered again with the same pauses.
    */
-  private publishDurableCombatOutcome = async (): Promise<void> => {
-    if (await publishDurableCombatOutcome(this.store, this.matchId)) {
-      this.outcomePublisher.markPublishedFromDurableOutbox();
-    }
+  private publishDurableCombatOutcome = async (): Promise<boolean> => {
+    const settled = await publishDurableCombatOutcome(
+      this.store,
+      this.matchId,
+      this.outcomePublisher,
+    );
+    if (!settled) this.deferPublication(`campaign-outcome:${this.matchId}`);
+    return settled;
   };
 
   /** Test/observability: number of currently-connected sockets. */
@@ -2481,6 +2767,7 @@ export class ServerMatchHost {
       broadcastEvent: (message) => this.broadcastEvent(message),
       broadcastUndeliveredEvent: (message) =>
         this.broadcastUndeliveredEvent(message),
+      deferPublication: this.deferPublication,
       safeSend: this.safeSend,
       closeMatch: () => this.closeMatch(),
       maybeResume: () => this.maybeResume(),
@@ -2489,8 +2776,7 @@ export class ServerMatchHost {
       handOver: this.letPlay,
       refreshWait: this.refreshWait,
       awaitedSlots: this.awaitedSlots,
-      commitConcession: (envelope, sides) =>
-        this.commitConcession(envelope, sides, connectionKey),
+      admitForfeit: (envelope) => this.admitForfeit(envelope, connectionKey),
       prepareBattle: this.prepareBattle,
       presence: this.presence,
       tellSide: this.tellSide,
@@ -2503,6 +2789,10 @@ export class ServerMatchHost {
       stampRollsOnNewEvents: (events) =>
         this.capture.stampRollsOnNewEvents(events),
       tryPublishOutcome: () => this.tryPublishOutcome(),
+      durableOutcome: {
+        claim: () => this.outcomePublisher.useDurableOutcome(),
+        publish: this.publishDurableCombatOutcome,
+      },
       handleLobbyIntent: (envelope) =>
         this.handleLobbyIntent(envelope, connectionKey),
       rateLimiter: this.rateLimiter,
@@ -2516,9 +2806,14 @@ export class ServerMatchHost {
       commandRejectionAudit: this.commandRejectionAudit ?? undefined,
       rollbackBlockReason: this.rollbackBlockReason ?? undefined,
       journalAuthority:
-        internalCommand || this.journalAuthorityEnabled
+        internalCommand || this.ordersUseJournal()
           ? {
               pendingCommandId: this.pendingJournalCommandId,
+              beforeDecision:
+                this.unsentOrder === undefined
+                  ? undefined
+                  : this.finishDelivery,
+              deferPublication: this.deferPublication,
               decideDeps: {
                 randomSeed: this.journalRandomSeed,
                 diceSeed: this.journalDiceSeed,
@@ -2532,23 +2827,29 @@ export class ServerMatchHost {
               },
               markDivergence: (commandId) => {
                 this.divergenceDetected = true;
-                this.pendingJournalCommandId = commandId;
+                this.heldOrder.hold(commandId);
               },
-              setLastBroadcastSeq: (sequence) => {
-                this.pendingJournalCommandId = undefined;
+              adoptCommitted: ({ commandId, session, sequence }) => {
+                // First, because it refuses an order other than the held one.
+                this.heldOrder.release(commandId);
+                this.session = session;
                 this.lastBroadcastSeq = sequence;
                 this.extendRewindReplay(sequence);
               },
               publishDurableCombatOutcome: this.publishDurableCombatOutcome,
               recordRecovery: (recovery) => {
                 if (recovery?.kind === 'mirror-pending')
-                  this.pendingJournalCommandId = recovery.commandId;
+                  this.heldOrder.hold(recovery.commandId);
                 this.lastJournalRecovery = recovery;
               },
             }
           : undefined,
     };
   }
+
+  private deferPublication = (commandId: string): void => {
+    this.unsentOrder ??= commandId;
+  };
 
   /** New events since the broadcast cursor; moves the cursor, not the events. */
   private drainNewEvents(): readonly IGameEvent[] {
@@ -2827,7 +3128,6 @@ export class ServerMatchHost {
         this.opponentFaulted = false;
         if (wasPaused) this.broadcastPauseState();
       }
-      this.tryPublishOutcome();
     }
     return messages;
   }

@@ -327,6 +327,9 @@ async function startMultiplayerHttpServer({
       waiting.delete(res);
       lastAnswered = performance.now();
     });
+    // Recovery and Next's request parsing can let Turn Off overtake an opening.
+    if (req.method === 'POST')
+      (soloStart ?? multiplayerRuntime)?.watchTurnedOff?.(req);
     if (soloStart && sameHostGuard.isApiRequestTarget(req.url))
       await recoverBattles(
         soloStart.battlesBeforeApiRequest(req.method, parsedUrl.pathname),

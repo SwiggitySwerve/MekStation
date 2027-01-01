@@ -23,10 +23,8 @@ import {
   isUnitHiddenFromViewer,
 } from '@/utils/gameplay/viewerVisibility';
 
-import {
-  shouldWaitForAnimations,
-  waitForAnimationQueueDrain,
-} from './useGameplayStore.phaseAnimation';
+import { withMirrorDiceNotice } from './useGameplayStore.mirrorDice';
+import { afterPhaseAnimations } from './useGameplayStore.phaseAnimation';
 import { withWeaponsAboard } from './weaponStatus';
 export {
   handleActionLogic,
@@ -49,7 +47,9 @@ export enum InteractivePhase {
  * Covers only the properties accessed by the helpers.
  */
 interface GameplayHelperState {
+  isLoading: boolean;
   session: IGameSession | null;
+  interactiveSession: InteractiveSession | null;
   ui: IGameplayUIState;
   interactivePhase: InteractivePhase;
   validMovementHexes: readonly { q: number; r: number }[];
@@ -156,21 +156,8 @@ export function advanceInteractivePhaseLogic(
   get: GetFn,
   set: SetFn,
 ): void {
-  const state = get();
-  if (!interactiveSession || !state.session) return;
-  if (!canAdvancePhase(interactiveSession.getSession())) return;
-  if (shouldWaitForAnimations()) {
-    waitForAnimationQueueDrain(() =>
-      advanceInteractivePhaseLogic(interactiveSession, get, set),
-    );
-    return;
-  }
-
-  // Every phase advances through the interactive session, PhysicalAttack
-  // included: leaving it resolves the declared physical attacks, and without it
-  // the UI's Physical advance was a silent no-op.
-  interactiveSession.advancePhase();
-  resetInteractiveSelection(interactiveSession, state, set);
+  if (!get().session) return;
+  skipPhaseLogic(interactiveSession, get, set);
 }
 
 function resetInteractiveSelection(
@@ -437,15 +424,24 @@ export function skipPhaseLogic(
   set: SetFn,
 ): void {
   if (!interactiveSession) return;
-  if (!canAdvancePhase(interactiveSession.getSession())) return;
-
-  if (shouldWaitForAnimations()) {
-    waitForAnimationQueueDrain(() =>
-      skipPhaseLogic(interactiveSession, get, set),
-    );
+  const { session, isLoading } = get();
+  const battle = interactiveSession.getSession();
+  if (isLoading || session?.id !== battle.id || !canAdvancePhase(battle))
     return;
-  }
 
-  interactiveSession.advancePhase();
-  resetInteractiveSelection(interactiveSession, get(), set);
+  afterPhaseAnimations(
+    interactiveSession,
+    () => get().interactiveSession,
+    // Here and not around the press, which can be long over by now.
+    () =>
+      withMirrorDiceNotice(() => {
+        // The battle can end while its animations play.
+        if (!canAdvancePhase(interactiveSession.getSession())) return;
+        // Every phase advances through the interactive session, PhysicalAttack
+        // included: leaving it resolves the declared physical attacks, and
+        // without it the UI's Physical advance was a silent no-op.
+        interactiveSession.advancePhase();
+        resetInteractiveSelection(interactiveSession, get(), set);
+      }),
+  );
 }

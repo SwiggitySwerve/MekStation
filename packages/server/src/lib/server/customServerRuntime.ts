@@ -16,4 +16,5 @@ export { createCampaignSessionMembershipPort } from '@/lib/multiplayer/server/ca
 export { clearStaleE2EFaultSentinels } from '@/lib/multiplayer/server/DurableMatchStore';
 export { getSQLiteService } from '@/services/persistence/SQLiteService';
 export { attachHomeDoor } from '@/lib/server/homeDoor';
+export { watchTurnedOff } from '@/lib/server/homeDoorRegistry';
 export { finishHostedWork } from '@/lib/server/finishHostedWork';

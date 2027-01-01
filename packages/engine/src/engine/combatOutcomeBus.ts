@@ -34,7 +34,9 @@ export interface ICombatOutcomeReadyEvent {
   readonly campaignId?: string | null;
 }
 
-type CombatOutcomeListener = (event: ICombatOutcomeReadyEvent) => void;
+export type CombatOutcomeListener = (event: ICombatOutcomeReadyEvent) => void;
+
+export type CombatOutcomeAnswer = 'taken' | 'nobody-listens' | 'failed';
 
 const listeners = new Set<CombatOutcomeListener>();
 
@@ -62,20 +64,37 @@ export function subscribeToCombatOutcome(
  * isolated so a buggy subscriber can't take down the engine.
  */
 export function publishCombatOutcome(event: ICombatOutcomeReadyEvent): boolean {
+  const takenBy = new Set<CombatOutcomeListener>();
+  offerCombatOutcome(event, takenBy);
+  return takenBy.size > 0;
+}
+
+/**
+ * Publish to the subscribers that are not in `takenBy`, and add each that
+ * took the event. `failed` when one threw: offered again with the same set,
+ * the event reaches only those that still lack it.
+ */
+export function offerCombatOutcome(
+  event: ICombatOutcomeReadyEvent,
+  takenBy: Set<CombatOutcomeListener>,
+): CombatOutcomeAnswer {
   // Snapshot the listeners before iterating so a subscriber that calls
   // `subscribeToCombatOutcome` / unsubscribe during dispatch can't mutate
   // the iteration set.
   const snapshot = Array.from(listeners);
-  let consumed = false;
+  let failed = false;
   for (const listener of snapshot) {
+    if (takenBy.has(listener)) continue;
     try {
       listener(event);
-      consumed = true;
+      takenBy.add(listener);
     } catch (error) {
+      failed = true;
       logger.error('CombatOutcomeReady subscriber failed', error);
     }
   }
-  return consumed;
+  if (failed) return 'failed';
+  return takenBy.size > 0 ? 'taken' : 'nobody-listens';
 }
 
 /**

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -137,6 +138,23 @@ export function useMovementAnimations(
     useShallow((state) =>
       state[list].filter((animation) => animation.kind !== 'effect'),
     ),
+  );
+}
+
+/**
+ * Ends what `mapId` plays or holds back once its map closes or turns to another
+ * battle. No token is left to run those, and one that never ends would hold
+ * every later phase, in any battle. Every map that draws tokens calls this.
+ */
+export function useEndAnimationsWithMap(mapId: string): void {
+  useEffect(
+    () => () => {
+      const { active, queue, complete } = useAnimationQueue.getState();
+      // The waiting ones first, so that none of them starts.
+      for (const animation of [...queue, ...active])
+        if (animation.mapId === mapId) complete(animation.id);
+    },
+    [mapId],
   );
 }
 
