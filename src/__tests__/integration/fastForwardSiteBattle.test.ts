@@ -1,0 +1,112 @@
+/**
+ * A fast-forwarded contract battle whose offer names a site is fought on the
+ * map of that site; when no map can be made the runner says so and fights on
+ * open ground.
+ */
+import type { ICampaignWithBridgeState } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
+import type { IContractBattle } from '@/types/campaign/ContractBattle';
+
+import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
+import { galateaSite } from '@/lib/campaign/encounter/__tests__/contractSite.test-helpers';
+import { generatedBoard } from '@/lib/campaign/encounter/generatedBoard';
+import {
+  type IMissionBoard,
+  missionBoard,
+} from '@/lib/campaign/encounter/missionBoard';
+import { establishFastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardBattleRules';
+import { runFastForwardBattle } from '@/lib/campaign/fastForward/fastForwardCombatRunner';
+import { buildFastForwardFixture } from '@/lib/campaign/fastForward/fastForwardFixture';
+import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { usePilotStore } from '@/stores/usePilotStore';
+import { isContract } from '@/types/campaign/Mission';
+import { GameSide } from '@/types/gameplay';
+import {
+  createEncounterGrid,
+  initialSessionTerrain,
+  seedHexTerrainFromGrid,
+} from '@/utils/gameplay/sessionTerrain';
+import { logger } from '@/utils/logger';
+
+import { liveCampaignStores } from './fastForwardCampaignStores';
+import { primeWorld, resetWorld } from './fastForwardTestSupport';
+
+jest.mock('@/engine/adapters/CompendiumAdapter', () => ({
+  adaptUnit: jest.fn(),
+}));
+
+// The real generator, which one test makes fail.
+jest.mock('@/lib/campaign/encounter/generatedBoard', () => {
+  const real = jest.requireActual<
+    typeof import('@/lib/campaign/encounter/generatedBoard')
+  >('@/lib/campaign/encounter/generatedBoard');
+  return { ...real, generatedBoard: jest.fn(real.generatedBoard) };
+});
+
+beforeEach(() => {
+  primeWorld(adaptUnit as jest.MockedFunction<typeof adaptUnit>);
+  usePilotStore.setState({ vaultLoaded: true });
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
+  resetWorld();
+});
+
+/** Fights the fixture's first battle, offered at a site on Galatea. */
+async function fightAtSite() {
+  const { campaign } = buildFastForwardFixture({ useRoleBasedSalaries: false });
+  establishFastForwardCampaign(campaign);
+  const store = useCampaignStore();
+  store.getState().switchCampaign(campaign);
+  const day = await store.getState().advanceDay();
+  const after = day!.campaign as ICampaignWithBridgeState;
+  const scenarioId = after.bridgedScenarioIds![0];
+  const bridged = after.bridgedEncounters![scenarioId];
+  const { contractId } = bridged.campaignMeta!;
+  const contract = after.missions.get(contractId)!;
+  if (!isContract(contract)) throw new Error('the mission is no contract');
+  const battle: IContractBattle = {
+    ...contract.battles!.find(({ id }) => id === scenarioId)!,
+    site: await galateaSite(),
+  };
+  const offered = { ...contract, battles: [battle] };
+  store.getState().updateCampaign({
+    missions: new Map(after.missions).set(contractId, offered),
+  });
+
+  const detail = await runFastForwardBattle(
+    { scenarioId, contractId, encounterId: bridged.id },
+    { stores: liveCampaignStores },
+  );
+  const { session } = detail!;
+  const sent = session.units.filter(({ side }) => side === GameSide.Player);
+  return { session, battle, sent: sent.length };
+}
+
+it('opens on the hexes of the map the offer shows', async () => {
+  const { session, battle, sent } = await fightAtSite();
+
+  const { board } = (await missionBoard(battle, sent)) as IMissionBoard;
+  expect(session.config.mapRadius).toBe(board.radius);
+  expect(initialSessionTerrain(session)).toEqual(
+    seedHexTerrainFromGrid(
+      createEncounterGrid({ radius: board.radius, board }),
+    ),
+  );
+});
+
+it('says that no map could be made and fights on open ground', async () => {
+  jest.mocked(generatedBoard).mockReturnValueOnce(undefined);
+  const warn = jest.spyOn(logger, 'warn');
+
+  const { session } = await fightAtSite();
+
+  expect(warn).toHaveBeenCalledWith(
+    expect.stringContaining(
+      'No map of this site could be made. The battle is on Clear ground instead.',
+    ),
+  );
+  // Open ground as for a battle without a site: no hexes are recorded.
+  expect(session.config.mapRadius).toBe(7);
+  expect(initialSessionTerrain(session)).toBeUndefined();
+});
