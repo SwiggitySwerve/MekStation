@@ -1,4 +1,5 @@
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
+import type { Landform } from '@/types/battlefield/SiteProfile';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
@@ -253,7 +254,11 @@ describe('settle', () => {
 describe('makeGround', () => {
   it('throws for a landform it has no shape for', () => {
     expect(() =>
-      makeGround({ ...SITE, landform: 'canyon' }, 5, new SeededRandom(1)),
+      makeGround(
+        { ...SITE, landform: 'nowhere' as Landform },
+        5,
+        new SeededRandom(1),
+      ),
     ).toThrow(RangeError);
   });
 

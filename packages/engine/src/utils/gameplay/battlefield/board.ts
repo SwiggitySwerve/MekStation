@@ -77,6 +77,10 @@ export function boardOf(radius: number): IBattlefieldBoard {
   return board;
 }
 
+/** How far from the middle row the start row on a hex's side of the map is. */
+export const rowBeside = (board: IBattlefieldBoard, i: number): number =>
+  Math.abs(board.r[i]! < 0 ? board.rows.north : board.rows.south);
+
 /** Where the hex of an index lies. */
 export const coordOf = (
   board: IBattlefieldBoard,

@@ -39,6 +39,7 @@ import {
   type FetchImpl,
   readApiJson,
 } from './materializeCampaignMissionEncounter.api';
+import { onItsSite } from './missionBoard';
 
 type CampaignMissionSource = Pick<ICampaign, 'id' | 'name' | 'missions'> &
   Partial<Pick<ICampaign, 'options'>>;
@@ -99,7 +100,16 @@ export async function createAssignedForceWithUnits({
   return { forceId: force.id, totalBV: force.stats.totalBV, arrivals, aboard };
 }
 
-/** Creates the encounter with its settings and both forces, or nothing. */
+export interface IOpenedEncounter {
+  readonly encounterId: string;
+  /** What to tell the player about the map of the battle's site. */
+  readonly mapNote?: string;
+}
+
+/**
+ * Creates the encounter with its settings, both forces and the map of the
+ * battle's site, or nothing.
+ */
 export async function createConfiguredEncounter({
   campaign,
   mission,
@@ -124,13 +134,16 @@ export async function createConfiguredEncounter({
   readonly aboard: Readonly<Record<string, string>>;
   readonly playerForceId: string;
   readonly opponentForceId: string;
-} & Parameters<typeof createOnce>[4]): Promise<string> {
-  const { mapConfig, victoryConditions } = battle
+} & Parameters<typeof createOnce>[4]): Promise<IOpenedEncounter> {
+  const { mapConfig: usualMap, victoryConditions } = battle
     ? battleSetup(battle, playerUnits)
     : {
         mapConfig: clearMissionMap(playerUnits),
         victoryConditions: [{ type: VictoryConditionType.DestroyAll }],
       };
+  const { mapConfig, note } = battle
+    ? await onItsSite(usualMap, battle, playerUnits)
+    : { mapConfig: usualMap };
   const id = newRecordId('encounter');
   const { encounter } = await createOnce<{
     readonly encounter: { readonly id: string };
@@ -156,7 +169,7 @@ export async function createConfiguredEncounter({
     'Failed to create encounter',
     sending,
   );
-  return encounter.id;
+  return { encounterId: encounter.id, ...(note && { mapNote: note }) };
 }
 
 /** How well the enemy is equipped, and whether vehicles and aircraft help it. */

@@ -121,8 +121,11 @@ export async function adoptCommittedBatch(
     });
   }
 
-  journal.replaceSession(appliedSession);
-  journal.setLastBroadcastSeq(lastSequence);
+  journal.adoptCommitted({
+    commandId: receipt.commandId,
+    session: appliedSession,
+    sequence: lastSequence,
+  });
   if (envelope.intentId != null) ctx.acceptedIntents.record(envelope.intentId);
   return null;
 }

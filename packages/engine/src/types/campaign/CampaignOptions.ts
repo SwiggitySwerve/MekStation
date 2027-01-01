@@ -342,6 +342,11 @@ export interface ICampaignOptions
    * (`weatherRestrictions.ts`). Absent in older saves, where any is drawn.
    */
   readonly weatherFitsPlanet?: boolean;
+  /**
+   * Contract battles are fought at a site of the planet (`battleSite.ts`).
+   * Absent in older saves, whose battles keep the ground of a preset.
+   */
+  readonly planetMaps?: boolean;
   readonly difficultyMultiplier?: number;
   /**
    * How often an enemy lance is all 'Mechs, mixed or all vehicles, as weights

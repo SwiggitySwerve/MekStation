@@ -1,0 +1,144 @@
+/**
+ * A solo contract battle at a site, through the real routes and database: the
+ * stored encounter has the map of the site, the battle opens on it, and a
+ * launch repeated before the battle keeps both.
+ */
+import type { IEncounter } from '@/types/encounter';
+import type { IForce } from '@/types/force';
+
+import { GameEngine } from '@/engine/GameEngine';
+import { galateaSite } from '@/lib/campaign/encounter/__tests__/contractSite.test-helpers';
+import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
+import {
+  type IMissionBoard,
+  missionBoard,
+} from '@/lib/campaign/encounter/missionBoard';
+import {
+  createInProcessApiFetch,
+  initializeInProcessApiDatabase,
+} from '@/lib/campaign/fastForward/inProcessApiRouter';
+import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
+import { publicCatalogFetch } from '@/lib/multiplayer/server/__tests__/publicCatalogFetch.test-helpers';
+import { prepareEncounterBattle } from '@/pages-modules/gameplay/encounters/prepareEncounterBattle';
+import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGameSession';
+import { getPilotRepository } from '@/services/pilots/PilotRepository';
+import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
+import { createContract } from '@/types/campaign/Mission';
+import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
+import { PilotType } from '@/types/pilot';
+import {
+  createEncounterGrid,
+  initialSessionTerrain,
+  seedHexTerrainFromGrid,
+} from '@/utils/gameplay/sessionTerrain';
+
+const browserFetch = globalThis.fetch;
+beforeAll(() => {
+  globalThis.fetch = publicCatalogFetch();
+});
+afterAll(() => {
+  globalThis.fetch = browserFetch;
+});
+
+it('fights a contract battle on the map of its site, and only on that one', async () => {
+  initializeInProcessApiDatabase();
+  const api = createInProcessApiFetch();
+  const read = async <T>(path: string) => (await (await api(path)).json()) as T;
+  const { id: pilotId } = getPilotRepository().create({
+    identity: { name: 'Ari' },
+    type: PilotType.Persistent,
+    skills: { gunnery: 4, piloting: 5 },
+  });
+  const battle = {
+    id: 'scn-1',
+    forceId: 'lance-1',
+    role: CombatRole.PATROL,
+    enemy: 'Kurita',
+    scenarioType: 'probe',
+    conditions: { weather: 'sandstorm' },
+    strengthPercent: 100,
+    offeredOn: '3025-01-03',
+    dueOn: '3025-01-10',
+    site: await galateaSite(),
+  } as const;
+  const launch = (encounterId?: string) => {
+    const opened = { ...battle, ...(encounterId && { encounterId }) };
+    const contract = createContract({
+      id: 'contract-1',
+      name: 'Border Raid',
+      employerId: 'Davion',
+      targetId: 'Kurita',
+      status: MissionStatus.ACTIVE,
+      scenarioIds: encounterId ? [encounterId] : [],
+    });
+    return materializeCampaignMissionEncounter({
+      campaign: {
+        id: 'campaign-1',
+        name: 'Gray Dawn',
+        currentDate: new Date('3025-01-03T00:00:00.000Z'),
+        missions: new Map([[contract.id, { ...contract, battles: [opened] }]]),
+        refitOrders: [],
+      },
+      missionId: contract.id,
+      battle: opened,
+      rosterUnits: [
+        {
+          unitId: 'u1',
+          unitName: 'Marauder',
+          chassisVariant: 'MAD-3R',
+          pilotId,
+          unitRef: 'marauder-mad-3r',
+          readiness: 'Ready',
+        },
+      ],
+      catalog: readyCanonicalCatalog(['marauder-mad-3r']),
+      fetchImpl: api,
+    });
+  };
+  const encounterOf = async (id: string) =>
+    (await read<{ encounter: IEncounter }>(`/api/encounters/${id}`)).encounter;
+  const forceOf = async (id?: string) =>
+    (await read<{ force: IForce }>(`/api/forces/${id}`)).force;
+
+  const first = await launch();
+  const encounter = await encounterOf(first.encounterId);
+  const { board, origin } = (await missionBoard(battle, 1)) as IMissionBoard;
+  expect(encounter.mapConfig).toMatchObject({
+    radius: board.radius,
+    board,
+    origin,
+  });
+
+  const again = await launch(first.encounterId);
+  expect(again).toMatchObject({
+    reused: true,
+    encounterId: first.encounterId,
+  });
+  expect(await encounterOf(first.encounterId)).toEqual(encounter);
+
+  const { prepared, engineConfig } = await prepareEncounterBattle({
+    playerForce: await forceOf(encounter.playerForce?.forceId),
+    opponentForce: await forceOf(encounter.opponentForce?.forceId),
+    pilots: [...getPilotRepository().list()],
+    resolved: { campaignId: null, conflict: false },
+    encounterId: encounter.id,
+    reviewedRules: () => {
+      throw new Error('no campaign is open');
+    },
+    gameConfig: buildGameConfigFromEncounter(encounter),
+    mapConfig: encounter.mapConfig,
+    fights: true,
+  });
+  const session = new GameEngine({ seed: 7, ...engineConfig })
+    .createInteractiveSession(
+      prepared.playerAdapted,
+      prepared.opponentAdapted,
+      prepared.gameUnits,
+    )
+    .getSession();
+  expect(initialSessionTerrain(session)).toEqual(
+    seedHexTerrainFromGrid(
+      createEncounterGrid({ radius: board.radius, board }),
+    ),
+  );
+});

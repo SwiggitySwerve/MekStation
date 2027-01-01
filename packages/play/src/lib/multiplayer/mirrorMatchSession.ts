@@ -25,6 +25,8 @@
  * payloads (`{ unitId }` stubs) pass through `deriveState` untouched.
  */
 
+import type { IHeldFold } from '@/utils/gameplay/gameState/gameStateReducer';
+
 import {
   gateReplaySurfaceHistory,
   type CheckedRecords,
@@ -89,8 +91,8 @@ export function orderGameEvents(raw: readonly unknown[]): IGameEvent[] {
  *
  * The build is a pure, idempotent re-derivation: callers pass the full
  * ordered event log every time and get back a fresh immutable session.
- * This keeps the mirror trivially correct under replay-then-live
- * interleaving and reconnect — there is no incremental cursor to drift.
+ * There is no cursor to drift. A fold made earlier is used only when this log
+ * begins with the very events it was made from; any other log is folded whole.
  *
  * @param rawEvents the accumulated broadcast payloads (replay + live),
  *                  in any order; non-events are tolerated and skipped.
@@ -135,6 +137,12 @@ function fogMirrorResult(stream: IFogViewStream): MirrorSessionGateResult {
  * and the log before it is the same objects.
  */
 const CHECKED: CheckedRecords = new WeakMap();
+
+/**
+ * One fold for each battle, by its checked opening. A battle sent again, as
+ * after a rewind, has another opening, and so has one side's part of a battle.
+ */
+const FOLDS = new WeakMap<IGameEvent, IHeldFold>();
 
 /**
  * Live catch-up through the registered replay pipeline: the ordered
@@ -203,6 +211,7 @@ export function buildMirrorSessionGated(
     kind: 'session',
     session: hydrateGameSessionFromEvents(streamId, gated.events, {
       mirror: true,
+      folds: FOLDS,
       ...(filtered && { display: true }),
     }),
     events: gated.events,
