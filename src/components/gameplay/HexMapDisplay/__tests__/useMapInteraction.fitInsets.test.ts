@@ -1,4 +1,5 @@
 ﻿import { MovementType } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import { compactMovementChip } from '../HexCell.compactMovementChip';
@@ -162,7 +163,7 @@ it('fits the upper unit below the measured result on a phone shortened by Close 
     isometricRotationStep: 0,
     tabletop: createTabletopProjection([], new Map(), 0),
   } as const;
-  const viewBox = buildMapViewBox(5);
+  const viewBox = buildMapViewBox(hexagonOf(5));
   const units = [
     { q: 0, r: -4 },
     { q: 0, r: 4 },
@@ -664,7 +665,7 @@ it('keeps the Atlas prices readable below the folded or open movement list at 32
       { coordinate, elevation: coordinate.r < 0 ? 2 : 1, features: [] },
     ]),
   );
-  const viewBox = buildMapViewBox(10);
+  const viewBox = buildMapViewBox(hexagonOf(10));
   const layers = {
     projectionMode: 'tabletop',
     isometricRotationStep: 0,
@@ -703,7 +704,7 @@ it('keeps the Atlas prices readable below the folded or open movement list at 32
 
 it('slides the firing line into the gap between a long roster and the torso controls', () => {
   const viewport = { width: 320, height: 568 };
-  const viewBox = buildMapViewBox(5);
+  const viewBox = buildMapViewBox(hexagonOf(5));
   const layers = {
     projectionMode: 'tabletop',
     isometricRotationStep: 0,

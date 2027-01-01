@@ -14,18 +14,19 @@ import React from 'react';
 
 import type { IHexCoordinate, IHexTerrain } from '@/types/gameplay';
 
+import { boardHexes, hexagonOf } from '@/utils/gameplay/boardShape';
 import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
 
 import type { MapInteractionState } from '../useMapInteraction';
 
 import { HEX_REACH, useHexesInView } from '../hexesInView';
 import { HexMapDisplay } from '../HexMapDisplay';
-import { generateHexesInRadius, hexToPixel } from '../renderHelpers';
+import { hexToPixel } from '../renderHelpers';
 import { createTabletopProjection } from '../tabletopProjection';
 import { stubSizerFromMount } from './mapViewport.test-helpers';
 
 const RADIUS = 17;
-const BOARD = generateHexesInRadius(RADIUS);
+const BOARD = boardHexes(hexagonOf(RADIUS));
 const SIZE = { width: 390, height: 700 };
 
 let interaction: MapInteractionState;
@@ -44,7 +45,7 @@ function openMap(props: Partial<MapProps> = {}) {
   return render(
     <HexMapDisplay
       mapId="hexes-in-view"
-      radius={RADIUS}
+      size={hexagonOf(RADIUS)}
       tokens={[]}
       selectedHex={null}
       projectionMode="tabletop"
@@ -194,7 +195,7 @@ describe('the hexes the map draws', () => {
   });
 
   it('are all of a small board, and all before the map has a size', () => {
-    const { unmount } = openMap({ radius: 8 });
+    const { unmount } = openMap({ size: hexagonOf(8) });
     zoom(6);
     expect(drawn()).toHaveLength(217);
     unmount();

@@ -1,4 +1,5 @@
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
+import type { Landform } from '@/types/battlefield/SiteProfile';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
@@ -17,8 +18,8 @@ import {
 } from '../draft';
 import { makeGround } from '../ground';
 import { settle } from '../slopes';
-import { TRIAL_SITES } from '../trialSites';
 import { waterFaults } from '../water';
+import { TRIAL_SITES } from './trialSites';
 
 const SITE: ISiteProfile = TRIAL_SITES.valley!.river!;
 const RADII = [5, 8, 12, 17];
@@ -255,7 +256,7 @@ describe('makeGround', () => {
   it('throws for a landform it has no shape for', () => {
     expect(() =>
       makeGround(
-        { ...SITE, landform: 'canyon' },
+        { ...SITE, landform: 'nowhere' as Landform },
         hexagonOf(5),
         new SeededRandom(1),
       ),

@@ -5,7 +5,7 @@ import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import { newDraft } from '../draft';
 import { type ITry, pickTry } from '../generate';
-import { TRIAL_SITES } from '../trialSites';
+import { TRIAL_SITES } from './trialSites';
 
 const FAULT: IGuaranteeFault = { guarantee: 'water', text: 'Made up.' };
 const DRAFT = newDraft(

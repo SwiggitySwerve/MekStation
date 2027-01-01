@@ -7,6 +7,7 @@ import {
   TerrainType,
   type ICombatRangeHex,
 } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection.rangeHex';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 
@@ -170,7 +171,7 @@ describe('HexMapDisplay hull-down cover display consistency (R5)', () => {
     render(
       <HexMapDisplay
         mapId="r5-hull-down-map"
-        radius={2}
+        size={hexagonOf(2)}
         tokens={[selected, enemy]}
         selectedHex={null}
         unitWeapons={{ selected: [makeWeapon()] }}

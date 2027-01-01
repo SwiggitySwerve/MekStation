@@ -6,6 +6,7 @@
 import React from 'react';
 
 import { GameSide } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import {
   Facing,
@@ -33,7 +34,7 @@ function openMap(view?: 'projection-toggle' | 'projection-tabletop') {
   render(
     <HexMapDisplay
       mapId="cover-draw-order"
-      radius={1}
+      size={hexagonOf(1)}
       tokens={[
         makeToken({
           unitId: 'unit',

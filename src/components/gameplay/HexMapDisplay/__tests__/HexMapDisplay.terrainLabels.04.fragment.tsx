@@ -1,3 +1,5 @@
+import { hexagonOf } from '@/utils/gameplay/boardShape';
+
 import { resetAnimationQueueAroundEach } from './HexMapDisplay.movementAnimation.test-helpers';
 import * as H from './HexMapDisplay.terrainLabels.test-helpers';
 
@@ -31,7 +33,7 @@ describe('HexMapDisplay terrain and elevation labels', () => {
     const { unmount } = render(
       <HexMapDisplay
         mapId="minefield-hazard-projection"
-        radius={1}
+        size={hexagonOf(1)}
         tokens={[]}
         selectedHex={null}
         hexTerrain={[minefield]}

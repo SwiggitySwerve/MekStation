@@ -156,6 +156,7 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
       },
       { key: 'variableContractLength', ...on.contractsOffered },
       { key: 'contractSearchRadius', ...on.contractsOffered },
+      { key: 'hpgStations', whenAbsent: false, ...on.contractsOffered },
       { key: 'contractBasePayMultiplier', ...on.contractsOffered },
       {
         key: 'contractPayBasis',
@@ -223,6 +224,7 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
         ...on.weeklyBattles,
       },
       { key: 'weatherFitsPlanet', whenAbsent: false, ...on.weeklyBattles },
+      { key: 'planetMaps', whenAbsent: false, ...on.weeklyBattles },
       { key: 'difficultyMultiplier', ...on.weeklyBattles },
       { key: 'enemyMechLances', whenAbsent: 1, ...on.enemyVehicles },
       { key: 'enemyMixedLances', whenAbsent: 0 },

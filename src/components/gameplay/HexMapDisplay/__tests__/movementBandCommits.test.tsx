@@ -10,6 +10,7 @@ import type { IMechToken } from '@/types/gameplay';
 
 import { WeightClass } from '@/types/enums/WeightClass';
 import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import type { IMovementTrace } from '../../turnSequence/movementTraceModel';
 
@@ -57,7 +58,7 @@ it('commits once when a new trace moves the marks', () => {
     <Profiler id="map" onRender={() => (commits += 1)}>
       <HexMapDisplay
         mapId="band-commits"
-        radius={6}
+        size={hexagonOf(6)}
         tokens={tokens}
         selectedHex={null}
         projectionMode="tabletop"

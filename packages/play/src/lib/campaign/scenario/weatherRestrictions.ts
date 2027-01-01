@@ -8,6 +8,7 @@
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { IBattleSite } from '@/types/campaign/ContractBattle';
 import type { IContract } from '@/types/campaign/Mission';
 import type { IScenarioConditions } from '@/types/campaign/scenario/scenarioTypes';
 import type { PlanetPressure } from '@/types/starmap/StarSystem';
@@ -48,18 +49,19 @@ export function withoutImpossibleWeather(
 
 /**
  * The planet of a contract as the rule above reads it, or nothing when the
- * campaign does not ask for weather that fits. Needs the star map
- * (loadStarMap).
+ * campaign does not ask for weather that fits. The heat is that of the battle's
+ * site where it has one. Needs the star map (loadStarMap).
  */
 export function weatherLimits(
   { options }: Pick<ICampaign, 'options'>,
   { systemId }: Pick<IContract, 'systemId'>,
   date: Date,
+  site?: IBattleSite,
 ): IWeatherPlanet | undefined {
   if (!options.weatherFitsPlanet) return undefined;
   const id = starMap().resolveId(systemId);
   const { pressure = 'standard', celsius } = id
     ? starMap().planetOn(id, date)
     : {};
-  return { pressure, celsius };
+  return { pressure, celsius: site?.profile.celsius ?? celsius };
 }

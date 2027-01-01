@@ -18,7 +18,7 @@ import {
 } from '../generate';
 import { guaranteeFaults } from '../guarantees';
 import { openLanes } from '../lanes';
-import { TRIAL_SITES, trialSite } from '../trialSites';
+import { TRIAL_SITES, trialSite } from './trialSites';
 
 const SITE = TRIAL_SITES.valley!.river!;
 const WOODED = trialSite('valley', 'river', { woods: 'more', hills: 'usual' });

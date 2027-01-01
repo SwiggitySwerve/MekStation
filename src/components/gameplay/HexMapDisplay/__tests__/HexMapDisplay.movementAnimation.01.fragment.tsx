@@ -1,3 +1,5 @@
+import { hexagonOf } from '@/utils/gameplay/boardShape';
+
 import * as H from './HexMapDisplay.movementAnimation.test-helpers';
 
 const {
@@ -38,7 +40,7 @@ describe('HexMapDisplay movement animation ordering', () => {
     const { unmount } = render(
       <HexMapDisplay
         mapId="map-1"
-        radius={1}
+        size={hexagonOf(1)}
         tokens={[moving, staticToken]}
         selectedHex={null}
       />,

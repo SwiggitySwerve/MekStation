@@ -412,7 +412,18 @@ export default function LobbyPage(): React.ReactElement {
   const router = useRouter();
   const roomCode =
     typeof router.query.roomCode === 'string' ? router.query.roomCode : null;
+  if (!roomCode) return <LoadingState />;
+  // The page stays mounted when only the code in the address changes. The
+  // invite, connection, seat and sign-in below belong to one room.
+  return <LobbyRoom key={roomCode} roomCode={roomCode} />;
+}
 
+function LobbyRoom({
+  roomCode,
+}: {
+  readonly roomCode: string;
+}): React.ReactElement {
+  const router = useRouter();
   const { resolution, resolveError, askAgain } = useInviteResolution(roomCode);
   const [atDoor] = useState(isAtHomeDoor);
   const [pendingRequest, setPendingRequest] = useState(false);
@@ -545,10 +556,6 @@ export default function LobbyPage(): React.ReactElement {
     session.lobbyState?.seats,
     tokenState?.token.playerId,
   );
-
-  if (!roomCode) {
-    return <LoadingState />;
-  }
 
   const guestMatch =
     (typeof router.query.game === 'string' ? router.query.game : undefined) ??

@@ -1,6 +1,7 @@
 import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { IconButton } from './IconButton';
+import { type Box, roomAround } from './roomAround';
 
 export interface ActionMenuItem {
   readonly label: string;
@@ -26,18 +27,13 @@ type Place = keyof typeof PLACES;
 
 const GAP = 4;
 
-type Box = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
-
 function overlap(a: Box, b: Box): boolean {
   return (
     a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
   );
 }
 
-/**
- * The first place where the menu is wholly in view and covers nothing marked
- * `data-menu-avoid`, such as a bar with the next step.
- */
+/** The first place where the menu is wholly in view and covers no bar. */
 function choosePlace(trigger: HTMLElement, menu: HTMLElement): Place {
   const at = trigger.getBoundingClientRect();
   const { width, height } = menu.getBoundingClientRect();
@@ -52,18 +48,13 @@ function choosePlace(trigger: HTMLElement, menu: HTMLElement): Place {
     ['above', boxAt(at.right, at.top - GAP - height)],
     ['beside', boxAt(at.left - GAP, at.top)],
   ];
-  const view = (
-    trigger.closest('main') ?? document.documentElement
-  ).getBoundingClientRect();
-  const avoid = Array.from(document.querySelectorAll('[data-menu-avoid]'))
-    .filter((el) => !el.contains(trigger))
-    .map((el) => el.getBoundingClientRect());
+  const { view, bars } = roomAround(trigger);
   const free = places.find(
     ([, box]) =>
       box.top >= view.top &&
       box.bottom <= view.bottom &&
       box.left >= view.left &&
-      !avoid.some((el) => overlap(box, el)),
+      !bars.some((bar) => overlap(box, bar)),
   );
   return free?.[0] ?? 'below';
 }

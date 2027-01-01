@@ -11,7 +11,7 @@ const hex = (q: number, fill: string, ice: object = {}) =>
 const draw = (...hexes: IPictureHex[]) =>
   render(
     <svg>
-      <StillGround placed={frameOf(hexes).placed} />
+      <StillGround placed={frameOf(hexes, 0).placed} />
     </svg>,
   ).container;
 const shapes = (of: string | null) => of?.match(/M/g)?.length ?? 0;

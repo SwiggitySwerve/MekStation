@@ -455,6 +455,11 @@ export class InteractiveSession
     };
   }
 
+  /** The visible session includes work that its caller can still refuse. */
+  isCommandStaged(): boolean {
+    return this.deferCommandEffects;
+  }
+
   /** Stage a synchronous command until its complete event batch is accepted.
    * A refused host command must not advance the live session, terrain, browser
    * journal or outcome publication. Callers validate before draining cursors.
@@ -462,6 +467,7 @@ export class InteractiveSession
   withValidatedCommand(
     command: () => void,
     validate: (events: readonly IGameEvent[]) => Promise<void>,
+    outcomeOwner?: 'host',
   ): Promise<void>;
   withValidatedCommand(
     command: () => void,
@@ -470,6 +476,7 @@ export class InteractiveSession
   withValidatedCommand(
     command: () => void,
     validate: (events: readonly IGameEvent[]) => void | Promise<void>,
+    outcomeOwner?: 'host',
   ): void | Promise<void> {
     if (this.deferCommandEffects) throw new Error('Command already staged');
     const previousSession = this.session;
@@ -499,7 +506,11 @@ export class InteractiveSession
           this.runtimeContext,
           previousSession,
         );
-      if (this.session.currentState.status === GameStatus.Completed)
+      // A host with its own outcome receipt publishes from the saved batch.
+      if (
+        outcomeOwner !== 'host' &&
+        this.session.currentState.status === GameStatus.Completed
+      )
         tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
     };
     let validation: void | Promise<void>;

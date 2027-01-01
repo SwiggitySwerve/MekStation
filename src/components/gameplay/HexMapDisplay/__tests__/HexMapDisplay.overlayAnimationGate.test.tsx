@@ -1,3 +1,5 @@
+import { hexagonOf } from '@/utils/gameplay/boardShape';
+
 import {
   Facing,
   HexMapDisplay,
@@ -20,7 +22,7 @@ function renderSelectedWithOverlays() {
   const view = render(
     <HexMapDisplay
       mapId="map-1"
-      radius={2}
+      size={hexagonOf(2)}
       tokens={[selected]}
       selectedHex={null}
       attackRange={[{ q: 1, r: 0 }]}

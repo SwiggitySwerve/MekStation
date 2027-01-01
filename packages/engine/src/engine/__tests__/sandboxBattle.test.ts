@@ -1,4 +1,5 @@
 import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
+import type { Landform } from '@/types/battlefield/SiteProfile';
 import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBuilder';
 
 import { TerrainPreset } from '@/types/encounter';
@@ -14,14 +15,14 @@ import {
 import { UnitDesignError } from '@/types/unit/CombatUnitFamily';
 import { AI_FINISHES_CRIPPLED as ID } from '@/utils/gameplay/aiFinishesCrippledId';
 import {
+  TRIAL_SITES,
+  trialSite,
+} from '@/utils/gameplay/battlefield/__tests__/trialSites';
+import {
   GENERATOR_VERSION,
   generateBattlefield,
 } from '@/utils/gameplay/battlefield/generate';
 import { openingFigures } from '@/utils/gameplay/battlefield/opening';
-import {
-  TRIAL_SITES,
-  trialSite,
-} from '@/utils/gameplay/battlefield/trialSites';
 import { sizeOf } from '@/utils/gameplay/boardShape';
 import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 import {
@@ -207,16 +208,16 @@ it('keeps a generated map only with a whole recipe', () => {
 });
 
 it('says which map could not be made', async () => {
-  // A canyon cannot be made yet, so no map of it comes.
-  const canyon = {
+  // A landform without a shape cannot be made, so no map of it comes.
+  const unmade = {
     ...recipe,
-    site: { ...recipe.site, landform: 'canyon' as const },
+    site: { ...recipe.site, landform: 'nowhere' as Landform },
   };
 
   await expect(
     createSandboxBattle({
       ...setup,
-      map: { kind: 'generated', recipe: canyon },
+      map: { kind: 'generated', recipe: unmade },
     }),
   ).rejects.toThrow('Map 1234 could not be made. Try another map number.');
 });

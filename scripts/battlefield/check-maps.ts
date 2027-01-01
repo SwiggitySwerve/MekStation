@@ -7,8 +7,8 @@
  *
  * `--shape long` checks a rectangle in place of hexagons of a `--radius`.
  *
- * With `--climate frozen` each seed has its own site of that climate, drawn without a planet, and the waters are
- * those of the climate that can be made of the landform.
+ * Each seed has its own site, drawn without a planet, of the climate (`--climate frozen`, temperate unless asked) and
+ * the landform; the waters are those of the climate that can be made of the landform.
  */
 import type {
   Guarantee,
@@ -19,6 +19,7 @@ import {
   type Landform,
   type SiteClimate,
   type SiteWater,
+  LANDFORMS,
   SITE_CLIMATES,
   SITE_WATERS,
 } from '@/types/battlefield/SiteProfile';
@@ -27,8 +28,7 @@ import { CLIMATE_TABLE } from '@/utils/gameplay/battlefield/climateTable';
 import { startRowsOf } from '@/utils/gameplay/battlefield/crossing';
 import { generateBattlefield } from '@/utils/gameplay/battlefield/generate';
 import { guaranteeFaults } from '@/utils/gameplay/battlefield/guarantees';
-import { canMake } from '@/utils/gameplay/battlefield/pairs';
-import { TRIAL_SITES } from '@/utils/gameplay/battlefield/trialSites';
+import { canMake, sizeRefusal } from '@/utils/gameplay/battlefield/pairs';
 import { sizeOf, storedSize } from '@/utils/gameplay/boardShape';
 import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
 import {
@@ -38,9 +38,7 @@ import {
 
 interface ICheckArgs {
   readonly landform: Landform;
-  /** With a climate each seed has a site of it, else the offered site is used. */
-  readonly climate?: SiteClimate;
-  /** The waters to check, each with the site the landform is offered with. */
+  readonly climate: SiteClimate;
   readonly waters: readonly SiteWater[];
   readonly sizes: readonly IBattlefieldSize[];
   readonly seeds: number;
@@ -53,7 +51,7 @@ interface ICheckArgs {
 export function parseArgs(argv: readonly string[]): ICheckArgs {
   let landform: Landform = 'valley';
   let water: string | undefined;
-  let climate: SiteClimate | undefined;
+  let climate: SiteClimate = 'temperate';
   let sizes: readonly IBattlefieldSize[] = SUPPORTED_MAP_RADII.map(
     (radius) => ({ radius }),
   );
@@ -69,12 +67,14 @@ export function parseArgs(argv: readonly string[]): ICheckArgs {
       return n;
     };
     if (name === '--landform') {
-      if (!(value in TRIAL_SITES)) throw bad();
-      landform = value as Landform;
+      const known = LANDFORMS.find((one) => one === value && canMake(one));
+      if (!known) throw bad();
+      landform = known;
     } else if (name === '--water') water = value;
     else if (name === '--climate') {
-      climate = SITE_CLIMATES.find((known) => known === value);
-      if (!climate) throw bad();
+      const known = SITE_CLIMATES.find((one) => one === value);
+      if (!known) throw bad();
+      climate = known;
     } else if (name === '--radius')
       sizes = value.split(',').map((text) => {
         const radius = SUPPORTED_MAP_RADII.find((r) => r === whole(text));
@@ -94,19 +94,22 @@ export function parseArgs(argv: readonly string[]): ICheckArgs {
     } else throw bad();
   }
   // Asked here, as the landform may stand after the water.
-  const offered = climate
-    ? SITE_WATERS.filter(
-        (w) => CLIMATE_TABLE[climate].waters[w] && canMake(landform, w),
-      )
-    : (Object.keys(TRIAL_SITES[landform]!) as SiteWater[]);
+  const offered = SITE_WATERS.filter(
+    (w) => CLIMATE_TABLE[climate].waters[w] && canMake(landform, w),
+  );
   const waters =
     water === undefined ? offered : offered.filter((w) => w === water);
   if (waters.length === 0) throw new Error(`Cannot use --water ${water}`);
+  // A size the landform cannot be made on is left out.
+  const refusal = (size: IBattlefieldSize) =>
+    sizeRefusal(sizeOf(size), { landform, settlement: 'none' });
+  const made = sizes.filter((size) => !refusal(size));
+  if (made.length === 0) throw new Error(refusal(sizes[0]!));
   return {
     landform,
-    ...(climate && { climate }),
+    climate,
     waters,
-    sizes,
+    sizes: made,
     seeds,
     from,
     rows,
@@ -132,9 +135,7 @@ function checkSize(
     kind === 'hidden' ? hiddenDeployRow(radius) : undefined,
   );
   const siteOf = (seed: number) =>
-    climate
-      ? siteProfile(undefined, seed, { climate, landform, water }, radius)
-      : TRIAL_SITES[landform]![water]!;
+    siteProfile(undefined, seed, { climate, landform, water }, size);
   const times: number[] = [];
   const failedTries = new Map<Guarantee, number>();
   const returned = new Map<Guarantee, number>();
@@ -189,7 +190,7 @@ function checkSize(
   const at = (share: number) =>
     Math.round(times[Math.floor((times.length - 1) * share)]!);
   console.log(
-    `${climate ? `${climate} ` : ''}${landform} ${water} r${radius}${halfWidth === undefined ? '' : ` half width ${halfWidth}`} rows ${rows.south} seeds ${from}-${from + seeds - 1}: maps ${maps}, ` +
+    `${climate} ${landform} ${water} r${radius}${halfWidth === undefined ? '' : ` half width ${halfWidth}`} rows ${rows.south} seeds ${from}-${from + seeds - 1}: maps ${maps}, ` +
       `no map ${noMap}, uneven ${unevenMaps}, ` +
       `average tries ${(tries / Math.max(1, maps)).toFixed(2)}, ` +
       `faults in returned maps: ${byName(returned)}, ` +

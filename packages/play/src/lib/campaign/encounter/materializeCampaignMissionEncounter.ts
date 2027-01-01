@@ -57,6 +57,7 @@ import {
   createConfiguredEncounter,
   enemyBrings,
   forceToAnswer,
+  type IOpenedEncounter,
   opponentsFor,
 } from './materializeCampaignMissionEncounter.rest';
 
@@ -71,6 +72,8 @@ interface MaterializeInput {
   readonly missionId: string;
   /** The contract battle to fight; omit for an engagement of the player's own. */
   readonly battle?: IContractBattle;
+  /** The site of a battle handed over without `battle`; it gives only the map. */
+  readonly site?: IContractBattle['site'];
   readonly rosterUnits: readonly IRosterUnitProjection[];
   /** Units of a solo battle that arrive later; omit to start all on the map. */
   readonly arrivals?: MissionArrivals;
@@ -109,8 +112,7 @@ export type MaterializeCampaignMissionEncounterInput = MaterializeInput &
     | { readonly fetchImpl: FetchImpl; readonly onSilent?: OnSilent }
   );
 
-export interface MaterializeCampaignMissionEncounterResult {
-  readonly encounterId: string;
+export interface MaterializeCampaignMissionEncounterResult extends IOpenedEncounter {
   readonly reused: boolean;
   readonly missionScenarioIds: readonly string[];
   /** Only a new, cancellable launch can be withdrawn before the campaign adopts it. */
@@ -174,6 +176,7 @@ export async function materializeCampaignMissionEncounter({
   campaign,
   missionId,
   battle,
+  site,
   rosterUnits,
   arrivals,
   ownLance = [],
@@ -368,11 +371,12 @@ export async function materializeCampaignMissionEncounter({
         units: [...enemies, ...convoyTrucksIn(battle)],
         ...sending,
       });
-    const encounterId = await createConfiguredEncounter({
+    const { encounterId, ...note } = await createConfiguredEncounter({
       campaign,
       mission,
       name: encounterName,
       battle,
+      site,
       // The employer's units need room on the map too.
       playerUnits: playerUnits.length + (battle?.allies?.length ?? 0),
       arrivals: playerForce.arrivals,
@@ -415,6 +419,7 @@ export async function materializeCampaignMissionEncounter({
       encounterId,
       reused: false,
       missionScenarioIds: [encounterId, ...(mission?.scenarioIds ?? [])],
+      ...note,
       ...(left && { withdraw: () => discardCreated(created, fetchImpl) }),
     };
   } catch (error) {

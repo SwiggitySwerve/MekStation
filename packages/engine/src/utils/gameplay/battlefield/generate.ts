@@ -17,18 +17,25 @@ import { sizeOf, storedSize } from '@/utils/gameplay/boardShape';
 
 import { boardOf } from './board';
 import { layConvoyRoad } from './convoyWay';
-import { type IBattlefieldDraft, DRY, hexesOf, icedStarts } from './draft';
+import {
+  type IBattlefieldDraft,
+  DRY,
+  hexesOf,
+  icedStarts,
+  wetHexes,
+} from './draft';
 import { uneven } from './evenness';
 import { battlefieldFigures, figureWarnings } from './figures';
+import { GENERATOR_VERSION } from './generatorVersion';
 import { makeGround } from './ground';
 import { guaranteeFaults } from './guarantees';
 import { joinRows, openLanes } from './lanes';
 import { mixSeed } from './mixSeed';
 import { canMake, sizeRefusal } from './pairs';
-import { waterFaults } from './water';
+import { ridgeFaults } from './shapes/mountains';
+import { isLake, waterFaults } from './water';
 
-/** Raised when a change moves any hex of a map that may have been stored. */
-export const GENERATOR_VERSION = 1;
+export { GENERATOR_VERSION };
 
 /** One attempt at a map. */
 export interface ITry {
@@ -97,6 +104,9 @@ function tryOf(
         guarantee: 'water' as const,
         text: `The water breaks a rule of nature: ${what}.`,
       }));
+      // Beside a range there may be no room: then this try gives no lake.
+      const dry =
+        draft.ridge && isLake(draft.site) && wetHexes(draft).length === 0;
       const road =
         !drivable || drivable()
           ? []
@@ -108,6 +118,15 @@ function tryOf(
             ];
       return [
         ...water,
+        ...(dry
+          ? [
+              {
+                guarantee: 'water' as const,
+                text: 'There is no room for a lake.',
+              },
+            ]
+          : []),
+        ...ridgeFaults(draft),
         ...guaranteeFaults(hexesOf(draft), size, draft.board.rows),
         ...road,
       ];

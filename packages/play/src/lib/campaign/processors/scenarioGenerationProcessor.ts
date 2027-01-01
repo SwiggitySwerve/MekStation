@@ -40,6 +40,10 @@ import {
   checkForBattle,
   type RandomFn,
 } from '@/lib/campaign/scenario/battleChance';
+import {
+  drawBattleSite,
+  siteConditions,
+} from '@/lib/campaign/scenario/battleSite';
 import { calculateOpForBV } from '@/lib/campaign/scenario/opForGeneration';
 import {
   contractPlanetConditions,
@@ -254,16 +258,17 @@ function runScenarioGeneration(
       const difficulty = campaign.options?.difficultyMultiplier ?? 1.0;
       const opForBV = calculateOpForBV(playerBV, difficulty, random);
 
-      const conditions = generateRandomConditions(
-        random,
-        contractPlanetConditions(contract, date),
-        weatherLimits(campaign, contract, date),
-      );
-
       // Stamp the scenario with a stable id so the
       // resulting encounter / session can record it for round-trip
       // attribution back to the contract.
       const scenarioId = buildScenarioId(contract, team, date);
+
+      const site = drawBattleSite(campaign, contract, scenarioId, date);
+      const conditions = generateRandomConditions(
+        random,
+        siteConditions(contractPlanetConditions(contract, date), site),
+        weatherLimits(campaign, contract, date, site),
+      );
 
       const allies = drawEmployerAllies(
         campaign,
@@ -281,6 +286,7 @@ function runScenarioGeneration(
         scenarioType: scenarioResult.scenarioType,
         isAttacker: scenarioResult.isAttacker,
         conditions,
+        ...(site && { site }),
         // `playerBV` is a stand-in, so only its share of the enemy is kept.
         // The launch applies that share to the units the player sends.
         strengthPercent: enemyStrengthPercent(contract, opForBV, playerBV),

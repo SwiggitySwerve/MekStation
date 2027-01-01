@@ -1,3 +1,5 @@
+import { hexagonOf } from '@/utils/gameplay/boardShape';
+
 import * as H from './HexMapDisplay.movementAnimation.test-helpers';
 
 const {
@@ -19,7 +21,7 @@ describe('HexMapDisplay tactical visual layers', () => {
     const { unmount } = render(
       <HexMapDisplay
         mapId="map-1"
-        radius={1}
+        size={hexagonOf(1)}
         tokens={[]}
         selectedHex={null}
         hexTerrain={[
@@ -196,7 +198,12 @@ describe('HexMapDisplay tactical visual layers', () => {
 
   it('reorders rendered isometric hex depth when the camera rotates', () => {
     const { unmount } = render(
-      <HexMapDisplay mapId="map-1" radius={1} tokens={[]} selectedHex={null} />,
+      <HexMapDisplay
+        mapId="map-1"
+        size={hexagonOf(1)}
+        tokens={[]}
+        selectedHex={null}
+      />,
     );
 
     fireEvent.click(screen.getByTestId('projection-toggle'));
@@ -244,7 +251,7 @@ describe('HexMapDisplay tactical visual layers', () => {
     const { unmount } = render(
       <HexMapDisplay
         mapId="map-1"
-        radius={1}
+        size={hexagonOf(1)}
         tokens={[ordinary, selected]}
         selectedHex={null}
         hexTerrain={[
@@ -295,7 +302,12 @@ describe('HexMapDisplay tactical visual layers', () => {
 
   it('restores the last isometric heading after returning from top-down mode', () => {
     const { unmount } = render(
-      <HexMapDisplay mapId="map-1" radius={1} tokens={[]} selectedHex={null} />,
+      <HexMapDisplay
+        mapId="map-1"
+        size={hexagonOf(1)}
+        tokens={[]}
+        selectedHex={null}
+      />,
     );
 
     expect(screen.queryByTestId('isometric-rotation-controls')).toBeNull();

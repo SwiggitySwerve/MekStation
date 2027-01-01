@@ -5,6 +5,7 @@
 import type {
   IBattlefieldNeeds,
   IBattlefieldRecipe,
+  IGeneratorNeeds,
   IGuaranteeFault,
   IPreparedBattlefield,
 } from '@/types/battlefield/Battlefield';
@@ -37,23 +38,30 @@ const sizeText = ({ radius, halfWidth }: IBoardSize): string =>
     ? `radius ${radius}`
     : `radius ${radius} and half width ${halfWidth}`;
 
+/** What the generator has to know of a battle. */
+export const generatorNeeds = ({
+  mission,
+  rows,
+}: Pick<IBattlefieldNeeds, 'mission' | 'rows'>): IGeneratorNeeds => ({
+  rows,
+  ...(mission?.kind === 'convoy' && { convoy: mission.attacker }),
+});
+
 /** The hexes of a recipe's map for a battle. Throws when there is none. */
 function generatedHexes(
   recipe: IBattlefieldRecipe,
-  { mission, rows, ...size }: IBattlefieldNeeds,
+  needs: IBattlefieldNeeds,
 ): readonly IHexTerrain[] {
+  const size = sizeOf(needs);
   if (recipe.radius !== size.radius || recipe.halfWidth !== size.halfWidth)
     throw new Error(
-      `A map of ${sizeText(sizeOf(recipe))} cannot be used for a battle of ${sizeText(sizeOf(size))}.`,
+      `A map of ${sizeText(sizeOf(recipe))} cannot be used for a battle of ${sizeText(size)}.`,
     );
   if (recipe.generatorVersion !== GENERATOR_VERSION)
     throw new Error(
       `Map ${recipe.seed} was made by another version of the map generator. Choose a new map.`,
     );
-  const made = battlefieldOf(recipe, {
-    rows,
-    ...(mission?.kind === 'convoy' && { convoy: mission.attacker }),
-  });
+  const made = battlefieldOf(recipe, generatorNeeds(needs));
   if (!made.ok) throw new Error(noMapText(recipe));
   return made.battlefield.hexes;
 }
