@@ -25,6 +25,7 @@ import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.physicalAttackPlan';
 import { GamePhase, GameSide, type MovementType } from '@/types/gameplay';
 import { declaredWeaponIdsForTurn } from '@/utils/gameplay/attackLegality';
+import { boardOfBattle } from '@/utils/gameplay/boardShape';
 import { isComputerPlayed } from '@/utils/gameplay/computerPlayed';
 import { skillsInBattle } from '@/utils/gameplay/crewSeats';
 import { choosesGhostTarget } from '@/utils/gameplay/electronicWarfare/ghostTargets';
@@ -420,7 +421,7 @@ export function GameplayLayout({
     useGameplayTacticalProjection({
       sessionId: session.id,
       events: session.events,
-      mapRadius: config.mapRadius,
+      boardSize: boardOfBattle(config),
       currentState,
       selectedUnitId,
       activeTargetId,

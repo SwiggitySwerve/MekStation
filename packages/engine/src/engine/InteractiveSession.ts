@@ -70,6 +70,7 @@ import {
 } from '@/utils/gameplay/battlearmor/vibroClawDispatch';
 import { assertBattleOpeningMatches } from '@/utils/gameplay/battleOpening';
 import { battleSides, isFreeForAll } from '@/utils/gameplay/battleSides';
+import { agreedSize } from '@/utils/gameplay/boardShape';
 import { chooseC3Network } from '@/utils/gameplay/c3Network/order';
 import { orderEquipmentSwitch } from '@/utils/gameplay/equipmentSwitch';
 import { createGmCorrectionAppliedEvent } from '@/utils/gameplay/gameEvents/gmCorrection';
@@ -343,7 +344,7 @@ export class InteractiveSession
     }
 
     const config = buildInteractiveSessionGameConfig(
-      mapRadius,
+      agreedSize(mapRadius, grid),
       turnLimit,
       linkage,
       optionalRules,

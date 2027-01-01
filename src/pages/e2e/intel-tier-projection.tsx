@@ -23,6 +23,7 @@ import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay
 import { TacticalUnitInspector } from '@/components/gameplay/TacticalUnitInspector';
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 // =============================================================================
 // Test-environment gate
@@ -280,7 +281,7 @@ export default function IntelTierProjectionHarnessPage(): React.JSX.Element {
         <h1 className="sr-only">Opponent status on the battle map</h1>
         <HexMapDisplay
           className="h-full w-full"
-          radius={session.config.mapRadius}
+          size={hexagonOf(session.config.mapRadius)}
           tokens={tokens}
           selectedHex={null}
           edgeControls={false}

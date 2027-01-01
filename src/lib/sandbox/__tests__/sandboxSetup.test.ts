@@ -8,7 +8,8 @@ import {
   forgetHeldSandboxSetup,
   readSandboxDraft,
   readSandboxSetup,
-  savedMapWasReplaced,
+  sandboxMapChosen,
+  savedMapIsUnread,
   saveSandboxSetup,
 } from '../sandboxSetup';
 
@@ -98,12 +99,11 @@ it('keeps a setup with an empty side, which is no battle yet', () => {
   expect(readSandboxSetup()).toBeNull();
 });
 
+const USUAL = { woods: 'usual', hills: 'usual' } as const;
+
 /** A stored setup whose generated map this version cannot draw. */
 const withMap = (change: object) => {
-  const site = trialSite('valley', 'river', {
-    woods: 'usual',
-    hills: 'usual',
-  });
+  const site = trialSite('valley', 'river', USUAL);
   const recipe = { ...FIRST_RECIPE, site, seed: 9, radius: 12 };
   return {
     ...setup,
@@ -112,26 +112,64 @@ const withMap = (change: object) => {
 };
 const siteOf = () => withMap({}).map.recipe.site;
 
+const LONG = { radius: 19, halfWidth: 11 };
+
 it.each([
   ['another version', { generatorVersion: 0 }],
   ['a site not offered', { site: { ...siteOf(), water: 'lake' } }],
-])('keeps all but the map of %s', (_what, change) => {
-  localStorage.setItem(KEY, JSON.stringify(withMap(change)));
+  ['a size not offered', { radius: 19 }],
+  ['a wide map', { radius: 10, halfWidth: 20 }],
+  [
+    'hills on a long board',
+    {
+      ...LONG,
+      site: trialSite('hills', 'none', { woods: 'usual', hills: 'usual' }),
+    },
+  ],
+  [
+    'islands too small to draw',
+    { site: trialSite('islands', 'sea', USUAL), radius: 5 },
+  ],
+])('makes no battle of %s until a map is chosen', (_what, change) => {
+  const stored = withMap(change);
+  localStorage.setItem(KEY, JSON.stringify(stored));
 
-  expect(readSandboxSetup()).toEqual({
+  // The setup page shows the first map, and the units.
+  const shown = {
     ...setup,
     map: { kind: 'generated', recipe: FIRST_RECIPE },
-  });
-  expect(savedMapWasReplaced()).toBe(true);
-  saveSandboxSetup(setup);
-  expect(savedMapWasReplaced()).toBe(false);
+  };
+  expect(readSandboxDraft()).toEqual(shown);
+  expect(savedMapIsUnread()).toBe(true);
+  expect(readSandboxSetup()).toBeNull();
+
+  // Another unit, or a changed reset, chooses no map.
+  saveSandboxSetup({ ...readSandboxDraft()!, seed: 6 });
+  expect(readSandboxSetup()).toBeNull();
+  reload();
+  expect(readSandboxDraft()).toEqual({ ...shown, seed: 6 });
+  expect(readSandboxSetup()).toBeNull();
+  expect(JSON.parse(localStorage.getItem(KEY)!).map).toEqual(stored.map);
+
+  sandboxMapChosen();
+  saveSandboxSetup({ ...setup, seed: 7 });
+  expect(savedMapIsUnread()).toBe(false);
+  reload();
+  expect(readSandboxSetup()).toEqual({ ...setup, seed: 7 });
+});
+
+it('gives back a long river valley as it was stored', () => {
+  const stored = withMap(LONG);
+  localStorage.setItem(KEY, JSON.stringify(stored));
+  expect(readSandboxSetup()).toEqual(stored);
+  expect(savedMapIsUnread()).toBe(false);
 });
 
 it('reads nothing where more than the map is wrong', () => {
   const broken = { ...withMap({ generatorVersion: 0 }), seed: -1 };
   localStorage.setItem(KEY, JSON.stringify(broken));
   expect(readSandboxDraft()).toBeNull();
-  expect(savedMapWasReplaced()).toBe(false);
+  expect(savedMapIsUnread()).toBe(false);
 });
 
 it('gives back the resets, and opens a setup stored without any', () => {

@@ -17,6 +17,7 @@ import type {
 import { deriveReplayState } from '@/hooks/replay/useSharedReplayPlayer.helpers';
 import { GameEventType, GameStatus } from '@/types/gameplay';
 import { battleRuleEnabled } from '@/utils/gameplay/battleOpening';
+import { boardOfBattle } from '@/utils/gameplay/boardShape';
 import {
   deployOccupancyFor,
   deployPlacementsFor,
@@ -74,7 +75,7 @@ function placedAsRecorded(
   }
   const placements = deployPlacementsFor(
     payload.units,
-    campaignDeployment ? payload.config.mapRadius : undefined,
+    campaignDeployment ? boardOfBattle(payload.config) : undefined,
     occupancy,
     payload.config.deployRow,
   );

@@ -12,6 +12,7 @@ import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePrevi
 import { PilotPicker } from '@/components/gameplay/PilotPicker';
 import { UnitPicker } from '@/components/gameplay/UnitPicker';
 import { Button } from '@/components/ui';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { BV_IMBALANCE_WARNING_THRESHOLD } from '@/utils/gameplay/bvImbalance';
 import {
   computeBvTotals,
@@ -166,7 +167,7 @@ export function SkirmishLauncher({
             aria-describedby={lockReason ? reasonId : undefined}
           >
             <DeploymentZonePreview
-              radius={mapConfig.radius}
+              size={hexagonOf(mapConfig.radius)}
               preset={mapConfig.terrain}
               mapNumber={mapConfig.mapNumber}
               board={mapConfig.board}

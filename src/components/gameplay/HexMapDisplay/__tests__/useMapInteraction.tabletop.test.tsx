@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 
 import type { IHexTerrain, MapIsometricRotationStep } from '@/types/gameplay';
 
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import { generateHexesInRadius } from '../renderHelpers';
@@ -19,13 +20,13 @@ const surface = {
   hexes: generateHexesInRadius(8),
   terrainLookup: new Map([[coordToKey(hex), hill]]),
 };
-const viewBox = buildMapViewBox(8);
+const viewBox = buildMapViewBox(hexagonOf(8));
 const steps: readonly MapIsometricRotationStep[] = [0, 1, 2, 3, 4, 5];
 
 describe('Tabletop camera', () => {
   it('reserves a closer inspection zoom beyond the initial camera fit', () => {
     const { result } = renderHook(() =>
-      useMapInteraction(14, 'tabletop', [], surface),
+      useMapInteraction(hexagonOf(14), 'tabletop', [], surface),
     );
     const fit = fitCameraToHexes({
       hexes: [hex],
@@ -34,7 +35,7 @@ describe('Tabletop camera', () => {
         isometricRotationStep: 0,
         tabletop: result.current.tabletop,
       },
-      viewBox: buildMapViewBox(14),
+      viewBox: buildMapViewBox(hexagonOf(14)),
       viewport: { width: 720, height: 480 },
     });
     expect(fit?.zoom).toBe(2);
@@ -50,7 +51,7 @@ describe('Tabletop camera', () => {
     const notify = jest.fn();
     const { rerender } = renderHook(() =>
       useMapInteraction(
-        8,
+        hexagonOf(8),
         'tabletop',
         [],
         { hexes: surface.hexes, terrainLookup: new Map(surface.terrainLookup) },
@@ -98,7 +99,7 @@ describe('Tabletop camera', () => {
   );
   it('keeps relief identity stable on zoom and recomputes it on turn, never changing default flat maps', () => {
     const { result } = renderHook(() =>
-      useMapInteraction(8, 'tabletop', [], surface),
+      useMapInteraction(hexagonOf(8), 'tabletop', [], surface),
     );
     const start = result.current.tabletop;
     expect(start?.lift(hex)).toBe(22);
@@ -115,7 +116,7 @@ describe('Tabletop camera', () => {
     expect(result.current.showElevationBadges).toBe(true);
     act(() => result.current.setProjectionMode('topDown'));
     expect(result.current.tabletop).toBeNull();
-    const flat = renderHook(() => useMapInteraction(8));
+    const flat = renderHook(() => useMapInteraction(hexagonOf(8)));
     expect(flat.result.current.showElevationBadges).toBe(true);
   });
 });

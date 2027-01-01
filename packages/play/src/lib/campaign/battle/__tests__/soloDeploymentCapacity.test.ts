@@ -5,6 +5,7 @@
  */
 import { ForceType } from '@/types/force';
 import { GameSide } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { deployPlacementsFor } from '@/utils/gameplay/deployPlacement';
 
 import {
@@ -20,7 +21,7 @@ function launchPlaces(count: number, radius: number): boolean {
     ...Array.from({ length: count }, () => ({ side: GameSide.Opponent })),
   ];
   try {
-    deployPlacementsFor(units, radius);
+    deployPlacementsFor(units, hexagonOf(radius));
     return true;
   } catch {
     return false;

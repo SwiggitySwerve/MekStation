@@ -13,6 +13,7 @@ import {
   type IMovementRangeHex,
   type IUnitToken,
 } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import {
   BattleSurface,
@@ -47,7 +48,12 @@ function mount(
   props: Partial<React.ComponentProps<typeof HexMapDisplay>> = {},
 ) {
   return render(
-    <HexMapDisplay radius={2} tokens={[actor]} selectedHex={null} {...props} />,
+    <HexMapDisplay
+      size={hexagonOf(2)}
+      tokens={[actor]}
+      selectedHex={null}
+      {...props}
+    />,
   );
 }
 
@@ -265,7 +271,7 @@ it('stands with the map tools in a battle, folded behind its icon, and keeps the
       value={{ map, mapSection } as unknown as IBattleSurface}
     >
       <HexMapDisplay
-        radius={2}
+        size={hexagonOf(2)}
         tokens={[actor]}
         selectedHex={null}
         movementRange={[walk]}
@@ -412,7 +418,7 @@ describe('the marks of the battle map', () => {
       value={{ map: marks, mapSection: 'View' } as unknown as IBattleSurface}
     >
       <HexMapDisplay
-        radius={2}
+        size={hexagonOf(2)}
         tokens={[actor]}
         selectedHex={null}
         movementRange={movementRange}

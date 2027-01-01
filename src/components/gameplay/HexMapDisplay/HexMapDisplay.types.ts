@@ -20,6 +20,7 @@ import type {
 } from '@/types/gameplay/MapMovementLegend';
 import type { IBattleMission } from '@/types/scenario/BattleMission';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
+import type { IBoardSize } from '@/utils/gameplay/boardShape';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
 import type { IMovementUsed } from '../overlays/waypointBadge';
@@ -50,7 +51,7 @@ export interface MapBoardOverrideContext {
 
 export interface HexMapDisplayProps {
   mapId?: string;
-  radius: number;
+  size: IBoardSize;
   tokens: readonly IUnitToken[];
   events?: readonly IGameEvent[];
   selectedHex: IHexCoordinate | null;

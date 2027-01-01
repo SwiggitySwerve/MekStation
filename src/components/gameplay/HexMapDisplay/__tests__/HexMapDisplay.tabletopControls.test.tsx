@@ -7,6 +7,8 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import type { MapProjectionMode } from '@/types/gameplay';
 
+import { hexagonOf } from '@/utils/gameplay/boardShape';
+
 import type { MapInteractionState } from '../useMapInteraction';
 
 import { HexMapDisplay } from '../HexMapDisplay';
@@ -24,7 +26,7 @@ function renderMap(projectionMode: MapProjectionMode = 'topDown'): {
   let interaction: MapInteractionState | null = null;
   render(
     <HexMapDisplay
-      radius={2}
+      size={hexagonOf(2)}
       tokens={[]}
       selectedHex={null}
       projectionMode={projectionMode}
@@ -167,7 +169,7 @@ describe('Orbit inspection controls', () => {
     let interaction: MapInteractionState | undefined;
     render(
       <HexMapDisplay
-        radius={2}
+        size={hexagonOf(2)}
         tokens={[]}
         selectedHex={null}
         projectionMode="topDown"

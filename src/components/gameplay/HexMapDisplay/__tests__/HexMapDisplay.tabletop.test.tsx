@@ -4,6 +4,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { IHexTerrain, IMechToken } from '@/types/gameplay';
 
 import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import { HexMapDisplay } from '../HexMapDisplay';
@@ -48,7 +49,7 @@ function mount() {
   render(
     <HexMapDisplay
       projectionMode="tabletop"
-      radius={2}
+      size={hexagonOf(2)}
       selectedHex={null}
       tokens={[own, concealed, ghost]}
       hexTerrain={terrain}
@@ -71,7 +72,7 @@ describe('playable tabletop', () => {
     render(
       <HexMapDisplay
         projectionMode="tabletop"
-        radius={2}
+        size={hexagonOf(2)}
         selectedHex={null}
         tokens={[own]}
         hexTerrain={terrain}
@@ -119,7 +120,7 @@ describe('playable tabletop', () => {
     render(
       <HexMapDisplay
         projectionMode="tabletop"
-        radius={2}
+        size={hexagonOf(2)}
         selectedHex={rear.position}
         tokens={[front, rear]}
         hexTerrain={terrain}
@@ -185,7 +186,7 @@ describe('playable tabletop', () => {
     render(
       <HexMapDisplay
         projectionMode="tabletop"
-        radius={2}
+        size={hexagonOf(2)}
         selectedHex={null}
         tokens={[own, concealed, ghost]}
         hexTerrain={terrain}

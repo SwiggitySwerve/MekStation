@@ -16,6 +16,7 @@ import { useSelectedWeaponMaxRange } from '@/components/gameplay/HexMapDisplay/H
 import { WeaponRow } from '@/components/gameplay/WeaponRow';
 import { INITIAL_ATTACK_INTENT_STATE } from '@/lib/battle-session/planning/attackIntent';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
+import { boardHexes, hexagonOf } from '@/utils/gameplay/boardShape';
 
 import { weaponRanges, weaponRangeText } from '../weaponFacts';
 
@@ -67,7 +68,7 @@ describe.each(ARTILLERY)('%s', (id, mapSheets) => {
         operationalWeapons: [status(id)],
         selectedUnitPosition: { q: 0, r: 0 },
         attackRange: [],
-        radius: 8,
+        hexes: boardHexes(hexagonOf(8)),
       }),
     );
     expect(result.current).toBe(mapSheets * 17);

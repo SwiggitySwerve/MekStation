@@ -11,6 +11,7 @@ import {
   MovementType,
   TerrainType,
 } from '@/types/gameplay';
+import { sizeOfGrid } from '@/utils/gameplay/boardShape';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { hexEquals } from '@/utils/gameplay/hexMath';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
@@ -140,6 +141,7 @@ describe('the choice of a move', () => {
         const chosen = new MoveAI(DEFAULT_BEHAVIOR).selectMove(
           ways(50, 0),
           new SeededRandom(seed),
+          sizeOfGrid(grid),
           unit,
           isRetreating
             ? undefined

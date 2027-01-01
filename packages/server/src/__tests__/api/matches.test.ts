@@ -20,11 +20,13 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import { GameSide } from '@/types/gameplay';
+import { GameSide, type IGameConfig } from '@/types/gameplay';
+import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 import {
   POST_BATTLE_REPORT_VERSION,
   type IPostBattleReport,
 } from '@/utils/gameplay/postBattleReport';
+import { SANDBOX_ONLY } from '@/utils/gameplay/rectangleDoors';
 
 import { mockReqRes } from './nextApiMocks';
 
@@ -103,6 +105,38 @@ describe('POST /api/matches', () => {
       ).toBeUndefined();
     },
   );
+
+  it('stores a battle on a hexagon, and none on a long map', async () => {
+    const stored = async (id: string, size: Partial<IGameConfig>) => {
+      const { events } = createGameSession(
+        {
+          mapRadius: 17,
+          turnLimit: 10,
+          victoryConditions: ['destruction'],
+          optionalRules: [],
+          ...size,
+        },
+        [],
+      );
+      const { req, res, result } = mockReqRes({
+        method: 'POST',
+        body: { ...makeReport(id), log: events },
+      });
+      await matchesHandler(req, res);
+      const row = getSQLiteService()
+        .getDatabase()
+        .prepare('SELECT id FROM match_logs WHERE id = ?')
+        .get(id);
+      return { status: result.statusCode, body: result.body, row };
+    };
+    expect(await stored('m-hexagon', {})).toMatchObject({
+      status: 201,
+      row: { id: 'm-hexagon' },
+    });
+    expect(await stored('m-long', { mapRadius: 19, mapHalfWidth: 11 })).toEqual(
+      { status: 400, body: { error: SANDBOX_ONLY }, row: undefined },
+    );
+  });
 
   it('rejects methods other than GET and POST with 405', async () => {
     const { req, res, result } = mockReqRes({ method: 'PUT' });

@@ -13,6 +13,7 @@ import type { IUnitToken } from '@/types/gameplay';
 
 import { viewerKnownTokenHexes } from '@/components/gameplay/fogVisibility';
 import { GameSide } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import type { MapInteractionState } from '../useMapInteraction';
 import type { ViewportFrame } from '../useMapInteraction.fitInsets';
@@ -144,7 +145,7 @@ afterEach(() => {
 
 /** The adaptive default framing clear of `insets`. */
 function fitViewBoxClearOf(insets: readonly ViewportFrame[]): string {
-  const viewBox = buildMapViewBox(RADIUS);
+  const viewBox = buildMapViewBox(hexagonOf(RADIUS));
   const fit = fitBoardCamera(
     {
       hexes: viewerKnownTokenHexes(TOKENS),
@@ -178,7 +179,7 @@ function renderHostedMap(frameKey = FRAME_KEY) {
       mapId="fit-insets-growth-map"
       defaultFrameKey={key}
       edgeControls
-      radius={RADIUS}
+      size={hexagonOf(RADIUS)}
       tokens={TOKENS as IUnitToken[]}
       selectedHex={null}
       onInteractionReady={ready}
@@ -321,7 +322,7 @@ function renderDesktopBattleMap() {
         mapId="fit-insets-map-overlay"
         overlayChildren={surface.hud}
         defaultFrameKey={FRAME_KEY}
-        radius={RADIUS}
+        size={hexagonOf(RADIUS)}
         tokens={TOKENS as IUnitToken[]}
         selectedHex={null}
         onInteractionReady={(next) => {
@@ -364,7 +365,7 @@ describe('HexMapDisplay default camera when the Map flyout opens and closes', ()
       ...DESKTOP_SURFACE,
       hud: (
         <Minimap
-          radius={RADIUS}
+          size={hexagonOf(RADIUS)}
           tokens={TOKENS}
           camera={{ zoom: 1, pan: { x: 0, y: 0 } }}
           onCenterAt={jest.fn()}

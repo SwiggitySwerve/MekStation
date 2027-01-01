@@ -1,3 +1,5 @@
+import { hexagonOf } from '@/utils/gameplay/boardShape';
+
 import * as H from './HexMapDisplay.movementAnimation.test-helpers';
 
 const {
@@ -34,7 +36,7 @@ describe('HexMapDisplay tactical visual layers', () => {
     const { unmount } = render(
       <HexMapDisplay
         mapId="map-1"
-        radius={1}
+        size={hexagonOf(1)}
         tokens={[selected, staleFriendlyTarget]}
         selectedHex={null}
         unitWeapons={{ selected: [makeWeapon()] }}
@@ -83,7 +85,7 @@ describe('HexMapDisplay tactical visual layers', () => {
     const { unmount } = render(
       <HexMapDisplay
         mapId="map-1"
-        radius={1}
+        size={hexagonOf(1)}
         tokens={[selected, legacyTarget]}
         selectedHex={null}
       />,
@@ -121,7 +123,7 @@ describe('HexMapDisplay tactical visual layers', () => {
     const { unmount } = render(
       <HexMapDisplay
         mapId="map-1"
-        radius={1}
+        size={hexagonOf(1)}
         tokens={[selected]}
         selectedHex={null}
         onHexClick={onHexClick}
@@ -155,7 +157,7 @@ describe('HexMapDisplay tactical visual layers', () => {
     const { unmount } = render(
       <HexMapDisplay
         mapId="map-1"
-        radius={3}
+        size={hexagonOf(3)}
         tokens={[selected]}
         selectedHex={null}
         unitWeapons={{
@@ -186,7 +188,7 @@ describe('HexMapDisplay tactical visual layers', () => {
     const { unmount } = render(
       <HexMapDisplay
         mapId="map-1"
-        radius={1}
+        size={hexagonOf(1)}
         tokens={[selected]}
         selectedHex={null}
         unitWeapons={{
@@ -219,7 +221,7 @@ describe('HexMapDisplay tactical visual layers', () => {
     const { unmount } = render(
       <HexMapDisplay
         mapId="map-1"
-        radius={1}
+        size={hexagonOf(1)}
         tokens={[selected]}
         selectedHex={null}
       />,
@@ -251,7 +253,7 @@ describe('HexMapDisplay tactical visual layers', () => {
     const { unmount } = render(
       <HexMapDisplay
         mapId="map-1"
-        radius={2}
+        size={hexagonOf(2)}
         tokens={[selected]}
         selectedHex={null}
         hexTerrain={[

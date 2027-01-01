@@ -12,6 +12,7 @@ import { projectTabletopVertex } from '@/components/gameplay/HexMapDisplay/table
 import { HEX_HEIGHT } from '@/constants/hexMap';
 import { WeightClass } from '@/types/enums/WeightClass';
 import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { hexNeighbors } from '@/utils/gameplay/hexMath';
 
 import { tabletopWedge } from '../TabletopMech.base';
@@ -44,7 +45,7 @@ function board(tokens: IMechToken[]) {
   render(
     <HexMapDisplay
       projectionMode="tabletop"
-      radius={2}
+      size={hexagonOf(2)}
       tokens={tokens}
       selectedHex={null}
       hexTerrain={[{ coordinate: wasp.position, elevation: 1, features: [] }]}

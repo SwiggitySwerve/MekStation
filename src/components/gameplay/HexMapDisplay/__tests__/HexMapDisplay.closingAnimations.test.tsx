@@ -7,6 +7,7 @@ import type { IGameSession } from '@/types/gameplay';
 
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameStatus } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import {
   GamePhase,
@@ -28,7 +29,12 @@ const tokens = [
   makeToken({ unitId: 'second', position: path[1] }),
 ];
 const board = (mapId: string) => (
-  <HexMapDisplay mapId={mapId} radius={2} tokens={tokens} selectedHex={null} />
+  <HexMapDisplay
+    mapId={mapId}
+    size={hexagonOf(2)}
+    tokens={tokens}
+    selectedHex={null}
+  />
 );
 
 /** Two of the player's moves share a hex, so the second waits its turn. */

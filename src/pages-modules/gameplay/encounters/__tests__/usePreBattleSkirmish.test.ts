@@ -49,6 +49,19 @@ import {
 import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { SANDBOX_ONLY } from '@/utils/gameplay/rectangleDoors';
+
+const LONG_BOARD = {
+  name: 'Long',
+  radius: 19,
+  halfWidth: 11,
+  width: 23,
+  height: 39,
+  hexesOutside: 0,
+  hexes: [],
+  leftOut: [],
+  simplified: [],
+};
 
 function makeWeapon(id: string): IWeapon {
   return {
@@ -211,7 +224,14 @@ describe('usePreBattleSkirmish recovery persistence', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it('refuses a launch whose stored board cannot be used', async () => {
+  it.each<[string, Partial<IEncounter['mapConfig']>, string]>([
+    [
+      'whose stored board cannot be used',
+      { boardError: 'The board cannot be used (test).' },
+      'The board cannot be used (test).',
+    ],
+    ['on a long map', { radius: 19, board: LONG_BOARD }, SANDBOX_ONLY],
+  ])('refuses a launch %s', async (_name, mapConfig, message) => {
     const showToast = jest.fn();
     const push = jest.fn();
     const encounter = makeEncounter();
@@ -221,7 +241,7 @@ describe('usePreBattleSkirmish recovery persistence', () => {
           ...encounter,
           mapConfig: {
             ...encounter.mapConfig,
-            boardError: 'The board cannot be used (test).',
+            ...mapConfig,
           },
         },
         router: { push } as unknown as NextRouter,
@@ -232,10 +252,7 @@ describe('usePreBattleSkirmish recovery persistence', () => {
 
     await act(() => result.current.launchSkirmish(makeConfig()));
 
-    expect(showToast).toHaveBeenCalledWith({
-      message: 'The board cannot be used (test).',
-      variant: 'error',
-    });
+    expect(showToast).toHaveBeenCalledWith({ message, variant: 'error' });
     expect(mockLinkEncounterSession).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
   });

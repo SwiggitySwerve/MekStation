@@ -11,6 +11,7 @@ import type {
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { startRowOf } from '@/utils/gameplay/deployRows';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
@@ -53,7 +54,8 @@ const make = (
   site: ISiteProfile,
   seed: number,
   radius: number,
-): IBattlefieldDraft => makeGround(site, radius, new SeededRandom(seed));
+): IBattlefieldDraft =>
+  makeGround(site, hexagonOf(radius), new SeededRandom(seed));
 
 const made = new Map<string, IBattlefieldDraft[]>();
 
@@ -213,7 +215,7 @@ describe.each(SUPPORTED_MAP_RADII)('radius %i', (radius) => {
 
   // The grove of a dry plain, on the finished map: lanes clear some of it.
   it('has woods in the middle third of every dry plain', () => {
-    const board = boardOf(radius);
+    const board = boardOf(hexagonOf(radius));
     const fewest = SEEDS.map((seed) => {
       const site = siteOf('plain', 'none');
       const result = generateBattlefield({ site, seed, radius });
@@ -259,7 +261,7 @@ describe.each(SUPPORTED_MAP_RADII)('radius %i', (radius) => {
         const site = siteOf(landform, water);
         const result = generateBattlefield({ site, seed, radius });
         const faults = result.ok
-          ? guaranteeFaults(result.battlefield.hexes, radius)
+          ? guaranteeFaults(result.battlefield.hexes, hexagonOf(radius))
           : result.faults;
         expect({ water, seed, faults }).toEqual({ water, seed, faults: [] });
       }
@@ -517,7 +519,11 @@ describe('over many maps, at radius 12', () => {
     const under = [8, 12, 17].flatMap((radius) =>
       SEEDS.map((seed) => {
         const site = siteOf('hills', 'river');
-        const ground = newDraft(site, radius, new SeededRandom(seed));
+        const ground = newDraft(
+          site,
+          hexagonOf(radius),
+          new SeededRandom(seed),
+        );
         hills(ground);
         const line = make(site, seed, radius).rivers[0]!;
         return (
@@ -625,7 +631,8 @@ describe('over many maps, at radius 12', () => {
     Array.from({ length: board.count }, (_, i) => i).filter(
       (i) =>
         limit[i] === 2 &&
-        Math.abs(board.r[i]!) >= startRowOf('player', board.radius) - 1,
+        Math.abs(board.r[i]!) >=
+          startRowOf('player', hexagonOf(board.radius)) - 1,
     );
 
   describe('bare plains', () => {
@@ -656,7 +663,10 @@ describe('over many maps, at radius 12', () => {
       const seen = SEEDS.map((seed) => {
         const result = generateBattlefield({ site: BARE, seed, radius: 12 });
         if (!result.ok) return 1;
-        const { grid, board } = crossingGround(result.battlefield.hexes, 12);
+        const { grid, board } = crossingGround(
+          result.battlefield.hexes,
+          hexagonOf(12),
+        );
         const [north, south] = [-1, 1].map((side) =>
           Array.from({ length: board.count }, (_, i) => i).filter((i) =>
             isStart(board, i, side),
