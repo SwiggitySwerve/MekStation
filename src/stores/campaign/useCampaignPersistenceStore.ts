@@ -951,15 +951,6 @@ let rosterWithoutRow: SerializedCampaignRosterState | undefined;
 const openedRosterKey = (campaignId: string) =>
   `campaign-opened-roster:${campaignId}`;
 
-function openedRoster(
-  campaignId: string,
-): SerializedCampaignRosterState | undefined {
-  if (rosterWithoutRow?.campaignId === campaignId) return rosterWithoutRow;
-  const stored = clientSafeStorage.getItem(openedRosterKey(campaignId));
-  if (stored) rosterWithoutRow = JSON.parse(stored);
-  return stored ? rosterWithoutRow : undefined;
-}
-
 const isUntouchedRoster = (
   roster: SerializedCampaignRosterState | undefined,
 ): boolean =>
@@ -967,6 +958,18 @@ const isUntouchedRoster = (
   !roster?.pilots.length &&
   !roster?.missions.length &&
   !roster?.missionCount;
+
+/** An empty note this page remembers gives way to a later one of another window. */
+function openedRoster(
+  campaignId: string,
+): SerializedCampaignRosterState | undefined {
+  const mine =
+    rosterWithoutRow?.campaignId === campaignId ? rosterWithoutRow : undefined;
+  if (!isUntouchedRoster(mine)) return mine;
+  const stored = clientSafeStorage.getItem(openedRosterKey(campaignId));
+  if (stored) rosterWithoutRow = JSON.parse(stored);
+  return stored ? rosterWithoutRow : mine;
+}
 
 export function forgetOpenedRoster(campaignId: string): void {
   if (rosterWithoutRow?.campaignId === campaignId) rosterWithoutRow = undefined;

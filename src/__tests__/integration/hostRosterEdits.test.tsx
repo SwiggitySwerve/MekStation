@@ -1530,8 +1530,9 @@ describe('two windows on a campaign saved without a roster', () => {
   const OTHER = 'campaign-other';
 
   /** Another window of this browser: its own stores, the same localStorage. */
-  async function inSecondWindow(steps: readonly string[]): Promise<void> {
+  function openSecondWindow() {
     let server!: typeof import('@/stores/campaign/useCampaignPersistenceStore');
+    let people!: typeof import('@/stores/campaign/useCampaignRosterStore');
     jest.isolateModules(() => {
       const { useCampaignStore: store } = jest.requireActual<
         typeof import('@/stores/campaign/useCampaignStore')
@@ -1539,17 +1540,27 @@ describe('two windows on a campaign saved without a roster', () => {
       server = jest.requireActual(
         '@/stores/campaign/useCampaignPersistenceStore',
       );
+      people = jest.requireActual('@/stores/campaign/useCampaignRosterStore');
       store();
     });
-    for (const step of steps) {
-      const store = server.useCampaignPersistenceStore.getState();
-      if (step === 'purchase')
-        await store.refreshAfterCommittedCommand({
-          kind: 'committed',
-          state: { campaignId: CAMPAIGN_ID },
-        } as never);
-      else expect(await store.loadCampaign(step)).toBe(true);
-    }
+    return {
+      unitIds: () =>
+        people.useCampaignRosterStore
+          .getState()
+          .units.map(({ unitId }) => unitId),
+      run: (steps: readonly string[]) =>
+        act(async () => {
+          for (const step of steps) {
+            const store = server.useCampaignPersistenceStore.getState();
+            if (step === 'purchase')
+              await store.refreshAfterCommittedCommand({
+                kind: 'committed',
+                state: { campaignId: CAMPAIGN_ID },
+              } as never);
+            else expect(await store.loadCampaign(step)).toBe(true);
+          }
+        }),
+    };
   }
 
   const OTHER_WINDOWS: [string, string[]][] = [
@@ -1575,13 +1586,7 @@ describe('two windows on a campaign saved without a roster', () => {
     row = { ...row, version: row.version + 1, body: { ...body, forces } };
   }
 
-  /** An edit, a reload and a guest's purchase after the other window. */
-  async function takeBackAfter(steps: readonly string[]): Promise<void> {
-    saveWithoutRoster();
-    await act(async () => {
-      expect(await persistence().loadCampaign(CAMPAIGN_ID)).toBe(true);
-    });
-    await openPage();
+  function serveOtherCampaign(): void {
     const other = {
       ...row,
       campaignId: OTHER,
@@ -1604,7 +1609,17 @@ describe('two windows on a campaign saved without a roster', () => {
       url === `/api/campaigns/${OTHER}`
         ? json(other)
         : readRow(url, init)) as typeof fetch;
-    await act(() => inSecondWindow(steps));
+  }
+
+  /** An edit, a reload and a guest's purchase after the other window. */
+  async function takeBackAfter(steps: readonly string[]): Promise<void> {
+    saveWithoutRoster();
+    await act(async () => {
+      expect(await persistence().loadCampaign(CAMPAIGN_ID)).toBe(true);
+    });
+    await openPage();
+    serveOtherCampaign();
+    await openSecondWindow().run(steps);
 
     act(() => {
       roster().addUnit({ ...roster().units[0], unitId: 'two' });
@@ -1689,6 +1704,45 @@ describe('two windows on a campaign saved without a roster', () => {
       expect(row.body.name).toBe('Renamed');
       // An empty roster here would replace the company where it is.
       expect(row.body.rosterProjection).toBeUndefined();
+    },
+  );
+
+  it.each([
+    ['that window reads a purchase', false],
+    ['this one reloads and reads a purchase', true],
+  ])(
+    'goes back to the company when another window without it takes the edits over and %s',
+    async (_name, isHere) => {
+      saveWithoutRoster();
+      serveOtherCampaign();
+      const second = openSecondWindow();
+      await second.run([OTHER, CAMPAIGN_ID, CAMPAIGN_ID]);
+      expect(second.unitIds()).toEqual([]);
+
+      await act(async () => {
+        expect(await persistence().loadCampaign(CAMPAIGN_ID)).toBe(true);
+      });
+      await openPage();
+      act(() => {
+        roster().addUnit({ ...roster().units[0], unitId: 'unpaid' });
+        useCampaignStore().setState({
+          campaign: { ...campaign(), name: 'With an unpaid Atlas' },
+        });
+        persistence().markDirty();
+      });
+      await pass();
+      await second.run([OTHER, CAMPAIGN_ID]);
+      expect(second.unitIds()).toEqual(['one', 'unpaid']);
+
+      if (isHere) {
+        await reloadPage();
+        await spend();
+        expect(roster().units.map(({ unitId }) => unitId)).toEqual(['one']);
+      } else {
+        row = { ...row, version: row.version + 1 };
+        await second.run(['purchase']);
+        expect(second.unitIds()).toEqual(['one']);
+      }
     },
   );
 });
