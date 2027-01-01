@@ -1,10 +1,12 @@
 /** Buildings along the streets of a settlement, and what lies between them. */
+import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
+
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
 import type { StepCosts } from '../crossing';
 
 import { type IBattlefieldBoard, hexGap } from '../board';
-import { pick } from '../draft';
+import { grows, pick } from '../draft';
 import { mainGround } from '../lanes';
 import { pocketsOf } from './pockets';
 import { type ISettlementWork, Use, free, lot, near, strip } from './site';
@@ -166,6 +168,10 @@ export function fillLots(work: ISettlementWork, houses: IHouses): void {
     );
   }
 }
+
+/** The share of hexes beside streets and houses that gets a garden. */
+export const gardenShare = (site: ISiteProfile): number =>
+  !grows(site) ? 0 : site.style === 'open' ? 0.3 : 0.08;
 
 /** Light woods, as in a garden, an orchard or a hedge. */
 export const GARDEN = [{ type: TerrainType.LightWoods, level: 1 }];

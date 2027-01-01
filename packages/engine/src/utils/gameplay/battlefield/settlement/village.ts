@@ -1,4 +1,3 @@
-import { TerrainType } from '@/types/gameplay/TerrainTypes';
 /**
  * The village: low houses close along one road and a few short lanes, with one
  * taller building in their midst and fields behind them. Four shapes, chosen by
@@ -12,13 +11,13 @@ import {
 
 import { hexGap } from '../board';
 import { stepsOn } from '../crossing';
-import { grows, hexesOf, parts, pick, range } from '../draft';
+import { grows, hexesOf, pick, range } from '../draft';
 import { mainGround } from '../lanes';
 import { isRiver } from '../water';
-import { chooseCentres, isBetween } from './centre';
-import { layFarms } from './farms';
+import { choosePlan, isBetween, secondBank } from './centre';
+import { layEdgeFarms } from './farms';
 import { layFields } from './fields';
-import { GARDEN, fillLots, layGardens, onStreet } from './houses';
+import { GARDEN, fillLots, gardenShare, layGardens, onStreet } from './houses';
 import {
   type RoadLevel,
   grade,
@@ -149,12 +148,7 @@ function planVillage(
   let score = lots.size - 0.3 * streets.size;
   for (const [i, ways] of streets)
     for (const n of ways) if (level[n] !== level[i]) score -= 0.5;
-  if (shape === 'banks') {
-    const sides = parts(board, (i) => !isWater(work, i))
-      .map((bank) => bank.filter((i) => lots.has(i)).length)
-      .toSorted((x, y) => y - x);
-    score += 1.5 * (sides[1] ?? 0);
-  }
+  if (shape === 'banks') score += secondBank(work, lots);
   return { streets, middle: centre, green, score };
 }
 
@@ -167,24 +161,6 @@ function shapesFor(work: ISettlementWork, centre: number): Shape[] {
     .toSorted((x, y) => x.at - y.at)
     .map(({ shape }) => shape);
   return isRiver(draft.site) && wet ? ['banks', ...rest] : rest;
-}
-
-/** The best plan of the first shape that finds enough lots. */
-function choosePlan(work: ISettlementWork): IVillagePlan | undefined {
-  const centres = chooseCentres(work, 8, isRiver(work.draft.site));
-  if (centres.length === 0) return undefined;
-  const enough = leastCottages(work.draft.board.radius) * 1.6;
-  let kept: IVillagePlan | undefined;
-  for (const shape of shapesFor(work, centres[0]!)) {
-    let best: IVillagePlan | undefined;
-    for (let n = 0; n < PLANS; n++) {
-      const plan = planVillage(work, shape, centres[n % centres.length]!);
-      if (plan && plan.score > (best?.score ?? 0)) best = plan;
-    }
-    if (best && best.score >= enough) return best;
-    if (best && best.score > (kept?.score ?? 0)) kept = best;
-  }
-  return kept;
 }
 
 /**
@@ -221,7 +197,12 @@ export function buildVillage(work: ISettlementWork): string[] {
     throw new RangeError('A village cannot be built under a seal.');
   const walking = () => stepsOn(hexesOf(draft), board.size, 'walk');
   const before = mainGround(board, walking());
-  const plan = choosePlan(work);
+  const plan = choosePlan(work, {
+    shapes: (centre) => shapesFor(work, centre),
+    plan: (shape, centre) => planVillage(work, shape, centre),
+    plans: PLANS,
+    enough: leastCottages(board.radius) * 1.6,
+  });
   if (!plan) return ['No streets fit on this ground.'];
   const { streets, middle, green } = plan;
   const road = pick<RoadLevel>(random, [ROAD_LEVEL_DIRT, ROAD_LEVEL_GRAVEL]);
@@ -263,15 +244,10 @@ export function buildVillage(work: ISettlementWork): string[] {
     steps: walking(),
   });
   raiseHall(work);
-  layGardens(work, zone, !grows(site) ? 0 : site.style === 'open' ? 0.3 : 0.08);
+  layGardens(work, zone, gardenShare(site));
 
   const far = (i: number) => hexGap(board, i, middle);
-  if (board.radius >= 12)
-    layFarms(work, {
-      count: board.radius < 17 ? 1 : 2,
-      may: (i) => far(i) > reach + 3,
-      apart: [8],
-    });
+  if (board.radius >= 12) layEdgeFarms(work, middle);
   // Behind the houses, not between them.
   layFields(work, {
     may: (i) =>

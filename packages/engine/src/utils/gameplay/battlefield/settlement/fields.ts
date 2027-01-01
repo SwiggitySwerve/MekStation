@@ -170,7 +170,7 @@ function layRound(
  * Lays the fields of a place on free, dry ground, last of all that is built.
  * No field lies on a start row, in the bed of a dry river, on two banks or over
  * more than one step of ground. Trees are planted only where wheels do not need
- * the ground: off the lanes and a row away from where anybody starts.
+ * the ground: off the lanes and three rows from a start row.
  */
 export function layFields(work: ISettlementWork, fields: IFields): void {
   if (!hasFields(work)) return;

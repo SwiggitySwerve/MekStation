@@ -5,13 +5,19 @@
  */
 import { hexGap } from '../board';
 import { stepsOn } from '../crossing';
-import { grows, hexesOf, parts, range } from '../draft';
+import { hexesOf, range } from '../draft';
 import { mainGround } from '../lanes';
 import { isRiver } from '../water';
-import { chooseCentres, isBetween } from './centre';
-import { layFarms } from './farms';
+import { choosePlan, isBetween, secondBank } from './centre';
+import { layEdgeFarms } from './farms';
 import { layFields } from './fields';
-import { type IHouses, fillLots, layGardens, onStreet } from './houses';
+import {
+  type IHouses,
+  fillLots,
+  gardenShare,
+  layGardens,
+  onStreet,
+} from './houses';
 import {
   grade,
   layTrunks,
@@ -195,11 +201,7 @@ function planTown(
     for (const n of ways) if (level[n] !== level[i]) climbs++;
   score -= climbs * 0.6;
   // A town on a bridge has houses on both banks.
-  if (sort === 'bridge') {
-    const dry = parts(board, (i) => !isWater(work, i));
-    const banks = dry.map((bank) => bank.filter((i) => lots.has(i)).length);
-    score += 1.5 * (banks.toSorted((x, y) => y - x)[1] ?? 0);
-  }
+  if (sort === 'bridge') score += secondBank(work, lots);
   score -= streets.size * 0.3;
   return { middle: centre, streets, square, score };
 }
@@ -223,25 +225,6 @@ function sortsFor(work: ISettlementWork, centre: number): Sort[] {
   if (steps > ground.length * 0.4 || ground.some((i) => use[i] !== Use.Free))
     first.push('through');
   return Array.from(new Set([...first, ...rest]));
-}
-
-/** The best plan of the first sort of town that finds enough lots. */
-function choosePlan(work: ISettlementWork): ITownPlan | undefined {
-  const river = isRiver(work.draft.site);
-  const centres = chooseCentres(work, 8, river);
-  if (centres.length === 0) return undefined;
-  const enough = leastHouses(work.draft.board.radius) * 1.5;
-  let kept: ITownPlan | undefined;
-  for (const sort of sortsFor(work, centres[0]!)) {
-    let best: ITownPlan | undefined;
-    for (let n = 0; n < PLANS; n++) {
-      const plan = planTown(work, sort, centres[n % centres.length]!);
-      if (plan && plan.score > (best?.score ?? 0)) best = plan;
-    }
-    if (best && best.score >= enough) return best;
-    if (best && best.score > (kept?.score ?? 0)) kept = best;
-  }
-  return kept;
 }
 
 /** Buildings, floors and gardens of the town along streets that are laid. */
@@ -276,18 +259,14 @@ function buildHouses(
     sizes: SIZES,
     steps,
   });
-  layGardens(work, zone, !grows(site) ? 0 : site.style === 'open' ? 0.3 : 0.08);
+  layGardens(work, zone, gardenShare(site));
 }
 
 /** Farms and fields at the edge of a town that has the room. */
 function layOutskirts(work: ISettlementWork, middle: number): void {
   const { board } = work.draft;
   const far = (i: number) => hexGap(board, i, middle);
-  layFarms(work, {
-    count: board.radius < 17 ? 1 : 2,
-    may: (i) => far(i) > work.reach + 3,
-    apart: [8],
-  });
+  layEdgeFarms(work, middle);
   layFields(work, {
     may: (i) => far(i) > work.reach + 1 && far(i) <= work.reach + 7,
     share: 0.35,
@@ -311,7 +290,12 @@ export function buildTown(work: ISettlementWork): string[] {
     throw new RangeError('A town cannot be built under a seal.');
   const walking = () => stepsOn(hexesOf(draft), board.size, 'walk');
   const before = mainGround(board, walking());
-  const plan = choosePlan(work);
+  const plan = choosePlan(work, {
+    shapes: (centre) => sortsFor(work, centre),
+    plan: (sort, centre) => planTown(work, sort, centre),
+    plans: PLANS,
+    enough: leastHouses(board.radius) * 1.5,
+  });
   if (!plan) return ['No streets fit on this ground.'];
   paveGround(work, plan.square);
   layStreets(work, plan.streets, ROAD_LEVEL_PAVED);

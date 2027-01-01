@@ -32,7 +32,6 @@ import {
 import {
   type ISettlementWork,
   Use,
-  around,
   isWater,
   lot,
   rowsOff,
@@ -212,7 +211,7 @@ export function layFarms(
   work: ISettlementWork,
   { count, may, apart, drainFor = 0 }: IFarms,
 ): number[] {
-  const { draft, random, use } = work;
+  const { draft, random } = work;
   const { board } = draft;
   const yards: number[] = [];
   let pockets = pocketsOf(work);
@@ -252,6 +251,16 @@ export function layFarms(
   layOn(false, count);
   layOn(true, drainFor);
   return yards;
+}
+
+/** The farms outside a village or town on a map that has the room. */
+export function layEdgeFarms(work: ISettlementWork, middle: number): void {
+  const { board } = work.draft;
+  layFarms(work, {
+    count: board.radius < 17 ? 1 : 2,
+    may: (i) => hexGap(board, i, middle) > work.reach + 3,
+    apart: [8],
+  });
 }
 
 /** Plans drawn for the lane through farmland. */
