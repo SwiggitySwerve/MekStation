@@ -21,6 +21,9 @@ import type { IClimateFacts } from '@/types/battlefield/SiteOptions';
 import { Button, ReasonSelect, Select } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import {
+  CANYON_FLOORS,
+  CANYON_RUNS,
+  type CanyonRuns,
   type Landform,
   MOUNTAIN_FLANKS,
   type MountainFlank,
@@ -32,6 +35,7 @@ import {
   type SiteLevel,
 } from '@/utils/gameplay/battlefield/levels';
 import {
+  canyonRunsOn,
   hexagonRefusal,
   worksRefusal,
 } from '@/utils/gameplay/battlefield/pairs';
@@ -157,6 +161,11 @@ const flankName = (flank: MountainFlank, shape: MapShape): string =>
   shape === 'long'
     ? `${titleWords(flank)} (${flank === 'left' ? 'Above' : 'Below'})`
     : titleWords(flank);
+/** What the directions of a canyon mean for the battle. */
+const RUNS_NOTES: Readonly<Record<CanyonRuns, string>> = {
+  along: 'The canyon runs from one force to the other.',
+  across: 'The canyon lies between the two forces.',
+};
 /** The entry that leaves a value to the map number. */
 const ANY = '';
 
@@ -232,9 +241,9 @@ function LevelSelect({
 
 /**
  * The settings in one line, e.g. "Valley, River, Small, More Woods". What is
- * usual is left out: woods, hills, no works and a temperate climate without a
- * planet. Of the hills of a mountain side nothing is said: they change nothing
- * on it.
+ * usual is left out: woods, hills, no works, the way and the floor of a canyon
+ * and a temperate climate without a planet. Of the hills of a mountain side
+ * nothing is said: they change nothing on it.
  */
 function summaryOf(
   { recipe: { site, radius, halfWidth, works }, place }: IMapChoice,
@@ -255,6 +264,8 @@ function summaryOf(
       ? sizes.find((size) => size.radius === radius)?.label
       : rectangleName({ radius, halfWidth }),
     site.mountainOn && `Mountain ${flankName(site.mountainOn, shape)}`,
+    site.canyonRuns && titleWords(site.canyonRuns),
+    site.canyonFloor && `${titleWords(site.canyonFloor)} Floor`,
     ...(levels
       ? (['woods', 'hills'] as const).map((key) =>
           levels[key] === 'usual' || (key === 'hills' && mountain)
@@ -320,6 +331,9 @@ export function MapSiteForm({
   const { site, radius, halfWidth } = recipe;
   const shape = shapeOf(recipe);
   const mountain = site.landform === 'mountain_side';
+  /** How a canyon runs; nothing where there is no choice of it. */
+  const runs =
+    site.landform === 'canyon' ? canyonRunsOn(sizeOf(recipe), site) : undefined;
   useEffect(() => {
     if (shapes && shape === 'hexagon') keepHexagon(radius);
   }, [shapes, shape, radius]);
@@ -580,6 +594,47 @@ export function MapSiteForm({
           />
         ) : (
           level('hills')
+        )}
+        {runs && (
+          <>
+            <Select
+              label="Canyon Runs"
+              value={runs}
+              disabled={unread}
+              onChange={(event) => {
+                const to = CANYON_RUNS.find(
+                  (way) => way === event.target.value,
+                );
+                // The usual way of this shape stays the usual one of another.
+                const canyonRuns =
+                  to === canyonRunsOn(sizeOf(recipe)) ? undefined : to;
+                apply({ levels: { canyonRuns } }, place);
+              }}
+              options={CANYON_RUNS.map((way) => ({
+                value: way,
+                label: titleWords(way),
+              }))}
+            />
+            <Select
+              label="Floor"
+              value={site.canyonFloor ?? 'narrow'}
+              disabled={unread}
+              onChange={(event) => {
+                const to = CANYON_FLOORS.find(
+                  (floor) => floor === event.target.value,
+                );
+                const canyonFloor = to === 'wide' ? to : undefined;
+                apply({ levels: { canyonFloor } }, place);
+              }}
+              options={CANYON_FLOORS.map((floor) => ({
+                value: floor,
+                label: titleWords(floor),
+              }))}
+            />
+            <p className="text-text-theme-secondary col-span-2 text-xs">
+              {RUNS_NOTES[runs]}
+            </p>
+          </>
         )}
         {offersWorks && (
           <div className="col-span-2">

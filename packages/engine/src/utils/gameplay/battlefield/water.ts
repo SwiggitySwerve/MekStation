@@ -523,7 +523,10 @@ export function rivers(draft: IBattlefieldDraft): void {
   const main = draft.rivers[0];
   // A range may leave no spring.
   if (!main) return;
-  const broad = board.halfWide <= 8 ? 0.2 : board.halfWide <= 12 ? 0.6 : 1;
+  // Between walls on a rectangle it stays narrow, so that banks are left.
+  const walled = draft.walls && board.size.halfWidth !== undefined;
+  const broad =
+    board.halfWide <= 8 || walled ? 0.2 : board.halfWide <= 12 ? 0.6 : 1;
   // A canyon's river lies level: a fall raises the ground beside it hex by hex,
   // which would break the ravines into steps no unit climbs.
   const surface = !flatFloor

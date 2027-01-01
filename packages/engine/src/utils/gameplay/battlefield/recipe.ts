@@ -37,7 +37,13 @@ export const battlefieldRecipeSchema: z.ZodType<IBattlefieldRecipe> = z
     generatorVersion: z.literal(GENERATOR_VERSION),
     works: worksRequestSchema.optional(),
   })
-  .refine((recipe) => isOfferedSize(sizeOf(recipe)));
+  .refine((recipe) => isOfferedSize(sizeOf(recipe)))
+  // A canyon on a hexagon has no such choice.
+  .refine(
+    ({ site, halfWidth }) =>
+      halfWidth !== undefined ||
+      (site.canyonRuns === undefined && site.canyonFloor === undefined),
+  );
 
 const PREFIX = 'mekmap1-';
 const NOT_A_CODE =
@@ -76,13 +82,21 @@ export function siteRefusal(
         (request.works && worksRefusal(landform, size)));
 }
 
-/** The same map at another size: both numbers of the old one are replaced. */
+/**
+ * The same map at another size: both numbers of the old one are replaced. A
+ * canyon on a hexagon loses what only a rectangle can have.
+ */
 export function withSize<T extends IBattlefieldRequest>(
   request: T,
   size: IBattlefieldSize,
 ): T {
-  const { halfWidth: _old, ...rest } = request;
-  return { ...rest, ...storedSize(size) } as T;
+  const { halfWidth: _old, site, ...rest } = request;
+  const { canyonRuns: _runs, canyonFloor: _floor, ...bare } = site;
+  return {
+    ...rest,
+    site: size.halfWidth === undefined ? bare : site,
+    ...storedSize(size),
+  } as T;
 }
 
 /** For JSON: the keys of every object in the recipe by name, lists as they are. */

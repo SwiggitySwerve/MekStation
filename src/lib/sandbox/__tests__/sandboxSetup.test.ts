@@ -125,8 +125,14 @@ it.each([
   ['a size not offered', { radius: 19 }],
   ['a rectangle not offered', { radius: 10, halfWidth: 11 }],
   [
-    'a canyon on a wide board',
-    { ...WIDE, site: trialSite('canyon', 'river', USUAL) },
+    'mountains on a wide board',
+    { ...WIDE, site: trialSite('mountains', 'river', USUAL) },
+  ],
+  [
+    'a canyon on a hexagon that runs across',
+    {
+      site: { ...trialSite('canyon', 'river', USUAL), canyonRuns: 'across' },
+    },
   ],
   ['a mountain side on a hexagon', { site: MOUNTAIN }],
   [
