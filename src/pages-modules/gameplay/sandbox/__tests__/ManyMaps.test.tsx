@@ -568,6 +568,8 @@ it('takes a mark on a map, keeps it in this browser and counts it', () => {
   start();
   send(...all());
   fireEvent.click(button('Good, Map 3'));
+  // No count of none.
+  expect(screen.getByText('1 good')).toBeInTheDocument();
   fireEvent.click(button('Bad, Map 4'));
   expect(button('Good, Map 3')).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByText('1 good, 1 bad')).toBeInTheDocument();
@@ -672,8 +674,8 @@ const compared = () => screen.queryAllByTestId('compared-map');
 
 it('totals Good and Bad for each landform', () => {
   const { list } = marked();
-  expect(list).toHaveTextContent('Hills: 0 good, 1 bad');
-  expect(list).toHaveTextContent('Plain: 1 good, 0 bad');
+  expect(list).toHaveTextContent(/Hills: 1 bad/);
+  expect(list).toHaveTextContent(/Plain: 1 good(?!,)/);
   expect(list).toHaveTextContent('Valley: 1 good, 1 bad');
 });
 

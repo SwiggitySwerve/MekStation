@@ -1,6 +1,7 @@
 /** Finds a star system by typing part of its name, the most populous first. */
 import React, { useMemo } from 'react';
 
+import type { AppIconName } from '@/components/ui/AppIcon';
 import type { IStarSystem } from '@/types/starmap/StarSystem';
 
 import { NameSearch } from './NameSearch';
@@ -12,6 +13,7 @@ interface StarSystemSearchProps {
   readonly onSelect: (id: string) => void;
   /** What stands in the empty field; else how to use it. */
   readonly placeholder?: string;
+  readonly icon?: AppIconName;
   /** What to say while no system can be found. */
   readonly noMatch?: string;
 }
@@ -22,6 +24,7 @@ export function StarSystemSearch({
   selected,
   onSelect,
   placeholder = "Type a system's name",
+  icon,
   noMatch = 'No system has that name.',
 }: StarSystemSearchProps): React.ReactElement {
   const items = useMemo(
@@ -43,6 +46,7 @@ export function StarSystemSearch({
       selected={selected}
       onSelect={onSelect}
       placeholder={placeholder}
+      icon={icon}
       noMatch={noMatch}
       testId="starmap-destination-search"
     />
