@@ -13,7 +13,7 @@ import { type IBoardSize, boardHexes } from '@/utils/gameplay/boardShape';
 import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 
 import { TABLETOP_PLINTH_DEPTH } from '../tabletop/TabletopTile.model';
-import { rotateAxialCamera, TABLETOP_DEPTH } from './projection';
+import { homeHeading, rotateAxialCamera, TABLETOP_DEPTH } from './projection';
 import {
   COMPACT_ZOOM_MAX,
   ZOOM_MAX,
@@ -93,13 +93,18 @@ export function buildMapViewBox(
 }
 
 const LONG_VIEW = buildMapViewBox(RECTANGLE_SIZES.long);
+const LONG_FLAT_VIEW = buildMapViewBox(
+  RECTANGLE_SIZES.long,
+  homeHeading(RECTANGLE_SIZES.long),
+);
 
 /**
- * How many times further a board zooms in than others. Zoom 1 shows the whole
- * board, so on one larger than Long the same limit would leave a hex smaller.
+ * How many times further a board zooms in than others, for its box and that of
+ * Long in the same view. Zoom 1 shows the whole board, so on one larger than
+ * Long the same limit would leave a hex smaller.
  */
-export const furtherZoom = ({ width, height }: ViewBox): number =>
-  Math.max(1, width / LONG_VIEW.width, height / LONG_VIEW.height);
+const furtherZoom = ({ width, height }: ViewBox, long: ViewBox): number =>
+  Math.max(1, width / long.width, height / long.height);
 
 export function clampPanToViewBox(
   next: CameraPoint,
@@ -152,6 +157,44 @@ export function fitScale(
   size: { readonly width: number; readonly height: number },
 ): number {
   return Math.min(size.width / viewBox.width, size.height / viewBox.height);
+}
+
+export interface IZoomRange {
+  readonly min: number;
+  readonly max: number;
+}
+
+/** The boxes of a board's views: one and the same unless the flat view turns it. */
+export interface IViewBoxes {
+  readonly raised: ViewBox;
+  readonly flat: ViewBox;
+}
+
+/**
+ * The zooms the drawn box may take, at a limit for boards up to Long. The ends
+ * of both views lie at one size on the screen, the closest and the furthest
+ * either allows, so a change of view keeps both. Before the map is laid out
+ * the boxes count as drawn at one scale.
+ */
+export function zoomRange(
+  drawn: ViewBox,
+  { raised, flat }: IViewBoxes,
+  limit: number,
+  viewport: { readonly width: number; readonly height: number } | null,
+): IZoomRange {
+  const drawnScale = viewport ? fitScale(drawn, viewport) : 0;
+  const ratio = (box: ViewBox) =>
+    viewport && drawnScale > 0 ? fitScale(box, viewport) / drawnScale : 1;
+  const long = flat === raised ? LONG_VIEW : LONG_FLAT_VIEW;
+  return {
+    min: ZOOM_MIN * Math.min(ratio(raised), ratio(flat)),
+    max:
+      limit *
+      Math.max(
+        furtherZoom(raised, LONG_VIEW) * ratio(raised),
+        furtherZoom(flat, long) * ratio(flat),
+      ),
+  };
 }
 
 /**

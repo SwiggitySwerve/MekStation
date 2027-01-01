@@ -59,13 +59,13 @@ import {
   buildMapViewBox,
   cameraViewBox,
   fitBoardCamera,
-  furtherZoom,
   type BoardFraming,
   formatViewBox,
   overscanViewBox,
   transformedViewBoxForCamera,
   type CameraPoint,
   type CameraState,
+  zoomRange,
   type ViewBox,
 } from './useMapInteraction.camera';
 import { COMPACT_ZOOM_MAX, ZOOM_MAX } from './useMapInteraction.constants';
@@ -222,11 +222,12 @@ export function useMapInteraction(
   );
   const { projectionMode, isometricRotationStep } = layerInteraction;
   // The flat view covers the board as it lies there.
-  const flatStep = projectionMode === 'topDown' ? home : 0;
-  const viewBox = useMemo<ViewBox>(
-    () => buildMapViewBox(size, flatStep),
-    [size, flatStep],
-  );
+  const viewBoxes = useMemo(() => {
+    const raised = buildMapViewBox(size);
+    return { raised, flat: home ? buildMapViewBox(size, home) : raised };
+  }, [size, home]);
+  const viewBox =
+    projectionMode === 'topDown' ? viewBoxes.flat : viewBoxes.raised;
   const hexes = surface?.hexes;
   const terrainLookup = surface?.terrainLookup;
   const tabletop = useMemo(
@@ -257,9 +258,12 @@ export function useMapInteraction(
     setZoom: setZoomState,
   });
   const { cameraLayerRef, viewportSizerRef } = preview;
-  const zoomLimit =
-    (framing === 'standard' ? ZOOM_MAX : COMPACT_ZOOM_MAX) *
-    furtherZoom(viewBox);
+  const zoomLimit = framing === 'standard' ? ZOOM_MAX : COMPACT_ZOOM_MAX;
+  const { viewportRect, viewportSize } = preview;
+  const zoomEnds = useCallback(
+    () => zoomRange(viewBox, viewBoxes, zoomLimit, viewportRect()),
+    [viewBox, viewBoxes, zoomLimit, viewportRect],
+  );
 
   const {
     clampPan,
@@ -274,7 +278,7 @@ export function useMapInteraction(
     zoomedCamera,
     centerOn,
   } = useMapCameraActions({
-    zoomLimit,
+    zoomEnds,
     preview,
     dragRefs,
     ...refs,
@@ -295,7 +299,6 @@ export function useMapInteraction(
   const { handleWheel, handleTouchMove } = handlers;
   const fitHexesRef = useRef(fitHexes);
   fitHexesRef.current = fitHexes;
-  const { viewportRect, viewportSize } = preview;
   const { layerInteractionRef, panRef, viewBoxRef, zoomRef } = refs;
   const refitRef = useRef<() => void>(() => undefined);
   const { controlInsets, fitInsets, insetsForFit, measureControls } =

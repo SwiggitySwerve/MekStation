@@ -254,13 +254,16 @@ describe.each([
       screenSize.height / interaction.viewBox.height,
     ) * interaction.zoom;
 
-  it.each(['greatLong', 'greatWide'] as const)(
-    'goes as near as on Long, and out to the whole board: %s',
-    (name) => {
-      const long = open(RECTANGLE_SIZES.long);
+  it.each([
+    ['greatLong', 'long'],
+    ['greatWide', 'wide'],
+  ] as const)(
+    'goes as near on %s as on %s, and out to the whole board',
+    (name, smaller) => {
+      const first = open(RECTANGLE_SIZES[smaller]);
       act(() => interaction.zoomTo(100));
       const nearest = scale();
-      long.unmount();
+      first.unmount();
 
       open(RECTANGLE_SIZES[name]);
       act(() => interaction.zoomTo(100));

@@ -8,6 +8,8 @@ import React from 'react';
 import type { IUnitToken } from '@/types/gameplay';
 
 import { HEX_SIZE, pixelToHex } from '@/constants/hexMap';
+import { buildMovementBands } from '@/lib/battle-session/planning/movementBands';
+import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import {
   Facing,
   GameEventType,
@@ -21,18 +23,24 @@ import {
   hexagonOf,
   type IBoardSize,
 } from '@/utils/gameplay/boardShape';
+import { coordToKey } from '@/utils/gameplay/hexMath';
+import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 
 import type { MapInteractionState } from '../useMapInteraction';
 
+import { ReviewedShotMarker } from '../../effects/ReviewedShotMarker';
 import { Minimap } from '../../minimap/Minimap';
+import { FiringArcOverlay } from '../../overlays/FiringArcOverlay';
 import { MovementBands } from '../../turnSequence/MovementBandsLayer';
 import { MovementCheckMarkers } from '../../turnSequence/MovementCheckMarkers';
+import { MovementTraces } from '../../turnSequence/MovementTraces';
 import { renderJumpArc } from '../../UnitToken/UnitTokenForType.effects';
 import { BoardDirectionsProvider } from '../BoardDirections';
 import { HexMapDisplay } from '../HexMapDisplay';
 import { MapHexTab } from '../MapHexTab';
-import { rotateMapPoint } from '../projection';
+import { rotateAxialCamera, rotateMapPoint } from '../projection';
 import { hexToPixel } from '../renderHelpers';
+import { fitScale } from '../useMapInteraction.camera';
 import { makeEvent } from './HexMapDisplay.movementAnimation.test-helpers';
 import { makeMapToken } from './mapTokens.test-helpers';
 import { stubSizerFromMount } from './mapViewport.test-helpers';
@@ -64,15 +72,28 @@ const open = (props: Partial<MapProps> = {}) => render(board(props));
 
 const layer = () => screen.getByTestId('map-projection-layer');
 
-/** The element's own transform and every one above it, up to the svg. */
+/** The element's own transform and every one above it, in the map's picture. */
 function matrixOf(element: Element): DOMMatrixLike {
   let m: DOMMatrixLike = [1, 0, 0, 1, 0, 0];
   for (
     let node: Element | null = element;
-    node && node.tagName.toLowerCase() !== 'svg';
+    node && node.getAttribute('data-testid') !== 'hex-grid';
     node = node.parentElement
   )
-    m = multiply(parse(node.getAttribute('transform') ?? ''), m);
+    // An icon is an svg of its own, set at a place.
+    m = multiply(
+      node.tagName.toLowerCase() === 'svg'
+        ? [
+            1,
+            0,
+            0,
+            1,
+            Number(node.getAttribute('x') ?? 0),
+            Number(node.getAttribute('y') ?? 0),
+          ]
+        : parse(node.getAttribute('transform') ?? ''),
+      m,
+    );
   return m;
 }
 type DOMMatrixLike = readonly [number, number, number, number, number, number];
@@ -102,7 +123,15 @@ function parse(transform: string): DOMMatrixLike {
       m = multiply(m, [1, 0, 0, 1, x, c]);
       m = multiply(m, [cos, sin, -sin, cos, 0, 0]);
       m = multiply(m, [1, 0, 0, 1, -x, -c]);
-    } else throw new Error(`unread transform ${transform}`);
+    } else if (name === 'matrix')
+      m = multiply(
+        m,
+        list!
+          .trim()
+          .split(/[\s,]+/)
+          .map(Number) as never,
+      );
+    else throw new Error(`unread transform ${transform}`);
   }
   return m;
 }
@@ -366,11 +395,6 @@ it('bends the arc of a jump up the screen', () => {
 
 it('keeps a rising damage number upright over its token', async () => {
   const tokens = [mech({ unitId: 'a', position: PLAYER })];
-  const started = makeEvent(
-    GameEventType.GameStarted,
-    { firstSide: GameSide.Player },
-    0,
-  );
   const { rerender } = open({ tokens, events: [started] });
   const hit = makeEvent(
     GameEventType.DamageApplied,
@@ -404,6 +428,312 @@ it('points the heading of a route where the unit will look', () => {
   });
   const heading = document.querySelector('[data-route-facing="1"]')!;
   expect(turnOf(heading)).toBe(120);
+});
+
+/**
+ * Where a drawn element lies in the picture: the points of its shapes, each
+ * through every transform above it. Of an icon's path only its lie is read.
+ */
+function inkOf(element: Element): { tags: string; points: number[] } {
+  const tags: string[] = [];
+  const ink = [element, ...Array.from(element.querySelectorAll('*'))].flatMap(
+    (node) => {
+      const points: [number, number][] = [];
+      const num = (name: string) => Number(node.getAttribute(name) ?? 0);
+      const tag = node.tagName.toLowerCase();
+      const d = node.getAttribute('d') ?? '';
+      if (tag === 'circle' || tag === 'ellipse')
+        points.push([num('cx'), num('cy')]);
+      else if (tag === 'line') {
+        points.push([num('x1'), num('y1')], [num('x2'), num('y2')]);
+      } else if (tag === 'polygon' || tag === 'polyline') {
+        const all = node
+          .getAttribute('points')!
+          .trim()
+          .split(/[\s,]+/)
+          .map(Number);
+        for (let i = 0; i + 1 < all.length; i += 2)
+          points.push([all[i]!, all[i + 1]!]);
+      } else if (tag === 'rect') {
+        points.push([num('x'), num('y')]);
+        points.push([num('x') + num('width'), num('y') + num('height')]);
+      } else if (tag === 'text') points.push([num('x'), num('y')]);
+      else if (tag === 'path' && /^[MLQCZ\d\s.,e-]+$/.test(d)) {
+        const all = (d.match(/-?\d*\.?\d+(?:e-?\d+)?/g) ?? []).map(Number);
+        for (let i = 0; i + 1 < all.length; i += 2)
+          points.push([all[i]!, all[i + 1]!]);
+      } else if (tag === 'path') points.push([0, 0], [0, 10]);
+      else return [];
+      tags.push(tag);
+      return points.flatMap(([x, y]) => {
+        const on = at(node, x, y);
+        return [on.x, on.y];
+      });
+    },
+  );
+  return { tags: tags.join(' '), points: ink };
+}
+
+/** Sorts by place: across first, then down. */
+const order = ({ points: [x = 0, y = 0] }: { points: number[] }) =>
+  Math.round(x) * 1e4 + Math.round(y);
+
+/** A scene about the middle hex, its parts turned `turn` steps clockwise. */
+interface IScene {
+  readonly facing: (facing: Facing) => Facing;
+  readonly hex: (q: number, r: number) => { q: number; r: number };
+}
+const CENTRE = { q: 0, r: 0 };
+const started = makeEvent(
+  GameEventType.GameStarted,
+  { firstSide: GameSide.Player },
+  0,
+);
+const FOLLOWS: readonly (readonly [
+  name: string,
+  selector: string,
+  props: (scene: IScene) => Partial<MapProps>,
+])[] = [
+  [
+    'a front turret',
+    '[data-testid="vehicle-front-turret"]',
+    ({ facing }) => ({
+      tokens: [
+        mech({
+          unitType: TokenUnitType.Vehicle,
+          facing: facing(0),
+          turretFacing: facing(1),
+          frontTurretFacing: facing(2),
+        } as Partial<IUnitToken>),
+      ],
+    }),
+  ],
+  [
+    'units that share a hex',
+    '[data-testid^="unit-token-"] [data-testid="front-marker"], [data-testid="hex-stack-badges"]',
+    ({ facing }) => ({
+      tokens: ['a', 'b', 'c'].map((unitId) =>
+        mech({ unitId, facing: facing(0) }),
+      ),
+    }),
+  ],
+  [
+    'smoke and fire',
+    '[data-testid^="smoke-puff"], [data-testid^="engine-fire"]',
+    () => ({
+      tokens: [mech({ unitId: 'a' })],
+      events: [
+        started,
+        makeEvent(
+          GameEventType.LocationDestroyed,
+          { unitId: 'a', location: 'left_arm' },
+          1,
+        ),
+        makeEvent(
+          GameEventType.CriticalHitResolved,
+          {
+            unitId: 'a',
+            location: 'center_torso',
+            slotIndex: 1,
+            componentType: 'engine',
+            componentName: 'Engine',
+            effect: 'hit',
+            destroyed: false,
+          },
+          2,
+        ),
+      ],
+    }),
+  ],
+  [
+    'the arc of a jumping token',
+    '[data-testid="jump-arc-a"]',
+    ({ hex }) => ({ tokens: [mech({ unitId: 'a', position: hex(0, -3) })] }),
+  ],
+  [
+    'the rim of partial cover',
+    '[data-map-key="cover-partial"]',
+    () => ({
+      hexTerrain: [
+        {
+          coordinate: CENTRE,
+          elevation: 0,
+          features: [{ type: TerrainType.LightWoods, level: 1 }],
+        },
+      ],
+    }),
+  ],
+  [
+    'the marks of the movement bands',
+    '[data-testid="movement-band-mark"]',
+    // One line of hexes: a whole area has equal places on several sides.
+    ({ hex }) => {
+      const line = [1, 2, 3, 4, 5, 6].map((n) => coordToKey(hex(0, -n)));
+      const range = sixHexReach(CENTRE).range.filter((cell) =>
+        line.includes(coordToKey(cell.hex)),
+      );
+      return {
+        svgOverlayChildren: (
+          <MovementBands
+            cells={buildMovementBands(range, CENTRE)}
+            traces={[]}
+          />
+        ),
+      };
+    },
+  ],
+  [
+    'the words of the firing arcs',
+    '[data-testid^="firing-arc-label-"]',
+    ({ facing, hex }) => ({
+      svgOverlayChildren: (
+        <FiringArcOverlay
+          unit={{ coord: CENTRE, facing: facing(0), unitId: 'a' }}
+          hexes={[hex(0, -2), hex(0, 2)]}
+          maxRange={9}
+          zoom={3}
+        />
+      ),
+    }),
+  ],
+  [
+    'the marker of a reviewed shot',
+    '[data-testid="reviewed-shot-marker"]',
+    () => ({
+      svgOverlayChildren: (
+        <ReviewedShotMarker
+          result={
+            {
+              sequence: 1,
+              shot: { targetId: 'a', hit: true, roll: 9, toHitNumber: 7 },
+              outcome: { kind: 'hit', margin: 2 },
+            } as never
+          }
+          tokens={[mech({ unitId: 'a' })]}
+          mapId="flat-long"
+        />
+      ),
+    }),
+  ],
+  [
+    'the padlock of a short move',
+    '[data-lock-marker]',
+    ({ hex }) => ({
+      svgOverlayChildren: (
+        <MovementTraces
+          reducedMotion
+          traces={[
+            {
+              id: 'a',
+              friendly: true,
+              jumping: false,
+              path: [CENTRE, hex(0, -1)],
+            },
+          ]}
+        />
+      ),
+    }),
+  ],
+  [
+    'the mark of a move backwards',
+    '[data-backward-mark]',
+    ({ hex }) => ({
+      svgOverlayChildren: (
+        <MovementTraces
+          reducedMotion
+          traces={[
+            {
+              id: 'a',
+              friendly: true,
+              jumping: false,
+              path: [CENTRE, hex(0, -1), hex(0, -2)],
+              backwardLegs: [1],
+            },
+          ]}
+        />
+      ),
+    }),
+  ],
+  [
+    'the price at the end of a route',
+    '[data-testid^="waypoint-total"], [data-testid^="waypoint-route-total"]',
+    ({ hex }) => ({
+      waypoints: {
+        legs: [
+          {
+            from: { hex: CENTRE, facingChange: 0 },
+            to: { hex: hex(1, -3), facingChange: 0 },
+            path: [hex(0, -1), hex(0, -2), hex(1, -3)],
+            mpCost: 3,
+          },
+        ],
+        routeTotal: { mode: MovementType.Walk, mp: 3 },
+      },
+    }),
+  ],
+];
+
+/**
+ * The same scene on a board that is not turned, one step further round, must
+ * give the same picture as on the turned one.
+ */
+it.each(FOLLOWS)('turns %s with the board', (_, selector, props) => {
+  const drawn = (size: IBoardSize, turn: 0 | 1) => {
+    const scene: IScene = {
+      facing: (facing) => ((facing + turn) % 6) as Facing,
+      hex: (q, r) => rotateAxialCamera({ q, r }, turn),
+    };
+    const path = [CENTRE, scene.hex(0, -1), scene.hex(0, -2), scene.hex(0, -3)];
+    act(() => {
+      useAnimationQueue.getState().reset();
+      if (selector.includes('jump-arc'))
+        useAnimationQueue.getState().enqueue({
+          id: 'jump',
+          mapId: 'flat-long',
+          unitId: 'a',
+          kind: 'movement',
+          path,
+          mode: MovementType.Jump,
+        });
+    });
+    jest.useFakeTimers();
+    const view = open({ size, ...props(scene) });
+    // Far enough into a jump for its arc to show.
+    act(() => jest.advanceTimersByTime(200));
+    act(() => {
+      interaction.setShowCoverOverlay(true);
+      // The same pixels for a hex on both boards.
+      interaction.setZoom(1 / fitScale(interaction.viewBox, VIEWPORT));
+    });
+    const found = Array.from(
+      screen.getByTestId('hex-grid').querySelectorAll(selector),
+    );
+    const ink = found.map(inkOf);
+    view.unmount();
+    act(() => useAnimationQueue.getState().reset());
+    jest.useRealTimers();
+    // One order on both boards, whichever way their hexes are listed.
+    return ink.sort((a, b) => order(a) - order(b));
+  };
+  const plain = drawn(hexagonOf(8), 1);
+  expect(plain.length).toBeGreaterThan(0);
+  const turned = drawn(LONG, 0);
+  expect(turned.map(({ tags }) => tags)).toEqual(plain.map(({ tags }) => tags));
+  turned.forEach(({ points }, i) =>
+    points.forEach((n, k) => expect(n).toBeCloseTo(plain[i]!.points[k]!, 1)),
+  );
+});
+
+it('stands every tree of the woods up on the turned board', () => {
+  open();
+  const trees = Array.from(document.querySelectorAll('symbol [data-tree]'));
+  expect(trees.length).toBeGreaterThan(0);
+  for (const tree of trees) {
+    const [a, b, c, d] = multiply(parse('rotate(60)'), matrixOf(tree));
+    expect([a, b, c, d].map((n) => Math.round(n * 100) / 100 + 0)).toEqual([
+      1, 0, 0, 1,
+    ]);
+  }
 });
 
 it('gives a hex its own click and hover', () => {
@@ -451,6 +781,50 @@ it('shows the ground that was in the middle, as large, on a change of view', () 
   const { pan, zoom } = interaction;
   expect(-pan.x / zoom).toBeCloseTo(shownAt(PLAYER).x, 1);
   expect(-pan.y / zoom).toBeCloseTo(shownAt(PLAYER).y, 1);
+});
+
+describe.each([
+  ['Long', 1440, 900, RECTANGLE_SIZES.long],
+  ['Long', 844, 390, RECTANGLE_SIZES.long],
+  ['Long', 390, 844, RECTANGLE_SIZES.long],
+  ['Great Long', 1440, 900, RECTANGLE_SIZES.greatLong],
+] as const)('the zoom of a %s map at %i x %i', (_, width, height, size) => {
+  const hexPx = () =>
+    interaction.zoom * fitScale(interaction.viewBox, { width, height }) * 80;
+  const zoomBy = (factor: number) => act(() => interaction.zoomBy(factor));
+
+  it.each([
+    ['topDown', 'tabletop'],
+    ['tabletop', 'topDown'],
+  ] as const)('has the same ends in %s and %s', (from, to) => {
+    stubSizerFromMount(() => ({ width, height }));
+    open({ size, projectionMode: from, edgeControls: true });
+    for (const [end, past, back] of [
+      [1e3, 1.2, 1 / 1.2],
+      [1e-3, 1 / 1.2, 1.2],
+    ] as const) {
+      act(() => interaction.setProjectionMode(from));
+      zoomBy(end);
+      const drawn = hexPx();
+      act(() => interaction.setProjectionMode(to));
+      expect(hexPx()).toBeCloseTo(drawn, 6);
+      zoomBy(past);
+      expect(hexPx()).toBeCloseTo(drawn, 6);
+      zoomBy(back);
+      expect(hexPx() / drawn).toBeCloseTo(back, 6);
+    }
+  });
+});
+
+it('never zooms against the button after the screen turned', () => {
+  let box = { width: 844, height: 390 };
+  stubSizerFromMount(() => box);
+  open({ projectionMode: 'tabletop', edgeControls: true });
+  act(() => interaction.zoomBy(1e3));
+  const { zoom } = interaction;
+  box = { width: 390, height: 844 };
+  act(() => interaction.zoomBy(1.2));
+  expect(interaction.zoom).toBeGreaterThanOrEqual(zoom);
 });
 
 it('draws the hexes of a large board that lie in view', () => {

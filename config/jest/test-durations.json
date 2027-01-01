@@ -950,7 +950,7 @@
   "src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.combatProjectionFog.test.tsx": 5830,
   "src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.controls.test.tsx": 8420,
   "src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.desktopControls.test.tsx": 2100,
-  "src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.flatLongMap.test.tsx": 6000,
+  "src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.flatLongMap.test.tsx": 12000,
   "src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.desktopLayerKeepout.test.tsx": 2430,
   "src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.fitInsetsGrowth.test.tsx": 8840,
   "src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.fitToUnits.test.tsx": 15410,
