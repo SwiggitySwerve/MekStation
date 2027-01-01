@@ -3,6 +3,8 @@
  * Displays scenario summary and allows starting the game.
  */
 
+import { useId } from 'react';
+
 import { Button, Card } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
@@ -14,11 +16,12 @@ import { resolveQuickGameEnemy } from '@/lib/quick-game/quickGameEnemyFaction';
 import { quickGameConditions } from '@/lib/quick-game/quickGameOpponent';
 import {
   quickGameConvoySide,
+  quickGameMapWords,
   quickGameScenario,
   type IQuickGameScenario,
 } from '@/lib/quick-game/quickGameScenarios';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
-import { type IQuickGameInstance } from '@/types/quickgame';
+import { isQuickGameMapMade, type IQuickGameInstance } from '@/types/quickgame';
 import { plural } from '@/utils/formatting/plural';
 import {
   hiddenInformationOf,
@@ -29,6 +32,8 @@ import { TURN_LIMIT_BY_DAMAGE } from '@/utils/gameplay/turnLimitOutcome';
 
 import { QuickGameForceBalance } from './QuickGameForceBalance';
 import { ForceDisplay } from './QuickGameForceDisplay';
+import { QuickGameMapCard } from './QuickGameMapCard';
+import { useQuickGameMap } from './useQuickGameMap';
 
 // =============================================================================
 // Modifier Display
@@ -165,6 +170,8 @@ export function QuickGameReview(): React.ReactElement {
     (state) => state.startInteractiveSkirmish,
   );
   const isLoading = useQuickGameSelector((state) => state.isLoading);
+  const map = useQuickGameMap(game);
+  const noMapReason = useId();
 
   const handleAutoResolve = () => {
     if (startGame()) {
@@ -194,6 +201,17 @@ export function QuickGameReview(): React.ReactElement {
     ...chosenRules(game, scenario.turnLimit),
     ...(hidden ? [hidden] : []),
   ];
+  const generated = !!game.scenarioConfig.battlefield;
+  const noMap = map.drawing || !isQuickGameMapMade(game);
+  // A generated map is named once it is drawn, never after the preset.
+  const ground =
+    generated && !scenario.battlefield
+      ? {
+          name: 'Generated Map',
+          // The card below says that it is being drawn.
+          detail: map.failed ? 'Not made' : '',
+        }
+      : quickGameMapWords(scenario);
   const played = quickGameScenario(game.scenarioConfig);
   const convoySide = quickGameConvoySide(game.scenarioConfig);
 
@@ -230,11 +248,9 @@ export function QuickGameReview(): React.ReactElement {
           <div className="grid grid-cols-3 gap-4 text-sm">
             <div>
               <p className="text-text-theme-muted">Map</p>
-              <p className="text-text-theme-primary">
-                {scenario.mapPreset.name}
-              </p>
+              <p className="text-text-theme-primary">{ground.name}</p>
               <p className="text-text-theme-muted text-xs capitalize">
-                {scenario.mapPreset.biome}
+                {ground.detail}
               </p>
               <p
                 className="text-text-theme-muted text-xs"
@@ -264,6 +280,8 @@ export function QuickGameReview(): React.ReactElement {
           </div>
         </div>
       </Card>
+
+      {generated && <QuickGameMapCard game={game} map={map} busy={isLoading} />}
 
       {/* Forces comparison */}
       <div className="mb-6 grid gap-4 md:grid-cols-2">
@@ -318,6 +336,18 @@ export function QuickGameReview(): React.ReactElement {
         </div>
       </Card>
 
+      {/* A button that is off stands beside its reason. */}
+      {noMap && (
+        <p
+          id={noMapReason}
+          className="text-text-theme-muted mb-2 text-right text-sm"
+        >
+          {map.failed
+            ? 'A battle needs a map. Choose New Map.'
+            : 'Waiting for the map.'}
+        </p>
+      )}
+
       {/* Navigation */}
       <div className="flex flex-wrap justify-between gap-3">
         <Button variant="secondary" onClick={previousStep}>
@@ -327,7 +357,8 @@ export function QuickGameReview(): React.ReactElement {
           <Button
             variant="secondary"
             onClick={() => void startSpectatorMode()}
-            disabled={isLoading}
+            disabled={isLoading || noMap}
+            aria-describedby={noMap ? noMapReason : undefined}
             data-testid="watch-ai-battle-btn"
           >
             Watch AI Battle
@@ -335,7 +366,8 @@ export function QuickGameReview(): React.ReactElement {
           <Button
             variant="secondary"
             onClick={() => void startInteractiveSkirmish()}
-            disabled={isLoading}
+            disabled={isLoading || noMap}
+            aria-describedby={noMap ? noMapReason : undefined}
             data-testid="interactive-skirmish-btn"
           >
             Interactive Skirmish
@@ -343,7 +375,8 @@ export function QuickGameReview(): React.ReactElement {
           <Button
             variant="primary"
             onClick={handleAutoResolve}
-            disabled={isLoading}
+            disabled={isLoading || noMap}
+            aria-describedby={noMap ? noMapReason : undefined}
             data-testid="start-game-btn"
           >
             Auto-Resolve

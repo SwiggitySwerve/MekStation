@@ -25,6 +25,7 @@ import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { IQuickGameForce, IQuickGameInstance } from '@/types/quickgame';
 import { soloHiddenOpening } from '@/utils/gameplay/hiddenInformation';
 import { resolveBattleSeed } from '@/utils/gameplay/identitySeed';
+import { generatedMapOfHexes } from '@/utils/gameplay/scenarioTerrain';
 import { loadTogether } from '@/utils/loadTogether';
 
 import { adaptUnits } from './useQuickGameStore.units';
@@ -91,21 +92,22 @@ export function automaticQuickGame(
   seedOverride?: number | null,
   fights = false,
 ): IAutomaticBattle {
-  const mapRadius = game.scenario?.mapPreset.radius ?? 7;
+  // A generated map has its own size and its own road.
+  const board = game.scenario?.battlefield?.board;
+  const mapRadius = board?.radius ?? game.scenario?.mapPreset.radius ?? 7;
   const hidden = fights
     ? soloHiddenOpening(game.scenarioConfig.hiddenInformation, mapRadius)
     : undefined;
-  const grid = game.scenario?.generatedMap
-    ? createGridFromGeneratedMap(
+  const map = board
+    ? generatedMapOfHexes(board.hexes, mapRadius)
+    : game.scenario?.generatedMap &&
+      withConvoyRoad(
+        game.scenario.generatedMap,
         mapRadius,
-        withConvoyRoad(
-          game.scenario.generatedMap,
-          mapRadius,
-          game.scenarioConfig,
-          hidden?.deployRow,
-        ),
-      )
-    : undefined;
+        game.scenarioConfig,
+        hidden?.deployRow,
+      );
+  const grid = map ? createGridFromGeneratedMap(mapRadius, map) : undefined;
 
   const seed = seedOverride ?? Date.now();
   const engineConfig = {
