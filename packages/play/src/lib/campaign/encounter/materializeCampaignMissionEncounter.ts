@@ -72,6 +72,8 @@ interface MaterializeInput {
   readonly missionId: string;
   /** The contract battle to fight; omit for an engagement of the player's own. */
   readonly battle?: IContractBattle;
+  /** The site of a battle handed over without `battle`; it gives only the map. */
+  readonly site?: IContractBattle['site'];
   readonly rosterUnits: readonly IRosterUnitProjection[];
   /** Units of a solo battle that arrive later; omit to start all on the map. */
   readonly arrivals?: MissionArrivals;
@@ -174,6 +176,7 @@ export async function materializeCampaignMissionEncounter({
   campaign,
   missionId,
   battle,
+  site,
   rosterUnits,
   arrivals,
   ownLance = [],
@@ -366,6 +369,7 @@ export async function materializeCampaignMissionEncounter({
       mission,
       name: encounterName,
       battle,
+      site,
       // The employer's units need room on the map too.
       playerUnits: playerUnits.length + (battle?.allies?.length ?? 0),
       arrivals: playerForce.arrivals,
