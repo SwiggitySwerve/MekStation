@@ -16,37 +16,33 @@ it('takes 1,820 worlds’ stations away on 7 August 3132', () => {
     .systemsOn(BLACKOUT)
     .filter(
       ({ id }) =>
-        map.hpgOn(id, BEFORE).planet !== 'none' &&
-        map.hpgOn(id, BLACKOUT).planet === 'none',
+        map.hpgOn(id, BEFORE).hpgClass !== 'none' &&
+        map.hpgOn(id, BLACKOUT).hpgClass === 'none',
     );
   expect(dark).toHaveLength(1820);
 });
 
 it('knows a world’s station before the blackout and after it', () => {
   expect(starMap().hpgOn('terra', BEFORE)).toEqual({
-    planet: 'A',
-    system: 'A',
+    hpgClass: 'A',
     published: true,
   });
   expect(starMap().hpgOn('terra', BLACKOUT)).toEqual({
-    planet: 'none',
-    system: 'none',
+    hpgClass: 'none',
     published: true,
   });
   // Northwind keeps its station.
-  expect(starMap().hpgOn('northwind', BLACKOUT).planet).toBe('B');
+  expect(starMap().hpgOn('northwind', BLACKOUT).hpgClass).toBe('B');
 });
 
 it('says none, unpublished, where the source names no station', () => {
   expect(starMap().hpgOn('black-brian', BEFORE)).toEqual({
-    planet: 'none',
-    system: 'none',
+    hpgClass: 'none',
     published: false,
   });
   // A bare value is not from a book (Aalzorg).
   expect(starMap().hpgOn('aalzorg', on('2700-01-01'))).toEqual({
-    planet: 'B',
-    system: 'B',
+    hpgClass: 'B',
     published: false,
   });
 });
@@ -72,7 +68,7 @@ it('marks a station no book publishes', () => {
   const rows = planetFactLines(
     {},
     { atmosphere: 'standard' },
-    { planet: 'B', system: 'B', published: false },
+    { hpgClass: 'B', published: false },
   );
   expect(rows.at(-1)).toEqual({
     label: 'HPG Station',

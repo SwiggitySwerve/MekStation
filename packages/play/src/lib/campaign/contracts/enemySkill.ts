@@ -115,7 +115,7 @@ const ratingPoints = (rating?: TechRating): number =>
 /**
  * What a world adds to the importance of the work, 0 to 5
  * (ChaosPlanetStrategicValue.java, ContractImportance.java:115-126). With
- * `stations`, the main planet's HPG station counts too.
+ * `stations`, the system's HPG station counts too.
  */
 function worldPoints(name: string, date: Date, stations?: boolean): number {
   const map = starMap();
@@ -128,7 +128,7 @@ function worldPoints(name: string, date: Date, stations?: boolean): number {
     ratingPoints(ratings?.output) +
     populationPoints(system?.population ?? 0) +
     // A class's points are its place in the list: A 4 down to none 0.
-    (stations ? HPG_CLASSES.indexOf(map.hpgOn(systemId, date).planet) : 0) +
+    (stations ? HPG_CLASSES.indexOf(map.hpgOn(systemId, date).hpgClass) : 0) +
     ((system?.factionCodes.length ?? 0) > 1 ? 2 : 0);
   return value <= 3 ? 0 : Math.min(5, Math.ceil((value - 3) / 4));
 }

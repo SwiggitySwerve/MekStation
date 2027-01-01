@@ -157,15 +157,10 @@ export interface IStarMapFile {
   /** Systems that ever have a hiring hall, its level (`HiringHallLevel`) by day. */
   readonly halls: readonly (readonly [id: string, levels: StarMapTimeline])[];
   /**
-   * HPG stations by day. `planet` is the main planet's: twice the rank of its
-   * class (a place in HPG_CLASSES), plus 1 where a book publishes the entry.
-   * `system`, there only where another planet has a better station, is the
-   * rank of the best one of all its planets. A system not listed, or a day
-   * before the first entry, has none, unpublished.
+   * The main planet's HPG station by day: twice the rank of its class (a place
+   * in HPG_CLASSES), plus 1 where a book publishes the entry. No other planet
+   * of the system ever has a better one (the converter stops if one does). A
+   * system not listed, or a day before the first entry, has none, unpublished.
    */
-  readonly hpg: readonly (readonly [
-    id: string,
-    planet: StarMapTimeline,
-    system?: StarMapTimeline,
-  ])[];
+  readonly hpg: readonly (readonly [id: string, stations: StarMapTimeline])[];
 }

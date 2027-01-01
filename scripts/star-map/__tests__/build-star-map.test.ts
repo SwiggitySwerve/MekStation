@@ -596,32 +596,33 @@ it('writes the main planet’s HPG station by day, published or not', () => {
   ]);
 });
 
-it('keeps the best station of the system where it is not the main planet’s', () => {
-  const moon = (
-    event: NonNullable<ISourceSystem['planet']>[number]['event'],
-  ) => [{ name: 'moon', sysPos: 1, type: 'TERRESTRIAL', event }];
-  const map = build(
-    system(
-      'A',
-      [{ date: '2900-01-01', hpg: 'C' }],
-      moon([
-        { date: '3000-01-01', hpg: 'A' },
-        { date: '3132-08-07', hpg: 'X' },
-      ]),
-    ),
-    system('B', [], moon([{ date: '2900-01-01', hpg: 'B' }])),
-    system(
-      'C',
-      [{ date: '2900-01-01', hpg: 'A' }],
-      moon([{ date: '2900-01-01', hpg: 'B' }]),
-    ),
+it.each([
+  // Better from a later day on, and only while the main planet's is gone.
+  [[{ date: '2900-01-01', hpg: 'C' }], [{ date: '3000-01-01', hpg: 'A' }]],
+  [
+    [
+      { date: '2900-01-01', hpg: 'A' },
+      { date: '3132-08-07', hpg: 'X' },
+    ],
+    [{ date: '2900-01-01', hpg: 'B' }],
+  ],
+  [[], [{ date: '2900-01-01', hpg: 'D' }]],
+])('stops where another planet has a better station', (main, other) => {
+  const moon = { name: 'moon', sysPos: 1, type: 'TERRESTRIAL', event: other };
+  expect(() => build(system('Rich Moon', main, [moon]))).toThrow(
+    'Rich Moon has a better HPG station off its main planet',
   );
-  // The system's list holds classes alone.
-  expect(map.hpg).toEqual([
-    ['a', [29000101, 4], [29000101, 2, 30000101, 4, 31320807, 2]],
-    ['b', [], [29000101, 3]],
-    ['c', [29000101, 8]],
-  ]);
+});
+
+it('takes a system whose other planets never have a better station', () => {
+  const moon = {
+    name: 'moon',
+    sysPos: 1,
+    type: 'TERRESTRIAL',
+    event: [{ date: '3000-01-01', hpg: 'B' }],
+  };
+  const map = build(system('A', [{ date: '2900-01-01', hpg: 'B' }], [moon]));
+  expect(map.hpg).toEqual([['a', [29000101, 6]]]);
 });
 
 it('stops at a station class it does not know', () => {

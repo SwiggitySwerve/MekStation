@@ -495,18 +495,18 @@ function hpgRank(word: string): number {
 }
 
 /**
- * The system's HPG stations by day, as `IStarMapFile.hpg` keeps them: the main
- * planet's, and the best of all its planets (MekHQ PlanetarySystem.java:
- * 594-602) where that is another. Nothing where no planet ever has an entry
- * that says more than the default, no station and no book.
+ * The main planet's HPG station by day, as `IStarMapFile.hpg` keeps it;
+ * nothing where it never says more than the default, no station and no book.
+ * MekHQ takes the best station of all planets (PlanetarySystem.java:594-602),
+ * and this list stands for it: the build stops on a day on which another
+ * planet has a better one.
  */
 function stationsOf(
   system: ISourceSystem,
   main: ISourcePlanet | undefined,
 ): IStarMapFile['hpg'][number] | undefined {
-  const planets = (system.planet ?? []).map((planet) => ({
-    planet,
-    changes: sortedEvents(planet).flatMap((event) => {
+  const changesOf = (planet: ISourcePlanet) =>
+    sortedEvents(planet).flatMap((event) => {
       const word = valueOf(event.hpg);
       return word === undefined
         ? []
@@ -517,40 +517,23 @@ function stationsOf(
               published: isPublished(event.hpg) ? 1 : 0,
             },
           ];
-    }),
-  }));
-  const own = planets.find(({ planet }) => planet === main)?.changes ?? [];
+    });
+  const own = main ? changesOf(main) : [];
+  const planets = (system.planet ?? []).map(changesOf);
+  const rankOn = (changes: typeof own, day: number): number =>
+    changes.findLast((change) => change.day <= day)?.rank ?? 0;
+  for (const { day } of [own, ...planets].flat()) {
+    if (planets.some((other) => rankOn(other, day) > rankOn(own, day)))
+      throw new Error(
+        `${system.id} has a better HPG station off its main planet on ${day}`,
+      );
+  }
+  const kept = timeline(
+    own.map(({ day, rank, published }) => [day, rank * 2 + published]),
+  );
   // A start of "none, no book" needs no entry.
-  const trimmed = (changes: number[]): number[] =>
-    changes[1] === 0 ? changes.slice(2) : changes;
-  const planet = trimmed(
-    timeline(
-      own.map(({ day, rank, published }) => [day, rank * 2 + published]),
-    ),
-  );
-  const ranks = trimmed(
-    timeline(own.map(({ day, rank }) => [day, rank] as const)),
-  );
-  const days = [
-    ...new Set(planets.flatMap(({ changes }) => changes.map(({ day }) => day))),
-  ].sort((a, b) => a - b);
-  const best = trimmed(
-    timeline(
-      days.map((day) => [
-        day,
-        Math.max(
-          0,
-          ...planets.map(
-            ({ changes }) =>
-              changes.findLast((change) => change.day <= day)?.rank ?? 0,
-          ),
-        ),
-      ]),
-    ),
-  );
-  const id = systemId(system.id);
-  if (JSON.stringify(best) !== JSON.stringify(ranks)) return [id, planet, best];
-  return planet.length > 0 ? [id, planet] : undefined;
+  const changes = kept[1] === 0 ? kept.slice(2) : kept;
+  return changes.length > 0 ? [systemId(system.id), changes] : undefined;
 }
 
 /** The source's words, in the order of PLANET_LIFE and PLANET_KINDS. */

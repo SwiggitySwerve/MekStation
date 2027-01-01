@@ -259,7 +259,7 @@ const MAJOR_HPG_BONUS = 3;
 
 /**
  * MekHQ favours populous worlds, and for some types industrial ones
- * (RandomFactionGenerator.java:933-1000). With `stations`, a system whose best
+ * (RandomFactionGenerator.java:933-1000). With `stations`, a system whose
  * HPG station is class A or B weighs 3 more (:973-982).
  */
 function weightOf(
@@ -273,8 +273,8 @@ function weightOf(
   const population = starMap().systemPopulationOn(system.id, date) ?? 0;
   let weight = 1 + (population > 0 ? Math.floor(Math.log10(population)) : 0);
   if (stations) {
-    const best = starMap().hpgOn(system.id, date).system;
-    if (best === 'A' || best === 'B') weight += MAJOR_HPG_BONUS;
+    const { hpgClass } = starMap().hpgOn(system.id, date);
+    if (hpgClass === 'A' || hpgClass === 'B') weight += MAJOR_HPG_BONUS;
   }
   if (profile !== 'interior') {
     const ratings = starMap().planetOn(system.id, date).ratings;

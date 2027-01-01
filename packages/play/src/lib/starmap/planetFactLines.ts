@@ -59,7 +59,7 @@ function unrecordedWarmth(celsius: number | undefined): string {
  * One row for each of gravity, air, temperature, water and life. `air` is the
  * air a battle on this planet has (`contractPlanet`); a number and its unit are
  * kept on one line by a no-break space. With `station`, one more row for the
- * main planet's HPG station.
+ * system's HPG station.
  */
 export function planetFactLines(
   facts: IPlanetFacts,
@@ -121,7 +121,9 @@ export function planetFactLines(
           {
             label: 'HPG Station',
             text:
-              station.planet === 'none' ? 'None' : `Class ${station.planet}`,
+              station.hpgClass === 'none'
+                ? 'None'
+                : `Class ${station.hpgClass}`,
             unpublished: !station.published,
           },
         ]

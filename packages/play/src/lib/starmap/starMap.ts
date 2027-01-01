@@ -37,13 +37,10 @@ export interface IOwnerChange {
   readonly after: IStarSystem;
 }
 
-/** The HPG stations of a system on one day. */
+/** The HPG station of a system on one day. */
 export interface IHpgStation {
-  /** The main planet's. */
-  readonly planet: HpgClass;
-  /** The best of any of the system's planets. */
-  readonly system: HpgClass;
-  /** Whether a book publishes what `planet` says. */
+  readonly hpgClass: HpgClass;
+  /** Whether a book publishes it. */
   readonly published: boolean;
 }
 
@@ -98,7 +95,7 @@ export interface IStarMap extends IJumpGraph, IFactionData {
   abandonedSince(id: string, date: Date): number | undefined;
   /** The best hiring hall of any planet of the system with this id. */
   hiringHallOn(id: string, date: Date): HiringHallLevel;
-  /** The HPG stations of the system with this id. */
+  /** The HPG station of the system with this id. */
   hpgOn(id: string, date: Date): IHpgStation;
 }
 
@@ -234,9 +231,7 @@ function bodyFacts(
 function createStarMap(file: IStarMapFile): IStarMap {
   const rowById = new Map(file.worlds.map((row) => [row[0], row]));
   const hallsById = new Map(file.halls);
-  const hpgById = new Map(
-    file.hpg.map(([id, planet, system]) => [id, { planet, system }]),
-  );
+  const hpgById = new Map(file.hpg);
   const idByName = new Map<string, string>();
   for (const [id, name, sourceName] of file.worlds) {
     if (typeof sourceName === 'string') idByName.set(sourceName, id);
@@ -414,16 +409,12 @@ function createStarMap(file: IStarMapFile): IStarMap {
     },
     hiringHallOn: (id, date) =>
       valueOn(hallsById.get(id) ?? [], dayOf(date)) ?? HiringHallLevel.NONE,
+    // The main planet's station; the converter guarantees that it is the best
+    // of the system's.
     hpgOn(id, date) {
-      const day = dayOf(date);
-      const stations = hpgById.get(id);
-      const code = valueOn(stations?.planet ?? [], day) ?? 0;
-      const planet = itemAt(HPG_CLASSES, Math.floor(code / 2));
+      const code = valueOn(hpgById.get(id) ?? [], dayOf(date)) ?? 0;
       return {
-        planet,
-        system: stations?.system
-          ? itemAt(HPG_CLASSES, valueOn(stations.system, day) ?? 0)
-          : planet,
+        hpgClass: itemAt(HPG_CLASSES, Math.floor(code / 2)),
         published: code % 2 === 1,
       };
     },

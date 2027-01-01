@@ -27,9 +27,8 @@ const sides: IContractSides = {
   type: AtBContractType.RIOT_DUTY,
 };
 
-const station = (planet: HpgClass, system = planet): IHpgStation => ({
-  planet,
-  system,
+const station = (hpgClass: HpgClass): IHpgStation => ({
+  hpgClass,
   published: true,
 });
 
@@ -84,12 +83,11 @@ describe('the weight of a world', () => {
     ['none', 1],
   ] as const)(
     'gives a system with a %s station a weight of %i',
-    (best, weight) => {
+    (its, weight) => {
       const found = candidates();
       expect(found.length).toBeGreaterThan(3);
       const chosen = found[1] as string;
-      // The system's station counts, whichever planet has it.
-      only(chosen, station('none', best));
+      only(chosen, station(its));
       const counts = picks(found.length - 1 + weight, true);
       expect(counts.get(chosen)).toBe(weight);
       expect(counts.size).toBe(found.length);
@@ -156,8 +154,7 @@ describe('the worth of a world to the enemy', () => {
     spy('planetOn').mockReturnValue({
       ratings: { tech, industry, output },
     });
-    // The planet's own station counts, not the best of its system.
-    spy('hpgOn').mockReturnValue(station(its, 'A'));
+    spy('hpgOn').mockReturnValue(station(its));
   }
 
   // Davion's recon raid scores 5 before the world, and 8 is one rating more:
@@ -199,8 +196,39 @@ describe('the worth of a world to the enemy', () => {
   });
 });
 
+/**
+ * System, enemy skill and equipment of 24 offers of seed 11 on 1 January 3025,
+ * recorded by running the commit before the option (d5bfa239e6).
+ */
+const WITHOUT_STATIONS = [
+  'Imbros III|0|0',
+  'Morningside|0|0',
+  'Elektrougli|0|0',
+  'Blue Diamond|1|0',
+  'Wheel|0|0',
+  "Althea's Choice|1|0",
+  'Campbelton|1|0',
+  'Nova Roma|2|1',
+  "Devil's Rock|1|1",
+  'Osmus Saar|2|1',
+  'Bacum|0|0',
+  'Skye|0|0',
+  'Point Barrow|0|0',
+  'Talitha|0|0',
+  'Volders|1|0',
+  'Kaus Borealis|0|0',
+  'Basalt|1|1',
+  'Renown|1|1',
+  'Yunnah|0|0',
+  'Egress|0|0',
+  'Kawich|0|0',
+  'Ellengurg|0|0',
+  'Eaton|0|0',
+  'Velhas|0|0',
+];
+
 describe('the option HPG Stations', () => {
-  const offers = (day: string, hpgStations: boolean) => {
+  const offers = (day: string, hpgStations?: boolean, count = 200) => {
     const base = createCampaign('Stations', 'davion');
     return generateAtBContracts(
       {
@@ -209,7 +237,7 @@ describe('the option HPG Stations', () => {
         currentDate: on(day),
         options: { ...base.options, hpgStations },
       },
-      200,
+      count,
       0,
       0,
       createSeededRandom(11),
@@ -218,6 +246,38 @@ describe('the option HPG Stations', () => {
       [systemId, enemySkill, enemyEquipment].join('|'),
     );
   };
+
+  it.each([false, undefined])(
+    'keeps the offers of before it while it is %s',
+    (hpgStations) => {
+      expect(offers('3025-01-01', hpgStations, 24)).toEqual(WITHOUT_STATIONS);
+    },
+  );
+
+  it('rates other enemies in those offers while it is on', () => {
+    const rated = (rows: readonly string[]) =>
+      rows.map((row) => row.slice(row.indexOf('|')));
+    expect(rated(offers('3025-01-01', true, 24))).not.toEqual(
+      rated(WITHOUT_STATIONS),
+    );
+  });
+
+  // Albiero's station is all that changes on it between the two days.
+  it('rates a world by the station of the day', () => {
+    const offer = {
+      employer: 'Davion',
+      target: 'Liao',
+      system: 'albiero',
+      type: AtBContractType.RECON_RAID,
+    };
+    const rate = (day: string, hpgStations: boolean) => [
+      contractEnemySkill(on(day), { ...offer, hpgStations }),
+      contractEnemyEquipment(on(day), { ...offer, hpgStations }),
+    ];
+    expect(rate('3132-08-06', true)).toEqual([3, 3]);
+    expect(rate('3132-08-07', true)).toEqual([2, 2]);
+    expect(rate('3132-08-06', false)).toEqual(rate('3132-08-07', false));
+  });
 
   it('moves the market’s systems and enemies, and the same way twice', () => {
     const off = offers('3025-01-01', false);
