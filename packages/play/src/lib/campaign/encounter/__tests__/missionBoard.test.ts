@@ -17,6 +17,7 @@ import {
 } from '@/utils/gameplay/battlefield/generate';
 import { guaranteeFaults } from '@/utils/gameplay/battlefield/guarantees';
 import { originOf } from '@/utils/gameplay/battlefield/origin';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { CONVOY_INTERDICTION } from '@/utils/gameplay/convoy/convoy';
 import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
 import { importedBoardSchema } from '@/utils/gameplay/importedBoard';
@@ -27,9 +28,12 @@ import {
 
 import { battleSetup } from '../buildEncounterFromScenario';
 import {
+  brokenMap,
   type IMissionBoard,
+  mapQuestion,
   missionBoard,
   movedStartsBoard,
+  onItsSite,
 } from '../missionBoard';
 import { galateaSite } from './contractSite.test-helpers';
 
@@ -180,13 +184,14 @@ it.each([8, 12, 17])(
   'keeps every guarantee on the rows hidden forces start on, radius %i',
   async (radius) => {
     const units = { 8: 4, 12: 12, 17: 20 }[radius]!;
-    const rows = startRowsOf(radius, hiddenDeployRow(radius));
+    const size = hexagonOf(radius);
+    const rows = startRowsOf(size, hiddenDeployRow(radius));
     const faulty: number[] = [];
     let moved = 0;
     for (let seed = 1; seed <= 25; seed += 1) {
       const battle = battleAt({ ...site, seed });
       const hidden = await made(battle, units, { hidden: true });
-      if (guaranteeFaults(opened(hidden), radius, rows).length > 0)
+      if (guaranteeFaults(opened(hidden), size, rows).length > 0)
         faulty.push(seed);
       if (seed > 3) continue;
       const { board } = await made(battle, units);
@@ -207,6 +212,7 @@ it('starts the road of a convoy on the row of its trucks, for the player as atta
   for (const hidden of [false, true]) {
     const map = await made(battle, 4, { hidden });
     const { radius } = map.board;
+    const size = hexagonOf(radius);
     expect(radius).toBe(12);
     // The enemy's trucks start in the north, a hex in from the edge.
     const hexes = opened(map, mission);
@@ -227,8 +233,8 @@ it('starts the road of a convoy on the row of its trucks, for the player as atta
     expect(hexes).toEqual(opened(map));
     // Wheels drive it from the trucks' row to the far one.
     expect(
-      crossingGround(hexes, radius, startRowsOf(radius, radius - 1)).moves
-        .wheeled.room.north,
+      crossingGround(hexes, size, startRowsOf(size, radius - 1)).moves.wheeled
+        .room.north,
     ).toBeGreaterThan(0);
   }
 });
@@ -276,5 +282,85 @@ describe('moving the starts of a map already made', () => {
       failed:
         'No map of this site could be made for those start rows, so the map stays as it was.',
     });
+  });
+});
+
+describe('a map made before the launch', () => {
+  /** What the launch page keeps of the map it shows. */
+  const shown = async (
+    battle: IContractBattle,
+    units: number,
+    hidden?: boolean,
+  ) => ({
+    question: mapQuestion(battle, units, hidden)!,
+    answer: await made(battle, units, { hidden }),
+  });
+
+  it('is the very board of a battle that asks for the same', async () => {
+    const battle = battleAt(site);
+    const map = await shown(battle, 4);
+    generate.mockClear();
+    // A fifth unit changes no size, and a hidden one is asked for as not hidden.
+    for (const units of [4, 5])
+      expect(await missionBoard(battle, units, { map, hidden: false })).toBe(
+        map.answer,
+      );
+    const usual = battleSetup(battle, 4).mapConfig;
+    const { mapConfig } = await onItsSite(usual, battle, 4, { map });
+    expect(mapConfig.board).toBe(map.answer.board);
+    expect(generate).not.toHaveBeenCalled();
+  });
+
+  it.each<
+    [string, number, boolean, (battle: IContractBattle) => IContractBattle]
+  >([
+    ['more units', 12, false, (battle) => battle],
+    ['hidden forces', 4, true, (battle) => battle],
+    [
+      'another climate',
+      4,
+      false,
+      (battle) => ({
+        ...battle,
+        site: {
+          ...battle.site!,
+          profile: { ...battle.site!.profile, vegetation: 0.9 },
+        },
+      }),
+    ],
+    [
+      'a convoy',
+      4,
+      false,
+      (battle) => ({
+        ...battle,
+        scenarioType: CONVOY_INTERDICTION,
+        isAttacker: true,
+      }),
+    ],
+  ])('is not used for %s', async (_name, units, hidden, changed) => {
+    const battle = changed(battleAt(site));
+    const map = await shown(battleAt(site), 4);
+    expect(await missionBoard(battle, units, { map, hidden })).toEqual(
+      await missionBoard(battle, units, { hidden }),
+    );
+    expect(await missionBoard(battle, units, { map, hidden })).not.toEqual(
+      map.answer,
+    );
+  });
+
+  it('hands on why there is none, for a launch on the same ground', async () => {
+    const battle = battleAt(site);
+    const answer = brokenMap(battle, 4);
+    expect(answer.failed).toBe(
+      'The map of this site could not be drawn. The battle is on Rough ground instead.',
+    );
+    const map = { question: mapQuestion(battle, 4)!, answer };
+    const usual = battleSetup(battle, 4).mapConfig;
+    expect(await onItsSite(usual, battle, 4, { map })).toEqual({
+      mapConfig: usual,
+      note: answer.failed,
+    });
+    expect(mapQuestion(battleAt(undefined), 4)).toBeUndefined();
   });
 });

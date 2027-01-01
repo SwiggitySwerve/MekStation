@@ -7,6 +7,7 @@ import type {
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
 import { RangeBracket } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { buildTacticalMapHexProjectionLookup } from '@/utils/gameplay/tacticalMapProjection';
 
@@ -134,7 +135,7 @@ describe('HexMapDisplay tactical projection frame contract', () => {
     render(
       <HexMapDisplay
         mapId="shared-frame-map"
-        radius={1}
+        size={hexagonOf(1)}
         tokens={[
           makeToken({
             unitId: 'selected',
@@ -219,7 +220,7 @@ describe('HexMapDisplay tactical projection frame contract', () => {
     render(
       <HexMapDisplay
         mapId="fallback-frame-map"
-        radius={1}
+        size={hexagonOf(1)}
         tokens={[]}
         selectedHex={null}
         movementRange={[
@@ -260,7 +261,7 @@ describe('HexMapDisplay tactical projection frame contract', () => {
     render(
       <HexMapDisplay
         mapId="partial-shared-frame-map"
-        radius={1}
+        size={hexagonOf(1)}
         tokens={[]}
         selectedHex={null}
         hexTerrain={generateHexesInRadius(1).map(clearTerrain)}

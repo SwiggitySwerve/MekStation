@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { IMovementRangeHex } from '@/types/gameplay';
 
 import { MovementType } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import {
   BattleSurface,
@@ -30,7 +31,7 @@ const run: IMovementRangeHex = {
 function mount() {
   render(
     <HexMapDisplay
-      radius={2}
+      size={hexagonOf(2)}
       projectionMode="tabletop"
       tokens={[]}
       selectedHex={null}
@@ -65,7 +66,7 @@ describe('Tabletop player detail', () => {
       <BattleSurface.Provider value={surface}>
         <HexMapDisplay
           projectionMode="topDown"
-          radius={2}
+          size={hexagonOf(2)}
           tokens={[]}
           selectedHex={null}
           movementRange={[run]}
@@ -101,7 +102,7 @@ describe('Tabletop player detail', () => {
     const path = [token.position, run.hex, { q: 2, r: 0 }];
     render(
       <HexMapDisplay
-        radius={2}
+        size={hexagonOf(2)}
         projectionMode="tabletop"
         tokens={[token]}
         selectedHex={null}
@@ -211,7 +212,7 @@ describe('Tabletop player detail', () => {
     render(
       <HexMapDisplay
         projectionMode="tabletop"
-        radius={2}
+        size={hexagonOf(2)}
         tokens={[active, target]}
         selectedHex={null}
         unitWeapons={{ selected: [makeWeapon()] }}
@@ -233,7 +234,7 @@ describe('Tabletop player detail', () => {
     render(
       <HexMapDisplay
         projectionMode="tabletop"
-        radius={2}
+        size={hexagonOf(2)}
         tokens={[active]}
         selectedHex={null}
         movementRange={[run]}

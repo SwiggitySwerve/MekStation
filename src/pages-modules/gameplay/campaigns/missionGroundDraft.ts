@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 
+import { SITE_CLIMATES } from '@/types/battlefield/SiteProfile';
 import { TerrainPreset } from '@/types/encounter';
 import { mapNumberSchema } from '@/types/gameplay/BattleLimits';
 import { FOG_DETAILS } from '@/types/gameplay/FogView';
@@ -24,6 +25,7 @@ const draftSchema = z.object({
       mapNumber: mapNumberSchema.optional(),
     }),
     z.strictObject({ board: importedBoardSchema }),
+    z.strictObject({ climate: z.enum(SITE_CLIMATES) }),
   ]),
 });
 

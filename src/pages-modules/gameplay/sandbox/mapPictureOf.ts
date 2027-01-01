@@ -9,17 +9,12 @@ import {
   pictureOf,
 } from '@/components/gameplay/battlefieldPicture.model';
 import { sandboxStartZones } from '@/components/gameplay/battlefieldPicture.starts';
-import { TerrainPreset } from '@/types/encounter';
-import { asImportedBoard } from '@/utils/gameplay/battlefield/asBoard';
 import { previewGround } from '@/utils/gameplay/battlefield/previewGround';
-import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
+import { sizeOf } from '@/utils/gameplay/boardShape';
+import { createGridWithTerrain } from '@/utils/gameplay/sessionTerrain';
 
-const gridOf = ({ hexes, recipe: { radius } }: IBattlefield) =>
-  createEncounterGrid({
-    radius,
-    terrain: TerrainPreset.Clear,
-    board: asImportedBoard(hexes, radius, 'Generated Map'),
-  });
+const gridOf = ({ hexes, recipe }: IBattlefield) =>
+  createGridWithTerrain(sizeOf(recipe), hexes);
 
 export function mapPictureOf(battlefield: IBattlefield): IMapPicture {
   return pictureOf(gridOf(battlefield), previewGround(battlefield.recipe.site));

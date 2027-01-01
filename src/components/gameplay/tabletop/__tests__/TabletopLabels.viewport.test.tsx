@@ -29,6 +29,7 @@ import {
   MovementType,
   TokenUnitType,
 } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { coordToKey, hexesInRange } from '@/utils/gameplay/hexMath';
 
 import type { ILabelRect } from '../labelLayout';
@@ -137,7 +138,7 @@ const within = (rect: ILabelRect, view: ILabelRect) =>
   rect.y + rect.height <= view.y + view.height;
 
 describe('tabletopVisibleRect (camera owner geometry)', () => {
-  const viewBox = buildMapViewBox(8);
+  const viewBox = buildMapViewBox(hexagonOf(8));
   const viewportSize = { width: 1660, height: 750 };
   const fit = Math.min(
     viewportSize.width / viewBox.width,

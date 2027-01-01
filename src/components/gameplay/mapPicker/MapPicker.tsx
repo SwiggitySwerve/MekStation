@@ -10,6 +10,7 @@ import { Button, LoadingState, Notice } from '@/components/ui';
 import { TerrainPreset } from '@/types/encounter';
 import { asImportedBoard } from '@/utils/gameplay/battlefield/asBoard';
 import { previewGround } from '@/utils/gameplay/battlefield/previewGround';
+import { sizeOf } from '@/utils/gameplay/boardShape';
 
 import type { IDrawnMap } from './useBattlefield';
 
@@ -28,7 +29,7 @@ export function MapPicker({
   const board = useMemo(
     () =>
       shown &&
-      asImportedBoard(shown.hexes, shown.recipe.radius, 'Generated Map'),
+      asImportedBoard(shown.hexes, sizeOf(shown.recipe), 'Generated Map'),
     [shown],
   );
   const failed = !drawing && result && !result.ok ? result : undefined;
@@ -77,9 +78,15 @@ export function MapPicker({
     );
   return (
     // No wider than a map that fits the window's height, and its column.
-    <div className="max-w-[min(64rem,calc((100dvh_-_15rem)*0.87_+_25rem))] max-md:max-w-none">
+    <div
+      className={`max-md:max-w-none ${
+        board.halfWidth === undefined
+          ? 'max-w-[min(64rem,calc((100dvh_-_15rem)*0.87_+_25rem))]'
+          : 'max-w-[calc((100dvh_-_15rem)*1.45_+_25rem)]'
+      }`}
+    >
       <DeploymentZonePreview
-        radius={board.radius}
+        size={sizeOf(board)}
         preset={TerrainPreset.Clear}
         board={board}
         beside={column}

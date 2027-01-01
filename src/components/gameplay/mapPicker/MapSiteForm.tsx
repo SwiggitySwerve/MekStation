@@ -1,12 +1,15 @@
 /**
  * The choices of a generated map: planet, climate, landform, water, woods,
- * hills, settlement, size and map number, and what `children` adds. On a narrow
+ * hills, settlement, shape, size and map number, and what `children` adds. On a narrow
  * screen they fold to one line. The choice is the state (`siteChoice.ts` reads
  * and changes it); every change hands on a new one.
  */
 import React, { useMemo, useState } from 'react';
 
-import type { BattlefieldRadius } from '@/types/battlefield/Battlefield';
+import type {
+  BattlefieldRadius,
+  IBattlefieldSize,
+} from '@/types/battlefield/Battlefield';
 import type {
   IMapChoice,
   IMapPlace,
@@ -34,6 +37,9 @@ import {
   numberedMap,
   readSite,
 } from '@/utils/gameplay/battlefield/siteChoice';
+import { sizeOf } from '@/utils/gameplay/boardShape';
+import { startRowOf } from '@/utils/gameplay/deployRows';
+import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 
 import type { IPlanets } from './usePlanets';
 
@@ -52,6 +58,27 @@ const SIZES: readonly IMapSize[] = [
   { radius: 17, label: 'Large' },
   { radius: 5, label: 'Tiny' },
 ];
+const { long: LONG } = RECTANGLE_SIZES;
+/** The hexagon that was made long last, to come back to. */
+let hexagonBefore: BattlefieldRadius = SIZES[0]!.radius;
+
+/** A size in words, e.g. "Small, Radius 8" or "39 by 23 Hexes". */
+function sizeName(
+  { radius, halfWidth }: IBattlefieldSize,
+  sizes: readonly IMapSize[],
+): string {
+  if (halfWidth !== undefined)
+    return `${2 * radius + 1} by ${2 * halfWidth + 1} Hexes`;
+  const size = sizes.find((one) => one.radius === radius);
+  return size ? `${size.label}, Radius ${radius}` : `Radius ${radius}`;
+}
+
+/** Steps between the start rows of the two sides, at the least. */
+function startsApart(stored: IBattlefieldSize): number {
+  const size = sizeOf(stored);
+  return startRowOf('player', size) - startRowOf('opponent', size);
+}
+
 /** A value of a list as the player reads it. */
 const valueName = (value: string): string =>
   value === 'dry_bed' ? 'Dry River Bed' : titleWords(value);
@@ -133,7 +160,7 @@ function LevelSelect({
  * usual is left out: woods, hills and a temperate climate without a planet.
  */
 function summaryOf(
-  { recipe: { site, radius }, place }: IMapChoice,
+  { recipe: { site, radius, halfWidth }, place }: IMapChoice,
   sizes: readonly IMapSize[],
   levels: ISiteLevels | undefined,
   planet: string | undefined,
@@ -145,7 +172,9 @@ function summaryOf(
       : valueName(site.climate),
     valueName(site.landform),
     valueName(site.water),
-    sizes.find((size) => size.radius === radius)?.label,
+    halfWidth === undefined
+      ? sizes.find((size) => size.radius === radius)?.label
+      : 'Long',
     ...(levels
       ? (['woods', 'hills'] as const).map((key) =>
           levels[key] === 'usual'
@@ -177,6 +206,8 @@ export interface IMapSiteFormProps {
   readonly facts?: IClimateFacts;
   readonly locked?: MapLocks;
   readonly sizes?: readonly IMapSize[];
+  /** Offers Long beside the hexagons, where the page can fight on one. */
+  readonly shapes?: boolean;
   /**
    * Whether a narrow screen shows the settings. The page keeps it, for the form
    * is made anew when a map appears where none was.
@@ -193,12 +224,14 @@ export function MapSiteForm({
   facts: given,
   locked,
   sizes = SIZES,
+  shapes = false,
   open,
   onOpen,
   children,
 }: IMapSiteFormProps): React.ReactElement {
   const { recipe, place, levels: kept } = value;
-  const { site, radius } = recipe;
+  const { site, radius, halfWidth } = recipe;
+  const long = halfWidth !== undefined;
   const facts = planets ? planets.facts : given;
   /** The planet's facts are not here, so nothing can be asked of it. */
   const unread = !!place && !facts;
@@ -219,11 +252,11 @@ export function MapSiteForm({
           values[at] ? [[key, values[at]]] : [],
         ),
       ),
-      radius,
+      sizeOf({ radius, halfWidth }),
       facts,
       fixed,
     );
-  }, [chosen, radius, facts, fixed]);
+  }, [chosen, radius, halfWidth, facts, fixed]);
   /** What the last change gave up, while its map is the one chosen. */
   const [said, setSaid] = useState<{
     readonly of: string;
@@ -311,7 +344,6 @@ export function MapSiteForm({
       />
     );
   };
-  const size = sizes.find((one) => one.radius === radius);
 
   return (
     <div className="flex flex-col gap-2">
@@ -356,11 +388,36 @@ export function MapSiteForm({
             </p>
           ))}
         </div>
-        <div className="col-span-2">
+        {shapes && !locked?.size && (
+          <Select
+            label="Map Shape"
+            value={long ? 'long' : 'hexagon'}
+            disabled={unread}
+            onChange={(event) => {
+              if (event.target.value === 'hexagon')
+                return apply({ size: { radius: hexagonBefore } }, place);
+              if (!long) hexagonBefore = radius;
+              apply({ size: LONG }, place);
+            }}
+            options={[
+              { value: 'hexagon', label: 'Hexagon' },
+              { value: 'long', label: 'Long' },
+            ]}
+          />
+        )}
+        <div className={shapes && !locked?.size ? undefined : 'col-span-2'}>
           {locked?.size ? (
             <LockedValue label="Size" by={locked.size}>
-              {size ? `${size.label}, Radius ${radius}` : `Radius ${radius}`}
+              {sizeName(recipe, sizes)}
             </LockedValue>
+          ) : long ? (
+            // There is one long size, so there is nothing to choose.
+            <dl>
+              <dt className="text-text-theme-secondary mb-1 text-sm">Size</dt>
+              <dd className="text-text-theme-primary flex min-h-8 items-center text-sm pointer-coarse:min-h-11">
+                {sizeName(recipe, sizes)}
+              </dd>
+            </dl>
           ) : (
             <Select
               label="Size"
@@ -370,15 +427,20 @@ export function MapSiteForm({
                 const to = sizes.find(
                   (one) => String(one.radius) === event.target.value,
                 );
-                if (to) apply({ radius: to.radius }, place);
+                if (to) apply({ size: { radius: to.radius } }, place);
               }}
               options={sizes.map((one) => ({
                 value: String(one.radius),
-                label: `${one.label}, Radius ${one.radius}`,
+                label: sizeName(one, sizes),
               }))}
             />
           )}
         </div>
+        {shapes && (
+          <p className="text-text-theme-secondary col-span-2 text-xs">
+            {`The forces start ${startsApart(recipe)} hexes apart.`}
+          </p>
+        )}
         {level('woods')}
         {level('hills')}
         <MapNumberRow
@@ -386,6 +448,7 @@ export function MapSiteForm({
           disabled={unread}
           lockedBy={locked?.number}
           // A code would change what is locked.
+          takesLong={shapes}
           takesCodes={!Object.values(locked ?? {}).some(Boolean)}
           numbered={(seed) => numberedMap(value, seed, facts, fixed)}
           onNumber={(next) => onChange(next, true)}

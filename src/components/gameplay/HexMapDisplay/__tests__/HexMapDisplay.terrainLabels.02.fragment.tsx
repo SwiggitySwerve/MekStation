@@ -1,3 +1,5 @@
+import { hexagonOf } from '@/utils/gameplay/boardShape';
+
 import { resetAnimationQueueAroundEach } from './HexMapDisplay.movementAnimation.test-helpers';
 import * as H from './HexMapDisplay.terrainLabels.test-helpers';
 
@@ -29,7 +31,7 @@ describe('HexMapDisplay terrain and elevation labels', () => {
     const { unmount } = render(
       <HexMapDisplay
         mapId="capped-building-stack-labels"
-        radius={1}
+        size={hexagonOf(1)}
         tokens={[]}
         selectedHex={null}
         hexTerrain={[tallBuilding]}
@@ -91,7 +93,7 @@ describe('HexMapDisplay terrain and elevation labels', () => {
     const { unmount } = render(
       <HexMapDisplay
         mapId="terrain-zoom-labels"
-        radius={1}
+        size={hexagonOf(1)}
         tokens={[]}
         selectedHex={null}
         hexTerrain={[roughRise]}
@@ -155,7 +157,7 @@ describe('HexMapDisplay terrain and elevation labels', () => {
     const { unmount } = render(
       <HexMapDisplay
         mapId="terrain-elevation-toggle"
-        radius={1}
+        size={hexagonOf(1)}
         tokens={[]}
         selectedHex={null}
         hexTerrain={[roughRise]}

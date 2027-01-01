@@ -130,6 +130,8 @@ export interface IImportedBoard {
   readonly name: string;
   /** The map radius cut from the middle of the board. */
   readonly radius: number;
+  /** Half the width of a rectangle (`IBoardSize`). Absent: a hexagon. */
+  readonly halfWidth?: number;
   /** Size of the board in the file. */
   readonly width: number;
   readonly height: number;

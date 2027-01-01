@@ -3,7 +3,7 @@ import { act, renderHook } from '@testing-library/react';
 import { useMapLayerState } from '../useMapLayerState';
 
 it('distinguishes a pending fit from a player turn as the phone changes orientation', () => {
-  const { result } = renderHook(() => useMapLayerState('tabletop'));
+  const { result } = renderHook(() => useMapLayerState('tabletop', 0));
   const state = () => result.current;
   // The pre-paint fit may schedule updates before the first one commits.
   act(() => {
@@ -29,7 +29,7 @@ it('distinguishes a pending fit from a player turn as the phone changes orientat
 
 it('uses the phase default until the player explicitly chooses firing arcs', () => {
   const { result, rerender } = renderHook(
-    (show: boolean) => useMapLayerState('tabletop', undefined, show),
+    (show: boolean) => useMapLayerState('tabletop', 0, undefined, show),
     { initialProps: true },
   );
   rerender(false);

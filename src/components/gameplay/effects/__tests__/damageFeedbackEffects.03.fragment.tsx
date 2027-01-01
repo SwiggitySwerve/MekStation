@@ -1,5 +1,7 @@
 import type { IMechToken } from '@/types/gameplay';
 
+import { hexagonOf } from '@/utils/gameplay/boardShape';
+
 import { uniformBipedLocations } from '../../sprites/__tests__/uniformBipedLocations.test-helpers';
 import {
   GameEventType,
@@ -24,7 +26,7 @@ const battleStart = buildEvent(
 
 const map = (mapToken: IMechToken, log: readonly IGameEvent[]) => (
   <HexMapDisplay
-    radius={2}
+    size={hexagonOf(2)}
     tokens={[mapToken]}
     events={log}
     selectedHex={null}

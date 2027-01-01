@@ -165,6 +165,7 @@ export function ReinforcementResults({
   arrivalOf,
   units,
   canLaunch,
+  waitingForMap,
   battleHref,
   onClose,
   onLaunch,
@@ -177,6 +178,8 @@ export function ReinforcementResults({
   readonly units: readonly IMissionReadinessUnitProjection[];
   /** Whether the units that are left can still go. */
   readonly canLaunch: boolean;
+  /** Another number of units can need another map. */
+  readonly waitingForMap: boolean;
   /** The launch page of another battle of the contract. */
   readonly battleHref: (battleId: string) => string;
   readonly onClose: () => void;
@@ -197,6 +200,8 @@ export function ReinforcementResults({
           {canLaunch && (
             <Button
               variant="primary"
+              disabled={waitingForMap}
+              title={waitingForMap ? 'Waiting for the map' : undefined}
               onClick={() => {
                 onClose();
                 onLaunch();

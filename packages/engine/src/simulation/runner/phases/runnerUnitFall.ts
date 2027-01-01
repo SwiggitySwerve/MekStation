@@ -13,6 +13,11 @@ import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolutio
 
 import { GameEventType } from '@/types/gameplay';
 import { getFrontCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
+import {
+  hexagonOf,
+  recordOfSize,
+  sizeOfGrid,
+} from '@/utils/gameplay/boardShape';
 import { rollOwedConsciousness } from '@/utils/gameplay/coreConsciousness';
 import { type D6Roller, roll2d6 } from '@/utils/gameplay/diceTypes';
 import { checkFlawedCooling } from '@/utils/gameplay/flawedCooling';
@@ -124,7 +129,7 @@ export function runnerCombatLog(
   return {
     id: context.gameId,
     config: {
-      mapRadius: context.grid?.config.radius ?? 0,
+      ...recordOfSize(context.grid ? sizeOfGrid(context.grid) : hexagonOf(0)),
       turnLimit: 0,
       victoryConditions: [],
       optionalRules: context.optionalRules ?? [],

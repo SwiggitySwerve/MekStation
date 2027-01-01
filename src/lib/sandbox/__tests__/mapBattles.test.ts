@@ -72,6 +72,17 @@ it('counts wins by end, the forces changing ends halfway', async () => {
   expect(result.medianTurns).toBeGreaterThan(0);
 }, 120_000);
 
+it('fights on a long map', async () => {
+  const long: IBattlefieldRecipe = {
+    ...recipe,
+    site: trialSite('valley', 'river', { woods: 'usual', hills: 'usual' }),
+    radius: 19,
+    halfWidth: 11,
+  };
+  const result = await fightMap(long, UNEQUAL, 2, { seed: 1 });
+  expect(result).toMatchObject({ battles: 2, stopped: 0 });
+}, 120_000);
+
 it('lets the end lose that is shut in by deep water', async () => {
   // Flat open ground, even without the water.
   const duel = { player: [HUNCHBACK], opponent: [HUNCHBACK] };

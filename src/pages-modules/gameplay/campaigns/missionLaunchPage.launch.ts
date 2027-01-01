@@ -1,6 +1,7 @@
 import type { NextRouter } from 'next/router';
 
 import type { ICoopForceContribution } from '@/lib/campaign/coop/composeCoopEncounter';
+import type { IMadeMissionMap } from '@/lib/campaign/encounter/missionBoard';
 import type { IMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import type { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import type { ICampaign } from '@/types/campaign/Campaign';
@@ -58,6 +59,8 @@ export interface ILaunchMissionInput {
   readonly matchId: string | null;
   /** Co-op: the ground the host chose; absent, the weather's. */
   readonly ground?: MissionGround | null;
+  /** The map of the battle's site as the page shows it, for the launch to take. */
+  readonly map?: IMadeMissionMap;
   /** Co-op: what the battle hides, a value of the Hidden Information options. */
   readonly hidden?: string;
   /** Co-op: the host lets other forces arrive later in this battle. */

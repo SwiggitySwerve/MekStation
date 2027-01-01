@@ -5,6 +5,7 @@ import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 
 import { Facing, GameSide, type IGameUnit } from '@/types/gameplay';
 import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { deployPlacementsFor } from '@/utils/gameplay/deployPlacement';
 import { startRowOf } from '@/utils/gameplay/deployRows';
 import {
@@ -28,7 +29,9 @@ export function simulationDeployment(
   placements: ReturnType<typeof deployPlacementsFor>;
   objectives: ReturnType<typeof simulationObjectives>;
 } {
-  const placements = deployPlacementsFor(roster, config.mapRadius);
+  // A simulation names a radius only, so its board is a hexagon.
+  const size = hexagonOf(config.mapRadius);
+  const placements = deployPlacementsFor(roster, size);
   const rows = placements.map((p) => p.position.r);
   const playerRows = rows.filter(
     (_, i) => itemAt(roster, i).side === GameSide.Player,
@@ -39,13 +42,13 @@ export function simulationDeployment(
   // A fitted force may span several rows. Keep every occupied row clear
   // of capture objectives, and put defenders on their back row.
   const zone = {
-    radius: config.mapRadius,
+    radius: size.radius,
     playerRow: playerRows.length
       ? Math.max(...playerRows)
-      : startRowOf('player', config.mapRadius),
+      : startRowOf('player', size),
     opponentRow: opponentRows.length
       ? Math.min(...opponentRows)
-      : startRowOf('opponent', config.mapRadius),
+      : startRowOf('opponent', size),
     deploymentRows: new Set(rows),
   };
   return { placements, objectives: simulationObjectives(config, zone) };

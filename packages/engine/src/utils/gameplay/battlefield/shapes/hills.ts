@@ -14,7 +14,7 @@ const BARE_VEGETATION = 0.02;
 function ridges(draft: IBattlefieldDraft): void {
   const { board, random, height } = draft;
   const R = board.radius;
-  const row = startRowOf('player', R);
+  const row = startRowOf('player', board.size);
   if (random.next() < 0.15) return;
   const count = random.next() < 0.25 ? 2 : 1;
   for (let n = 0; n < count; n++) {
