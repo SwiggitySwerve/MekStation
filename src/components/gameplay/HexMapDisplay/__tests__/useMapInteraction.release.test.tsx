@@ -2,6 +2,8 @@ import { act, renderHook } from '@testing-library/react';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 
+import { hexagonOf } from '@/utils/gameplay/boardShape';
+
 import { useMapInteraction } from '../useMapInteraction';
 
 setFlagsFromString('--expose-gc');
@@ -13,10 +15,17 @@ const pause = async () =>
 it('keeps the same Reset View when what it frames changes', () => {
   const { result, rerender } = renderHook(
     ({ key, framing }: { key: string; framing: 'adaptive' | 'fixed' }) =>
-      useMapInteraction(5, 'tabletop', undefined, undefined, undefined, {
-        defaultFrameKey: key,
-        framing,
-      }),
+      useMapInteraction(
+        hexagonOf(5),
+        'tabletop',
+        undefined,
+        undefined,
+        undefined,
+        {
+          defaultFrameKey: key,
+          framing,
+        },
+      ),
     { initialProps: { key: 'a', framing: 'adaptive' } },
   );
   const first = result.current.resetView;
@@ -33,10 +42,17 @@ it('lets go of earlier renders', async () => {
     ({ n }: { n: number }) => {
       const ready = () => void n;
       renders.push(new WeakRef(ready));
-      return useMapInteraction(5, 'tabletop', undefined, undefined, ready, {
-        defaultFrameKey: String(n >> 1),
-        framing: (n + 1) & 2 ? 'fixed' : 'adaptive',
-      });
+      return useMapInteraction(
+        hexagonOf(5),
+        'tabletop',
+        undefined,
+        undefined,
+        ready,
+        {
+          defaultFrameKey: String(n >> 1),
+          framing: (n + 1) & 2 ? 'fixed' : 'adaptive',
+        },
+      );
     },
     { initialProps: { n: 0 } },
   );

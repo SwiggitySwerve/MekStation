@@ -57,14 +57,14 @@ async function battleOf(
   const designs = await loadSandboxUnits(gameUnits);
   const designsOf = (side: GameSide) =>
     designs.filter((_, at) => gameUnits[at]!.side === side);
-  const { radius, grid } = sandboxGround({ kind: 'generated', recipe });
+  const grid = sandboxGround({ kind: 'generated', recipe });
   return {
     playerUnits: designsOf(GameSide.Player),
     opponentUnits: designsOf(GameSide.Opponent),
     gameUnits,
     engineConfig: {
       grid,
-      mapRadius: radius,
+      mapRadius: grid.config.radius,
       turnLimit: TURN_LIMIT,
       optionalRules: finishCrippled ? [AI_FINISHES_CRIPPLED] : [],
       preferOpenStarts: true,

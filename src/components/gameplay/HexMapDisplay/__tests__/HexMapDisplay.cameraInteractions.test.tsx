@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 
 import { TerrainType } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import type { MapInteractionState } from '../useMapInteraction';
 
@@ -35,7 +36,7 @@ function renderCameraMap(): {
   render(
     <HexMapDisplay
       mapId="camera-interaction-map"
-      radius={2}
+      size={hexagonOf(2)}
       tokens={[]}
       selectedHex={null}
       projectionMode="isometric2d"
@@ -192,7 +193,7 @@ describe('HexMapDisplay camera interactions', () => {
     render(
       <HexMapDisplay
         mapId="camera-occlusion-map"
-        radius={2}
+        size={hexagonOf(2)}
         tokens={[occluded]}
         selectedHex={null}
         projectionMode="isometric2d"

@@ -4,6 +4,8 @@
  */
 import { hexToPixel } from '@/constants/hexMap';
 
+import { rotateMapPoint } from './HexMapDisplay/projection';
+
 /** Centre to corner of a preview hex (smaller than the main map). */
 export const HEX_SIZE = 14;
 
@@ -54,13 +56,17 @@ export interface IPictureFrame<T> {
   readonly height: number;
 }
 
-/** Each hex with its centre, and a viewport that frames them all with padding. */
+/**
+ * Each hex with its centre, on a board turned `turn` times by 60 degrees, and a
+ * viewport that frames them all with padding.
+ */
 export function frameOf<T extends { readonly q: number; readonly r: number }>(
   hexes: readonly T[],
+  turn: number,
 ): IPictureFrame<T> {
   const placed = hexes.map((hex) => ({
     hex,
-    ...hexToPixel(hex.q, hex.r, HEX_SIZE),
+    ...rotateMapPoint(hexToPixel(hex.q, hex.r, HEX_SIZE), turn),
   }));
   const xs = placed.map(({ x }) => x);
   const ys = placed.map(({ y }) => y);

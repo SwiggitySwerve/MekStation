@@ -7,8 +7,10 @@ import {
   type Guarantee,
   type IGuaranteeFault,
 } from '@/types/battlefield/Battlefield';
-import { importedBoardError } from '@/utils/gameplay/importedBoard';
+import { type IBoardSize } from '@/utils/gameplay/boardShape';
+import { generatedBoardError } from '@/utils/gameplay/importedBoard';
 
+import { waysApart } from './apart';
 import { asImportedBoard } from './asBoard';
 import { boardOf } from './board';
 import { crossingGround, routesAcross, type StartRows } from './crossing';
@@ -30,7 +32,7 @@ const ROUTES = {
   small: { walk: 1, tracked: 1, wheeled: 1, hover: 1 },
   usual: { walk: 2, tracked: 1, wheeled: 1, hover: 1 },
 };
-/** The radius from which the usual numbers hold. */
+/** Half the width from which the usual numbers hold. */
 const USUAL_FROM = 8;
 
 const WHO: Record<GroundMove, string> = {
@@ -51,9 +53,9 @@ const ROUTE_GUARANTEE: Record<GroundMove, Guarantee> = {
 /** Whether the hexes of some building do not all touch each other. */
 function splitsABuilding(
   hexes: readonly IHexTerrain[],
-  radius: number,
+  size: IBoardSize,
 ): boolean {
-  const board = boardOf(radius);
+  const board = boardOf(size);
   const buildings = new Map<string, Set<number>>();
   for (const { coordinate, features } of hexes)
     for (const { buildingId } of features) {
@@ -72,17 +74,17 @@ function splitsABuilding(
  */
 export function guaranteeFaults(
   hexes: readonly IHexTerrain[],
-  radius: number,
+  size: IBoardSize,
   rows?: StartRows,
 ): readonly IGuaranteeFault[] {
   const faults: IGuaranteeFault[] = [];
   const fault = (guarantee: Guarantee, text: string) =>
     faults.push({ guarantee, text });
-  const routes = radius < USUAL_FROM ? ROUTES.small : ROUTES.usual;
-  const { board, moves, startArea } = crossingGround(hexes, radius, rows);
+  const ground = crossingGround(hexes, size, rows);
+  const { board, moves, startArea } = ground;
+  const routes = board.halfWide < USUAL_FROM ? ROUTES.small : ROUTES.usual;
 
-  if (splitsABuilding(hexes, radius))
-    fault('buildings', 'A building is split.');
+  if (splitsABuilding(hexes, size)) fault('buildings', 'A building is split.');
 
   for (const side of ['north', 'south'] as const)
     for (const move of GROUND_MOVES) {
@@ -107,8 +109,13 @@ export function guaranteeFaults(
       );
   }
 
-  const format = importedBoardError(
-    asImportedBoard(hexes, radius, 'Battlefield'),
+  // Two ways that share no hex can still run through one gap side by side, and
+  // on a long board that gap decides the battle.
+  if (size.halfWidth !== undefined && !waysApart(ground))
+    fault('walker_routes', 'Walkers have no two ways that stay apart.');
+
+  const format = generatedBoardError(
+    asImportedBoard(hexes, size, 'Battlefield'),
   );
   if (format) fault('board_format', format);
   return faults;

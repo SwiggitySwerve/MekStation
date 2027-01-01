@@ -22,6 +22,7 @@ import {
   MovementType,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import { commitPhysicalAttackSelection } from '../PhysicalAttackPanel.commit';
 import { EMPTY_DAMAGE } from '../PhysicalAttackPanel.helpers';
@@ -223,7 +224,7 @@ describe('physical UI/store/engine callers weapon/limb usage wiring', () => {
             side: GameSide.Opponent,
           }),
         ],
-        mapRadius: 5,
+        boardSize: hexagonOf(5),
         grid: null,
         unitWeapons: { p1: UNIT_WEAPONS },
         hitChance: null,

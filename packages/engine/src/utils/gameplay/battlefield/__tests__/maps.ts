@@ -4,21 +4,31 @@ import {
   type ITerrainFeature,
   TerrainType,
 } from '@/types/gameplay/TerrainTypes';
-import { hexesInRange } from '@/utils/gameplay/hexMath';
+import {
+  type IBoardSize,
+  boardHexes,
+  hexagonOf,
+} from '@/utils/gameplay/boardShape';
 
 export type Ground = Partial<Pick<IHexTerrain, 'elevation' | 'features'>>;
 
-/** Every hex of the radius, flat and clear except where `ground` says. */
-export const mapOf = (
-  radius: number,
-  ground: (q: number, r: number) => Ground | undefined = () => undefined,
+type GroundAt = (q: number, r: number) => Ground | undefined;
+
+/** Every hex of a board, flat and clear except where `ground` says. */
+export const hexesOn = (
+  size: IBoardSize,
+  ground: GroundAt = () => undefined,
 ): IHexTerrain[] =>
-  hexesInRange({ q: 0, r: 0 }, radius).map((coordinate) => ({
+  boardHexes(size).map((coordinate) => ({
     coordinate,
     elevation: 0,
     features: [{ type: TerrainType.Clear, level: 0 }],
     ...ground(coordinate.q, coordinate.r),
   }));
+
+/** The same for the hexagon of a radius. */
+export const mapOf = (radius: number, ground?: GroundAt): IHexTerrain[] =>
+  hexesOn(hexagonOf(radius), ground);
 
 export const water = (
   depth: number,

@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 
 import type { IHexGrid } from '@/types/gameplay';
 
+import { sizeOfGrid } from '@/utils/gameplay/boardShape';
 import { startRowOf } from '@/utils/gameplay/deployRows';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
@@ -20,14 +21,14 @@ export function rowHexes(grid: IHexGrid, r: number): ReadonlySet<string> {
 
 /** The usual start rows of both sides, named as the sandbox names them. */
 export function sandboxStartZones(grid: IHexGrid) {
-  const { radius } = grid.config;
+  const size = sizeOfGrid(grid);
   return {
     player: {
-      hexes: rowHexes(grid, startRowOf('player', radius)),
+      hexes: rowHexes(grid, startRowOf('player', size)),
       name: 'Your Start Row',
     },
     opponent: {
-      hexes: rowHexes(grid, startRowOf('opponent', radius)),
+      hexes: rowHexes(grid, startRowOf('opponent', size)),
       name: 'Enemy Start Row',
     },
   };

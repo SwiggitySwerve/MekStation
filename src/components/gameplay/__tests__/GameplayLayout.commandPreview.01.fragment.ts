@@ -1,3 +1,5 @@
+import { hexagonOf } from '@/utils/gameplay/boardShape';
+
 import * as H from './GameplayLayout.commandPreview.test-helpers';
 
 const {
@@ -29,7 +31,7 @@ describe('buildCommandPreviewInputs', () => {
       activeTargetId: 't1',
       tokens: [attacker, target],
       unitBindings: [],
-      mapRadius: 3,
+      boardSize: hexagonOf(3),
       grid,
       unitWeapons: { a1: [weapon] },
       hitChance: 72,
@@ -64,7 +66,7 @@ describe('buildCommandPreviewInputs', () => {
       activeTargetId: 't1',
       tokens: [attacker, target],
       unitBindings: [],
-      mapRadius: 3,
+      boardSize: hexagonOf(3),
       grid,
       unitWeapons: { a1: [shortWeapon, longWeapon] },
       selectedWeaponIds: ['small-laser'],
@@ -135,7 +137,7 @@ describe('buildCommandPreviewInputs', () => {
       activeTargetId: 'v1',
       tokens: [attacker, mechTarget, vehicleTarget],
       unitBindings: [],
-      mapRadius: 3,
+      boardSize: hexagonOf(3),
       grid,
       unitWeapons: { a1: [makeWeapon()] },
       hitChance: 72,
@@ -170,7 +172,7 @@ describe('buildCommandPreviewInputs', () => {
       hoveredHex: { q: 2, r: 0 },
       tokens: [attacker, target],
       unitBindings: [],
-      mapRadius: 3,
+      boardSize: hexagonOf(3),
       grid,
       unitWeapons: { a1: [weapon] },
       hitChance: null,
@@ -195,7 +197,7 @@ describe('buildCommandPreviewInputs', () => {
       activeTargetId: 't1',
       tokens: [],
       unitBindings: [],
-      mapRadius: 3,
+      boardSize: hexagonOf(3),
       grid: createMinimalGrid(3),
       unitWeapons: { a1: [weapon] },
       hitChance: 55,

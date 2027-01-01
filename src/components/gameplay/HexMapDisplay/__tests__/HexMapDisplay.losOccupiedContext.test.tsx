@@ -13,6 +13,7 @@ import type { IGameState, IUnitToken } from '@/types/gameplay';
 
 import { GamePhase, TokenUnitType } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import {
   GameSide,
@@ -57,7 +58,7 @@ function hoverLos(
   const board = (state: IGameState) => (
     <HexMapDisplay
       mapId="los-context"
-      radius={5}
+      size={hexagonOf(5)}
       tokens={tokens}
       selectedHex={null}
       combatState={state}

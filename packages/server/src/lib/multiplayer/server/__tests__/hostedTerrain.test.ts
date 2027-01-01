@@ -8,6 +8,7 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { stripedGround } from '@/utils/gameplay/__tests__/stripedGround.test-helpers';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { presetGround } from '@/utils/gameplay/presetGround';
+import { SANDBOX_ONLY } from '@/utils/gameplay/rectangleDoors';
 import {
   createEncounterGrid,
   createRecoveredGridFromSession,
@@ -205,5 +206,17 @@ describe('what the server accepts from the host', () => {
     ['anything else beside the board', { board: { ...lake, script: 'x' } }],
   ])('refuses %s', (_name, ground, radius = RADIUS) => {
     expect(accepts(ground, radius)).toBe(false);
+  });
+
+  it.each([
+    { board: { ...lake, halfWidth: 11 } },
+    { board: { ...lake, radius: 19, halfWidth: 11 }, mapRadius: 19 },
+    { mapRadius: 19, mapHalfWidth: 11 },
+  ])('says that a long map is for the sandbox: %j', (config) => {
+    const { error } = CreateMultiplayerMatchBodySchema.safeParse({
+      layout: '1v1',
+      config: { mapRadius: RADIUS, turnLimit: 8, ...config },
+    });
+    expect(error?.issues.map(({ message }) => message)).toContain(SANDBOX_ONLY);
   });
 });

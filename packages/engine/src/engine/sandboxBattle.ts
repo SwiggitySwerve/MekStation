@@ -13,6 +13,7 @@ import { UnitDesignError } from '@/types/unit/CombatUnitFamily';
 import { AI_FINISHES_CRIPPLED } from '@/utils/gameplay/aiFinishesCrippledId';
 import { battlefieldOf } from '@/utils/gameplay/battlefield/generate';
 import { noMapText } from '@/utils/gameplay/battlefield/prepare';
+import { sizeOf, storedSize } from '@/utils/gameplay/boardShape';
 import { c3RolesForUnit } from '@/utils/gameplay/c3Network/automaticFormation';
 import { createInitialUnitState } from '@/utils/gameplay/gameState/initialization';
 import { withForceLeaders } from '@/utils/gameplay/pilotAbilityProjection';
@@ -20,7 +21,7 @@ import { skirmishGameUnit } from '@/utils/gameplay/preBattleSessionBuilder';
 import { hasBothSides } from '@/utils/gameplay/sandboxSetup';
 import {
   createEncounterGrid,
-  createGridFromHexTerrain,
+  createGridWithTerrain,
 } from '@/utils/gameplay/sessionTerrain';
 import {
   SPARE_ARRIVAL,
@@ -69,29 +70,18 @@ export async function loadSandboxUnits(
   return designs.flatMap((design) => design ?? []);
 }
 
-/** The radius of a setup's map and the grid the battle is fought on. */
-export function sandboxGround(map: SandboxMap): {
-  radius: number;
-  grid: IHexGrid;
-} {
+/** The grid the battle is fought on. */
+export function sandboxGround(map: SandboxMap): IHexGrid {
   if (map.kind === 'board') {
-    const { radius } = map.board;
-    return { radius, grid: createEncounterGrid({ radius, board: map.board }) };
+    return createEncounterGrid({ ...storedSize(map.board), board: map.board });
   }
   if (map.kind === 'preset') {
     const { radius, terrain, mapNumber } = map;
-    return {
-      radius,
-      grid: createEncounterGrid({ radius, terrain, mapNumber }),
-    };
+    return createEncounterGrid({ radius, terrain, mapNumber });
   }
   const made = battlefieldOf(map.recipe, undefined);
   if (!made.ok) throw new Error(noMapText(map.recipe));
-  const { radius } = map.recipe;
-  return {
-    radius,
-    grid: createGridFromHexTerrain(radius, made.battlefield.hexes),
-  };
+  return createGridWithTerrain(sizeOf(map.recipe), made.battlefield.hexes);
 }
 
 /**
@@ -156,12 +146,10 @@ export function sandboxSession(
   gameUnits: readonly IGameUnit[],
   designs: readonly IAdaptedUnit[],
 ): InteractiveSession {
-  const { radius, grid } = sandboxGround(setup.map);
   const engine = createLiveBattleEngine({
     seed: setup.seed,
-    mapRadius: radius,
     turnLimit: 0,
-    grid,
+    grid: sandboxGround(setup.map),
     // On unless the setup says not to.
     optionalRules: setup.finishCrippled === false ? [] : [AI_FINISHES_CRIPPLED],
     // A generated map has water and woods on its start rows as anywhere else.

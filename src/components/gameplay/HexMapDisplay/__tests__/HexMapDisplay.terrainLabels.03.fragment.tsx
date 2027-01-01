@@ -1,3 +1,5 @@
+import { hexagonOf } from '@/utils/gameplay/boardShape';
+
 import { resetAnimationQueueAroundEach } from './HexMapDisplay.movementAnimation.test-helpers';
 import * as H from './HexMapDisplay.terrainLabels.test-helpers';
 
@@ -80,7 +82,7 @@ describe('HexMapDisplay terrain and elevation labels', () => {
     const { unmount } = render(
       <HexMapDisplay
         mapId="terrain-overlay-stack"
-        radius={2}
+        size={hexagonOf(2)}
         tokens={[selected, target, contact]}
         selectedHex={selected.position}
         hexTerrain={terrainMatrix}

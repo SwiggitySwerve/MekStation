@@ -11,6 +11,7 @@ import React from 'react';
 import type { IUnitToken } from '@/types/gameplay';
 
 import { Facing, GameSide, TokenUnitType } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import type { IBattleMiniature } from '../../battleMiniatures/types';
 import type { MapInteractionState } from '../useMapInteraction';
@@ -134,7 +135,7 @@ function renderDesktopMap() {
         mapId="desktop-layer-keepout-map"
         defaultFrameKey="move"
         projectionMode="tabletop"
-        radius={RADIUS}
+        size={hexagonOf(RADIUS)}
         tokens={[UNIT]}
         selectedHex={null}
         onInteractionReady={(next) => {

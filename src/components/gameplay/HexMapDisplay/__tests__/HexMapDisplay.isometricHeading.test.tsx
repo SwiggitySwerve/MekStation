@@ -1,6 +1,8 @@
 /** @spec docs/features/playing-a-battle.md */
 import React from 'react';
 
+import { hexagonOf } from '@/utils/gameplay/boardShape';
+
 import { projectMapPoint, rotateMapPoint } from '../projection';
 import { hexToPixel } from '../renderHelpers';
 import {
@@ -20,7 +22,7 @@ function openMap() {
   render(
     <HexMapDisplay
       mapId="isometric-ground"
-      radius={1}
+      size={hexagonOf(1)}
       tokens={[]}
       selectedHex={null}
       hexTerrain={[

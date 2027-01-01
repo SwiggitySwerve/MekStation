@@ -22,10 +22,11 @@ import {
 } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import { hexToPixel, pixelToHex } from '@/constants/hexMap';
 import { GameSide, TokenUnitType } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import { Minimap } from '../Minimap';
-import { minimapBoundsForRadius } from '../minimapGeometry';
+import { minimapBoundsOf } from '../minimapGeometry';
 import { COMPACT_INSET_BOX } from '../minimapInset';
 import { token as mechToken } from './mechToken.test-helpers';
 
@@ -83,7 +84,7 @@ function renderTabletop({ projection, tokens = [], camera }: IRenderArgs) {
   render(
     <TabletopProjectionContext.Provider value={projection}>
       <Minimap
-        radius={RADIUS}
+        size={hexagonOf(RADIUS)}
         tokens={tokens}
         camera={camera ?? { zoom: 1, pan: { x: 0, y: 0 } }}
         onCenterAt={onCenterAt}
@@ -160,7 +161,7 @@ describe.each(ROTATIONS)('Tabletop locator at rotation step %i', (step) => {
     );
     // The frame follows the projected board, so it is no longer the flat
     // board's aspect, and it still fills the locator's box on one side.
-    const flat = minimapBoundsForRadius(RADIUS);
+    const flat = minimapBoundsOf(hexagonOf(RADIUS));
     expect(
       Math.max(
         frame.width / COMPACT_INSET_BOX.width,
@@ -360,7 +361,7 @@ describe('Locator without the tabletop context', () => {
     const board = screen.getByTestId('minimap-board');
     expect(board).not.toHaveAttribute('data-projection');
     sendPointer(svg, 'pointerdown', { clientX: 5, clientY: 5 });
-    const bounds = minimapBoundsForRadius(RADIUS);
+    const bounds = minimapBoundsOf(hexagonOf(RADIUS));
     const world = onCenterAt.mock.calls[0][0] as { x: number; y: number };
     expect(world.x).toBeLessThan(bounds.minX + 60);
     expect(world.y).toBeLessThan(bounds.minY + 60);

@@ -18,6 +18,7 @@ import {
   waypointRouteTotalLabel,
 } from '@/components/gameplay/overlays/waypointBadge';
 import { Facing, MovementType } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import { HexMapDisplay } from '../HexMapDisplay';
 import { makeToken } from './HexMapDisplay.combatProjection.test-helpers';
@@ -47,7 +48,7 @@ const draft: ILocomotionLeg = {
 function mount(onHexClick: (hex: IHexCoordinate) => void) {
   render(
     <HexMapDisplay
-      radius={3}
+      size={hexagonOf(3)}
       projectionMode="tabletop"
       tokens={[
         makeToken({
@@ -153,7 +154,7 @@ it.each([true, false])(
     };
     const view = (visible: boolean) => (
       <HexMapDisplay
-        radius={3}
+        size={hexagonOf(3)}
         projectionMode="tabletop"
         tokens={[]}
         selectedHex={null}

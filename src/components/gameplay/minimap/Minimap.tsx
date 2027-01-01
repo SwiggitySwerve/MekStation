@@ -22,9 +22,11 @@ import React, { useMemo, useRef } from 'react';
 
 import type { IUnitToken } from '@/types/gameplay';
 
+import { type IBoardSize, boardHexes } from '@/utils/gameplay/boardShape';
+
 import { battleWindowClass } from '../compactBattle/BattleWindow';
-import { generateHexesInRadius } from '../HexMapDisplay/renderHelpers';
 import { useTabletopProjection } from '../HexMapDisplay/TabletopContext';
+import { useBoardSize } from '../useBoardSize';
 import {
   buildMinimapDots,
   MINIMAP_COLORS,
@@ -33,10 +35,10 @@ import {
 } from './MinimapDots';
 import {
   clipRectToFrame,
-  minimapBoundsForRadius,
+  minimapBoundsOf,
   minimapFrameSize,
   viewportRectOnMinimap,
-  worldBoundsForRadius,
+  worldBoundsOf,
 } from './minimapGeometry';
 import {
   COMPACT_INSET_LEFT,
@@ -53,14 +55,14 @@ import { useMinimapHostLayout } from './useMinimapHostLayout';
 import { useMinimapInteractions } from './useMinimapInteractions';
 
 export interface MinimapProps {
-  /** Hex radius of the map (same value fed to HexMapDisplay). */
-  readonly radius: number;
+  /** Size of the map (the same one HexMapDisplay is given). */
+  readonly size: IBoardSize;
   /** Live list of unit tokens. */
   readonly tokens: readonly IUnitToken[];
   /**
    * Current main-camera state. Zoom and pan drive the viewport
-   * rectangle. The world-bounding-box is derived from `radius` via
-   * `worldBoundsForRadius`.
+   * rectangle. The world-bounding-box is derived from `size` via
+   * `worldBoundsOf`.
    */
   readonly camera: {
     readonly zoom: number;
@@ -81,7 +83,7 @@ export interface MinimapProps {
 }
 
 export function Minimap({
-  radius,
+  size: givenSize,
   tokens,
   camera,
   onCenterAt,
@@ -92,16 +94,17 @@ export function Minimap({
   const layout = useMinimapHostLayout(containerRef, visible);
   const host = layout.host;
   const viewportAspect = host ? host.width / host.height : undefined;
-  const cameraBounds = useMemo(() => worldBoundsForRadius(radius), [radius]);
+  const size = useBoardSize(givenSize);
+  const cameraBounds = useMemo(() => worldBoundsOf(size), [size]);
   // Under the tabletop camera the locator works in the shared projection's
   // screen-aligned world space, the space the camera pan already uses.
   const projection = useTabletopProjection();
-  const hexes = useMemo(() => generateHexesInRadius(radius), [radius]);
+  const hexes = useMemo(() => boardHexes(size), [size]);
   const tabletopBoard = useMemo(
     () => (projection ? buildTabletopMinimapBoard(projection, hexes) : null),
     [projection, hexes],
   );
-  const flatBounds = useMemo(() => minimapBoundsForRadius(radius), [radius]);
+  const flatBounds = useMemo(() => minimapBoundsOf(size), [size]);
   const bounds = tabletopBoard?.bounds ?? flatBounds;
   const inset = useMemo(
     () => compactInsetPlacement(bounds, host),
@@ -204,7 +207,7 @@ export function Minimap({
             frame={frame}
           />
         ) : (
-          <MinimapBoard radius={radius} bounds={bounds} frame={frame} />
+          <MinimapBoard hexes={hexes} bounds={bounds} frame={frame} />
         )}
         <MinimapDots dots={dots} />
 

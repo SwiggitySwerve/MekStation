@@ -18,6 +18,7 @@ import type {
 } from '@/types/gameplay';
 import type { IBattleMission } from '@/types/scenario/BattleMission';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
+import type { IBoardSize } from '@/utils/gameplay/boardShape';
 
 import {
   isSensorRingDisplayable,
@@ -73,7 +74,7 @@ export function OptionalLayers({
   friendlySide,
   minefields,
   mission,
-  radius,
+  size,
   spectator,
   hexTerrain,
 }: {
@@ -84,21 +85,21 @@ export function OptionalLayers({
   readonly friendlySide: GameSide;
   readonly minefields: IGameState['minefields'];
   readonly mission: IBattleMission | undefined;
-  readonly radius: number;
+  readonly size: IBoardSize;
   readonly spectator?: boolean;
   readonly hexTerrain: readonly IHexTerrain[] | undefined;
 }): React.ReactElement {
   return (
     <>
       {mission?.exit && layerState.objectives.visible && (
-        <MissionExitLayer edge={mission.exit.edge} radius={radius} />
+        <MissionExitLayer edge={mission.exit.edge} size={size} />
       )}
       {hasObjectiveMarkers(objectives) && layerState.objectives.visible && (
         <ObjectiveMarkersLayer
           objectives={objectives}
           tokens={tokens}
           friendlySide={friendlySide}
-          radius={radius}
+          size={size}
           spectator={spectator}
         />
       )}

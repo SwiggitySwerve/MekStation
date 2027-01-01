@@ -54,7 +54,7 @@ function shoreRules(
 ) {
   const { board } = draft;
   const narrowed = allowed !== undefined;
-  const row = startRowOf('player', board.radius);
+  const row = startRowOf('player', board.size);
   const middle = nearestTo(board, 0, 0);
   const left = [1, -1].map((side) =>
     Math.floor(
@@ -135,7 +135,7 @@ function body(
   const shore = noiseField(board, random, 3);
   // A frozen lake may not reach the start rows. The three rows before each cost
   // more, more or less by the noise, so that its shore does not run along them.
-  const row = startRowOf('player', R);
+  const row = startRowOf('player', board.size);
   const nearRow = (i: number) =>
     isFrozen(draft.site)
       ? Math.max(0, Math.abs(board.r[i]!) - (row - 4) + shore[i]! * 3) * 0.7

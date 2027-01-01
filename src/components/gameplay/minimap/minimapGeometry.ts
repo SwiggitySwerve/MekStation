@@ -1,8 +1,13 @@
 /** Minimap geometry helpers. */
 
-import { HEX_HEIGHT, HEX_SIZE, HEX_WIDTH } from '@/constants/hexMap';
+import type { IBoardSize } from '@/utils/gameplay/boardShape';
 
-import { buildMapViewBox } from '../HexMapDisplay/useMapInteraction.camera';
+import { HEX_HEIGHT, HEX_SIZE } from '@/constants/hexMap';
+
+import {
+  boardReach,
+  buildMapViewBox,
+} from '../HexMapDisplay/useMapInteraction.camera';
 
 /**
  * Longest side of a minimap frame in CSS pixels when no placement gives one
@@ -31,8 +36,8 @@ export type MinimapSize = { readonly width: number; readonly height: number };
  * The camera's world bounds: the main map's viewBox (`buildMapViewBox`,
  * the one owner of that padding model), as min/max bounds.
  */
-export function worldBoundsForRadius(radius: number): IWorldBounds {
-  const box = buildMapViewBox(radius);
+export function worldBoundsOf(size: IBoardSize): IWorldBounds {
+  const box = buildMapViewBox(size);
   return {
     minX: box.x,
     minY: box.y,
@@ -45,13 +50,13 @@ export function worldBoundsForRadius(radius: number): IWorldBounds {
 
 /**
  * The locator's world bounds: the board's own extent (outer hex corners
- * of a flat-top board of `radius`) plus a thin margin, without the
+ * of the unturned board) plus a thin margin, without the
  * camera's two-hex pan padding.
  */
-export function minimapBoundsForRadius(radius: number): IWorldBounds {
-  const halfWidth = radius * HEX_WIDTH * 0.75 + HEX_SIZE + MINIMAP_BOARD_MARGIN;
-  const halfHeight =
-    radius * HEX_HEIGHT + HEX_HEIGHT / 2 + MINIMAP_BOARD_MARGIN;
+export function minimapBoundsOf(size: IBoardSize): IWorldBounds {
+  const reach = boardReach(size);
+  const halfWidth = reach.x + HEX_SIZE + MINIMAP_BOARD_MARGIN;
+  const halfHeight = reach.y + HEX_HEIGHT / 2 + MINIMAP_BOARD_MARGIN;
   return {
     minX: -halfWidth,
     minY: -halfHeight,

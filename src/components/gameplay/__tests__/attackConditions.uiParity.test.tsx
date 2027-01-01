@@ -55,6 +55,7 @@ import {
 } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { deriveValidWeaponTargetIds } from '@/utils/gameplay/combatTargetIds';
 import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
 import {
@@ -493,7 +494,7 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
         currentState: twSession.currentState,
         selectedUnitId: 'a1',
         tokens,
-        mapRadius: twSession.config.mapRadius,
+        boardSize: hexagonOf(twSession.config.mapRadius),
         grid: indirectGrid,
         unitWeapons,
       };
@@ -522,7 +523,7 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
       });
       const twFrame = buildGameplayTacticalProjectionFrame({
         sessionId: twSession.id,
-        mapRadius: twSession.config.mapRadius,
+        boardSize: hexagonOf(twSession.config.mapRadius),
         currentState: twSession.currentState,
         selectedUnitId: 'a1',
         activeTargetId: 't1',
@@ -549,7 +550,7 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
       });
       const tacOpsFrame = buildGameplayTacticalProjectionFrame({
         sessionId: tacOpsSession.id,
-        mapRadius: tacOpsSession.config.mapRadius,
+        boardSize: hexagonOf(tacOpsSession.config.mapRadius),
         currentState: tacOpsSession.currentState,
         selectedUnitId: 'a1',
         activeTargetId: 't1',
@@ -641,7 +642,7 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
         // 1. GameplayLayout.tacticalProjection
         const frame = buildGameplayTacticalProjectionFrame({
           sessionId: session.id,
-          mapRadius: session.config.mapRadius,
+          boardSize: hexagonOf(session.config.mapRadius),
           currentState: session.currentState,
           selectedUnitId: 'a1',
           activeTargetId: 't1',
@@ -728,7 +729,7 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
       // 1. GameplayLayout.tacticalProjection (and cache accuracy when env changes on same state)
       const frameInputs = () => ({
         sessionId: session.id,
-        mapRadius: session.config.mapRadius,
+        boardSize: hexagonOf(session.config.mapRadius),
         currentState: session.currentState,
         selectedUnitId: 'a1',
         activeTargetId: 't1',
@@ -1047,7 +1048,7 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
       const terrain = hexTerrainFromGrid(losGrid);
       const { rerender } = render(
         <HexMapDisplay
-          radius={4}
+          size={hexagonOf(4)}
           tokens={buildTokens(twSession)}
           selectedHex={{ q: 0, r: 0 }}
           hexTerrain={terrain}
@@ -1074,7 +1075,7 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
       // Flip to TacOps LOS1 -> both hex cell projection AND LineOfSightOverlay update
       rerender(
         <HexMapDisplay
-          radius={4}
+          size={hexagonOf(4)}
           tokens={buildTokens(tacOpsSession)}
           selectedHex={{ q: 0, r: 0 }}
           hexTerrain={terrain}
@@ -1101,7 +1102,7 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
       // Omitted optionalRules preserves legacy diagram LOS ('partial')
       rerender(
         <HexMapDisplay
-          radius={4}
+          size={hexagonOf(4)}
           tokens={buildTokens(twSession)}
           selectedHex={{ q: 0, r: 0 }}
           hexTerrain={terrain}

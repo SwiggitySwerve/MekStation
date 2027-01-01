@@ -4,7 +4,8 @@ import type {
   SiteChoices,
 } from '@/types/battlefield/SiteOptions';
 
-import { LANDFORMS } from '@/types/battlefield/SiteProfile';
+import { LANDFORMS, SITE_CLIMATES } from '@/types/battlefield/SiteProfile';
+import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 
 import { siteProfile } from '../climate';
 import { GENERATOR_VERSION } from '../generate';
@@ -399,10 +400,63 @@ describe('a site that is kept as it is', () => {
 
   it('stays as it is on a map of another size', () => {
     expect(
-      changeSite({ recipe: OLD }, undefined, { radius: 12 }).recipe,
+      changeSite({ recipe: OLD }, undefined, {
+        size: { radius: 12 },
+      }).recipe,
     ).toEqual({
       ...OLD,
       radius: 12,
     });
+  });
+});
+
+describe('a long map', () => {
+  const { long: LONG } = RECTANGLE_SIZES;
+  const ONLY_VALLEY = 'A long map can only be a valley so far.';
+
+  it('is drawn as a valley under every number, and keeps its shape', () => {
+    const open = changeSite({ recipe: FIRST }, undefined, {
+      choices: { climate: undefined, landform: undefined, water: undefined },
+      size: LONG,
+    });
+    for (let seed = 1; seed < 40; seed++) {
+      const { recipe } = numberedMap(open, seed);
+      expect(recipe).toMatchObject({ ...LONG, site: { landform: 'valley' } });
+      expect(readSite({ recipe }).levels).toBeDefined();
+    }
+  });
+
+  it('gives up what it cannot have, and a hexagon takes its place again', () => {
+    const long = changeSite(
+      { recipe: made({ landform: 'hills' }) },
+      undefined,
+      {
+        size: LONG,
+      },
+    );
+    expect(long.dropped).toEqual([
+      { key: 'landform', value: 'hills', reason: ONLY_VALLEY },
+    ]);
+    const { recipe } = changeSite(long, undefined, { size: { radius: 12 } });
+    expect(recipe.radius).toBe(12);
+    expect('halfWidth' in recipe).toBe(false);
+  });
+
+  it('is refused, and nothing changed, where the landform is locked', () => {
+    const recipe = made({ landform: 'hills' });
+    const { refused, ...kept } = changeSite(
+      { recipe },
+      undefined,
+      { size: LONG },
+      ['landform'],
+    );
+    expect(refused).toBe(ONLY_VALLEY);
+    expect(kept.recipe).toEqual(recipe);
+  });
+
+  it('has a reason for each other landform in every climate', () => {
+    for (const climate of SITE_CLIMATES)
+      for (const { value, reason } of choiceOptions({ climate }, LONG).landform)
+        if (value !== 'valley') expect(reason).toBeTruthy();
   });
 });

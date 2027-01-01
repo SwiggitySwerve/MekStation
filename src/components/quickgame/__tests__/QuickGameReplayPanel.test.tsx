@@ -13,31 +13,33 @@ import {
   IMovementDeclaredPayload,
   MovementType,
 } from '@/types/gameplay';
+import { createGameSession } from '@/utils/gameplay/gameSessionCore';
+import { SANDBOX_ONLY } from '@/utils/gameplay/rectangleDoors';
 
 import { QuickGameReplayPanel } from '../QuickGameReplayPanel';
 
 // =============================================================================
 // Mock the heavy HexMapDisplay component so the test stays fast and
 // asserts only the wiring contract — that QuickGameReplayPanel passes a
-// non-empty token set + hex terrain + radius into the map.
+// non-empty token set + hex terrain + size into the map.
 // =============================================================================
 
 jest.mock('@/components/gameplay/HexMapDisplay/HexMapDisplay', () => ({
   HexMapDisplay: ({
     mapId,
-    radius,
+    size,
     tokens,
     overlayChildren,
   }: {
     overlayChildren?: React.ReactNode;
     mapId?: string;
-    radius: number;
+    size: { radius: number };
     tokens: readonly { unitId: string }[];
   }) => (
     <div
       data-testid="hex-map-display-mock"
       data-map-id={mapId}
-      data-radius={radius}
+      data-radius={size.radius}
       data-token-count={tokens.length}
     >
       {overlayChildren}
@@ -230,6 +232,18 @@ describe('QuickGameReplayPanel', () => {
       // mapRadius from GameCreated payload.
       expect(map).toHaveAttribute('data-radius', '17');
     });
+  });
+
+  it('refuses a battle on a long map instead of drawing a hexagon', () => {
+    const { config, units } = makeStandardEvents()[0]!
+      .payload as IGameCreatedPayload;
+    const { events } = createGameSession(
+      { ...config, mapRadius: 19, mapHalfWidth: 11 },
+      units,
+    );
+    render(<QuickGameReplayPanel gameId="long" events={events} {...results} />);
+    expect(screen.getByRole('alert')).toHaveTextContent(SANDBOX_ONLY);
+    expect(screen.queryByTestId('hex-map-display-mock')).toBeNull();
   });
 
   describe('Scrubber state owned by useSharedReplayPlayer', () => {
