@@ -1,3 +1,4 @@
+import type { IWorksRequest } from '@/types/battlefield/Battlefield';
 import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
 import type { Landform } from '@/types/battlefield/SiteProfile';
 import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBuilder';
@@ -178,6 +179,26 @@ it('follows the size, woods and hills of the recipe', async () => {
       opening(battle.getSession().events).hexTerrain ?? [],
     ).hexes,
   ).toEqual(createGridFromHexTerrain(12, made.battlefield.hexes).hexes);
+});
+
+it('records a battle with generated trenches as version 5, and no other', async () => {
+  const versionOf = async (kind?: IWorksRequest['kind']) => {
+    const battle = await createSandboxBattle({
+      ...setup,
+      map: {
+        kind: 'generated',
+        recipe: {
+          ...recipe,
+          ...(kind && { works: { kind, holder: 'south' } }),
+        },
+      },
+    });
+    return opening(battle.getSession().events).replayFidelityVersion;
+  };
+  const usual = await versionOf();
+  expect(usual).toBeLessThan(5);
+  expect(await versionOf('ramparts')).toBe(usual);
+  expect(await versionOf('ramparts_and_trenches')).toBe(5);
 });
 
 it('gives the same ground again after a reset', async () => {

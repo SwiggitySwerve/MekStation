@@ -14,14 +14,20 @@ export type BattlefieldRadius = (typeof SUPPORTED_MAP_RADII)[number];
 /** The side of a map's two that starts in the rows below 0, or above. */
 export type MapSide = 'north' | 'south';
 
+/** The field works a map can be asked for; bunkers come with both. */
+export const WORKS_KINDS = ['ramparts', 'ramparts_and_trenches'] as const;
+
 /** Field works a map is asked to have. */
 export interface IWorksRequest {
-  readonly kind: 'ramparts';
+  readonly kind: (typeof WORKS_KINDS)[number];
   /** The side that starts behind them. */
   readonly holder: MapSide;
 }
 
-/** The field works on a map, each hex in one list only. */
+/**
+ * The field works on a map, each hex in one list only. Infantry trenches are in
+ * none: their hexes say so themselves.
+ */
 export interface IFieldWorks {
   /** Banks a level high, in pieces of 2 to 4 hexes. */
   readonly ramparts: readonly IHexCoordinate[];

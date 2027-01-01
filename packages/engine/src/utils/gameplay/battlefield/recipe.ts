@@ -1,12 +1,13 @@
 /** A recipe as a short text a player can copy, and back. */
 import { z } from 'zod';
 
-import type {
-  IBattlefieldRecipe,
-  IWorksRequest,
-} from '@/types/battlefield/Battlefield';
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
+import {
+  type IBattlefieldRecipe,
+  type IWorksRequest,
+  WORKS_KINDS,
+} from '@/types/battlefield/Battlefield';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
 import { GENERATOR_VERSION } from './generatorVersion';
@@ -27,7 +28,7 @@ export const battlefieldRecipeSchema: z.ZodType<IBattlefieldRecipe> =
     generatorVersion: z.literal(GENERATOR_VERSION),
     works: z
       .strictObject({
-        kind: z.literal('ramparts'),
+        kind: z.enum(WORKS_KINDS),
         holder: z.enum(['north', 'south']),
       })
       .optional(),
