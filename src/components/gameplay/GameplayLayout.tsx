@@ -77,6 +77,7 @@ import {
   liveFiringWeapons,
   recordSheetHeatDissipation,
 } from './recordSheetLiveFacts';
+import { useTunnelPick } from './tunnelChoice';
 import {
   attackPassReason,
   playerPhaseAction,
@@ -635,6 +636,8 @@ export function GameplayLayout({
         : null,
     onHexClick,
   });
+  const sandboxPlacing = useSandboxPlacingIn(session.id);
+  const tunnelPick = useTunnelPick(session.id);
   const arrivalPick = useArrivalPick({
     session,
     grid: combatGrid,
@@ -643,8 +646,8 @@ export function GameplayLayout({
     commandedBy,
     onAction,
     onHexClick: hexAttack.onHexClick,
-    // The sandbox's `Choose Hex` asks over the same map.
-    outside: useSandboxPlacingIn(session.id),
+    // The sandbox's `Choose Hex` and the exit of a tunnel ask over the same map.
+    outside: sandboxPlacing ?? tunnelPick,
   });
   const controls = useGameplayLayoutControls({
     arrival: arrivalPick.arrival,

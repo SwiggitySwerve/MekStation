@@ -78,6 +78,8 @@ import {
   type IUnitRevealedPayload,
   type IUnitEjectedPayload,
   type IArrivalHexChosenPayload,
+  type IUnitCameUpPayload,
+  type IUnitWentBelowPayload,
   type IUnitArrivedPayload,
   type IUnitBoardedPayload,
   type IUnitGotOffPayload,
@@ -818,6 +820,21 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
       p.escapeRoll === undefined
         ? `Got off ${name(p.carrierId)}`
         : `Got out of the wreck of ${name(p.carrierId)} (rolled ${p.escapeRoll})`,
+  ),
+  // The other side reads no exit and no round while the battle runs.
+  [GameEventType.UnitWentBelow]: condition<Partial<IUnitWentBelowPayload>>(
+    'Went into a tunnel',
+    ({ exit, due }) =>
+      exit && due
+        ? `Went into a tunnel, up at ${exit.q},${exit.r} at the end of round ${due}`
+        : 'Went into a tunnel',
+  ),
+  [GameEventType.UnitCameUp]: condition<IUnitCameUpPayload>(
+    'Came out of a tunnel',
+    ({ position }) =>
+      position
+        ? `Came out of a tunnel at ${position.q},${position.r}`
+        : 'Came out of a tunnel',
   ),
   [GameEventType.ArrivalHexChosen]: condition<IArrivalHexChosenPayload>(
     'Arrival hex',

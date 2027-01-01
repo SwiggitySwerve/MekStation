@@ -124,6 +124,7 @@ const GAMEPLAY_ACTION_HANDLERS: Readonly<
   'unit-order': handleUnitOrderAction,
   'choose-c3-network': handleChooseC3Network,
   'choose-arrival-hex': handleChooseArrivalHex,
+  'enter-tunnel': handleEnterTunnel,
   'request-spot': handleRequestSpotAction,
   'begin-round': handleBeginRoundAction,
   'choose-order': handleTurnChoice,
@@ -348,6 +349,15 @@ function handleChooseArrivalHex(context: GameplayActionContext): void {
   if (!host || !payload?.unitId || payload.hex === undefined) return;
   host.chooseArrivalHex(payload.unitId, payload.hex);
   setSessionFromInteractive(context);
+}
+
+/** Going in is the unit's whole turn, so the next one is chosen. */
+function handleEnterTunnel(context: GameplayActionContext): void {
+  const { interactiveSession: host, payload } = context;
+  if (!host || !payload?.unitId || !payload.hex) return;
+  host.enterTunnel(payload.unitId, payload.hex);
+  clearSelectedUnit(context, host.getSession());
+  context.set({ interactivePhase: InteractivePhase.SelectUnit });
 }
 
 function handleUnitOrderAction(context: GameplayActionContext): void {

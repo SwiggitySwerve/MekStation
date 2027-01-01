@@ -11,6 +11,7 @@ import { ArrivalOrders } from '../ArrivalOrders';
 import { AttackIntentComposer } from '../AttackIntentComposer';
 import { isComputerBattle } from '../GameplayLayout.types';
 import { VolleyReview } from '../turnSequence/TurnReadout';
+import { UnitsBelow } from '../UnitsBelow';
 import { battleStyles as styles } from './battleStyles';
 import { useBattleSurface } from './BattleSurface';
 import { BattleTopControls } from './BattleTopControls';
@@ -226,6 +227,11 @@ export function RoundRoster({
             </BattleRow>
           ) : null;
         })}
+      <UnitsBelow
+        session={view.session}
+        // A battle of the computer alone hides nothing from who watches it.
+        side={isComputerBattle(view) ? undefined : view.playerSide}
+      />
       {view.shellMode !== 'spectator' && controls.arrival && (
         <ArrivalOrders arrival={controls.arrival} onPick={dismiss} />
       )}

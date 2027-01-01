@@ -16,6 +16,7 @@ import {
   withoutGhostTarget,
 } from '@/utils/gameplay/ghostTargetState';
 import { isOccupancyDisclosingMovementRejection } from '@/utils/gameplay/movementRejectionDisclosure';
+import { isGoingBelow, withoutTunnelExit } from '@/utils/gameplay/tunnelSecret';
 
 const SAFE_MOVEMENT_REJECTION_REASON: IMovementInvalidPayload['reason'] =
   'InvalidPath';
@@ -84,8 +85,9 @@ export function withoutOthersRefusedMoves(
  * The events without the other side's secret orders. In a battle without fog
  * the player reads the whole log, which would name the hex before a shell
  * lands or demolition charges go off. Of a ghost target it says only that the
- * unit has chosen, and of hidden mines what the viewer's side knows. After the
- * battle nothing is kept back.
+ * unit has chosen, of a unit in a tunnel not where and when it comes up, and of
+ * hidden mines what the viewer's side knows. After the battle nothing is kept
+ * back.
  */
 export function withoutEnemySecrets(
   events: readonly IGameEvent[],
@@ -94,12 +96,16 @@ export function withoutEnemySecrets(
 ): readonly IGameEvent[] {
   if (hasCommittedGameEnded(events)) return events;
   const enemy = (event: IGameEvent) =>
-    (isSecretOrder(event) || isGhostTargetChoice(event)) &&
+    (isSecretOrder(event) ||
+      isGhostTargetChoice(event) ||
+      isGoingBelow(event)) &&
     units.find(({ id }) => id === event.actorId)?.side !== viewerSide;
   const reader = { audience: viewerSide, sides: battleSides(units) };
   const shown = events.flatMap((event) => {
     if (enemy(event))
-      return isSecretOrder(event) ? [] : [withoutGhostTarget(event)];
+      return isSecretOrder(event)
+        ? []
+        : [withoutTunnelExit(withoutGhostTarget(event))];
     return minefieldEventFor(event, reader) ?? [];
   });
   const same =

@@ -1,0 +1,42 @@
+.order {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.reason {
+  color: var(--tactical-text-secondary);
+  font-size: 12px;
+}
+.exits {
+  width: min(280px, 100%);
+  pointer-events: auto;
+}
+.help {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  margin-left: auto;
+}
+.list {
+  display: grid;
+  gap: 4px;
+}
+.list button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 8px;
+  min-height: 44px;
+  padding: 4px 12px;
+  border: 2px solid transparent;
+  border-radius: var(--control-radius);
+  text-align: left;
+}
+.list button[aria-checked='true'] {
+  border-color: #c084fc;
+}
+.list button:disabled {
+  opacity: 0.6;
+}

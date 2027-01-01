@@ -47,6 +47,7 @@ import {
   postureActionForKey,
 } from '../help/tacticalShortcuts';
 import { ShakeOffSwarmOrder } from '../ShakeOffSwarmOrder';
+import { TunnelOrder } from '../TunnelOrder';
 import { BudgetResolver } from './BudgetResolver';
 import {
   draftRefusalText,
@@ -107,6 +108,7 @@ export function MovementIntentComposer({
     (state) => state.removeIntentItem,
   );
   const lockIn = useGameplaySelector((state) => state.lockIn);
+  const handleAction = useGameplaySelector((state) => state.handleAction);
   const commitComposedMovement = useGameplaySelector(
     (state) => state.commitComposedMovement,
   );
@@ -379,6 +381,17 @@ export function MovementIntentComposer({
       )}
       {/* The board shows these with the order sheet closed too. */}
       {cargoOrders}
+      {session && unit && (
+        <TunnelOrder
+          session={session}
+          unitId={unit.id}
+          capability={capability}
+          disabled={blocked || remote}
+          onEnter={(hex) =>
+            handleAction('enter-tunnel', { unitId: unit.id, hex })
+          }
+        />
+      )}
       <BattleOutlet into="posture">
         <div className="min-w-0">
           <PosturePalette
