@@ -27,12 +27,12 @@ const COPIED_MS = 2000;
 /** Takes a pasted map code, or says why it cannot be used. */
 function UseCodeDialog({
   takesWorks,
-  takesLong,
+  takesRectangles,
   onUse,
   onClose,
 }: {
   readonly takesWorks: boolean;
-  readonly takesLong: boolean;
+  readonly takesRectangles: boolean;
   readonly onUse: (recipe: IBattlefieldRecipe) => void;
   readonly onClose: () => void;
 }): React.ReactElement {
@@ -42,9 +42,9 @@ function UseCodeDialog({
     const read = readRecipe(code);
     if ('error' in read) return setError(read.error);
     if (read.recipe.works && !takesWorks) return setError(WORKS_ELSEWHERE);
-    if (!takesLong && read.recipe.halfWidth !== undefined)
+    if (!takesRectangles && read.recipe.halfWidth !== undefined)
       return setError(
-        'This map code is of a long map. It cannot be used here.',
+        'This map code is of a long or wide map. It cannot be used here.',
       );
     onUse(read.recipe);
     onClose();
@@ -92,7 +92,7 @@ export function MapNumberRow({
   lockedBy,
   takesCodes,
   takesWorks,
-  takesLong,
+  takesRectangles,
   numbered,
   onNumber,
   onCode,
@@ -104,8 +104,8 @@ export function MapNumberRow({
   readonly takesCodes: boolean;
   /** Whether that code may ask for works. */
   readonly takesWorks: boolean;
-  /** Whether a code may be of a long map. */
-  readonly takesLong: boolean;
+  /** Whether a code may be of a long or wide map. */
+  readonly takesRectangles: boolean;
   /** The same choices under another number. */
   readonly numbered: (seed: number) => IMapChoice;
   /** The number is still being typed. */
@@ -195,7 +195,7 @@ export function MapNumberRow({
       {using && (
         <UseCodeDialog
           takesWorks={takesWorks}
-          takesLong={takesLong}
+          takesRectangles={takesRectangles}
           onClose={() => setUsing(false)}
           onUse={onCode}
         />

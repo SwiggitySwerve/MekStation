@@ -456,4 +456,73 @@ describe('WithdrawControl', () => {
     expect(onDeclare).toHaveBeenCalledWith('u1', 'south');
     expect(screen.queryByTestId('withdraw-disclosure')).not.toBeInTheDocument();
   });
+
+  describe('on a long map, drawn one step turned', () => {
+    const long = { radius: 19, halfWidth: 11 };
+    const picker = (step: number, onDeclare = jest.fn()) => (
+      <BoardDirectionsProvider>
+        <MapCamera step={step} flat={false} />
+        <WithdrawDisclosure
+          unitId="u1"
+          size={long}
+          onDeclareWithdrawal={onDeclare}
+        />
+      </BoardDirectionsProvider>
+    );
+    const arms = () =>
+      screen
+        .getAllByRole('radio')
+        .map((arm) => [
+          arm.dataset.arm,
+          arm.textContent,
+          arm.getAttribute('aria-label'),
+          arm.dataset.testid,
+        ]);
+
+    it('names each arm by where it lies and declares the recorded edge', () => {
+      const onDeclare = jest.fn();
+      render(picker(1, onDeclare));
+      fireEvent.click(screen.getByTestId('withdraw-disclosure-toggle'));
+      expect(arms()).toEqual([
+        ['up', 'N', 'North', 'withdraw-edge-west'],
+        ['left', 'W', 'West', 'withdraw-edge-south'],
+        ['right', 'E', 'East', 'withdraw-edge-north'],
+        ['down', 'S', 'South', 'withdraw-edge-east'],
+      ]);
+      fireEvent.click(screen.getByRole('radio', { name: 'West' }));
+      expect(screen.getByText('Withdraw west?')).toBeVisible();
+      const declare = screen.getByTestId('withdraw-declare-button');
+      expect(declare).toHaveAccessibleName('Withdraw unit toward west edge');
+      fireEvent.click(declare);
+      expect(onDeclare).toHaveBeenCalledWith('u1', 'south');
+    });
+
+    it('moves the names with the camera and changes none', () => {
+      const { rerender } = render(picker(1));
+      fireEvent.click(screen.getByTestId('withdraw-disclosure-toggle'));
+      rerender(picker(4));
+      // Half a turn on, the recorded south lies right and is still west.
+      expect(arms()).toContainEqual([
+        'right',
+        'W',
+        'West',
+        'withdraw-edge-south',
+      ]);
+    });
+
+    it('names the same edge in the badge', () => {
+      render(
+        <WithdrawControl
+          unitId="u1"
+          isWithdrawing
+          edge="south"
+          size={long}
+          onDeclareWithdrawal={jest.fn()}
+        />,
+      );
+      expect(screen.getByTestId('withdraw-status')).toHaveTextContent(
+        'Withdrawing west',
+      );
+    });
+  });
 });

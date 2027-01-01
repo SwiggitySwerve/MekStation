@@ -385,7 +385,7 @@ export function fitting(
   return { sites, nearest };
 }
 
-/** A choice the generator cannot make anywhere, as a sentence. */
+/** A choice the generator cannot make on any map, as a sentence. */
 export function unmade({
   landform,
   water,

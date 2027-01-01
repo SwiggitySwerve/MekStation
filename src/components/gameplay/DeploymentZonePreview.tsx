@@ -26,6 +26,7 @@ import {
 import { GameSide, type IHexCoordinate, type IHexGrid } from '@/types/gameplay';
 import { newMapNumber } from '@/types/gameplay/BattleLimits';
 import { plural } from '@/utils/formatting/plural';
+import { titleWords } from '@/utils/formatting/titleWords';
 import { type PreviewGround } from '@/utils/gameplay/battlefield/previewGround';
 import {
   type IBoardSize,
@@ -53,6 +54,7 @@ import {
   type IKeyEntry,
 } from './battlefieldPicture.model';
 import { rowHexes, useLaidOutSize } from './battlefieldPicture.starts';
+import { edgeName } from './HexMapDisplay/projection';
 import { useBoardSize } from './useBoardSize';
 
 // =============================================================================
@@ -134,11 +136,15 @@ function startNames(
   compass: boolean,
   sandbox: boolean,
   enemy: boolean,
+  size: IBoardSize,
 ): Record<'player' | 'opponent', string> {
   const word = exact ? 'Start' : 'Start Row';
   if (sandbox) return { player: `Your ${word}`, opponent: `Enemy ${word}` };
   return compass
-    ? { player: `South ${word}`, opponent: `North ${word}` }
+    ? {
+        player: `${titleWords(edgeName('south', size))} ${word}`,
+        opponent: `${titleWords(edgeName('north', size))} ${word}`,
+      }
     : {
         player: `Player ${word}`,
         opponent: `${enemy ? 'Enemy' : 'Opponent'} ${word}`,
@@ -281,6 +287,7 @@ export function DeploymentZonePreview({
       serverStarts === 'compass',
       sandbox,
       enemy,
+      sizeOfGrid(grid),
     );
     const starts = exactStarts?.(grid, mission);
     if (!starts && serverStarts === 'none') return undefined;
@@ -380,7 +387,7 @@ export function DeploymentZonePreview({
             {!exactStarts && (
               <p className="mt-1">
                 {hiddenRow === undefined
-                  ? 'Units start side by side on or near this row.'
+                  ? 'Units start on or near this row.'
                   : 'Hidden Information starts both sides near the edge.'}
               </p>
             )}

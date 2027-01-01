@@ -139,6 +139,16 @@ const CRATER_FIELD: ISiteProfile = {
   airless: true,
 };
 
+const MOUNTAIN_SIDE: ISiteProfile = {
+  ...TEMPERATE,
+  landform: 'mountain_side',
+  water: 'none',
+  relief: 0.5,
+  moisture: 0.5,
+  vegetation: 0.22,
+  groundCover: [{ terrain: TerrainType.Rough, share: 0.06 }],
+};
+
 /** For each landform the waters it is offered with; the first is the usual one. */
 export const TRIAL_SITES: Partial<
   Record<Landform, Partial<Record<SiteWater, ISiteProfile>>>
@@ -171,6 +181,7 @@ export const TRIAL_SITES: Partial<
   coast: { sea: COAST },
   islands: { sea: ISLANDS },
   crater_field: { none: CRATER_FIELD },
+  mountain_side: { none: MOUNTAIN_SIDE },
 };
 
 /**

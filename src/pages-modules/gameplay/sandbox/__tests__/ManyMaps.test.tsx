@@ -23,6 +23,7 @@ import { trialSite } from '@/utils/gameplay/battlefield/__tests__/trialSites';
 import { siteProfile } from '@/utils/gameplay/battlefield/climate';
 import { GENERATOR_VERSION } from '@/utils/gameplay/battlefield/generate';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
+import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 
 import { type IKeptSheet, ManyMaps } from '../ManyMaps';
 import { MapReport } from '../MapReport';
@@ -699,6 +700,23 @@ it('totals Good and Bad for each landform', () => {
   expect(list).toHaveTextContent(/Hills: 1 bad/);
   expect(list).toHaveTextContent(/Plain: 1 good(?!,)/);
   expect(list).toHaveTextContent('Valley: 1 good, 1 bad');
+});
+
+it('names a marked long or wide map by its shape', () => {
+  for (const shape of ['long', 'wide'] as const)
+    saveMapMark({
+      recipe: recipeText({ ...recipe, ...RECTANGLE_SIZES[shape] }),
+      mark: 'good',
+    });
+  render(<Sheet />);
+  openMarked();
+  const [first, second] = compared();
+  expect(
+    within(first!).getByRole('img', { hidden: false }),
+  ).toHaveAccessibleName('Map 1, Valley, River, Wide');
+  expect(
+    within(second!).getByRole('img', { hidden: false }),
+  ).toHaveAccessibleName('Map 1, Valley, River, Long');
 });
 
 it('opens two marked maps side by side, the newest two first', () => {

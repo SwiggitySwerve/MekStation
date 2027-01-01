@@ -4,7 +4,7 @@
  * On a narrow screen they fold to one line. The choice is the state (`siteChoice.ts` reads
  * and changes it); every change hands on a new one.
  */
-import React, { useId, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
 
 import type {
   BattlefieldRadius,
@@ -17,19 +17,25 @@ import type {
   ISiteLevels,
 } from '@/types/battlefield/MapChoice';
 import type { IClimateFacts } from '@/types/battlefield/SiteOptions';
-import type {
-  ISiteProfile,
-  ValueSource,
-} from '@/types/battlefield/SiteProfile';
 
 import { Button, ReasonSelect, Select } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import {
+  type ISiteProfile,
+  type Landform,
+  MOUNTAIN_FLANKS,
+  type MountainFlank,
+  type ValueSource,
+} from '@/types/battlefield/SiteProfile';
 import { titleWords } from '@/utils/formatting/titleWords';
 import {
   SITE_LEVELS,
   type SiteLevel,
 } from '@/utils/gameplay/battlefield/levels';
-import { worksRefusal } from '@/utils/gameplay/battlefield/pairs';
+import {
+  hexagonRefusal,
+  worksRefusal,
+} from '@/utils/gameplay/battlefield/pairs';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
 import {
   changeSite,
@@ -45,7 +51,12 @@ import {
 } from '@/utils/gameplay/battlefield/siteChoice';
 import { sizeOf } from '@/utils/gameplay/boardShape';
 import { startRowOf } from '@/utils/gameplay/deployRows';
-import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
+import {
+  type MapShape,
+  RECTANGLE_SIZES,
+  shapeOf,
+  SUPPORTED_MAP_RADII,
+} from '@/utils/gameplay/mapRadii';
 
 import type { IPlanets } from './usePlanets';
 
@@ -67,17 +78,40 @@ const SIZES: readonly IMapSize[] = [
 /** The player starts in the south and holds the works. */
 const RAMPARTS: IWorksRequest = { kind: 'ramparts', holder: 'south' };
 const RAMPARTS_LABEL = 'Ramparts';
-const { long: LONG } = RECTANGLE_SIZES;
-/** The hexagon that was made long last, to come back to. */
-let hexagonBefore: BattlefieldRadius = SIZES[0]!.radius;
+const SHAPES: readonly MapShape[] = ['hexagon', 'long', 'wide'];
+/** Where this browser keeps the last hexagon shown where there are shapes. */
+const HEXAGON_KEY = 'mekstation.sandbox.hexagon';
 
-/** A size in words, e.g. "Small, Radius 8" or "39 by 23 Hexes". */
+/** The hexagon to come back to from another shape; small where none is kept. */
+function hexagonBefore(): BattlefieldRadius {
+  let kept: string | null = null;
+  try {
+    kept = localStorage.getItem(HEXAGON_KEY);
+  } catch {
+    // No storage, no memory.
+  }
+  return (
+    SUPPORTED_MAP_RADII.find((radius) => String(radius) === kept) ??
+    SIZES[0]!.radius
+  );
+}
+
+/** Keeps the hexagon shown, if the browser takes it. */
+function keepHexagon(radius: BattlefieldRadius): void {
+  try {
+    localStorage.setItem(HEXAGON_KEY, String(radius));
+  } catch {
+    // Small it is then.
+  }
+}
+
+/** A size in words, e.g. "Small, Radius 8" or "39 by 23 Hexes", the longer side first. */
 function sizeName(
   { radius, halfWidth }: IBattlefieldSize,
   sizes: readonly IMapSize[],
 ): string {
   if (halfWidth !== undefined)
-    return `${2 * radius + 1} by ${2 * halfWidth + 1} Hexes`;
+    return `${2 * Math.max(radius, halfWidth) + 1} by ${2 * Math.min(radius, halfWidth) + 1} Hexes`;
   const size = sizes.find((one) => one.radius === radius);
   return size ? `${size.label}, Radius ${radius}` : `Radius ${radius}`;
 }
@@ -91,6 +125,14 @@ function startsApart(stored: IBattlefieldSize): number {
 /** A value of a list as the player reads it. */
 const valueName = (value: string): string =>
   value === 'dry_bed' ? 'Dry River Bed' : titleWords(value);
+/**
+ * The flanks a mountain can stand on, as the player faces the enemy. The
+ * picture of a long map lies on its side, with the player at the left.
+ */
+const flankName = (flank: MountainFlank, shape: MapShape): string =>
+  shape === 'long'
+    ? `${titleWords(flank)} (${flank === 'left' ? 'Above' : 'Below'})`
+    : titleWords(flank);
 /** A choice where its field does not stand beside it: None alone says little. */
 const choiceName = (key: ChoiceKey, value: string): string =>
   value === 'none' ? `No ${titleWords(key)}` : valueName(value);
@@ -102,7 +144,7 @@ const ANY = '';
  * host". `number` is the map itself, so it also closes Use Map Code.
  */
 export type MapLocks = Partial<
-  Record<ChoiceKey | keyof ISiteLevels | 'planet' | 'size' | 'number', string>
+  Record<ChoiceKey | 'woods' | 'hills' | 'planet' | 'size' | 'number', string>
 >;
 
 export const lockedChoices = (
@@ -186,7 +228,8 @@ const grows = (site: ISiteProfile): boolean =>
 /**
  * The settings in one line, e.g. "Valley, River, Small, More Woods". What is
  * usual is left out: woods, hills, no works and a temperate climate without a
- * planet.
+ * planet. Of the hills of a mountain side nothing is said: they change nothing
+ * on it.
  */
 function summaryOf(
   { recipe: { site, radius, halfWidth, works }, place }: IMapChoice,
@@ -194,6 +237,8 @@ function summaryOf(
   levels: ISiteLevels | undefined,
   planet: string | undefined,
 ): string {
+  const shape = shapeOf({ radius, halfWidth });
+  const mountain = site.landform === 'mountain_side';
   return [
     planet,
     !place && site.climate === 'temperate'
@@ -201,12 +246,13 @@ function summaryOf(
       : valueName(site.climate),
     valueName(site.landform),
     choiceName('water', site.water),
-    halfWidth === undefined
+    shape === 'hexagon'
       ? sizes.find((size) => size.radius === radius)?.label
-      : 'Long',
+      : titleWords(shape),
+    site.mountainOn && `Mountain ${flankName(site.mountainOn, shape)}`,
     ...(levels
       ? (['woods', 'hills'] as const).map((key) =>
-          levels[key] === 'usual' || (key === 'woods' && !grows(site))
+          levels[key] === 'usual' || (key === 'hills' ? mountain : !grows(site))
             ? undefined
             : `${titleWords(levels[key])} ${titleWords(key)}`,
         )
@@ -238,7 +284,10 @@ export interface IMapSiteFormProps {
   readonly sizes?: readonly IMapSize[];
   /** Only the sandbox: no other battle says who holds them (`WORKS_ELSEWHERE`). */
   readonly offersWorks?: boolean;
-  /** Offers Long beside the hexagons, where the page can fight on one. */
+  /**
+   * Offers Long and Wide beside the hexagons, and the landforms that need one of
+   * them, where the page can fight on one.
+   */
   readonly shapes?: boolean;
   /**
    * Whether a narrow screen shows the settings. The page keeps it, for the form
@@ -264,7 +313,11 @@ export function MapSiteForm({
 }: IMapSiteFormProps): React.ReactElement {
   const { recipe, place, levels: kept } = value;
   const { site, radius, halfWidth } = recipe;
-  const long = halfWidth !== undefined;
+  const shape = shapeOf(recipe);
+  const mountain = site.landform === 'mountain_side';
+  useEffect(() => {
+    if (shapes && shape === 'hexagon') keepHexagon(radius);
+  }, [shapes, shape, radius]);
   const facts = planets ? planets.facts : given;
   /** The planet's facts are not here, so nothing can be asked of it. */
   const unread = !!place && !facts;
@@ -344,11 +397,18 @@ export function MapSiteForm({
         disabled={unread}
         options={[
           { value: ANY, label: 'Any' },
-          ...options[key].map(({ value: name, reason }) => ({
-            value: name,
-            label: valueName(name),
-            reason,
-          })),
+          ...options[key]
+            .filter(
+              ({ value: name }) =>
+                shapes ||
+                key !== 'landform' ||
+                !hexagonRefusal(name as Landform),
+            )
+            .map(({ value: name, reason }) => ({
+              value: name,
+              label: valueName(name),
+              reason,
+            })),
         ]}
         onChange={(name) =>
           apply({ choices: { [key]: name || undefined } }, place)
@@ -356,7 +416,7 @@ export function MapSiteForm({
       />
     );
   };
-  const level = (key: keyof ISiteLevels) => {
+  const level = (key: 'woods' | 'hills') => {
     const by = locked?.[key];
     if (by)
       return (
@@ -424,18 +484,20 @@ export function MapSiteForm({
         {shapes && !locked?.size && (
           <Select
             label="Map Shape"
-            value={long ? 'long' : 'hexagon'}
+            value={shape}
             disabled={unread}
             onChange={(event) => {
-              if (event.target.value === 'hexagon')
-                return apply({ size: { radius: hexagonBefore } }, place);
-              if (!long) hexagonBefore = radius;
-              apply({ size: LONG }, place);
+              const to = event.target.value as MapShape;
+              const size =
+                to === 'hexagon'
+                  ? { radius: hexagonBefore() }
+                  : RECTANGLE_SIZES[to];
+              apply({ size }, place);
             }}
-            options={[
-              { value: 'hexagon', label: 'Hexagon' },
-              { value: 'long', label: 'Long' },
-            ]}
+            options={SHAPES.map((to) => ({
+              value: to,
+              label: titleWords(to),
+            }))}
           />
         )}
         <div className={shapes && !locked?.size ? undefined : 'col-span-2'}>
@@ -443,8 +505,8 @@ export function MapSiteForm({
             <LockedValue label="Size" by={locked.size}>
               {sizeName(recipe, sizes)}
             </LockedValue>
-          ) : long ? (
-            // There is one long size, so there is nothing to choose.
+          ) : shape !== 'hexagon' ? (
+            // There is one size of it, so there is nothing to choose.
             <dl>
               <dt className="text-text-theme-secondary mb-1 text-sm">Size</dt>
               <dd className="text-text-theme-primary flex min-h-8 items-center text-sm pointer-coarse:min-h-11">
@@ -475,7 +537,29 @@ export function MapSiteForm({
           </p>
         )}
         {level('woods')}
-        {level('hills')}
+        {/* The hills change nothing on a mountain side, the flank does. */}
+        {mountain ? (
+          <Select
+            label="Mountain On"
+            value={site.mountainOn ?? ANY}
+            disabled={unread}
+            onChange={(event) => {
+              const mountainOn = MOUNTAIN_FLANKS.find(
+                (flank) => flank === event.target.value,
+              );
+              apply({ levels: { mountainOn } }, place);
+            }}
+            options={[
+              ...MOUNTAIN_FLANKS.map((flank) => ({
+                value: flank,
+                label: flankName(flank, shape),
+              })),
+              { value: ANY, label: 'Either' },
+            ]}
+          />
+        ) : (
+          level('hills')
+        )}
         {offersWorks && (
           <div className="col-span-2">
             <Select
@@ -507,7 +591,7 @@ export function MapSiteForm({
           disabled={unread}
           lockedBy={locked?.number}
           // A code would change what is locked.
-          takesLong={shapes}
+          takesRectangles={shapes}
           takesCodes={!Object.values(locked ?? {}).some(Boolean)}
           takesWorks={offersWorks}
           numbered={(seed) => numberedMap(value, seed, facts, fixed)}

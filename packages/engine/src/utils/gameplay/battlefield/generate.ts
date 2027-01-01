@@ -23,6 +23,7 @@ import {
   DRY,
   hexesOf,
   icedStarts,
+  rangeOf,
   wetHexes,
 } from './draft';
 import { uneven } from './evenness';
@@ -134,7 +135,7 @@ function tryOf(
       }));
       // Beside a range there may be no room: then this try gives no lake.
       const dry =
-        draft.ridge && isLake(draft.site) && wetHexes(draft).length === 0;
+        rangeOf(draft) && isLake(draft.site) && wetHexes(draft).length === 0;
       const road =
         !drivable || drivable()
           ? []

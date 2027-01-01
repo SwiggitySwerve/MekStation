@@ -16,6 +16,7 @@ import { craterField } from './shapes/craterField';
 import { hills } from './shapes/hills';
 import { islands } from './shapes/islands';
 import { closeRange, mountains } from './shapes/mountains';
+import { mountainSide } from './shapes/mountainSide';
 import { plain } from './shapes/plain';
 import { valley } from './shapes/valley';
 import { settle } from './slopes';
@@ -31,6 +32,7 @@ const SHAPES: Partial<Record<Landform, (draft: IBattlefieldDraft) => void>> = {
   islands,
   canyon,
   crater_field: craterField,
+  mountain_side: mountainSide,
 };
 
 /**
