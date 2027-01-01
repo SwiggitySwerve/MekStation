@@ -34,6 +34,8 @@ export interface IGeneratedBoard {
   readonly board: IImportedBoard;
   /** Its recipe holds the number really used. */
   readonly origin: IBattlefieldOrigin;
+  /** The site's settlement did not fit, so the map has none. */
+  readonly settlementDropped?: true;
 }
 
 /**
@@ -66,9 +68,13 @@ export function generatedBoard({
       generatorNeeds({ mission, rows }),
     );
     if (!made.ok) continue;
-    const { recipe, hexes } = made.battlefield;
+    const { recipe, hexes, settlementDropped } = made.battlefield;
     const board = asImportedBoard(hexes, radius, generatedMapName(recipe.seed));
-    return { board, origin: { recipe, hexesHash: hashHexes(board) } };
+    return {
+      board,
+      origin: { recipe, hexesHash: hashHexes(board) },
+      ...(settlementDropped && { settlementDropped }),
+    };
   }
   return undefined;
 }

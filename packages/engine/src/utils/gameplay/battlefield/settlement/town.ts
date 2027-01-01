@@ -45,7 +45,6 @@ export const leastHouses = (radius: number): number =>
   radius < 8 ? 3 : radius < 12 ? 9 : 14;
 
 interface ITownPlan {
-  readonly sort: Sort;
   readonly middle: number;
   readonly streets: Streets;
   readonly square: readonly number[];
@@ -214,7 +213,7 @@ function planTown(
     score += 1.5 * (banks.toSorted((x, y) => y - x)[1] ?? 0);
   }
   score -= streets.size * 0.3;
-  return { sort, middle: centre, streets, square, score };
+  return { middle: centre, streets, square, score };
 }
 
 /** The sorts of town to try, the one the ground asks for first. */

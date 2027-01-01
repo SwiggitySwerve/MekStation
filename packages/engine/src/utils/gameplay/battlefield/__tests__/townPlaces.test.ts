@@ -27,8 +27,8 @@ const RIVER = townOn(TRIAL_SITES.valley!.river!);
 
 const seeds = (n: number) => Array.from({ length: n }, (_, k) => k + 1);
 
-// Over 400 seeds the averages are: denser 0.53, taller 0.85, 42.2 hexes of houses,
-// 1.89 hexes a house, 5.64 forks, a square in 0.26, 0.25 of the radius off centre.
+// Over 400 seeds the averages are: denser 0.50, taller 0.84, 41.7 hexes of houses,
+// 1.89 hexes a house, 5.75 forks, a square in 0.27, 0.23 of the radius off centre.
 describe('what makes it a town and no scatter of houses', () => {
   const figures = seeds(100).map((seed) =>
     townFigures(readTown(madeMap(PLAIN, seed, 12))),

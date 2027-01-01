@@ -24,7 +24,6 @@ import {
   type MapSide,
 } from '@/types/battlefield/Battlefield';
 import { plural } from '@/utils/formatting/plural';
-import { TRIES } from '@/utils/gameplay/battlefield/generate';
 import {
   type IOpeningFigures,
   OPENING_HEIGHT_LIMIT,
@@ -108,11 +107,7 @@ export function warningsOf({
   figures,
 }: IBattlefield): readonly string[] {
   return [
-    ...(uneven
-      ? [
-          `No even map came in ${TRIES} tries, so one side has more height, woods or water.`,
-        ]
-      : []),
+    ...(uneven ? ['One side has more height, woods or water.'] : []),
     ...(settlementDropped
       ? ['The town did not fit, so there are no buildings.']
       : []),
