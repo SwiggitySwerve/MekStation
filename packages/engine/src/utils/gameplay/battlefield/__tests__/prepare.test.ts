@@ -41,8 +41,8 @@ import {
   generateBattlefield,
 } from '../generate';
 import { prepareBattlefield } from '../prepare';
-import { TRIAL_SITES } from '../trialSites';
 import { ICE, mapOf, water } from './maps';
+import { TRIAL_SITES } from './trialSites';
 
 jest.mock('../convoyWay', () => {
   const real =
@@ -503,4 +503,14 @@ it('makes the caller say the deploy row of a recipe and the needs of a map', () 
     battlefieldOf(recipe, undefined);
   };
   expect(calls).toBeDefined();
+});
+
+it('refuses a map with works, which only the sandbox takes', () => {
+  const recipe = {
+    ...recipeOf(1, 8),
+    works: { kind: 'ramparts', holder: 'south' } as const,
+  };
+  expect(() =>
+    prepareBattlefield({ kind: 'generated', recipe }, usual(8)),
+  ).toThrow('Ramparts can only be laid in the sandbox for now.');
 });

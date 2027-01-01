@@ -1,5 +1,8 @@
-import { generateBattlefield } from '@/utils/gameplay/battlefield/generate';
-import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
+import { trialSite } from '@/utils/gameplay/battlefield/__tests__/trialSites';
+import {
+  GENERATOR_VERSION,
+  generateBattlefield,
+} from '@/utils/gameplay/battlefield/generate';
 
 import type { IMadeMap } from '../makeMap';
 
@@ -7,6 +10,12 @@ import { makeMaps } from '../mapBatch';
 
 const site = trialSite('valley', 'river', { woods: 'usual', hills: 'usual' });
 const SEEDS = [5, 6, 7];
+const RECIPES = SEEDS.map((seed) => ({
+  site,
+  seed,
+  radius: 5 as const,
+  generatorVersion: GENERATOR_VERSION,
+}));
 const direct = SEEDS.map((seed) =>
   generateBattlefield({ site, seed, radius: 5 }),
 );
@@ -66,7 +75,7 @@ afterEach(() => {
 
 it('makes the maps of the page, one for each seed in order, without a worker', async () => {
   const got: IMadeMap[] = [];
-  makeMaps({ site, radius: 5, seeds: SEEDS }, (map) => got.push(map));
+  makeMaps(RECIPES, (map) => got.push(map));
   // Nothing is made before the page has had a turn.
   expect(got).toHaveLength(0);
   await settle();
@@ -77,7 +86,7 @@ it('makes the maps of the page, one for each seed in order, without a worker', a
 
 it('hands the page one turn between two maps without a worker', async () => {
   const got: IMadeMap[] = [];
-  makeMaps({ site, radius: 5, seeds: SEEDS }, (map) => got.push(map));
+  makeMaps(RECIPES, (map) => got.push(map));
   await jest.advanceTimersByTimeAsync(0);
   expect(got.length).toBeLessThan(SEEDS.length);
 });
@@ -85,7 +94,7 @@ it('hands the page one turn between two maps without a worker', async () => {
 it('makes the same maps in a worker and ends it after the last', () => {
   Object.assign(globalThis, { Worker: FakeWorker });
   const got: IMadeMap[] = [];
-  makeMaps({ site, radius: 5, seeds: SEEDS }, (map) => got.push(map));
+  makeMaps(RECIPES, (map) => got.push(map));
   const [worker] = FakeWorker.all;
   expect(got).toHaveLength(0);
   worker!.run();
@@ -96,7 +105,7 @@ it('makes the same maps in a worker and ends it after the last', () => {
 it('goes on in the page when the worker cannot be used, without a map twice', async () => {
   Object.assign(globalThis, { Worker: FakeWorker });
   const got: IMadeMap[] = [];
-  makeMaps({ site, radius: 5, seeds: SEEDS }, (map) => got.push(map));
+  makeMaps(RECIPES, (map) => got.push(map));
   const [worker] = FakeWorker.all;
   worker!.onmessage!({
     data: { seed: 5, result: direct[0], ms: 1 },
@@ -110,7 +119,7 @@ it('goes on in the page when the worker cannot be used, without a map twice', as
 it('ends the worker on stop and tells nothing after it', async () => {
   Object.assign(globalThis, { Worker: FakeWorker });
   const onMap = jest.fn();
-  const stop = makeMaps({ site, radius: 5, seeds: SEEDS }, onMap);
+  const stop = makeMaps(RECIPES, onMap);
   const [worker] = FakeWorker.all;
   const late = worker!.onmessage!;
   stop();
@@ -122,7 +131,7 @@ it('ends the worker on stop and tells nothing after it', async () => {
 
 it('makes no more maps in the page after stop', async () => {
   const onMap = jest.fn();
-  const stop = makeMaps({ site, radius: 5, seeds: SEEDS }, onMap);
+  const stop = makeMaps(RECIPES, onMap);
   await jest.advanceTimersByTimeAsync(0);
   stop();
   const made = onMap.mock.calls.length;
@@ -133,8 +142,9 @@ it('makes no more maps in the page after stop', async () => {
 it('answers a map that throws with a failed one, and goes on', async () => {
   const got: IMadeMap[] = [];
   // A site the generator cannot read throws.
+  const unread = { ...site, groundCover: null } as never;
   makeMaps(
-    { site: { ...site, groundCover: null } as never, radius: 5, seeds: [1, 2] },
+    RECIPES.slice(0, 2).map((recipe) => ({ ...recipe, site: unread })),
     (map) => got.push(map),
   );
   await settle();
@@ -144,7 +154,8 @@ it('answers a map that throws with a failed one, and goes on', async () => {
 it('makes the maps with the works asked for', async () => {
   const got: IMadeMap[] = [];
   const works = { kind: 'ramparts', holder: 'south' } as const;
-  makeMaps({ site, radius: 8, seeds: [5], works }, (map) => got.push(map));
+  const recipe = { ...RECIPES[0]!, radius: 8 as const, works };
+  makeMaps([recipe], (map) => got.push(map));
   await settle();
   expect(results(got)).toEqual([
     generateBattlefield({ site, seed: 5, radius: 8, works }),

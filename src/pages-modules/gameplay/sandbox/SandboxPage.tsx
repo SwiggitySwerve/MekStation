@@ -16,6 +16,7 @@ import React, {
 } from 'react';
 
 import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
+import type { IMapChoice } from '@/types/battlefield/MapChoice';
 import type {
   ISandboxSetup,
   SandboxMap,
@@ -28,6 +29,11 @@ import {
   MAP_RADIUS_SELECT_OPTIONS,
   TERRAIN_PRESET_OPTIONS,
 } from '@/components/gameplay/generatedEncounterMap';
+import {
+  type IAskedMap,
+  useBattlefield,
+} from '@/components/gameplay/mapPicker/useBattlefield';
+import { usePlanets } from '@/components/gameplay/mapPicker/usePlanets';
 import { UnitPicker } from '@/components/gameplay/UnitPicker';
 import {
   sideBattleValue,
@@ -57,14 +63,11 @@ import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { TerrainPreset } from '@/types/encounter';
 import { newMapNumber } from '@/types/gameplay/BattleLimits';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
+import { choiceOf } from '@/utils/gameplay/battlefield/siteChoice';
 import { hasBothSides } from '@/utils/gameplay/sandboxSetup';
 
 import { CHECKING_STARTS, NO_MAP, UNMANNED } from './fightReasons';
-import {
-  GeneratedMapPanel,
-  type IRecipeChoice,
-  useBattlefield,
-} from './GeneratedMapPanel';
+import { GeneratedMapPanel } from './GeneratedMapPanel';
 import { type MapView, MapViewSwitch } from './MapViewSwitch';
 import { ResetsLine } from './ResetsLine';
 import { useStartCheck } from './useStartCheck';
@@ -129,7 +132,7 @@ export default function SandboxPage(): React.ReactElement {
   // Each kind keeps its own map while the other is shown.
   const [kind, setKind] = useState<MapKind>('preset');
   const [preset, setPreset] = useState<PresetMap>(FIRST_PRESET);
-  const [generated, setGenerated] = useState<IRecipeChoice>({
+  const [generated, setGenerated] = useState<IAskedMap>({
     recipe: FIRST_RECIPE,
   });
   const [finishCrippled, setFinishCrippled] = useState(true);
@@ -139,18 +142,24 @@ export default function SandboxPage(): React.ReactElement {
   const [view, setView] = useState<MapView>('one');
   const many = kind === 'generated' && view === 'many';
   /** The sheet a map was opened from, to show it again. */
-  const [opened, setOpened] = useState<{ code: string; first: number }>();
+  const [opened, setOpened] = useState<{
+    code: string;
+    sheet: IAskedMap;
+    from: number;
+  }>();
   const mapHeading = useRef<HTMLHeadingElement>(null);
   const battlefield = useBattlefield(
     kind === 'generated' && !many ? generated : undefined,
   );
   const { result, drawing } = battlefield;
+  const { recipe, place, levels, works } = generated;
+  const planets = usePlanets(kind === 'generated' ? place : undefined);
   const map: SandboxMap = useMemo(
     () =>
       kind === 'preset'
         ? preset
-        : { kind: 'generated', recipe: generated.recipe },
-    [kind, preset, generated.recipe],
+        : { kind: 'generated', ...choiceOf({ recipe, place, levels, works }) },
+    [kind, preset, recipe, place, levels, works],
   );
   const { setUnits: setPlayer } = player;
   const { setUnits: setOpponent } = opponent;
@@ -186,7 +195,7 @@ export default function SandboxPage(): React.ReactElement {
     if (last.map.kind === 'preset') setPreset(last.map);
     if (last.map.kind === 'generated') {
       setKind('generated');
-      setGenerated({ recipe: last.map.recipe });
+      setGenerated(choiceOf(last.map));
     }
   }, [setPlayer, setOpponent]);
 
@@ -266,26 +275,30 @@ export default function SandboxPage(): React.ReactElement {
     void router.push(SANDBOX_BATTLE_ROUTE);
   };
 
-  const chooseRecipe = (next: IRecipeChoice) => {
+  const chooseMap = (next: IAskedMap) => {
     choose();
     setMapLost(false);
     setGenerated(next);
   };
-  /** The sheet starts at the map number, or where it was opened from. */
-  const first =
-    many && opened?.code === recipeText(generated.recipe)
-      ? opened.first
-      : generated.recipe.seed;
-  const openMap = (recipe: IBattlefieldRecipe, from: number) => {
-    setOpened({ code: recipeText(recipe), first: from });
-    chooseRecipe({ recipe });
+  /** The sheet starts at the map number, or stands as a map left it. */
+  const left = opened?.code === recipeText(recipe) ? opened : undefined;
+  const sheet = left?.sheet ?? generated;
+  const openMap = (chosen: IMapChoice, from: number) => {
+    setOpened({
+      code: recipeText(chosen.recipe),
+      sheet: choiceOf(sheet),
+      from,
+    });
+    chooseMap(chosen);
     setView('one');
     // The sheet is long: the map is brought back into view.
     mapHeading.current?.focus();
   };
-  const fightOn = (recipe: IBattlefieldRecipe) => {
-    chooseRecipe({ recipe });
-    fight({ kind: 'generated', recipe });
+  const fightOn = (chosen: IBattlefieldRecipe) => {
+    const at = planets.placeOf(chosen);
+    const next = choiceOf({ recipe: chosen, place: at });
+    chooseMap(next);
+    fight({ kind: 'generated', ...next });
   };
 
   return (
@@ -364,9 +377,14 @@ export default function SandboxPage(): React.ReactElement {
             {many ? (
               <Suspense fallback={<LoadingState message="Loading..." />}>
                 <ManyMaps
-                  recipe={{ ...generated.recipe, seed: first }}
-                  typed={generated.typed}
-                  onChange={(recipe, typed) => chooseRecipe({ recipe, typed })}
+                  value={sheet}
+                  planets={planets}
+                  from={left?.from}
+                  typed={sheet.typed}
+                  onChange={(next, typed) => {
+                    setOpened(undefined);
+                    chooseMap({ ...next, typed });
+                  }}
                   onOpen={openMap}
                   forces={{
                     player: player.units,
@@ -378,10 +396,11 @@ export default function SandboxPage(): React.ReactElement {
               </Suspense>
             ) : kind === 'generated' ? (
               <GeneratedMapPanel
-                recipe={generated.recipe}
+                value={generated}
+                planets={planets}
                 battlefield={battlefield}
                 opening={starts.opening}
-                onChange={chooseRecipe}
+                onChange={chooseMap}
               />
             ) : (
               <>

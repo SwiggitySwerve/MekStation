@@ -29,9 +29,9 @@ import { joinRows, openLanes } from '../lanes';
 import { mixSeed } from '../mixSeed';
 import { worksRefusal } from '../pairs';
 import { readRecipe, recipeText } from '../recipe';
-import { TRIAL_SITES } from '../trialSites';
 import { layWorks } from '../works';
 import { findLine, frontOf, mayBuild } from '../worksLine';
+import { TRIAL_SITES } from './trialSites';
 
 const SITES = Object.entries(TRIAL_SITES)
   .filter(([landform]) => !worksRefusal(landform as Landform, 8))

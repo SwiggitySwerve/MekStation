@@ -33,13 +33,17 @@ const loadGenerator = () => import('./generatedBoard');
 const changedSince = (offered: number, now: number) =>
   offered !== now && { changed: CHANGED };
 
+/** What the map of a battle is made from. */
+type IBattleGround = Pick<IContractBattle, 'site'> &
+  Parameters<typeof battleSetup>[0];
+
 /**
  * The generated map of `battle` for `units` on the players' side, or why there
  * is none; undefined for a battle without a site. The size is the smallest one
  * maps are made in that is no smaller than the battle's own.
  */
 export async function missionBoard(
-  battle: IContractBattle,
+  battle: IBattleGround,
   units: number,
   { hidden }: { readonly hidden?: boolean } = {},
 ): Promise<IMissionBoard | INoMissionBoard | undefined> {

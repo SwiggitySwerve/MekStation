@@ -19,18 +19,18 @@ import {
   some,
 } from './siteWords';
 
+export const worksRequestSchema: z.ZodType<IWorksRequest> = z.strictObject({
+  kind: z.literal('ramparts'),
+  holder: z.enum(['north', 'south']),
+});
+
 export const battlefieldRecipeSchema: z.ZodType<IBattlefieldRecipe> =
   z.strictObject({
     site: siteProfileSchema,
     seed: mapSeedSchema,
     radius: z.literal([...SUPPORTED_MAP_RADII]),
     generatorVersion: z.literal(GENERATOR_VERSION),
-    works: z
-      .strictObject({
-        kind: z.literal('ramparts'),
-        holder: z.enum(['north', 'south']),
-      })
-      .optional(),
+    works: worksRequestSchema.optional(),
   });
 
 const PREFIX = 'mekmap1-';
@@ -38,6 +38,13 @@ const NOT_A_CODE =
   'This is not a complete map code. Paste all of it, from mekmap1- on.';
 const OTHER_VERSION =
   'This map code was made by another version of the map generator. It cannot be drawn here.';
+
+/**
+ * What any battle but a sandbox's says of a map with works: nobody there would
+ * be told who holds them, or that they were left out.
+ */
+export const WORKS_ELSEWHERE =
+  'Ramparts can only be laid in the sandbox for now.';
 
 /**
  * Why a site cannot be made at this radius, or not with the works asked for, or

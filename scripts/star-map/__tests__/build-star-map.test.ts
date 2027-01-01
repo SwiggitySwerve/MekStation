@@ -572,3 +572,61 @@ it('keeps the day a world was renamed, and no name it already had', () => {
     ['adhara', [30400101, 'Trip', 31500101, 'Adhara']],
   ]);
 });
+
+// Codes are twice the class (none 0, D 1, C 2, B 3, A 4), plus one where a
+// book publishes the entry.
+it('writes the main planet’s HPG station by day, published or not', () => {
+  const map = build(
+    system('A', [
+      { date: '2600-01-01', hpg: 'C' },
+      { date: '2900-02-02', hpg: { source: 'canon', value: 'A' } },
+      { date: '2950-03-03', hpg: 'A' },
+      { date: '3132-08-07', hpg: { source: 'canon', value: 'X' } },
+      { date: '3140-01-01', hpg: 'X' },
+      { date: '3150-01-01', hpg: { source: 'a book', value: 'D' } },
+    ]),
+    system('B', [{ date: '2900-01-01', faction: 'DC' }]),
+    system('C', [{ date: '2900-01-01', hpg: 'X' }]),
+  );
+  expect(map.hpg).toEqual([
+    [
+      'a',
+      [0, 4, 29000202, 9, 29500303, 8, 31320807, 1, 31400101, 0, 31500101, 3],
+    ],
+  ]);
+});
+
+it.each([
+  // Better from a later day on, and only while the main planet's is gone.
+  [[{ date: '2900-01-01', hpg: 'C' }], [{ date: '3000-01-01', hpg: 'A' }]],
+  [
+    [
+      { date: '2900-01-01', hpg: 'A' },
+      { date: '3132-08-07', hpg: 'X' },
+    ],
+    [{ date: '2900-01-01', hpg: 'B' }],
+  ],
+  [[], [{ date: '2900-01-01', hpg: 'D' }]],
+])('stops where another planet has a better station', (main, other) => {
+  const moon = { name: 'moon', sysPos: 1, type: 'TERRESTRIAL', event: other };
+  expect(() => build(system('Rich Moon', main, [moon]))).toThrow(
+    'Rich Moon has a better HPG station off its main planet',
+  );
+});
+
+it('takes a system whose other planets never have a better station', () => {
+  const moon = {
+    name: 'moon',
+    sysPos: 1,
+    type: 'TERRESTRIAL',
+    event: [{ date: '3000-01-01', hpg: 'B' }],
+  };
+  const map = build(system('A', [{ date: '2900-01-01', hpg: 'B' }], [moon]));
+  expect(map.hpg).toEqual([['a', [29000101, 6]]]);
+});
+
+it('stops at a station class it does not know', () => {
+  expect(() => build(system('A', [{ date: '2900-01-01', hpg: 'E' }]))).toThrow(
+    'Unknown HPG station',
+  );
+});

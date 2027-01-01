@@ -22,6 +22,7 @@ import {
 import { rowOfSide } from './crossing';
 import { battlefieldOf, GENERATOR_VERSION } from './generate';
 import { guaranteeFaults, SIDE } from './guarantees';
+import { WORKS_ELSEWHERE } from './recipe';
 
 /** What to say of a recipe the generator has no map for. */
 export const noMapText = ({ seed }: IBattlefieldRecipe): string =>
@@ -50,6 +51,7 @@ function generatedHexes(
     throw new Error(
       `Map ${recipe.seed} was made by another version of the map generator. Choose a new map.`,
     );
+  if (recipe.works) throw new Error(WORKS_ELSEWHERE);
   const made = battlefieldOf(recipe, generatorNeeds(needs));
   if (!made.ok) throw new Error(noMapText(recipe));
   return made.battlefield.hexes;

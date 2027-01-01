@@ -14,12 +14,12 @@ import {
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
+import { trialSite } from '../battlefield/__tests__/trialSites';
 import {
   generateBattlefield,
   GENERATOR_VERSION,
 } from '../battlefield/generate';
 import { worksRefusal } from '../battlefield/pairs';
-import { trialSite } from '../battlefield/trialSites';
 import { readBattleDeployment } from '../deployPlacement';
 import { createGameSession } from '../gameSessionCore';
 import { getHex } from '../hexGrid';

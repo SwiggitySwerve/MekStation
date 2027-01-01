@@ -5,6 +5,7 @@ it('reads the landforms, radii and seeds', () => {
     parseArgs(['--radius', '8,12', '--seeds', '250', '--from', '751']),
   ).toEqual({
     landform: 'valley',
+    climate: 'temperate',
     waters: ['river'],
     radii: [8, 12],
     seeds: 250,
@@ -25,6 +26,7 @@ it('reads who holds ramparts', () => {
 it('has a default for each', () => {
   expect(parseArgs([])).toEqual({
     landform: 'valley',
+    climate: 'temperate',
     waters: ['river'],
     radii: [5, 8, 12, 17],
     seeds: 1000,
@@ -36,8 +38,8 @@ it('has a default for each', () => {
 it('takes every water of the landform, or the one asked for', () => {
   expect(parseArgs(['--landform', 'hills']).waters).toEqual([
     'none',
-    'river',
     'lake',
+    'river',
   ]);
   // In either order.
   expect(parseArgs(['--water', 'lake', '--landform', 'plain']).waters).toEqual([

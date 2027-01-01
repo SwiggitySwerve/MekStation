@@ -13,11 +13,11 @@ import {
 } from '@/types/gameplay';
 import { UnitDesignError } from '@/types/unit/CombatUnitFamily';
 import { AI_FINISHES_CRIPPLED as ID } from '@/utils/gameplay/aiFinishesCrippledId';
+import { trialSite } from '@/utils/gameplay/battlefield/__tests__/trialSites';
 import {
   GENERATOR_VERSION,
   generateBattlefield,
 } from '@/utils/gameplay/battlefield/generate';
-import { trialSite } from '@/utils/gameplay/battlefield/trialSites';
 import {
   hasBothSides,
   sandboxSetupSchema,

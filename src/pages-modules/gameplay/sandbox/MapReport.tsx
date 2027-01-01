@@ -6,6 +6,7 @@ import React, { useEffect, useRef, useState } from 'react';
 
 import type { AppIconName } from '@/components/ui/AppIcon';
 
+import { STAR_MAP_STATE_ID } from '@/components/gameplay/mapPicker/PlanetField';
 import { Button, IconButton, Input } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import {
@@ -214,8 +215,8 @@ export const PRESSED = {
 export const NOT_SAVED = 'Not saved: this browser did not store it.';
 
 /**
- * Calls `act` for G, B or N on a wide screen, unless a field, dialog or menu
- * has the focus, the key is held or a modifier is down.
+ * Calls `act` for G, B or N on a wide screen, unless a field, list, dialog or
+ * menu has the focus, the key is held or a modifier is down.
  */
 function useMarkingKeys(act: (key: string) => void): void {
   const latest = useRef(act);
@@ -228,7 +229,7 @@ function useMarkingKeys(act: (key: string) => void): void {
       const at = event.target instanceof Element ? event.target : null;
       if (
         at?.closest(
-          'input, textarea, select, [contenteditable], [role="dialog"], [role="menu"]',
+          'input, textarea, select, [contenteditable], [role="dialog"], [role="menu"], [role="combobox"]',
         )
       )
         return;
@@ -249,6 +250,7 @@ export function MapReport({
   result,
   opening,
   drawing,
+  waiting,
   onNewMap,
   onPrevious,
   onRated,
@@ -263,6 +265,8 @@ export function MapReport({
    * its result, mark and note are not shown.
    */
   readonly drawing?: number;
+  /** The star map is not here, so no other map can be asked for. */
+  readonly waiting?: boolean;
   readonly onNewMap: () => void;
   /** Absent: there is no earlier map. */
   readonly onPrevious?: () => void;
@@ -356,6 +360,8 @@ export function MapReport({
             className="whitespace-nowrap max-md:px-2"
             title="New Map (N)"
             aria-keyshortcuts="N"
+            disabled={waiting}
+            aria-describedby={waiting ? STAR_MAP_STATE_ID : undefined}
             onClick={onNewMap}
           >
             New Map
