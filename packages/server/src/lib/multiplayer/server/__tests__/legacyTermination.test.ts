@@ -6,6 +6,7 @@ import {
 } from '@/engine/combatOutcomeBus';
 import { logger } from '@/utils/logger';
 
+import { recoverActiveMatches } from '../MatchRecovery';
 import {
   CREW_MATCH,
   CrewBattle,
@@ -310,6 +311,26 @@ describe.each([
     expect((await result())?.publishedAt).toBeNull();
     busy = false;
     await retryIsDue();
+    expect(outcomes).toEqual([CREW_MATCH]);
+    expect((await result())?.publishedAt).toEqual(expect.any(String));
+  });
+
+  it('offers the result of an ended battle once with every server start', async () => {
+    stop();
+    await forfeit('end');
+    await battle.host.closeMatch();
+    let busy = true;
+    stop = subscribeToCombatOutcome(({ matchId }) => {
+      if (busy) throw new Error('campaign busy');
+      outcomes.push(matchId);
+    });
+    // No host opens for it, so nothing asks again before the next start.
+    expect((await recoverActiveMatches(battle.store)).hosts.size).toBe(0);
+    busy = false;
+    await retryIsDue();
+    expect(outcomes).toEqual([]);
+    expect((await result())?.publishedAt).toBeNull();
+    await recoverActiveMatches(battle.store);
     expect(outcomes).toEqual([CREW_MATCH]);
     expect((await result())?.publishedAt).toEqual(expect.any(String));
   });

@@ -7,9 +7,10 @@ import type { ServerMatchHostOutcomePublisher } from './ServerMatchHostOutcomePu
 import { hasCombatOutcomeOutbox } from './IMatchStore';
 
 /**
- * False only when a listener failed: the row stays pending and the host offers
- * it again. With nobody listening there is nothing to repeat, and the row
- * waits for the next host.
+ * False only when a listener failed: the row stays pending and a running host
+ * offers it again. With nobody listening there is nothing to repeat. A pending
+ * row of an ended battle, which gets no host, is offered once with each server
+ * start (`MatchRecovery.ts`).
  */
 export async function publishDurableCombatOutcome(
   store: IMatchStore,
