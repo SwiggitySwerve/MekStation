@@ -314,27 +314,30 @@ export function GeneratedMapForm({
             </dl>
           )}
         </div>
-        <Select
-          label="Settlement"
-          value={site.settlement}
-          disabled={settlements.length < 2}
-          description={
-            settlements.length < 2 ? 'Towns need gentler ground.' : undefined
-          }
-          onChange={(event) =>
-            place(
-              site.landform,
-              site.water,
-              { woods, hills },
-              event.target.value as Settlement,
-            )
-          }
-          options={settlements.map((settlement) => ({
-            value: settlement,
-            label: titleWords(settlement),
-          }))}
-        />
-        <div>
+        {/* Side by side only where the names of the sizes fit. */}
+        <div className="col-span-2 @2xl:col-span-1">
+          <Select
+            label="Settlement"
+            value={site.settlement}
+            disabled={settlements.length < 2}
+            description={
+              settlements.length < 2 ? 'Towns need gentler ground.' : undefined
+            }
+            onChange={(event) =>
+              place(
+                site.landform,
+                site.water,
+                { woods, hills },
+                event.target.value as Settlement,
+              )
+            }
+            options={settlements.map((settlement) => ({
+              value: settlement,
+              label: titleWords(settlement),
+            }))}
+          />
+        </div>
+        <div className="col-span-2 @2xl:col-span-1">
           <Select
             label="Size"
             value={String(recipe.radius)}
