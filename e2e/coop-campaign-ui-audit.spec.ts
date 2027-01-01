@@ -401,7 +401,7 @@ async function auditGuestMissionLaunch(
 async function readGuestMirrorBalance(page: Page): Promise<number> {
   const text = (await page.getByTestId('finances-balance').textContent()) ?? '';
   expect(text.toLowerCase()).not.toContain('pending');
-  const numeric = Number(text.replace(/[^\d-]/g, ''));
+  const numeric = Number(text.match(/-?\d[\d,]*/)?.[0].replaceAll(',', ''));
   if (!Number.isFinite(numeric)) {
     throw new Error(`Unable to parse guest mirror balance from "${text}"`);
   }

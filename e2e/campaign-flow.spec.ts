@@ -496,7 +496,7 @@ test.describe('Campaign Flow - Roster', () => {
     async ({ page }) => {
       const campaignId = await createRosteredCampaignViaWizard(page);
 
-      await page.reload({ waitUntil: 'networkidle' });
+      await page.reload();
       await waitForE2EHydration(page);
       await expect(page).toHaveURL(
         new RegExp(`/gameplay/campaigns/${campaignId}$`),
@@ -710,7 +710,7 @@ test.describe('Campaign Flow - Mission Generation', () => {
         offerName,
         { timeout: 20_000 },
       );
-      await page.reload({ waitUntil: 'networkidle' });
+      await page.reload();
       await waitForE2EHydration(page);
       await expect(page.getByTestId(`mission-card-${offerId}`)).toContainText(
         offerName,

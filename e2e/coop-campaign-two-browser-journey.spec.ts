@@ -78,7 +78,7 @@ async function readGuestMirrorSalvage(page: Page): Promise<number> {
 async function readRenderedNumber(page: Page, testId: string): Promise<number> {
   const text = (await page.getByTestId(testId).textContent()) ?? '';
   expect(text.toLowerCase()).not.toContain('pending');
-  const numeric = Number(text.replace(/[^\d-]/g, ''));
+  const numeric = Number(text.match(/-?\d[\d,]*/)?.[0].replaceAll(',', ''));
   if (!Number.isFinite(numeric)) {
     throw new Error(`Unable to parse ${testId} from "${text}"`);
   }

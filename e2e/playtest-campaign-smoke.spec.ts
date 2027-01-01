@@ -48,7 +48,7 @@ const CAMPAIGN_SUBROUTES: readonly ICampaignSubRoute[] = [
   {
     path: '',
     label: 'Dashboard',
-    headingPattern: /dashboard|campaign|overview/i,
+    headingPattern: /operations queue/i,
   },
   { path: '/personnel', label: 'Personnel', headingPattern: /personnel/i },
   { path: '/forces', label: 'Forces', headingPattern: /forces/i },

@@ -187,7 +187,7 @@ test.describe('organic campaign contract acceptance', () => {
           timeout: 20_000,
         });
 
-        await page.reload({ waitUntil: 'networkidle' });
+        await page.reload();
         await waitForE2EHydration(page);
         await expect(page.getByTestId(`mission-card-${offerId}`)).toContainText(
           offerName!,
