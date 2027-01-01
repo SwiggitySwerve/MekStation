@@ -15,7 +15,7 @@ export function UnitsBelow({
   side,
 }: {
   readonly session: IGameSession;
-  /** Whose units to name: nobody else knows the round. Absent: everybody's. */
+  /** Whose units to name. Absent: everybody's. */
   readonly side: GameSide | undefined;
 }): React.ReactElement | null {
   if (!below) return null;
@@ -26,7 +26,8 @@ export function UnitsBelow({
         return held && (side === undefined || own === side) ? (
           <BattleRow key={id} data-testid={`unit-below-${id}`}>
             <AppIcon name="tunnel-in" size="inline" label="In a Tunnel" />
-            <span>{name}</span>Up at the End of Round {held.due}
+            <span>{name}</span>
+            {held.comesUp && `Up at the End of Round ${held.comesUp.due}`}
           </BattleRow>
         ) : null;
       })}

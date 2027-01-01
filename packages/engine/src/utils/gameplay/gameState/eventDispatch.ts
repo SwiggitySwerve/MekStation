@@ -64,6 +64,7 @@ import {
   type IUnitGotOffPayload,
   type IUnitCameUpPayload,
   type IUnitWentBelowPayload,
+  type ITunnelExitChosenPayload,
   type IUnitRetreatedPayload,
   type IUnitStoodPayload,
   type IUnitStuckPayload,
@@ -98,7 +99,11 @@ import {
   applyRuntimeMovementStateChanged,
 } from './actionLocking';
 import { applyAircraftCrashed } from './aircraftCrash';
-import { applyUnitCameUp, applyUnitWentBelow } from './belowState';
+import {
+  applyTunnelExitChosen,
+  applyUnitCameUp,
+  applyUnitWentBelow,
+} from './belowState';
 import {
   applyCriticalHitResolved,
   applyDamageApplied,
@@ -371,6 +376,9 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
   [GameEventType.UnitGotOff]: withPayload<IUnitGotOffPayload>(applyUnitGotOff),
   [GameEventType.UnitWentBelow]:
     withPayload<IUnitWentBelowPayload>(applyUnitWentBelow),
+  [GameEventType.TunnelExitChosen]: withPayload<ITunnelExitChosenPayload>(
+    applyTunnelExitChosen,
+  ),
   [GameEventType.UnitCameUp]: withPayload<IUnitCameUpPayload>(applyUnitCameUp),
   [GameEventType.UnitRetreated]:
     withPayload<IUnitRetreatedPayload>(applyUnitRetreated),
@@ -434,10 +442,11 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
 };
 
 export function applyEvent(state: IGameState, event: IGameEvent): IGameState {
-  // These move a unit between the board and its carrier or tunnel themselves.
+  // These read or change who is aboard or in a tunnel themselves.
   return event.type === GameEventType.UnitBoarded ||
     event.type === GameEventType.UnitGotOff ||
     event.type === GameEventType.UnitWentBelow ||
+    event.type === GameEventType.TunnelExitChosen ||
     event.type === GameEventType.UnitCameUp
     ? reduceEvent(state, event)
     : reduceWithPassengers(state, (all) => reduceEvent(all, event));

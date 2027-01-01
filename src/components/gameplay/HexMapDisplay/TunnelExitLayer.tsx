@@ -18,6 +18,9 @@ const PICKED_PAINT = {
   edge: MAP_TUNNEL_PAINT.fill,
 } as const;
 
+/** Clear of the mark of the entrance, which hangs in the same hex. */
+const ABOVE_THE_ARCH = -0.25;
+
 export function TunnelExitLayer({
   session: {
     id,
@@ -31,8 +34,8 @@ export function TunnelExitLayer({
   readonly playerSide: GameSide | null;
 }): React.ReactElement | null {
   const choice = useTunnelChoiceIn(id);
-  const waiting = Object.values(below ?? {}).filter(
-    ({ unit }) => unit.side === playerSide,
+  const waiting = Object.values(below ?? {}).flatMap(({ unit, comesUp }) =>
+    unit.side === playerSide && comesUp ? [{ unit, ...comesUp }] : [],
   );
   if (!choice && waiting.length === 0) return null;
   return (
@@ -45,7 +48,7 @@ export function TunnelExitLayer({
             hex={exit}
             icon="tunnel-out"
             paint={MAP_TUNNEL_PAINT}
-            rise={0}
+            rise={ABOVE_THE_ARCH}
             text={`R${due}`}
             label={`${name} comes up at hex ${exit.q}, ${exit.r} at the end of round ${due}`}
             mapKey="tunnel-exit"
@@ -61,7 +64,7 @@ export function TunnelExitLayer({
               hex={each.hex}
               icon="tunnel-out"
               paint={isPicked(choice, each) ? PICKED_PAINT : MAP_TUNNEL_PAINT}
-              rise={0}
+              rise={ABOVE_THE_ARCH}
               text={`R${each.due}`}
               label={`Entrance ${each.number}, up at the end of round ${each.due}`}
               mapKey="tunnel-exit"

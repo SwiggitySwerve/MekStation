@@ -258,11 +258,10 @@ it.each<[GameEventType, unknown, string]>([
   [T.C3NetworkChosen, { ...unit, peerId: 'o1' }, '<link> Atlas C3 → Locust'],
   [T.C3NetworkChosen, { ...unit, peerId: null }, '<unlink> Atlas C3'],
   [
-    T.UnitWentBelow,
-    { ...unit, entrance: hex, exit: { q: 2, r: 5 }, due: 4 },
-    '<tunnel-in> Atlas Up at 2,5 End of Round 4',
+    T.TunnelExitChosen,
+    { ...unit, exit: { q: 2, r: 5 }, due: 4 },
+    '<location> Atlas Up at 2,5 End of Round 4',
   ],
-  // As the other side reads it.
   [T.UnitWentBelow, { ...unit, entrance: hex }, '<tunnel-in> Atlas 4,-1'],
   [T.UnitCameUp, { ...unit, position: hex }, '<tunnel-out> Atlas 4,-1'],
   [

@@ -34,6 +34,9 @@ const goesIn = after(GameEventType.UnitWentBelow, {
   unitId: MOLE,
   tunnelId: 'north',
   entrance: { q: 0, r: 0 },
+});
+const choosesExit = after(GameEventType.TunnelExitChosen, {
+  unitId: MOLE,
   exit: { q: 0, r: 9 },
   due: 3,
 });
@@ -48,6 +51,7 @@ it('says nothing of a unit that goes in and comes up out of sight', () => {
   const fold = foldWhen(GameSide.Player, () => true);
   expect(contactIn(fold)).toBeUndefined();
   expect(fold.next(goesIn)).toBeNull();
+  expect(fold.next(choosesExit)).toBeNull();
   expect(fold.next(comesUp)).toBeNull();
   expect(stateOf(fold)).not.toHaveProperty('below');
 });
@@ -62,16 +66,18 @@ it('tells who saw it go in where, and neither the exit nor the time', () => {
     tunnelId: 'north',
     entrance: { q: 0, r: 0 },
   });
+  expect(fold.next(choosesExit)).toBeNull();
   expect(contactIn(fold)).toMatchObject({ seen: false });
   expect(JSON.stringify(stateOf(fold))).not.toContain('"due"');
 });
 
 it('tells its own side everything', () => {
   const fold = foldWhen(GameSide.Opponent, () => true);
-  const told = fold.next(goesIn)?.events.map(({ payload }) => payload);
-  expect(told).toContainEqual(goesIn.payload);
+  for (const event of [goesIn, choosesExit])
+    expect(
+      fold.next(event)?.events.map(({ payload }) => payload),
+    ).toContainEqual(event.payload);
   expect(stateOf(fold).below?.[MOLE]).toMatchObject({
-    exit: { q: 0, r: 9 },
-    due: 3,
+    comesUp: { exit: { q: 0, r: 9 }, due: 3 },
   });
 });

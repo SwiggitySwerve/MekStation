@@ -216,6 +216,8 @@ export enum GameEventType {
   UnitGotOff = 'unit_got_off',
   /** A platoon or squad went into a tunnel. */
   UnitWentBelow = 'unit_went_below',
+  /** Where and when a unit in a tunnel is to come up: its side's secret. */
+  TunnelExitChosen = 'tunnel_exit_chosen',
   /** A unit in a tunnel is back on the board. */
   UnitCameUp = 'unit_came_up',
   /**

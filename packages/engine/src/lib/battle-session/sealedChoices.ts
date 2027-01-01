@@ -96,9 +96,10 @@ const isSecretUnitOrder = (order: UnitOrder): boolean =>
 
 /**
  * An order only its side is told of while the battle runs: such artillery, work
- * on demolition charges, laying mines, or the hex a reinforcement is to arrive
- * in. The others learn of it from what comes of it, the shell coming down, the
- * charges going off or the unit arriving, and of all of them at the end.
+ * on demolition charges, laying mines, the hex a reinforcement is to arrive in,
+ * or the exit of a unit in a tunnel. The others learn of it from what comes of
+ * it, the shell coming down, the charges going off, the unit arriving or coming
+ * up, and of all of them at the end.
  */
 export function isSecretOrder(event: {
   readonly type: string;
@@ -107,6 +108,7 @@ export function isSecretOrder(event: {
   return (
     isSecretFireMission(event) ||
     event.type === GameEventType.ArrivalHexChosen ||
+    event.type === GameEventType.TunnelExitChosen ||
     (event.type === GameEventType.UnitOrderGiven &&
       isSecretUnitOrder((event.payload as IUnitOrderGivenPayload).order))
   );

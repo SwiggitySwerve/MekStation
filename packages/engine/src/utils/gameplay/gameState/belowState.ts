@@ -9,6 +9,7 @@ import type {
   IGameState,
 } from '@/types/gameplay/GameSessionStateTypes';
 import type {
+  ITunnelExitChosenPayload,
   IUnitCameUpPayload,
   IUnitWentBelowPayload,
 } from '@/types/gameplay/GameSessionStatusEvents';
@@ -26,7 +27,7 @@ export function withBelow<T extends Below>(
 /** Takes a unit off the board and into the tunnel. */
 export function applyUnitWentBelow(
   state: IGameState,
-  { unitId, tunnelId, entrance, exit, due }: IUnitWentBelowPayload,
+  { unitId, tunnelId, entrance }: IUnitWentBelowPayload,
 ): IGameState {
   const { [unitId]: unit, ...units } = state.units;
   if (!unit) return state;
@@ -34,9 +35,22 @@ export function applyUnitWentBelow(
     { ...state, units },
     {
       ...state.below,
-      [unitId]: { tunnelId, entrance, exit, since: state.turn, due, unit },
+      [unitId]: { tunnelId, entrance, since: state.turn, unit },
     },
   );
+}
+
+/** Keeps with a unit below where and when it is to come up. */
+export function applyTunnelExitChosen(
+  state: IGameState,
+  { unitId, exit, due }: ITunnelExitChosenPayload,
+): IGameState {
+  const held = state.below?.[unitId];
+  if (!held) return state;
+  return withBelow(state, {
+    ...state.below,
+    [unitId]: { ...held, comesUp: { exit, due } },
+  });
 }
 
 /** Puts a unit back on the board as it went in, in the hex the event names. */

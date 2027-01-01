@@ -113,8 +113,13 @@ const MUTATIONS: Readonly<
     (p) => (p['facing'] = 'south'),
   ],
   unit_went_below: [
+    (p) => delete p['entrance'],
+    (p) => (p['exit'] = { q: 1, r: -8 }),
+    (p) => (p['tunnelId'] = 1),
+  ],
+  tunnel_exit_chosen: [
     (p) => delete p['exit'],
-    (p) => (p['turn'] = 4),
+    (p) => (p['entrance'] = { q: 1, r: 2 }),
     (p) => (p['due'] = 'soon'),
   ],
   unit_came_up: [

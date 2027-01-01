@@ -118,6 +118,9 @@ export const VALID_COMBAT_MISSION_EVENT_PAYLOADS: Readonly<
     unitId: 'player-3-foot-platoon',
     tunnelId: 'north',
     entrance: { q: 1, r: 2 },
+  },
+  tunnel_exit_chosen: {
+    unitId: 'player-3-foot-platoon',
     exit: { q: 1, r: -8 },
     due: 5,
   },

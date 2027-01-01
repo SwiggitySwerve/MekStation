@@ -8,7 +8,6 @@
  */
 import type { ITunnel } from '@/types/battlefield/Tunnel';
 import type {
-  IBelow,
   IGameCreatedPayload,
   IGameSession,
   IGameState,
@@ -19,6 +18,7 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 import type {
+  ITunnelExitChosenPayload,
   IUnitCameUpPayload,
   IUnitWentBelowPayload,
 } from '@/types/gameplay/GameSessionStatusEvents';
@@ -249,7 +249,10 @@ export function turnsAboveGround(
 
 const appended = (
   session: IGameSession,
-  payload: IUnitWentBelowPayload | IUnitCameUpPayload,
+  payload:
+    | IUnitWentBelowPayload
+    | ITunnelExitChosenPayload
+    | IUnitCameUpPayload,
   type: GameEventType,
 ): IGameSession =>
   appendEvent(session, {
@@ -264,7 +267,11 @@ const appended = (
     payload,
   });
 
-/** The unit spends its movement on going in. Throws when the rules refuse it. */
+/**
+ * The unit spends its movement on going in. Throws when the rules refuse it.
+ * Two events in one order: what the others may see, and the exit, which they
+ * are not told.
+ */
 export function enterTunnel(
   session: IGameSession,
   board: IHexGrid,
@@ -277,16 +284,19 @@ export function enterTunnel(
   if (!offer || !chosen || refusal)
     throw new GameplayActionRefused(refusal ?? 'No tunnel leads there');
   const { q, r } = session.currentState.units[unitId]!.position;
-  return appended(
+  const below = appended(
     lockMovement(session, unitId),
+    { unitId, tunnelId: offer.tunnel.id, entrance: { q, r } },
+    GameEventType.UnitWentBelow,
+  );
+  return appended(
+    below,
     {
       unitId,
-      tunnelId: offer.tunnel.id,
-      entrance: { q, r },
       exit: { q: chosen.hex.q, r: chosen.hex.r },
       due: chosen.due,
     },
-    GameEventType.UnitWentBelow,
+    GameEventType.TunnelExitChosen,
   );
 }
 
@@ -299,7 +309,8 @@ export function enterTunnel(
  */
 function surfaceAt(
   state: IGameState,
-  { unit, exit }: IBelow,
+  unit: IUnitGameState,
+  exit: IHexCoordinate,
   late: number,
   field: IStandField,
 ): IHexCoordinate | undefined {
@@ -328,11 +339,15 @@ export function bringUpFromTunnels(
   const grid = effectiveSessionGrid(session, field.board);
   if (!grid) return session;
   const due = session.units
-    .flatMap(({ id }) => below[id] ?? [])
-    .filter((held) => held.due <= turn)
+    .flatMap(({ id }) => {
+      const { unit, since, comesUp } = below[id] ?? {};
+      return unit && comesUp && comesUp.due <= turn
+        ? [{ unit, since: since ?? turn, ...comesUp }]
+        : [];
+    })
     .toSorted((a, b) => a.since - b.since);
-  return due.reduce((next, held) => {
-    const hex = surfaceAt(next.currentState, held, turn - held.due, {
+  return due.reduce((next, { unit, exit, due: round }) => {
+    const hex = surfaceAt(next.currentState, unit, exit, turn - round, {
       ...field,
       grid,
     });
@@ -340,9 +355,9 @@ export function bringUpFromTunnels(
     return appended(
       next,
       {
-        unitId: held.unit.id,
+        unitId: unit.id,
         position: { q: hex.q, r: hex.r },
-        facing: held.unit.facing,
+        facing: unit.facing,
         turn,
       },
       GameEventType.UnitCameUp,

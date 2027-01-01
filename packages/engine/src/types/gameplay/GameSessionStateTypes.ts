@@ -295,10 +295,13 @@ export interface IPassenger extends IPlaceAboard {
 export interface IBelow {
   readonly tunnelId: string;
   readonly entrance: IHexCoordinate;
-  readonly exit: IHexCoordinate;
-  /** The turn it went in, and the one at whose end it is to come up. */
+  /** The turn it went in. */
   readonly since: number;
-  readonly due: number;
+  /**
+   * Where it is to come up, and the turn at whose end. Absent for a reader who
+   * was not told (`TunnelExitChosen`).
+   */
+  readonly comesUp?: { readonly exit: IHexCoordinate; readonly due: number };
   readonly unit: IUnitGameState;
 }
 

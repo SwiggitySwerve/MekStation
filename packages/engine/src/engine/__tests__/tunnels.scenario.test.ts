@@ -1,9 +1,11 @@
+import { filterSealedChoices } from '@/lib/battle-session/sealedChoices';
 /** Infantry tunnels in played battles: who goes in, when it comes up, and how
  * a battle with a unit below ends. */
 import {
   GameEventType,
   GamePhase,
   GameSide,
+  type ITunnelExitChosenPayload,
   type IUnitCameUpPayload,
   type IUnitWentBelowPayload,
 } from '@/types/gameplay';
@@ -106,6 +108,7 @@ describe('who may go in', () => {
     expect(offerOf(battle)?.refusal).toBe(reason);
     expect(() => battle.enterTunnel('mole', exits[0]!)).toThrow();
     expect(eventsOf(battle, GameEventType.UnitWentBelow)).toEqual([]);
+    expect(eventsOf(battle, GameEventType.TunnelExitChosen)).toEqual([]);
   });
 
   it('not one that swarms an enemy', () => {
@@ -194,24 +197,31 @@ describe('the way through', () => {
         exits: [{ q: 0, r: -17 }],
       });
       const { events } = battle.getSession();
-      expect(events.slice(-2).map(({ type }) => type)).toEqual([
+      expect(events.slice(-3).map(({ type }) => type)).toEqual([
         GameEventType.MovementLocked,
         GameEventType.UnitWentBelow,
+        GameEventType.TunnelExitChosen,
       ]);
-      expect(events.at(-1)).toMatchObject({
+      expect(events.at(-2)).toMatchObject({
         actorId: 'mole',
         payload: {
           unitId: 'mole',
           tunnelId: 'north',
           entrance: home,
-          exit: exits[0],
-          due: 3,
         } satisfies IUnitWentBelowPayload,
+      });
+      expect(events.at(-1)).toMatchObject({
+        actorId: 'mole',
+        payload: {
+          unitId: 'mole',
+          exit: exits[0]!,
+          due: 3,
+        } satisfies ITunnelExitChosenPayload,
       });
       expect(stateOf(battle).units).not.toHaveProperty('mole');
       expect(stateOf(battle).below?.['mole']).toMatchObject({
         since: 1,
-        due: 3,
+        comesUp: { due: 3 },
       });
       const acted = () =>
         battle
@@ -468,6 +478,40 @@ describe('the end of a battle with a unit below', () => {
     expect(verdict()).toBeNull();
     battle.enterTunnel('mole', exits[0]!);
     expect(verdict()).toBeNull();
+  });
+});
+
+describe('what the other side is told', () => {
+  const told = (battle: InteractiveSession) => {
+    const { id, events } = battle.getSession();
+    const shown = filterSealedChoices({ events }, new Set(['target']));
+    return { shown, state: deriveState(id, shown) };
+  };
+
+  it('is the entrance, neither the exit nor the turn', () => {
+    const { battle, home } = below();
+    const { shown, state } = told(battle);
+    expect(shown.at(-1)).toMatchObject({
+      type: GameEventType.UnitWentBelow,
+      payload: { unitId: 'mole', tunnelId: 'north', entrance: home },
+    });
+    const text = JSON.stringify(shown.slice(1).map(({ payload }) => payload));
+    expect(text).not.toContain('"exit"');
+    expect(text).not.toContain('"due"');
+    expect(state.units).not.toHaveProperty('mole');
+    expect(state.below?.['mole']).not.toHaveProperty('comesUp');
+  });
+
+  it('makes the same battle again once the unit is up', () => {
+    const { battle } = below();
+    toTurn(battle, 3);
+    expect(cameUp(battle)).toHaveLength(1);
+    const { shown, state } = told(battle);
+    expect(shown.map(({ type }) => type)).not.toContain(
+      GameEventType.TunnelExitChosen,
+    );
+    expect(state.units).toEqual(stateOf(battle).units);
+    expect(state).not.toHaveProperty('below');
   });
 });
 

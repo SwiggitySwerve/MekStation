@@ -25,9 +25,9 @@ const line = (type: GameEventType, payload: unknown) =>
 it.each<[GameEventType, Record<string, unknown>, string]>([
   [GameEventType.TurnStarted, {}, 'Round 3 started'],
   [
-    GameEventType.UnitWentBelow,
-    { unitId: 'a', entrance: { q: 1, r: 2 }, exit: { q: 3, r: 4 }, due: 5 },
-    'Went into a tunnel, up at 3,4 at the end of round 5',
+    GameEventType.TunnelExitChosen,
+    { unitId: 'a', exit: { q: 3, r: 4 }, due: 5 },
+    'Atlas is to come up at 3,4 at the end of round 5',
   ],
   [
     GameEventType.UnitWentBelow,

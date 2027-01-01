@@ -32,14 +32,17 @@ function inTunnel() {
     } as IGameEvent);
   const before = opened.currentState;
   const entrance = before.units['attacker']!.position;
-  const state = then(before, GameEventType.UnitWentBelow, {
+  const untold = then(before, GameEventType.UnitWentBelow, {
     unitId: 'attacker',
     tunnelId: 'north',
     entrance,
+  });
+  const state = then(untold, GameEventType.TunnelExitChosen, {
+    unitId: 'attacker',
     exit: EXIT,
     due: before.turn + 1,
   });
-  return { before, state, then, entrance };
+  return { before, state, untold, then, entrance };
 }
 
 it('is off the board and still a unit of the battle', () => {
@@ -68,6 +71,33 @@ it('comes up as it went in, where the event says', () => {
   expect(up.units['attacker']).not.toHaveProperty('cameOffHost');
 });
 
+it('comes up the same for a reader who was told no exit', () => {
+  const { state, untold, then } = inTunnel();
+  expect(untold.below!['attacker']).not.toHaveProperty('comesUp');
+  const play = (from: IGameState) => {
+    const next = then(from, GameEventType.TurnStarted, {}, from.turn + 1);
+    return then(next, GameEventType.UnitCameUp, {
+      unitId: 'attacker',
+      position: EXIT,
+      facing: 2,
+      turn: next.turn,
+    });
+  };
+  expect(play(untold)).not.toHaveProperty('below');
+  expect(play(untold).units).toEqual(play(state).units);
+});
+
+it('forgets an exit told only after the unit came up', () => {
+  const { before, then } = inTunnel();
+  expect(
+    then(before, GameEventType.TunnelExitChosen, {
+      unitId: 'attacker',
+      exit: EXIT,
+      due: 2,
+    }),
+  ).toBe(before);
+});
+
 it('is reached by a new turn, and stays below', () => {
   const { state, then } = inTunnel();
   const held = state.below!['attacker']!;
@@ -78,7 +108,7 @@ it('is reached by a new turn, and stays below', () => {
     },
   };
   const next = then(moved, GameEventType.TurnStarted, {}, state.turn + 1);
-  expect(next.below!['attacker']).toMatchObject({ due: held.due, exit: EXIT });
+  expect(next.below!['attacker']).toMatchObject({ comesUp: held.comesUp });
   expect(next.below!['attacker']!.unit.hexesMovedThisTurn).toBe(0);
   expect(next.units).not.toHaveProperty('attacker');
 });

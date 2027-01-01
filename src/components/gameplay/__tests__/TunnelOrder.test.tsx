@@ -83,8 +83,8 @@ const THREE: ITunnelSetting = {
   ],
 };
 const order = () => screen.getByRole('button', { name: 'Enter Tunnel' });
-const wentBelow = (battle: Battle) =>
-  eventsOf(battle, GameEventType.UnitWentBelow);
+const exitChosen = (battle: Battle) =>
+  eventsOf(battle, GameEventType.TunnelExitChosen);
 
 afterEach(leaveTunnelChoice);
 
@@ -104,9 +104,9 @@ it('offers each exit with its turns below and above ground, and goes in', () => 
   expect(screen.getByTestId('tunnel-due')).toHaveTextContent(
     'Up at the End of Round 2',
   );
-  expect(wentBelow(battle)).toEqual([]);
+  expect(exitChosen(battle)).toEqual([]);
   fireEvent.click(order());
-  expect(wentBelow(battle)).toMatchObject([
+  expect(exitChosen(battle)).toMatchObject([
     { payload: { unitId: 'mole', exit: exits[1], due: 2 } },
   ]);
 
@@ -210,12 +210,36 @@ it('keeps the exit out of the log the other side reads', () => {
   toTurn(battle, 2);
   const { events, units } = battle.getSession();
   const read = (side: GameSide) =>
-    withoutEnemySecrets(events, units, side).find(
-      ({ type }) => type === GameEventType.UnitWentBelow,
-    )!.payload;
-  expect(read(GameSide.Player)).toMatchObject({ exit: exits[0], due: 2 });
-  const theirs = read(GameSide.Opponent);
-  expect(theirs).toMatchObject({ unitId: 'mole', entrance: home });
-  expect(theirs).not.toHaveProperty('exit');
-  expect(theirs).not.toHaveProperty('due');
+    withoutEnemySecrets(events, units, side)
+      .filter(({ type }) =>
+        [GameEventType.UnitWentBelow, GameEventType.TunnelExitChosen].includes(
+          type,
+        ),
+      )
+      .map(({ payload }) => payload);
+  const seen = { unitId: 'mole', tunnelId: 'north', entrance: home };
+  const secret = { unitId: 'mole', exit: exits[0], due: 2 };
+  expect(read(GameSide.Player)).toEqual([seen, secret]);
+  expect(read(GameSide.Opponent)).toEqual([seen]);
+});
+
+it('shows no exit to a screen that was not told one', () => {
+  const { battle, exits } = ready();
+  battle.enterTunnel('mole', exits[0]!);
+  const session = battle.getSession();
+  const { comesUp: _, ...untold } = stateOf(battle).below!['mole']!;
+  const told = {
+    ...session,
+    currentState: { ...session.currentState, below: { mole: untold } },
+  };
+  render(
+    <>
+      <svg>
+        <TunnelExitLayer session={told} playerSide={GameSide.Player} />
+      </svg>
+      <UnitsBelow session={told} side={undefined} />
+    </>,
+  );
+  expect(screen.queryByTestId('tunnel-exit-layer')).toBeNull();
+  expect(screen.getByTestId('unit-below-mole')).not.toHaveTextContent('Round');
 });
