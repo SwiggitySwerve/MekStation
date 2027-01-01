@@ -8,6 +8,8 @@ import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
 
 import { spreadFrom } from '../board';
+import { siteProfile } from '../climate';
+import { CLIMATE_TABLE } from '../climateTable';
 import {
   type IBattlefieldDraft,
   DRY,
@@ -433,3 +435,29 @@ it.each([
     }),
   ).toEqual(hashes);
 });
+
+// The tables of the climates say nothing of a shore.
+it.each(['temperate', 'tropical', 'cold', 'desert'] as const)(
+  'lays beaches on the shores of a %s climate',
+  (climate) => {
+    for (const landform of ['coast', 'islands'] as const) {
+      if (climate === 'desert' && landform === 'islands') continue;
+      const { groundCover } = siteProfile(
+        undefined,
+        1,
+        { climate, landform },
+        12,
+      );
+      const sand = groundCover.filter((c) => c.terrain === TerrainType.Sand);
+      expect(sand).toHaveLength(1);
+      expect(sand[0]!.share).toBeGreaterThanOrEqual(0.16);
+    }
+    const { groundCover } = siteProfile(
+      undefined,
+      1,
+      { climate, landform: 'plain' },
+      12,
+    );
+    expect(groundCover).toBe(CLIMATE_TABLE[climate].ground);
+  },
+);
