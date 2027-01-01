@@ -53,13 +53,15 @@ export default function QuickGamePage(): React.ReactElement {
   const [opened, setOpened] = useState<'start' | 'resume' | null>(null);
 
   useEffect(() => {
-    void preloadQuickGame();
+    const leave = new AbortController();
+    void preloadQuickGame(leave.signal);
     loadScreens().then(
       // A game the browser refused to store is only in the store.
       (screens) =>
         screens.hasQuickGame() && setOpened((now) => now ?? 'resume'),
       () => undefined,
     );
+    return () => leave.abort();
   }, []);
 
   if (opened || stored) {

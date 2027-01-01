@@ -1,4 +1,5 @@
 {
+  "src/lib/sandbox/__tests__/mapBattles.test.ts": 8000,
   "packages/play/src/lib/starmap/__tests__/starMapSites.test.ts": 35000,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/climateSites.test.ts": 30000,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/climate.test.ts": 13000,
