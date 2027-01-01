@@ -6,14 +6,14 @@ import type {
 } from '@/types/gameplay';
 
 import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
-import { classifyLOS } from '@/utils/overlays/losClassifier';
+import { classifyLOS, classifyLOSResult } from '@/utils/overlays/losClassifier';
 
 import type { ICombatProjectionInput } from './combatProjection.types';
 
 import { placeOf, unitsPassing } from './aerospace/flightAttack';
 import { canWeaponFireIndirectly } from './attackLegality';
 import { attackingUnitIdsForState } from './attackResolutionLifecycle';
-import { shelterAbsorption } from './buildingShelter';
+import { shelterAbsorption, sightOfShot } from './buildingShelter';
 import { expectedDamageForProjection } from './combatProjection.expectedDamage';
 import {
   lineOfSightBlockerForLOS,
@@ -100,7 +100,22 @@ function buildCombatRangeHex(
     tokens,
     combatState,
   });
-  const los = classifyLOS(attacker.position, hex, input.losContext.grid, {
+  const attackerUnit = combatState?.units[attacker.unitId];
+  const scene = combatState && {
+    events: [],
+    turn: combatState.turn,
+    phase: combatState.phase,
+    board: grid,
+  };
+  const shooterHere = attackerUnit && {
+    ...attackerUnit,
+    position: attacker.position,
+  };
+  const targetHere = targetState.projectedTargetUnit && {
+    ...targetState.projectedTargetUnit,
+    position: hex,
+  };
+  const seen = classifyLOS(attacker.position, hex, input.losContext.grid, {
     losOptions: losOptionsForEndpoints(
       input.losContext,
       attacker.unitId,
@@ -108,7 +123,11 @@ function buildCombatRangeHex(
       combatState?.units,
     ),
   });
-  const attackerUnit = combatState?.units[attacker.unitId];
+  const shotLine = scene
+    ? sightOfShot(seen.engineResult, scene, shooterHere, targetHere)
+    : seen.engineResult;
+  const los =
+    shotLine === seen.engineResult ? seen : classifyLOSResult(shotLine, hex);
   const sensorCheck = createSensorRangeCheck({
     attacker: attackerUnit,
     combatState,
@@ -166,18 +185,7 @@ function buildCombatRangeHex(
   };
   const ruleBlocker = createWeaponRuleBlocker(weaponRules);
   const shelter =
-    combatState && targetState.projectedTargetUnit
-      ? shelterAbsorption(
-          {
-            events: [],
-            turn: combatState.turn,
-            phase: combatState.phase,
-            board: grid,
-          },
-          { ...targetState.projectedTargetUnit, position: hex },
-          attackerUnit && { ...attackerUnit, position: attacker.position },
-        )
-      : 0;
+    scene && targetHere ? shelterAbsorption(scene, targetHere, shooterHere) : 0;
   const mountState = deriveAvailableWeaponState({
     shelter,
     distance: rangeArc.distance,

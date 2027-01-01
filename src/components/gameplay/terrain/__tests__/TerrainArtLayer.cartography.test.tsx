@@ -307,3 +307,34 @@ describe('muted natural palette', () => {
     expect((r + g + b) / 3).toBeLessThan(190);
   });
 });
+
+describe('a bunker', () => {
+  const building = { type: TerrainType.Building, level: 1 };
+  const keyOf = (feature: IHexTerrain['features'][number]) => {
+    const { getByTestId, container, unmount } = renderLayer(
+      mk(0, 0, [feature]),
+    );
+    const secondary = getByTestId('terrain-secondary-0-0');
+    const href = secondary.getAttribute('href') ?? '';
+    expect(container.querySelector(`symbol${href}`)).not.toBeNull();
+    const key = secondary.getAttribute('data-visual-key');
+    unmount();
+    return key;
+  };
+
+  it('has a drawing of its own, which a house of its height has not', () => {
+    expect(keyOf({ ...building, constructionFactor: 120 })).toBe(
+      'bunker-building',
+    );
+    expect(keyOf({ ...building, constructionFactor: 90 })).toBe(
+      'light-building',
+    );
+    expect(keyOf(building)).toBe('light-building');
+  });
+
+  it('stays a bunker when shots have weakened it', () => {
+    expect(
+      keyOf({ ...building, constructionFactor: 40, buildingId: 'bunker-2-3' }),
+    ).toBe('bunker-building');
+  });
+});

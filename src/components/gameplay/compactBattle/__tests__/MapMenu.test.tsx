@@ -18,8 +18,14 @@ import {
 import { type ICampaignBattle } from '@/lib/campaign/battle/campaignBattle';
 import { toServerIntent } from '@/lib/multiplayer/gameIntentMap';
 import { GamePhase, MovementType, Facing } from '@/types/gameplay';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { INFANTRY_PROTECTED } from '@/utils/gameplay/attackRefusal';
 import { createMovementDeclaredEvent } from '@/utils/gameplay/gameEvents';
 import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
+import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
+import { coordToKey } from '@/utils/gameplay/hexMath';
+import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
 import { SoloBattleBoard } from '../../soloBattle/SoloBattleBoard';
 import { size, reach, solo, hosted } from './sharedBattle.test-helpers';
@@ -53,15 +59,40 @@ function inFoesHex(battle: ICampaignBattle): ICampaignBattle {
   };
 }
 
+/** The enemy turned into infantry, with a building around it. */
+function platoonInside(battle: ICampaignBattle): ICampaignBattle {
+  const { session } = battle;
+  const { units } = session.currentState;
+  const foe = units[opponentId];
+  const key = coordToKey(foe.position);
+  const currentState = {
+    ...session.currentState,
+    units: {
+      ...units,
+      [opponentId]: { ...foe, unitType: UnitType.INFANTRY, unitHeight: 0 },
+    },
+    terrainOverrides: {
+      [key]: {
+        hex: foe.position,
+        terrain: terrainStringFromFeatures([
+          { type: TerrainType.Building, level: 1, constructionFactor: 40 },
+        ]),
+      },
+    },
+  };
+  stampFoldRevision(currentState, session.events);
+  return { ...battle, session: { ...session, currentState } };
+}
+
 /** The real board at the player's (or `actor`'s) activation in a phase. */
 function mount(
   mode: (typeof MODES)[number],
   phase: GamePhase,
   actor = playerId,
-  shared = false,
+  /** Changes the battle before it is shown. */
+  arrange: (battle: ICampaignBattle) => ICampaignBattle = (battle) => battle,
 ) {
-  const reached = reach(phase, actor);
-  const battle = shared ? inFoesHex(reached) : reached;
+  const battle = arrange(reach(phase, actor));
   const own = solo(battle);
   const peer = hosted(battle);
   const view = render(
@@ -270,6 +301,21 @@ it('shows a pin only to the player who set it, in the same browser', () => {
   localStorage.clear();
 });
 
+// Hosted only: the solo board folds its state from the events again.
+it('says why an enemy platoon inside a building is no target', () => {
+  const { foe } = mount(
+    'hosted',
+    GamePhase.WeaponAttack,
+    playerId,
+    platoonInside,
+  );
+  fireEvent.click(screen.getByTestId('lock-facing'));
+  rightClick(foe);
+  expect(
+    screen.getByRole('menuitem', { name: /^Choose as Target/ }),
+  ).toHaveTextContent(INFANTRY_PROTECTED);
+});
+
 describe.each(MODES)('%s attacks', (mode) => {
   it('focuses the enemy picked with Choose as Target', () => {
     const { foe, sent } = mount(mode, GamePhase.WeaponAttack);
@@ -355,7 +401,7 @@ describe('the open menu', () => {
   });
 
   it('reaches every unit of a shared hex from one menu', () => {
-    const { me } = mount('solo', GamePhase.Movement, playerId, true);
+    const { me } = mount('solo', GamePhase.Movement, playerId, inFoesHex);
     const menu = rightClick(me);
     const other = within(menu).getByRole('menuitem', { name: /Also Here/ });
     const first = menu.getAttribute('aria-label');

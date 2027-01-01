@@ -10,6 +10,7 @@ import {
   setAssignmentModeReducer,
   toggleWeaponAssignmentReducer,
 } from '@/lib/battle-session/planning/attackIntent';
+import { isProtectedInfantry } from '@/utils/gameplay/buildingShelter';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 
@@ -122,6 +123,34 @@ export interface IMenuEnemy {
   readonly reach: number;
   /** How many are aimed at it. */
   readonly aimed: number;
+  /** No weapon reaches it because the building around it protects it. */
+  readonly inBuilding?: boolean;
+}
+
+/** The enemies the player sees that no weapon reaches and that the building
+ * around them protects. The building is the target instead. */
+export function shelteredEnemies(
+  shooter: IBattleShooter | undefined,
+  reach: IMenuReach,
+): ReadonlySet<string> {
+  const { session, grid } = shooter?.context ?? {};
+  if (!shooter || !session || !grid) return new Set();
+  const { phase, turn, units } = session.currentState;
+  const scene = { events: session.events, turn, phase, board: grid };
+  const reached = new Set(
+    [...reach.values()].flatMap((hit) => [...hit.keys()]),
+  );
+  return new Set(
+    shooter.targets
+      .map(({ unitId }) => unitId)
+      .filter(
+        (id) =>
+          !reached.has(id) &&
+          units[shooter.id] &&
+          units[id] &&
+          isProtectedInfantry(scene, units[shooter.id], units[id]),
+      ),
+  );
 }
 
 /** The enemies some weapon can hit, the nearest first. One with orders stays

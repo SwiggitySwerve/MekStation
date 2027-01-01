@@ -15,6 +15,7 @@ import {
   type IHexAttackDeclaredPayload,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { INFANTRY_PROTECTED } from '@/utils/gameplay/attackRefusal';
 import { isStrikeId } from '@/utils/gameplay/buildingStrikeOrder';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
@@ -178,4 +179,41 @@ it('takes no such shot for a player that cannot weigh one', () => {
     Facing.North,
   );
   expect(shots).toEqual([]);
+});
+
+it('refuses a shot at the platoon itself, from outside', () => {
+  const { events } = fire(
+    () => ({
+      evaluateRetreat: () => null,
+      playMovementPhase: () => null,
+      playAttackPhase: ({ unitId, weapons }) =>
+        unitId === 'player-1'
+          ? {
+              type: GameEventType.AttackDeclared,
+              payload: {
+                attackerId: unitId,
+                targetId: 'opponent-1',
+                weapons: weapons
+                  .filter(({ id }) => id.includes('ac-20'))
+                  .map(({ id }) => id),
+              },
+            }
+          : null,
+      playPhysicalAttackPhase: () => null,
+    }),
+    Facing.North,
+  );
+  expect(events.map(({ type }) => type)).not.toContain(
+    GameEventType.AttackResolved,
+  );
+  expect(
+    events
+      .filter(({ type }) => type === GameEventType.AttackInvalid)
+      .map(({ payload }) => payload),
+  ).toEqual([
+    expect.objectContaining({
+      reason: 'NoLineOfSight',
+      details: INFANTRY_PROTECTED,
+    }),
+  ]);
 });

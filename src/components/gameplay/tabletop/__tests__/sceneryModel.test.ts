@@ -1,6 +1,9 @@
 import type { IHexTerrain, ITerrainFeature } from '@/types/gameplay';
 
+import { HEX_SIZE } from '@/constants/hexMap';
 import { TerrainType } from '@/types/gameplay';
+import { identitySeed } from '@/utils/gameplay/identitySeed';
+import { bunkerAt } from '@/utils/terrain/bunker';
 
 import {
   buildSceneryPlan,
@@ -294,4 +297,97 @@ describe('tabletop scenery model', () => {
     expect(quiet).toBeLessThan(full);
     expect(quiet).toBeGreaterThan(0);
   });
+});
+
+describe('a bunker', () => {
+  const isBunkerArt = (p: ISceneryPlan) =>
+    p.props.length > 0 &&
+    p.props.every(
+      (prop) => prop.kind === SceneryPropKind.Block && prop.bunker === true,
+    );
+  const house = (
+    level: number,
+    constructionFactor: number,
+  ): ITerrainFeature => ({
+    type: TerrainType.Building,
+    level,
+    constructionFactor,
+  });
+
+  it('is one low, wide block, also after damage', () => {
+    for (const constructionFactor of [120, 40, 5]) {
+      const { props } = plan(
+        cell(2, 1, { ...bunkerAt(2, 1), constructionFactor }),
+      );
+      expect(props).toHaveLength(1);
+      const [block] = props;
+      if (block.kind !== SceneryPropKind.Block) throw new Error('not a block');
+      expect(block.bunker).toBe(true);
+      expect(block.width).toBeGreaterThan(3 * block.height);
+      expect(block.depth).toBeGreaterThan(2 * block.height);
+      expect(reach(block)).toBeLessThanOrEqual(SCENERY_FOOTPRINT_RADIUS);
+    }
+    expect(isBunkerArt(plan(cell(2, 1, house(1, 120))))).toBe(true);
+  });
+
+  it('is no other building', () => {
+    for (const feature of [house(1, 40), house(1, 90), house(2, 120)])
+      for (const occupied of [false, true])
+        expect(isBunkerArt(plan(cell(2, 1, feature), { occupied }))).toBe(
+          false,
+        );
+  });
+
+  it('stands round a unit on its hex, clear of the unit', () => {
+    const busy = plan(cell(2, 1, bunkerAt(2, 1)), { occupied: true });
+    expect(isBunkerArt(busy)).toBe(true);
+    // Something to see on every side, however the camera is turned.
+    const sides = new Set(
+      busy.props.map(({ x, y }) =>
+        Math.round((Math.atan2(y, x) / Math.PI) * 3 - 0.5),
+      ),
+    );
+    expect(sides.size).toBe(6);
+    for (const prop of busy.props) {
+      if (prop.kind !== SceneryPropKind.Block) throw new Error('not a block');
+      const away = Math.hypot(prop.x, prop.y);
+      // The wall runs across the line to the unit: outside the ring of a
+      // selected unit, which is 30 wide, and inside the hex.
+      expect(away - prop.depth / 2).toBeGreaterThanOrEqual(30);
+      expect(away + prop.depth / 2).toBeLessThanOrEqual(
+        (HEX_SIZE * Math.sqrt(3)) / 2,
+      );
+      expect(prop.width).toBeLessThan(HEX_SIZE);
+      expect(prop.height).toBeLessThanOrEqual(11);
+    }
+  });
+});
+
+// Every other scenery, prop for prop: a new theme must not move a house or tree.
+it('leaves the rest of the scenery as it was', () => {
+  const features: ITerrainFeature[] = [
+    lightBuilding,
+    { type: TerrainType.Building, level: 1 },
+    { type: TerrainType.Building, level: 1, constructionFactor: 40 },
+    { type: TerrainType.Building, level: 1, constructionFactor: 90 },
+    { type: TerrainType.Building, level: 2, constructionFactor: 120 },
+    { type: TerrainType.LightWoods, level: 1 },
+    { type: TerrainType.HeavyWoods, level: 2 },
+    { type: TerrainType.Rough, level: 1 },
+    { type: TerrainType.Rubble, level: 1 },
+    { type: TerrainType.HeavyIndustrial, level: 1 },
+  ];
+  const props: string[] = [];
+  for (const feature of features)
+    for (let q = -6; q <= 6; q++)
+      for (const occupied of [false, true])
+        for (const subdued of [false, true])
+          props.push(
+            JSON.stringify(
+              plan(cell(q, 2 - q, feature), { occupied, subdued }).props,
+              (_, value: unknown) =>
+                typeof value === 'number' ? value.toFixed(6) : value,
+            ),
+          );
+  expect(identitySeed(props.join())).toBe(3201024506);
 });
