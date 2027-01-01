@@ -11,10 +11,12 @@ import {
 import { type IHexGrid } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { type PreviewGround } from '@/utils/gameplay/battlefield/previewGround';
+import { sizeOfGrid } from '@/utils/gameplay/boardShape';
 import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 import { getPrimaryTerrainFeatureFromTerrainTag } from '@/utils/gameplay/terrainMovementCost';
 
+import { homeHeading } from './HexMapDisplay/projection';
 import { mixTabletopColor } from './tabletop/tabletopColor';
 import { tabletopDirectionForEdge } from './tabletop/TabletopTile.model';
 
@@ -57,6 +59,8 @@ export interface IKeyEntry {
 
 export interface IMapPicture {
   readonly hexes: readonly IPictureHex[];
+  /** Turns of 60 degrees the board is drawn with, as the battle opens on it. */
+  readonly turn: number;
   readonly key: readonly IKeyEntry[];
   /** The levels on the map, lowest first, each with its shade of clear ground. */
   readonly levels: readonly {
@@ -335,5 +339,10 @@ export function pictureOf(
     level,
     fill: shaded(flat, level, top, ground),
   }));
-  return { hexes, key: keyEntries(hexes, flat), levels };
+  return {
+    hexes,
+    turn: homeHeading(sizeOfGrid(grid)),
+    key: keyEntries(hexes, flat),
+    levels,
+  };
 }

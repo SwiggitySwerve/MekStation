@@ -19,6 +19,7 @@ import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVU
 import { getWeaponBV } from '@/utils/construction/battleValueWeapons';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
 import { apolloWeaponIdsFromWeapons } from '@/utils/gameplay/apolloGuidance';
+import { type IBoardSize, recordOfSize } from '@/utils/gameplay/boardShape';
 import { weaponFirepowerFromWeapons } from '@/utils/gameplay/crippledUnit';
 import { constructionFacts } from '@/utils/gameplay/gameState/constructionFields';
 import { weaponLocationByIdFromWeapons } from '@/utils/gameplay/weaponLocationById';
@@ -385,7 +386,7 @@ function mergeVehicleCriticalAvailability(
  * recovery can later read `config.seed` to re-seed deterministically.
  */
 export function buildInteractiveSessionGameConfig(
-  mapRadius: number,
+  size: IBoardSize,
   turnLimit: number,
   linkage: IBattleLaunchLinkage,
   optionalRules: readonly string[] = [],
@@ -396,7 +397,7 @@ export function buildInteractiveSessionGameConfig(
   hidden?: Pick<IGameConfig, 'fogOfWar' | 'fogDetail' | 'deployRow'>,
 ): IGameConfig {
   return {
-    mapRadius,
+    ...recordOfSize(size),
     turnLimit,
     victoryConditions: [...victoryConditions],
     optionalRules: [...optionalRules],

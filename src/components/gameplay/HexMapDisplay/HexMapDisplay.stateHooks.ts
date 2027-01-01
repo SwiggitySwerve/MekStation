@@ -21,6 +21,7 @@ import {
 import { withSameHexMovementOptions } from '@/lib/battle-session/planning/movementRangeOptions';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { GamePhase, GameSide, TerrainType } from '@/types/gameplay';
+import { type IBoardSize, storedSize } from '@/utils/gameplay/boardShape';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 import {
   combatProjectionStateInputs,
@@ -89,7 +90,7 @@ export function useHighlightPathLookup(
 export function useHexGrid(
   hexTerrain: readonly IHexTerrain[],
   hexes: readonly IHexCoordinate[],
-  radius: number,
+  size: IBoardSize,
 ): IHexGrid {
   return useMemo(() => {
     const hexMap = new Map<string, IHex>();
@@ -112,8 +113,8 @@ export function useHexGrid(
         });
       }
     }
-    return { config: { radius }, hexes: hexMap };
-  }, [hexTerrain, hexes, radius]);
+    return { config: storedSize(size), hexes: hexMap };
+  }, [hexTerrain, hexes, size]);
 }
 
 export function useMovementAnimationsByUnit(

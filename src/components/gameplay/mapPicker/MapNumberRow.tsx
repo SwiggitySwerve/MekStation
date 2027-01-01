@@ -22,9 +22,11 @@ const COPIED_MS = 2000;
 
 /** Takes a pasted map code, or says why it cannot be used. */
 function UseCodeDialog({
+  takesLong,
   onUse,
   onClose,
 }: {
+  readonly takesLong: boolean;
   readonly onUse: (recipe: IBattlefieldRecipe) => void;
   readonly onClose: () => void;
 }): React.ReactElement {
@@ -33,6 +35,10 @@ function UseCodeDialog({
   const use = () => {
     const read = readRecipe(code);
     if ('error' in read) return setError(read.error);
+    if (!takesLong && read.recipe.halfWidth !== undefined)
+      return setError(
+        'This map code is of a long map. It cannot be used here.',
+      );
     onUse(read.recipe);
     onClose();
   };
@@ -78,6 +84,7 @@ export function MapNumberRow({
   disabled,
   lockedBy,
   takesCodes,
+  takesLong,
   numbered,
   onNumber,
   onCode,
@@ -87,6 +94,8 @@ export function MapNumberRow({
   readonly lockedBy?: string;
   /** Whether a pasted code may take the place of the map. */
   readonly takesCodes: boolean;
+  /** Whether a code may be of a long map. */
+  readonly takesLong: boolean;
   /** The same choices under another number. */
   readonly numbered: (seed: number) => IMapChoice;
   /** The number is still being typed. */
@@ -174,7 +183,11 @@ export function MapNumberRow({
         The same number and settings give the same map.
       </p>
       {using && (
-        <UseCodeDialog onClose={() => setUsing(false)} onUse={onCode} />
+        <UseCodeDialog
+          takesLong={takesLong}
+          onClose={() => setUsing(false)}
+          onUse={onCode}
+        />
       )}
       {byHand && (
         <Dialog

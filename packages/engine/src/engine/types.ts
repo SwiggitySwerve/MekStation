@@ -29,7 +29,7 @@ export type CustomUnitDefinitionReader = (
 export interface IGameEngineConfig {
   /** Use alternating turns for live play and recorded auto-resolve. */
   readonly sequencedTurns?: boolean;
-  /** Map hex grid radius (default: 7) */
+  /** Map hex grid radius (default: 7); with a `grid` it has to be the grid's. */
   readonly mapRadius?: number;
   /** Maximum turns before draw (default: 30) */
   readonly turnLimit?: number;

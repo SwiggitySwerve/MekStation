@@ -1,3 +1,5 @@
+import { hexagonOf } from '@/utils/gameplay/boardShape';
+
 import * as H from './HexMapDisplay.movementAnimation.test-helpers';
 
 const {
@@ -51,7 +53,7 @@ describe('HexMapDisplay tactical visual layers', () => {
     render(
       <HexMapDisplay
         mapId="map-1"
-        radius={3}
+        size={hexagonOf(3)}
         tokens={[scout, contact, hidden]}
         selectedHex={null}
       />,

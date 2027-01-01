@@ -14,8 +14,8 @@
  * player changes one of its choices.
  */
 import type {
-  BattlefieldRadius,
   IBattlefieldRecipe,
+  IBattlefieldSize,
 } from '@/types/battlefield/Battlefield';
 import type { IMapChoice, ISiteLevels } from '@/types/battlefield/MapChoice';
 import type {
@@ -25,10 +25,12 @@ import type {
 } from '@/types/battlefield/SiteOptions';
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
+import { type SizeLike, storedSize } from '@/utils/gameplay/boardShape';
+
 import { choicesRefusal, siteOptions, siteProfile } from './climate';
 import { GENERATOR_VERSION } from './generate';
 import { SITE_LEVELS, type SiteLevel, withLevels } from './levels';
-import { recipeText } from './recipe';
+import { recipeText, withSize } from './recipe';
 
 /** The choices offered, the strongest first. */
 export const CHOICE_KEYS = [
@@ -71,11 +73,11 @@ export function readSite(
   { recipe, levels: kept }: SiteMap,
   facts?: IClimateFacts,
 ): IReadSite {
-  const { site, seed, radius } = recipe;
+  const { site, seed } = recipe;
   const choices = only(site, (key) => site.sources[key] === 'choice');
   // A code may ask for what no choice gives.
-  if (choicesRefusal(choices, radius, facts)) return { choices };
-  const usual = siteProfile(facts, seed, choices, radius);
+  if (choicesRefusal(choices, recipe, facts)) return { choices };
+  const usual = siteProfile(facts, seed, choices, recipe);
   const made = (levels: ISiteLevels) => withLevels(usual, levels);
   const own = recipeText(recipe);
   const fits = (levels: ISiteLevels) =>
@@ -100,18 +102,18 @@ interface IAsked {
   readonly choices: SiteChoices;
   readonly levels: ISiteLevels;
   readonly seed: number;
-  readonly radius: BattlefieldRadius;
+  readonly size: IBattlefieldSize;
 }
 
 /** Usual levels are not told: they are what a site without others reads as. */
 const mapOf = (
-  { choices, levels, seed, radius }: IAsked,
+  { choices, levels, seed, size }: IAsked,
   facts?: IClimateFacts,
 ): SiteMap => ({
   recipe: {
-    site: withLevels(siteProfile(facts, seed, choices, radius), levels),
+    site: withLevels(siteProfile(facts, seed, choices, size), levels),
     seed,
-    radius,
+    ...storedSize(size),
     generatorVersion: GENERATOR_VERSION,
   },
   ...((levels.woods !== 'usual' || levels.hills !== 'usual') && { levels }),
@@ -122,7 +124,7 @@ export const firstRecipe = (
   choices: SiteChoices,
   seed = 1,
 ): IBattlefieldRecipe =>
-  mapOf({ choices, levels: USUAL, seed, radius: 8 }).recipe;
+  mapOf({ choices, levels: USUAL, seed, size: { radius: 8 } }).recipe;
 
 /** The choice alone, without what a page adds to it, as it is stored. */
 export const choiceOf = ({
@@ -161,7 +163,7 @@ export function numberedMap(
       choices: withLocked(choices, recipe.site, locked),
       levels,
       seed,
-      radius: recipe.radius,
+      size: recipe,
     },
     facts,
   );
@@ -175,7 +177,7 @@ export function numberedMap(
  */
 export function choiceOptions(
   choices: SiteChoices,
-  radius: number,
+  size: SizeLike,
   facts?: IClimateFacts,
   locked: readonly ChoiceKey[] = [],
 ): ISiteOptions {
@@ -188,7 +190,7 @@ export function choiceOptions(
           (locked.includes(other) ||
             CHOICE_KEYS.indexOf(other) < CHOICE_KEYS.indexOf(key)),
       ),
-      radius,
+      size,
       facts,
     );
   return {
@@ -203,7 +205,7 @@ export function choiceOptions(
 export interface ISiteChange {
   readonly choices?: Partial<Pick<SiteChoices, ChoiceKey>>;
   readonly levels?: Partial<ISiteLevels>;
-  readonly radius?: BattlefieldRadius;
+  readonly size?: IBattlefieldSize;
   /** Another planet or day; without facts, no planet. */
   readonly world?: { readonly facts?: IClimateFacts };
 }
@@ -249,7 +251,7 @@ export function changeSite(
   const { recipe } = map;
   const { site, seed } = recipe;
   const { choices, levels } = readSite(map, facts);
-  const radius = change.radius ?? recipe.radius;
+  const size = change.size ?? recipe;
   const world = change.world ? change.world.facts : facts;
   // Only its size changes: a site that is kept stays.
   if (
@@ -257,9 +259,9 @@ export function changeSite(
     !change.choices &&
     !change.levels &&
     !change.world &&
-    !choicesRefusal({ landform: site.landform }, radius)
+    !choicesRefusal({ landform: site.landform }, size)
   )
-    return { recipe: { ...recipe, radius }, dropped: [] };
+    return { recipe: withSize(recipe, size), dropped: [] };
 
   const before = levels
     ? choices
@@ -276,14 +278,14 @@ export function changeSite(
   );
   for (const gone of waysToGiveUp(mayGo)) {
     const kept = only(wanted, (key) => !gone.includes(key));
-    if (choicesRefusal(kept, radius, world)) continue;
+    if (choicesRefusal(kept, size, world)) continue;
     return {
       ...mapOf(
         {
           choices: kept,
           levels: { ...USUAL, ...levels, ...change.levels },
           seed,
-          radius,
+          size,
         },
         world,
       ),
@@ -291,7 +293,7 @@ export function changeSite(
         key,
         value: wanted[key]!,
         // Fewer would have done if this one could stay.
-        reason: choicesRefusal({ ...kept, [key]: wanted[key] }, radius, world)!,
+        reason: choicesRefusal({ ...kept, [key]: wanted[key] }, size, world)!,
       })),
     };
   }
@@ -301,7 +303,7 @@ export function changeSite(
     dropped: [],
     refused: choicesRefusal(
       only(wanted, (key) => !mayGo.includes(key)),
-      radius,
+      size,
       world,
     ),
   };

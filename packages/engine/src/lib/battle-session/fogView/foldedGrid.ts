@@ -9,10 +9,7 @@ import type {
   IHexGrid,
 } from '@/types/gameplay';
 
-import {
-  copySessionGrid,
-  createGridFromHexTerrain,
-} from '@/utils/gameplay/sessionTerrain';
+import { copySessionGrid, openingGrid } from '@/utils/gameplay/sessionTerrain';
 import { applyTerrainOverridesToGrid } from '@/utils/gameplay/terrainState';
 
 export class FoldedGrid {
@@ -21,13 +18,10 @@ export class FoldedGrid {
   private overrides: IGameState['terrainOverrides'];
 
   public at(
-    { config, hexTerrain }: IGameCreatedPayload,
+    opening: IGameCreatedPayload,
     { terrainOverrides }: IGameState,
   ): IHexGrid {
-    this.opening ??= createGridFromHexTerrain(
-      config.mapRadius,
-      hexTerrain ?? [],
-    );
+    this.opening ??= openingGrid(opening);
     if (!this.grid || this.overrides !== terrainOverrides) {
       this.grid = applyTerrainOverridesToGrid(
         copySessionGrid(this.opening),

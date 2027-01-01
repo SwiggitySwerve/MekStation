@@ -4,6 +4,7 @@ import { ELEVATION_BADGE_MIN_ZOOM } from '@/components/gameplay/HexMapDisplay/He
 import { buildMapViewBox } from '@/components/gameplay/HexMapDisplay/useMapInteraction.camera';
 import TacticalMapE2EHarness from '@/pages-modules/test-pages/TacticalMapE2EHarness';
 import { tacticalMapLargeTopdownLegibilityRadius } from '@/testing/tactical-map.large-topdown-legibility-scenario';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 // The router a statically optimised page sees: an empty query until the URL
 // is parsed (`isReady`), then the real query.
@@ -15,8 +16,8 @@ jest.mock('next/router', () => ({ useRouter: () => mockRouter }));
 
 const mockMapRadii: number[] = [];
 jest.mock('@/components/gameplay/HexMapDisplay/HexMapDisplay', () => ({
-  HexMapDisplay: ({ radius }: { radius: number }) => {
-    mockMapRadii.push(radius);
+  HexMapDisplay: ({ size }: { size: { radius: number } }) => {
+    mockMapRadii.push(size.radius);
     return null;
   },
 }));
@@ -57,7 +58,7 @@ describe('TacticalMapE2EHarness before the router is ready', () => {
       ELEVATION_BADGE_MIN_ZOOM,
     );
     expect(Number(harness.getAttribute('data-board-width'))).toBe(
-      buildMapViewBox(tacticalMapLargeTopdownLegibilityRadius).width,
+      buildMapViewBox(hexagonOf(tacticalMapLargeTopdownLegibilityRadius)).width,
     );
   });
 });

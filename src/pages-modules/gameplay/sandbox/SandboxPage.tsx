@@ -54,8 +54,10 @@ import {
   FIRST_RECIPE,
   readSandboxDraft,
   SANDBOX_BATTLE_ROUTE,
-  savedMapWasReplaced,
+  sandboxMapChosen,
+  savedMapIsUnread,
   saveSandboxSetup,
+  UNREAD_MAP,
 } from '@/lib/sandbox/sandboxSetup';
 import { fetchBattleValues } from '@/pages-modules/gameplay/forces/detail/ForceDetailPage.helpers';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
@@ -63,12 +65,13 @@ import { TerrainPreset } from '@/types/encounter';
 import { newMapNumber } from '@/types/gameplay/BattleLimits';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
 import { choiceOf } from '@/utils/gameplay/battlefield/siteChoice';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { hasBothSides } from '@/utils/gameplay/sandboxSetup';
 
 import type { IKeptSheet } from './useSheet';
 
 import { BattleOptions } from './BattleOptions';
-import { CHECKING_STARTS, NO_MAP, UNMANNED } from './fightReasons';
+import { CHECKING_STARTS, CHOOSE_MAP, NO_MAP, UNMANNED } from './fightReasons';
 import { GeneratedMapPanel } from './GeneratedMapPanel';
 import { type MapView, MapViewSwitch } from './MapViewSwitch';
 import { useStartCheck } from './useStartCheck';
@@ -138,7 +141,7 @@ export default function SandboxPage(): React.ReactElement {
   });
   const [finishCrippled, setFinishCrippled] = useState(true);
   const [recent, setRecent] = useState<readonly string[]>();
-  /** The stored map could not be drawn and the first one stands in. */
+  /** The stored map could not be drawn; Fight waits until one is chosen. */
   const [mapLost, setMapLost] = useState(false);
   const [view, setView] = useState<MapView>('one');
   const many = kind === 'generated' && view === 'many';
@@ -194,7 +197,7 @@ export default function SandboxPage(): React.ReactElement {
         left = true;
       };
     }
-    setMapLost(savedMapWasReplaced());
+    setMapLost(savedMapIsUnread());
     setPlayer(last.player);
     setOpponent(last.opponent);
     setFinishCrippled(last.finishCrippled !== false);
@@ -228,7 +231,7 @@ export default function SandboxPage(): React.ReactElement {
   // As chosen, so that a reload keeps it.
   useEffect(() => {
     if (chosen.current) saveSandboxSetup(setupOn(map));
-  }, [setupOn, map]);
+  }, [setupOn, map, mapLost]);
 
   // Without an answer no value is shown.
   useEffect(() => {
@@ -237,9 +240,14 @@ export default function SandboxPage(): React.ReactElement {
       .catch(() => {});
   }, []);
 
-  const changeMap = (change: Partial<PresetMap>) => {
+  /** The player has chosen, so a lost map is not waited for any more. */
+  const mapChosen = () => {
     choose();
+    sandboxMapChosen();
     setMapLost(false);
+  };
+  const changeMap = (change: Partial<PresetMap>) => {
+    mapChosen();
     setPreset((now) => ({ ...now, ...change }));
   };
 
@@ -253,7 +261,9 @@ export default function SandboxPage(): React.ReactElement {
     ? 'Waiting for the map'
     : kind === 'generated' && !result?.ok
       ? NO_MAP
-      : undefined;
+      : mapLost
+        ? CHOOSE_MAP
+        : undefined;
   // Many maps are fought on from among the marked ones.
   const ready = manned && !many && !mapReason;
   const starts = useStartCheck(
@@ -282,8 +292,7 @@ export default function SandboxPage(): React.ReactElement {
   };
 
   const chooseMap = (next: IAskedMap) => {
-    choose();
-    setMapLost(false);
+    mapChosen();
     setGenerated(next);
   };
   /** The sheet starts at the map number, or stands as a map left it. */
@@ -380,10 +389,14 @@ export default function SandboxPage(): React.ReactElement {
             )}
           </div>
           {mapLost && (
-            <p role="status" className="text-text-theme-secondary mb-3 text-sm">
-              Your saved map cannot be drawn by this version, so the first map
-              is shown. Your units are kept.
-            </p>
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <p role="status" className="text-text-theme-secondary text-sm">
+                {`${UNREAD_MAP} Choose a map, or use the one shown. Your units are kept.`}
+              </p>
+              <Button type="button" variant="secondary" onClick={mapChosen}>
+                Use This Map
+              </Button>
+            </div>
           )}
           <Tabs
             idBase="sandbox-map"
@@ -392,8 +405,7 @@ export default function SandboxPage(): React.ReactElement {
             tabs={MAP_KINDS}
             active={kind}
             onChange={(next) => {
-              choose();
-              setMapLost(false);
+              mapChosen();
               setKind(next);
             }}
           />
@@ -474,7 +486,7 @@ export default function SandboxPage(): React.ReactElement {
                 </div>
                 <div className="max-w-4xl">
                   <DeploymentZonePreview
-                    radius={preset.radius}
+                    size={hexagonOf(preset.radius)}
                     preset={preset.terrain}
                     mapNumber={preset.mapNumber}
                     sandbox

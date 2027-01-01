@@ -7,6 +7,7 @@ import type { IHexCoordinate } from '@/types/gameplay';
 
 import { BASE_HEAT_SINKS, HEAT_THRESHOLDS } from '@/constants/heat';
 import { MovementType } from '@/types/gameplay';
+import { type IBoardSize, stepsToEdge } from '@/utils/gameplay/boardShape';
 
 import type { IAIUnitState, IBotBehavior } from './types';
 
@@ -18,26 +19,12 @@ type ConcreteRetreatEdge = LockedRetreatEdge | null;
 
 export type LockedRetreatEdge = NonNullable<IAIUnitState['retreatTargetEdge']>;
 
-/**
- * Hexes to an edge of the board. North is its top, the way Facing.North
- * points: r = -mapRadius; west is q = -mapRadius.
- */
-export function distanceToEdge(
+/** Hexes to an edge of the board. */
+export const distanceToEdge = (
   position: IHexCoordinate,
   edge: LockedRetreatEdge,
-  mapRadius: number,
-): number {
-  switch (edge) {
-    case 'north':
-      return position.r - -mapRadius;
-    case 'south':
-      return mapRadius - position.r;
-    case 'east':
-      return mapRadius - position.q;
-    case 'west':
-      return position.q - -mapRadius;
-  }
-}
+  size: IBoardSize,
+): number => stepsToEdge(size, position, edge);
 
 /**
  * Per task 3: pick the concrete edge to retreat toward. For explicit
@@ -49,7 +36,7 @@ export function distanceToEdge(
 export function resolveEdge(
   behavior: Pick<IBotBehavior, 'retreatEdge'>,
   position: IHexCoordinate,
-  mapRadius: number,
+  size: IBoardSize,
 ): ConcreteRetreatEdge {
   if (behavior.retreatEdge === 'none') return null;
   if (behavior.retreatEdge !== 'nearest') {
@@ -64,8 +51,7 @@ export function resolveEdge(
   ];
   edges.sort(
     (a, b) =>
-      distanceToEdge(position, a, mapRadius) -
-      distanceToEdge(position, b, mapRadius),
+      distanceToEdge(position, a, size) - distanceToEdge(position, b, size),
   );
   return edges[0];
 }

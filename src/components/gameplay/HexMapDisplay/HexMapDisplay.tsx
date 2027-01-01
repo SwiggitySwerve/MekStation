@@ -370,7 +370,7 @@ function HexMapBoard(
                       friendlySide={friendlySide}
                       minefields={props.combatState?.minefields}
                       mission={props.mission}
-                      radius={props.radius}
+                      size={props.size}
                       spectator={props.spectator}
                       hexTerrain={props.hexTerrain}
                     />

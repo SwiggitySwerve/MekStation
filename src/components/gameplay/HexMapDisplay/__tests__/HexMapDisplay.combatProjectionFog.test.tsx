@@ -15,6 +15,7 @@ import type { IGameState, IUnitToken } from '@/types/gameplay';
 
 import { TokenUnitType } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 
 import { buildGameplayTacticalProjectionFrame } from '../../GameplayLayout.tacticalProjection';
@@ -69,7 +70,7 @@ function renderProjection(tokens: readonly IUnitToken[]): HTMLElement {
   render(
     <HexMapDisplay
       mapId="projection-fog"
-      radius={5}
+      size={hexagonOf(5)}
       tokens={tokens}
       selectedHex={null}
       combatState={stateWithShip()}
@@ -122,7 +123,7 @@ describe('GameplayLayout tactical projection frame fog', () => {
   function frameLosState(tokens: readonly IUnitToken[]): string | undefined {
     const frame = buildGameplayTacticalProjectionFrame({
       sessionId: 'projection-fog',
-      mapRadius: 5,
+      boardSize: hexagonOf(5),
       currentState: stateWithShip(),
       selectedUnitId: 'observer',
       activeTargetId: null,

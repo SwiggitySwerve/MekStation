@@ -137,7 +137,7 @@ function rise(
   const { board, random } = draft;
   const R = board.radius;
   const open = (i: number) =>
-    Math.abs(board.r[i]!) < startRowOf('player', R) - 1;
+    Math.abs(board.r[i]!) < startRowOf('player', board.size) - 1;
   const [du, dv] = pick(random, FLANKS);
   // Near the middle row, so that the start rows cut little off it.
   const middle = clamp(v, -1.5, 1.5);
@@ -203,7 +203,10 @@ const STREAM_BEDS: ReadonlySet<SiteClimate> = new Set([
 function features(draft: IBattlefieldDraft): void {
   const { board, random, site } = draft;
   const R = board.radius;
-  const band = Math.min(Math.floor(R / 3), startRowOf('player', R) - 1);
+  const band = Math.min(
+    Math.floor(R / 3),
+    startRowOf('player', board.size) - 1,
+  );
   const at = [
     between(random, -0.95, 0.95) * R,
     between(random, -0.5, 0.5) * band,

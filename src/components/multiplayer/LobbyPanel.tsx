@@ -23,6 +23,7 @@ import { localSidesFromSeats } from '@/lib/multiplayer/turnOwnership';
 import { TerrainPreset } from '@/types/encounter';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { isPlayingSeat } from '@/types/multiplayer/Lobby';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import { LobbyNetwork } from './LobbyMenu';
 import { MatchActionBar } from './MatchActionBar';
@@ -447,7 +448,7 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
         {match && (match.terrain ?? match.mission) && (
           <Disclosure title="Map" frame="box" className="max-w-xl">
             <DeploymentZonePreview
-              radius={match.mapRadius}
+              size={hexagonOf(match.mapRadius)}
               preset={match.terrain ?? TerrainPreset.Clear}
               mapNumber={match.mapNumber}
               mission={match.mission}

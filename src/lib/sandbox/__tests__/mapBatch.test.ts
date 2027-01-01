@@ -3,6 +3,7 @@ import {
   GENERATOR_VERSION,
   generateBattlefield,
 } from '@/utils/gameplay/battlefield/generate';
+import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 
 import type { IMadeMap } from '../makeMap';
 
@@ -28,6 +29,7 @@ const RECIPES = SEEDS.map((seed) => ({
   radius: 5 as const,
   generatorVersion: GENERATOR_VERSION,
 }));
+const { long: LONG } = RECTANGLE_SIZES;
 const direct = SEEDS.map((seed) =>
   generateBattlefield({ site, seed, radius: 5 }),
 );
@@ -126,6 +128,19 @@ it('goes on in the page when the worker cannot be used, without a map twice', as
   await settle();
   expect(got.map((map) => map.seed)).toEqual(SEEDS);
   expect(worker!.terminated).toBe(true);
+});
+
+it.each(['page', 'worker'])('makes long maps on the %s', async (where) => {
+  if (where === 'worker') Object.assign(globalThis, { Worker: FakeWorker });
+  const got: IMadeMap[] = [];
+  makeMaps([{ ...RECIPES[0]!, ...LONG }], (map) => got.push(map));
+  if (where === 'worker') FakeWorker.all[0]!.run();
+  else await settle();
+  expect(results(got)).toEqual([
+    generateBattlefield({ site, seed: 5, ...LONG }),
+  ]);
+  const [made] = results(got);
+  expect(made?.ok && made.battlefield.hexes).toHaveLength(877);
 });
 
 it('ends the worker on stop and tells nothing after it', async () => {

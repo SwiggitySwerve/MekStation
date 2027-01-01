@@ -6,6 +6,7 @@ import {
   type IMovementCapability,
   TerrainType,
 } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import { BotPlayer } from '../ai/BotPlayer';
@@ -50,7 +51,7 @@ function drive(
     const order = bot.playMovementPhase(
       {
         ...toAIUnitState(unit, []),
-        missionGoal: { edge: 'south', mapRadius: RADIUS },
+        missionGoal: { edge: 'south', size: hexagonOf(RADIUS) },
       },
       { ...board, hexes },
       capability,

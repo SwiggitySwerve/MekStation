@@ -2,13 +2,14 @@
 import { render, screen } from '@testing-library/react';
 
 import { TerrainType, type IHexTerrain } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import { HexMapDisplay } from '../HexMapDisplay';
 
 const board = (hexTerrain: readonly IHexTerrain[]) =>
   render(
     <HexMapDisplay
-      radius={2}
+      size={hexagonOf(2)}
       tokens={[]}
       selectedHex={null}
       hexTerrain={hexTerrain}

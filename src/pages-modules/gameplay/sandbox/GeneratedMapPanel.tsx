@@ -95,6 +95,7 @@ export function GeneratedMapPanel({
       onChange={(chosen, typed) => onChange({ ...chosen, typed })}
       battlefield={battlefield}
       planets={planets}
+      shapes
       open={open}
       onOpen={setOpen}
       beside={

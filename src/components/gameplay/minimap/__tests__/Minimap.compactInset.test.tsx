@@ -8,9 +8,10 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 
 import { GameSide, type IUnitToken } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import { Minimap } from '../Minimap';
-import { minimapBoundsForRadius } from '../minimapGeometry';
+import { minimapBoundsOf } from '../minimapGeometry';
 import {
   COMPACT_INSET_BOX,
   COMPACT_INSET_GAP,
@@ -23,7 +24,7 @@ import {
 } from '../minimapInset';
 import { token } from './mechToken.test-helpers';
 
-const bounds = minimapBoundsForRadius(7);
+const bounds = minimapBoundsOf(hexagonOf(7));
 
 function stubBox(
   el: Element,
@@ -119,7 +120,7 @@ describe('Minimap inset', () => {
     render(
       <div data-testid="host">
         <Minimap
-          radius={7}
+          size={hexagonOf(7)}
           tokens={tokens}
           camera={{ zoom, pan: { x: 0, y: 0 } }}
           onCenterAt={onCenterAt}
@@ -207,7 +208,7 @@ describe('Minimap inset', () => {
     const { rerender } = render(
       <div>
         <Minimap
-          radius={7}
+          size={hexagonOf(7)}
           tokens={[]}
           camera={{ zoom: 1, pan: { x: 0, y: 0 } }}
           onCenterAt={jest.fn()}
@@ -240,7 +241,7 @@ describe('Minimap inset', () => {
       rerender(
         <div>
           <Minimap
-            radius={7}
+            size={hexagonOf(7)}
             tokens={[]}
             camera={{ zoom: 1, pan: { x: 0, y: 0 } }}
             onCenterAt={jest.fn()}

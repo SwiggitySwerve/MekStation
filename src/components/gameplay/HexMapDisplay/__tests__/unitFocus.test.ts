@@ -7,6 +7,7 @@ import {
   type IUnitToken,
   type MapIsometricRotationStep,
 } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 
 import { createTabletopProjection } from '../tabletopProjection';
@@ -23,7 +24,7 @@ const range = Array.from({ length: 7 }, (_, i) => ({
   r: 5 - Math.round((i - 3) / 2),
 }));
 const hexes = [origin, ...range, { q: 0, r: 2 }, { q: 0, r: 7 }];
-const viewBox = buildMapViewBox(9);
+const viewBox = buildMapViewBox(hexagonOf(9));
 const layers = {
   projectionMode: 'tabletop',
   isometricRotationStep: 0,

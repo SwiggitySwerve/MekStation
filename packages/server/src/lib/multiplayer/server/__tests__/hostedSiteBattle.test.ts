@@ -17,6 +17,7 @@ import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
 import { startRowsOf } from '@/utils/gameplay/battlefield/crossing';
 import { guaranteeFaults } from '@/utils/gameplay/battlefield/guarantees';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import {
   CONVOY_INTERDICTION,
   convoyDeployRow,
@@ -102,12 +103,13 @@ it.each([
     for (const player of ['host', 'guest'])
       expect(hexesSentTo(battle.sockets.get(player)!)).toEqual(expected);
     // Every side can cross it from the row the server starts it on.
+    const size = hexagonOf(radius);
     const row = hidden
       ? hiddenDeployRow(radius)
       : convoyDeployRow(config.mission, radius);
-    expect(
-      guaranteeFaults(board!.hexes, radius, startRowsOf(radius, row)),
-    ).toEqual([]);
+    expect(guaranteeFaults(board!.hexes, size, startRowsOf(size, row))).toEqual(
+      [],
+    );
 
     // The host's own encounter keeps the origin and still fits the match.
     const repository = getEncounterRepository();

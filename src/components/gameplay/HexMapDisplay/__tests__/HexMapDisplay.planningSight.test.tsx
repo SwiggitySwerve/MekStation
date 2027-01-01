@@ -9,6 +9,7 @@ import {
   TerrainType,
   TokenUnitType,
 } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import {
   fireEvent,
@@ -49,7 +50,7 @@ const terrain: IHexTerrain[] = [
   },
 ];
 const props = {
-  radius: 3,
+  size: hexagonOf(3),
   tokens: [pilot],
   selectedHex: null,
   combatState: state,

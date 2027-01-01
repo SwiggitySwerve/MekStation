@@ -11,6 +11,7 @@ import type {
 } from '@/types/gameplay';
 
 import { MovementType } from '@/types/gameplay';
+import { sizeOfGrid } from '@/utils/gameplay/boardShape';
 import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
 import { hasReachedEdge } from '@/utils/gameplay/mapEdge';
 import {
@@ -126,10 +127,11 @@ export function withWayOut(
   const { missionGoal } = unit;
   if (!missionGoal || !('edge' in missionGoal)) return unit;
   const { edge } = missionGoal;
+  const size = sizeOfGrid(grid);
   const isThin = thinIceFor(unit, grid, capability);
   const way = waysTo(
     grid,
-    (at) => hasReachedEdge(at, edge, grid.config.radius),
+    (at) => hasReachedEdge(at, edge, size),
     capability,
     resolveBotMovementCostContext(MovementType.Walk, capability, unit, context),
     (step, to) => (isThin?.(to) ? step + ICE_DETOUR : step),

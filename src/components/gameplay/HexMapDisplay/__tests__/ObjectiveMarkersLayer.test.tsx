@@ -12,6 +12,7 @@ import type { IUnitToken } from '@/types/gameplay';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 
 import { GameSide } from '@/types/gameplay';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import { HexMapDisplay } from '../HexMapDisplay';
 import { makeMapToken as token } from './mapTokens.test-helpers';
@@ -36,7 +37,7 @@ function renderMap(
 ) {
   return render(
     <HexMapDisplay
-      radius={5}
+      size={hexagonOf(5)}
       tokens={tokens}
       selectedHex={null}
       objectives={objectives}
@@ -141,7 +142,7 @@ describe('a battle mission on the board', () => {
   ] as const)('marks the %s exit edge row', (edge, row) => {
     const { getByRole } = render(
       <HexMapDisplay
-        radius={5}
+        size={hexagonOf(5)}
         tokens={[]}
         selectedHex={null}
         mission={{

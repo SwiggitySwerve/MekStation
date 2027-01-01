@@ -4,6 +4,7 @@ import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { type IHexTerrain, TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
 
 import { spreadFrom } from '../board';
@@ -35,7 +36,8 @@ const make = (
   site: ISiteProfile,
   seed: number,
   radius: number,
-): IBattlefieldDraft => makeGround(site, radius, new SeededRandom(seed));
+): IBattlefieldDraft =>
+  makeGround(site, hexagonOf(radius), new SeededRandom(seed));
 
 const made = new Map<string, IBattlefieldDraft[]>();
 /** The ground of seeds 1 to 40, made once for the tests that only read. */
@@ -134,9 +136,10 @@ it.each([
 ] as const)('makes no %s below radius 8, and says why', (_, siteOf, why) => {
   expect(LEAST_RADIUS).toEqual({ coast: 8, islands: 8, mountains: 8 });
   const site = siteOf();
-  expect(() => generateBattlefield({ site, seed: 1, radius: 5 })).toThrow(
-    new RangeError(why),
-  );
+  expect(generateBattlefield({ site, seed: 1, radius: 5 })).toMatchObject({
+    ok: false,
+    faults: [{ text: why }],
+  });
   const recipe = {
     site,
     seed: 3,
@@ -155,7 +158,7 @@ it.each([
     for (const seed of SEEDS) {
       const result = generateBattlefield({ site, seed, radius });
       const faults = result.ok
-        ? guaranteeFaults(result.battlefield.hexes, radius)
+        ? guaranteeFaults(result.battlefield.hexes, hexagonOf(radius))
         : result.faults;
       expect({ radius, seed, faults }).toEqual({ radius, seed, faults: [] });
     }
@@ -165,7 +168,12 @@ it.each([
 it('lays the islands under the rows the battle asks for', () => {
   const rows = { north: -11, south: 11 };
   const under = SEEDS.map((seed) => {
-    const d = makeGround(islandSite(), 12, new SeededRandom(seed), rows);
+    const d = makeGround(
+      islandSite(),
+      hexagonOf(12),
+      new SeededRandom(seed),
+      rows,
+    );
     const onRows = hexes(d).filter((i) => Math.abs(d.board.r[i]!) === 11);
     return onRows.filter((i) => d.depth[i] === DRY).length / onRows.length;
   });
