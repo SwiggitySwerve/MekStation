@@ -188,7 +188,22 @@ describe('the star map', () => {
     expect(facts.ratings).toEqual({ tech: 'B', industry: 'B', output: 'B' });
     // B-B-C-B-C in the source: materials third, farming last.
     expect([facts.materials, facts.farming]).toEqual(['C', 'C']);
-    expect(starMap().planetOn('alpha-coronis', in3025)).toEqual({});
+  });
+
+  it('takes no air as recorded where the source has no planet', () => {
+    const without = file.worlds
+      .filter((row) => row.length < 12)
+      .map(([id]) => id as string);
+    expect(without).toHaveLength(3);
+    expect(without).toEqual(
+      expect.arrayContaining(['alpha-coronis', 'black-brian']),
+    );
+    for (const id of without) {
+      expect(starMap().planetOn(id, in3025)).toMatchObject({
+        airUnrecorded: true,
+      });
+      expect(climateFactsOf(id, in3025).airUnrecorded).toBe(true);
+    }
   });
 
   it('has temperature, water and life of nearly every world', () => {

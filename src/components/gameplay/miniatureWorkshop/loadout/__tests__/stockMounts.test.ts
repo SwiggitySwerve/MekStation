@@ -1,3 +1,6 @@
+import { modelBody } from '@/components/gameplay/miniatureAssets/gallery';
+import undrawnWeapons from '@/components/gameplay/miniatureAssets/undrawnWeapons.json';
+import { weaponModuleStyle } from '@/components/gameplay/miniatureAssets/weaponStyle';
 import { workshopEntries } from '@/pages-modules/gameplay/miniatureWorkshopCatalog';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
@@ -35,6 +38,8 @@ it('places the editor mounts of every stock design on its workshop body', () => 
   const loader = new UnitLoaderService();
   const errors: string[] = [];
   const designs = new Set<string>();
+  const noGuns: string[] = [];
+  const emptyRosters: string[] = [];
   const summary = {
     mounts: 0,
     placed: 0,
@@ -54,6 +59,11 @@ it('places the editor mounts of every stock design on its workshop body', () => 
       });
       const state = loader.mapToUnitState(parseUnit(unit, id), true);
       const equipment = stockStateMounts(state);
+      const body = modelBody(id);
+      if (body) {
+        if (!equipment.some(weaponModuleStyle)) noGuns.push(id);
+        if (body.emptyRosterIds?.includes(id)) emptyRosters.push(id);
+      }
       // Detail and paint do not change the list of mounted instances.
       const parts = buildEquippedModel(item.model, {
         equipment,
@@ -105,6 +115,9 @@ it('places the editor mounts of every stock design on its workshop body', () => 
       .map((entry) => entry.id)
       .sort(),
   );
+  // @spec docs/miniature-weapon-mounts.md
+  // Rebuild picker exceptions with scripts/miniatures/undrawnWeapons.ts.
+  expect(noGuns.sort()).toEqual([...emptyRosters, ...undrawnWeapons].sort());
   expect(summary.sourceJets).toBeGreaterThan(0);
   expect(summary.sourceAddOns).toBeGreaterThan(0);
   expect(summary.rear).toBeGreaterThan(0);

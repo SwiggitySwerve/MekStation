@@ -12,6 +12,10 @@ import type { ICombatTeam } from '@/types/campaign/scenario/scenarioTypes';
 import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
 import { getCombatTeamsForContract } from '@/lib/campaign/processors/scenarioGenerationProcessor';
 import {
+  drawBattleSite,
+  siteConditions,
+} from '@/lib/campaign/scenario/battleSite';
+import {
   contractPlanetConditions,
   generateRandomConditions,
 } from '@/lib/campaign/scenario/scenarioConditions';
@@ -52,10 +56,11 @@ export function convoyInterdiction(
   const fought = contractBattleIds(contract).length;
   const id = `scn-${contract.id}-${campaignDay(today)}-convoy-${fought}`;
   const random = createKeyedRandom(campaign, id);
+  const site = drawBattleSite(campaign, contract, id, today);
   const conditions = generateRandomConditions(
     random,
-    contractPlanetConditions(contract, today),
-    weatherLimits(campaign, contract, today),
+    siteConditions(contractPlanetConditions(contract, today), site),
+    weatherLimits(campaign, contract, today, site),
   );
   const allies = drawEmployerAllies(
     campaign,
@@ -72,6 +77,7 @@ export function convoyInterdiction(
     scenarioType: CONVOY_INTERDICTION,
     isAttacker: true,
     conditions,
+    ...(site && { site }),
     // As strong as the units sent, like any engagement of the player's own.
     strengthPercent: 100,
     // Nobody asked for this battle, so calling it off costs nothing.
