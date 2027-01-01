@@ -63,6 +63,36 @@ describe('pickTry', () => {
     expect(makeTry).toHaveBeenCalledTimes(8);
   });
 
+  it('takes the first try that is not exposed, else the least exposed', () => {
+    const of = (shares: readonly number[], uneven = false) => {
+      const tries = shares.map(
+        (share): ITry => ({
+          draft: DRAFT,
+          uneven,
+          faults: () => [],
+          exposed: () => share,
+        }),
+      );
+      const { found, tries: made } = pickTry((k) => tries[k]!, tries.length);
+      return [tries.indexOf(found!), made];
+    };
+    expect(of([0.8, 0.5, 0, 0])).toEqual([2, 3]);
+    expect(of([0.8, 0.5, 0.6])).toEqual([1, 3]);
+    expect(of([0.8, 0.5, 0, 0], true)).toEqual([2, 4]);
+  });
+
+  it('takes an even exposed try over an uneven one', () => {
+    const tries = [true, false, true].map(
+      (uneven): ITry => ({
+        draft: DRAFT,
+        uneven,
+        faults: () => [],
+        exposed: () => (uneven ? 0 : 0.9),
+      }),
+    );
+    expect(pickTry((k) => tries[k]!, 3).found).toBe(tries[1]);
+  });
+
   it('makes the 8th try', () => {
     const { makeTry, tries } = made(...Array<string>(7).fill('bad'), 'ok');
     expect(pickTry(makeTry).found).toBe(tries[7]);

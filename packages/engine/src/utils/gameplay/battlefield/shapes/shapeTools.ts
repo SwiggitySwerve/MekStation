@@ -331,3 +331,28 @@ export function patch(
   }
   return out;
 }
+
+/**
+ * Raises what lies lower than all ways to it from the hex `from`, on the open
+ * ground, until it is at most one level below the lowest of them: no hollow is
+ * closed in.
+ */
+export function fillHollows(
+  { board, height }: IBattlefieldDraft,
+  from: number,
+): void {
+  const seen = new Uint8Array(board.count);
+  const heap = new OpenNodeHeap<{ f: number; seq: number; at: number }>();
+  let seq = 0;
+  const reach = (at: number, f: number) => {
+    seen[at] = 1;
+    heap.push({ f, seq: seq++, at });
+  };
+  reach(from, 0);
+  for (let node = heap.pop(); node; node = heap.pop())
+    for (const n of board.near[node.at]!) {
+      if (seen[n]) continue;
+      height[n] = Math.max(height[n]!, node.f - 1);
+      reach(n, Math.max(height[n]!, node.f));
+    }
+}

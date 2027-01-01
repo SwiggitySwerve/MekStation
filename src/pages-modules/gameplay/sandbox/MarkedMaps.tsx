@@ -10,8 +10,8 @@ import { BattlefieldPicture } from '@/components/gameplay/BattlefieldPicture';
 import { frameOf } from '@/components/gameplay/battlefieldPicture.geometry';
 import { useLaidOutSize } from '@/components/gameplay/battlefieldPicture.starts';
 import {
-  canyonNames,
   rectangleName,
+  unusualNames,
 } from '@/components/gameplay/mapPicker/MapSiteForm';
 import { heightWarningOf } from '@/components/gameplay/mapPicker/openingWords';
 import { Button, Disclosure, Select } from '@/components/ui';
@@ -53,7 +53,7 @@ const nameOf = ({
     shape === 'hexagon'
       ? `Radius ${radius}`
       : rectangleName({ radius, halfWidth }),
-    ...canyonNames(site),
+    ...unusualNames(site),
     ...(works ? ['Ramparts'] : []),
   ].join(', ');
 };
@@ -150,7 +150,7 @@ function ComparedMap({
       {result.ok &&
         [
           ...warningsOf(result.battlefield),
-          ...heightWarningOf(starts.opening),
+          ...heightWarningOf(result.battlefield, starts.opening),
         ].map((text) => <MapWarning key={text} text={text} />)}
     </div>
   );

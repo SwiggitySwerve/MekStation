@@ -26,6 +26,7 @@ export const LANDFORMS = [
   'islands',
   'crater_field',
   'mountain_side',
+  'mountain_climb',
 ] as const;
 export type Landform = (typeof LANDFORMS)[number];
 
@@ -41,6 +42,15 @@ export const CANYON_RUNS = ['along', 'across'] as const;
 export type CanyonRuns = (typeof CANYON_RUNS)[number];
 export const CANYON_FLOORS = ['narrow', 'wide'] as const;
 export type CanyonFloor = (typeof CANYON_FLOORS)[number];
+
+/** How high the top of a mountain climb stands over its foot. */
+export const CLIMB_HEIGHTS = ['low', 'high'] as const;
+export type ClimbHeight = (typeof CLIMB_HEIGHTS)[number];
+/** Whether a road leads up a mountain climb. */
+export const CLIMB_ROADS = ['on', 'off'] as const;
+export type ClimbRoad = (typeof CLIMB_ROADS)[number];
+/** The ends of a map (`MapSide`): the player starts in the south. */
+export const MAP_ENDS = ['north', 'south'] as const;
 
 export const SITE_WATERS = [
   'none',
@@ -126,6 +136,12 @@ export interface ISiteProfile {
   readonly canyonRuns?: CanyonRuns;
   /** Of a canyon on a rectangle only. Absent: narrow. */
   readonly canyonFloor?: CanyonFloor;
+  /** Of a mountain climb only: the end its top is at. Absent: north. */
+  readonly high?: (typeof MAP_ENDS)[number];
+  /** Of a mountain climb only. Absent: high. */
+  readonly climbHeight?: ClimbHeight;
+  /** Of a mountain climb only. Absent: on. */
+  readonly climbRoad?: ClimbRoad;
   readonly settlement: Settlement;
   readonly style: BuildingStyle;
   /** Airless ground: no plants and no open water, whatever the climate says. */
