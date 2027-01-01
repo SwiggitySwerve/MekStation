@@ -203,6 +203,25 @@ it('says when the town of a site did not fit, and stores the site as it was', as
   expect(moved.note).toBe('The town did not fit, so the map has no buildings.');
 });
 
+it('names a settlement that did not fit in words', async () => {
+  generate.mockImplementation((request, ...rest) => {
+    const bare = { ...request.site, settlement: 'none' } as const;
+    const result = real({ ...request, site: bare }, ...rest);
+    if (!result.ok) return result;
+    const { battlefield } = result;
+    const recipe = { ...battlefield.recipe, site: request.site };
+    return {
+      ok: true,
+      battlefield: { ...battlefield, recipe, settlementDropped: true },
+    };
+  });
+  const profile = { ...site.profile, settlement: 'industrial' } as const;
+  const { note } = await made(battleAt({ ...site, profile }), 4);
+  expect(note).toBe(
+    'The industrial area did not fit, so the map has no buildings.',
+  );
+});
+
 it.each([8, 12, 17])(
   'keeps every guarantee on the rows hidden forces start on, radius %i',
   async (radius) => {

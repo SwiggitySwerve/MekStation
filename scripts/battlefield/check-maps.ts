@@ -124,7 +124,15 @@ export function parseArgs(argv: readonly string[]): ICheckArgs {
   );
   const waters =
     water === undefined ? offered : offered.filter((w) => w === water);
-  if (waters.length === 0) throw new Error(`Cannot use --water ${water}`);
+  if (waters.length === 0) {
+    const asked = [
+      `--climate ${climate}`,
+      `--landform ${landform}`,
+      ...(settlement === 'none' ? [] : [`--settlement ${settlement}`]),
+      ...(water === undefined ? [] : [`--water ${water}`]),
+    ];
+    throw new Error(`These cannot go together: ${asked.join(' ')}`);
+  }
   // A size the landform cannot be made on is left out.
   const refusal = (size: IBattlefieldSize) =>
     sizeRefusal(sizeOf(size), { landform, settlement });

@@ -26,6 +26,17 @@ it('reads the settlement, and refuses one that cannot stand there', () => {
     expect(() => parseArgs(['--settlement', kind])).toThrow(Error);
 });
 
+it('says what cannot go together', () => {
+  expect(() =>
+    parseArgs(['--settlement', 'farmland', '--climate', 'frozen']),
+  ).toThrow(
+    'These cannot go together: --climate frozen --landform valley --settlement farmland',
+  );
+  expect(() => parseArgs(['--water', 'lake'])).toThrow(
+    'These cannot go together: --climate temperate --landform valley --water lake',
+  );
+});
+
 it('reads who holds ramparts', () => {
   expect(parseArgs(['--works', 'south']).works).toBe('south');
   expect(parseArgs([])).not.toHaveProperty('works');

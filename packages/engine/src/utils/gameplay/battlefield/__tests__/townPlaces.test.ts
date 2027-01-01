@@ -102,6 +102,24 @@ it('gives the same town for the same seed', () => {
 describe.each(['player', 'opponent'] as const)(
   'a convoy of the %s through a town',
   (attacker: MissionSide) => {
+    it('has the road it has without one', () => {
+      const rows = startRowsOf(hexagonOf(8), 7);
+      const needs = { rows, convoy: attacker };
+      let compared = 0;
+      for (const site of [PLAIN, RIVER])
+        for (const seed of seeds(6)) {
+          const made = madeMap(site, seed, 8, needs);
+          const bare = madeMap({ ...site, settlement: 'none' }, seed, 8, needs);
+          // Another try is another ground.
+          if (made.tries !== bare.tries) continue;
+          compared++;
+          const { all, isRoad } = readTown(made);
+          const before = readTown(bare);
+          expect(all.filter((i) => before.isRoad(i) && !isRoad(i))).toEqual([]);
+        }
+      expect(compared).toBeGreaterThan(6);
+    });
+
     it.each([8, 12] as const)('drives to the far edge, radius %i', (radius) => {
       // The row a battle against a convoy records.
       const rows = startRowsOf(hexagonOf(radius), radius - 1);

@@ -9,6 +9,7 @@ import type { IImportedBoard, IMapConfiguration } from '@/types/encounter';
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 
 import { titleWords } from '@/utils/formatting/titleWords';
+import { SETTLEMENT_WORDS } from '@/utils/gameplay/battlefield/siteWords';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
 import type { IGeneratedBoard } from './generatedBoard';
@@ -44,7 +45,7 @@ function withNote(
   const note = [
     ...(settlementDropped
       ? [
-          `The ${map.origin.recipe.site.settlement} did not fit, so the map has no buildings.`,
+          `The ${SETTLEMENT_WORDS[map.origin.recipe.site.settlement]} did not fit, so the map has no buildings.`,
         ]
       : []),
     ...(offered !== now ? [CHANGED] : []),
