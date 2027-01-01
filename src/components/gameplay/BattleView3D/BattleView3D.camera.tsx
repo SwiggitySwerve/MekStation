@@ -19,7 +19,6 @@ import type { MapIsometricRotationStep } from '@/types/gameplay';
 import type { IBoardDirections } from '../HexMapDisplay/projection';
 
 import {
-  furthestDistance,
   orbitFrame,
   type IOrbitAnchor,
   headingToAzimuth,
@@ -74,12 +73,12 @@ export function CameraRig({
   const zoomBy = useCallback(
     (factor: number) => {
       zoom.current = Math.min(
-        furthestDistance(extent, aspect) / fit,
+        120 / (Math.min(1, aspect) * fit),
         Math.max(6 / fit, zoom.current / factor),
       );
       invalidate();
     },
-    [aspect, extent, fit, invalidate],
+    [aspect, fit, invalidate],
   );
   useImperativeHandle(zoomRef, () => zoomBy, [zoomBy]);
   const reducedMotionRef = useRef(reducedMotion);

@@ -3,8 +3,6 @@ import type { IHexTerrain, IUnitToken } from '@/types/gameplay';
 import { HEX_COLORS } from '@/constants/hexMap';
 import { WeightClass } from '@/types/enums/WeightClass';
 import { Facing, GameSide, TerrainType, TokenUnitType } from '@/types/gameplay';
-import { boardHexes } from '@/utils/gameplay/boardShape';
-import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 
 import { orbitLabels } from '../../overlays/OrbitLabels';
 import { tabletopSurfaceFor } from '../../tabletop/TabletopTile.surface';
@@ -17,7 +15,6 @@ import {
   buildBoard3D,
   buildTokens3D,
   fitCameraDistance,
-  furthestDistance,
   inspectionDistance,
   headingToAzimuth,
   hexToWorld,
@@ -682,26 +679,6 @@ describe('camera headings', () => {
     expect(fitCameraDistance(20, 16 / 9)).toBeCloseTo(44);
     expect(fitCameraDistance(1000, 16 / 9)).toBe(90);
   });
-
-  it.each([390 / 844, 1, 16 / 9])(
-    'zooms out to the whole of every board on a screen of %f',
-    (aspect) => {
-      const halfAngle = Math.atan(aspect * Math.tan(Math.PI / 9));
-      for (const size of Object.values(RECTANGLE_SIZES)) {
-        const reach = Math.max(
-          ...boardHexes(size).map((hex) => {
-            const { x, z } = hexToWorld(hex);
-            return Math.hypot(x, z);
-          }),
-        );
-        expect(
-          furthestDistance(reach, aspect) * Math.sin(halfAngle),
-        ).toBeGreaterThan(reach + 0.99);
-      }
-      // No change for the boards that fitted before.
-      expect(furthestDistance(30, aspect)).toBe(120 / Math.min(1, aspect));
-    },
-  );
 });
 
 it('moves closer on a tall phone only as far as a unit at the edge permits', () => {
