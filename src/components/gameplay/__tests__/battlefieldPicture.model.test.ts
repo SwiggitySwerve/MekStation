@@ -243,3 +243,41 @@ describe('hexName', () => {
     expect(hexName(hexAt(drawn, -1, 0))).toBe('Ice over Water, Depth 1');
   });
 });
+
+describe('field works', () => {
+  const bunker = {
+    type: TerrainType.Building,
+    level: 1,
+    constructionFactor: 120,
+    buildingId: 'bunker-1-0',
+  };
+  const grid = createGridFromHexTerrain(2, [
+    tile(0, 0, 1),
+    tile(1, 0, 0, bunker),
+    tile(-1, 0, 0, { type: TerrainType.Building, level: 1 }),
+  ]);
+  const drawn = pictureOf(grid, [{ q: 0, r: 0 }]);
+
+  it('marks and names the trench it is told of and every bunker', () => {
+    expect(hexAt(drawn, 0, 0).works).toBe('trench');
+    expect(hexName(hexAt(drawn, 0, 0))).toBe('Trench');
+    expect(hexAt(drawn, 1, 0)).toMatchObject({
+      works: 'bunker',
+      mark: undefined,
+    });
+    expect(hexName(hexAt(drawn, 1, 0))).toBe('Bunker');
+    // A house of level 1 stays a house.
+    expect(hexAt(drawn, -1, 0).works).toBeUndefined();
+  });
+
+  it('keys them after the ground, apart from the houses', () => {
+    expect(labels(drawn)).toEqual([
+      'Clear',
+      'Urban / Buildings',
+      'Trench',
+      'Bunker',
+      '1 Level: Everyone Can Cross',
+    ]);
+    expect(labels(pictureOf(grid))).not.toContain('Trench');
+  });
+});

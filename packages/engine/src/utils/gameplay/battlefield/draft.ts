@@ -3,7 +3,7 @@
  * and the hexes it amounts to.
  */
 import type { SeededRandom } from '@/simulation/core/SeededRandom';
-import type { IStartRows } from '@/types/battlefield/Battlefield';
+import type { IFieldWorks, IStartRows } from '@/types/battlefield/Battlefield';
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
 import {
@@ -48,9 +48,21 @@ export interface IBattlefieldDraft {
   readonly lanes: number[][];
   /** Set by the mountains only. */
   ridge?: IRidge;
+  /** Set where field works were laid. */
+  works?: IDraftWorks;
   /** Roads and buildings, laid after the ground is finished. */
   readonly built: Map<number, readonly IBuiltFeature[]>;
 }
+
+/** Field works by hex index, and the map as it was before them. */
+export interface IDraftWorks extends ILaidWorks {
+  readonly before: readonly IHexTerrain[];
+}
+
+/** The hexes of field works by index. */
+export type ILaidWorks = {
+  readonly [part in keyof IFieldWorks]: readonly number[];
+};
 
 /** What is laid on a hex on top of the ground: road, bridge, building, fuel tank. */
 export type IBuiltFeature = IHexTerrain['features'][number];

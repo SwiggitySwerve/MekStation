@@ -13,6 +13,7 @@ import type { IMadeMap } from '@/lib/sandbox/makeMap';
 import type {
   BattlefieldResult,
   IBattlefieldRecipe,
+  IWorksRequest,
 } from '@/types/battlefield/Battlefield';
 
 import { makeMap } from '@/lib/sandbox/makeMap';
@@ -27,18 +28,17 @@ import { MapReport } from '../MapReport';
 /** One run that the sheet asked for. */
 interface IRun {
   readonly seeds: readonly number[];
+  readonly works?: IWorksRequest;
   readonly onMap: (map: IMadeMap) => void;
   stopped: boolean;
 }
 const mockRuns: IRun[] = [];
 jest.mock('@/lib/sandbox/mapBatch', () => ({
   makeMaps: (
-    _site: unknown,
-    _radius: unknown,
-    seeds: readonly number[],
+    request: { readonly seeds: readonly number[] },
     onMap: (map: unknown) => void,
   ) => {
-    const run = { seeds, onMap, stopped: false };
+    const run = { ...request, onMap, stopped: false };
     mockRuns.push(run as never);
     return () => {
       run.stopped = true;
@@ -56,7 +56,7 @@ const recipe: IBattlefieldRecipe = {
   radius: 5,
   generatorVersion: GENERATOR_VERSION,
 };
-const real = makeMap(site, 5, 1);
+const real = makeMap({ site, radius: 5, seed: 1 });
 const battlefield = (() => {
   if (!real.result.ok) throw new Error('the first map must be playable');
   return real.result.battlefield;
@@ -75,6 +75,7 @@ function answer(seed: number, change: object = {}): IMadeMap {
         warnings: [],
         uneven: false,
         settlementDropped: false,
+        worksDropped: false,
         ...change,
       },
     },
@@ -158,6 +159,13 @@ it('asks for 24 maps from the map number and shows each as it comes', () => {
   expect(screen.getByText('2 of 24')).toBeInTheDocument();
   expect(numbers()).toEqual(['Map 1', 'Map 2']);
   expect(screen.getByRole('img', { name: 'Map 1' })).toBeInTheDocument();
+});
+
+it('asks for the works of the recipe on each map', () => {
+  const works: IWorksRequest = { kind: 'trench_line', holder: 'south' };
+  render(<Sheet recipe={{ ...recipe, works }} />);
+  start();
+  expect(run().works).toEqual(works);
 });
 
 it('shows a failed map in its place with a reason, and the others go on', () => {

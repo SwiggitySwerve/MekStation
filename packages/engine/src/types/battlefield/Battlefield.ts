@@ -1,5 +1,6 @@
 /** A generated battlefield: what asks for it, what it must have and what comes back. */
 import type { IHexTerrain } from '@/types/gameplay';
+import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type {
   EncounterMission,
   MissionSide,
@@ -10,12 +11,33 @@ import type { ISiteProfile } from './SiteProfile';
 
 export type BattlefieldRadius = (typeof SUPPORTED_MAP_RADII)[number];
 
+/** The side of a map's two that starts in the rows below 0, or above. */
+export type MapSide = 'north' | 'south';
+
+/** Field works a map is asked to have. */
+export interface IWorksRequest {
+  readonly kind: 'trench_line';
+  /** The side that starts behind them. */
+  readonly holder: MapSide;
+}
+
+/** The field works on a map, each hex in one list only. */
+export interface IFieldWorks {
+  /** Along the line, without its bunkers and gaps. */
+  readonly trench: readonly IHexCoordinate[];
+  readonly bunkers: readonly IHexCoordinate[];
+  /** Hexes of the line left open: where a lane or road crosses, and others. */
+  readonly gaps: readonly IHexCoordinate[];
+}
+
 /** All that is needed to make a map. */
 export interface IBattlefieldRequest {
   readonly site: ISiteProfile;
   /** 0 to 4294967295. */
   readonly seed: number;
   readonly radius: BattlefieldRadius;
+  /** Absent: none. */
+  readonly works?: IWorksRequest;
 }
 
 /** The start row of each side, as a value of `r`. The north side's is below 0. */
@@ -55,9 +77,10 @@ export interface IBattlefieldRecipe extends IBattlefieldRequest {
 
 /**
  * What a map must have before anybody sees it. In the order they are checked.
- * `ridge` is asked of mountains only.
+ * `ridge` is asked of mountains only, `works` of a map asked to have them.
  */
 export const GUARANTEES = [
+  'works',
   'water',
   'ridge',
   'buildings',
@@ -100,15 +123,13 @@ export interface IBattlefieldFigures {
   readonly halfBlockedRange: number;
   /**
    * For each warned figure the side it leaves worse off: the longer walk, less
-   * cover, lower ground. Says nothing where the figure is 0.
+   * cover, lower ground. Says nothing where the figure is 0. On a map with
+   * works these three figures are those of the ground without them.
    */
   readonly behind: Readonly<
     Record<'walkDifference' | 'coverDifference' | 'heightDifference', MapSide>
   >;
 }
-
-/** The side of a map's two that starts in the rows below 0, or above. */
-export type MapSide = 'north' | 'south';
 
 /** The three figures the sandbox warns about, and from where. */
 export const FIGURE_WARNINGS = {
@@ -137,12 +158,16 @@ export interface IBattlefield {
   readonly hexes: readonly IHexTerrain[];
   readonly figures: IBattlefieldFigures;
   readonly warnings: readonly FigureWarning[];
-  /** Attempts used, 1 to 16. */
+  /** Attempts used: up to 8, and 8 more for each thing left out. */
   readonly tries: number;
   /** No even map came in the tries, so this is the first playable one. */
   readonly uneven: boolean;
   /** The town did not fit in 8 tries, so the ground stands without it. */
   readonly settlementDropped: boolean;
+  /** The works laid; absent when none were asked for or they were dropped. */
+  readonly works?: IFieldWorks;
+  /** The works did not fit in 8 tries, so the ground stands without them. */
+  readonly worksDropped: boolean;
 }
 
 export type BattlefieldResult =

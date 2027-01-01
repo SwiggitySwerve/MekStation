@@ -1,6 +1,6 @@
 /**
- * The choices of a generated map: landform, water, size, woods, hills and map
- * number, and what `children` adds. On a narrow screen they fold to one line.
+ * The choices of a generated map: landform, water, size, woods, hills, works and
+ * map number, and what `children` adds. On a narrow screen they fold to one line.
  * The recipe is the state; every choice hands on a new one.
  */
 import React, { useEffect, useId, useState } from 'react';
@@ -8,6 +8,7 @@ import React, { useEffect, useId, useState } from 'react';
 import type {
   BattlefieldRadius,
   IBattlefieldRecipe,
+  IWorksRequest,
 } from '@/types/battlefield/Battlefield';
 import type {
   ISiteProfile,
@@ -30,6 +31,7 @@ import {
   SITE_LEVELS,
   type SiteLevel,
 } from '@/utils/gameplay/battlefield/levels';
+import { canHaveWorks } from '@/utils/gameplay/battlefield/pairs';
 import { readRecipe, recipeText } from '@/utils/gameplay/battlefield/recipe';
 import {
   TRIAL_SITES,
@@ -45,6 +47,10 @@ const SIZES: readonly { radius: BattlefieldRadius; label: string }[] = [
 const LARGEST_SEED = 0xffffffff;
 /** How long the copy icon stays a tick. */
 const COPIED_MS = 2000;
+
+const TRENCH_LINE = 'Trench Line';
+/** The player starts in the south and holds the works. */
+const TRENCH: IWorksRequest = { kind: 'trench_line', holder: 'south' };
 
 interface ILevels {
   readonly woods?: SiteLevel;
@@ -109,10 +115,10 @@ function LevelSelect({
 
 /**
  * The settings in one line, e.g. "Valley, River, Small, More Woods". A usual
- * level is left out.
+ * level and no works are left out.
  */
 function summaryOf(
-  { site, radius }: IBattlefieldRecipe,
+  { site, radius, works }: IBattlefieldRecipe,
   { woods, hills }: ILevels,
 ): string {
   const levels =
@@ -130,6 +136,7 @@ function summaryOf(
     titleWords(site.water),
     SIZES.find((size) => size.radius === radius)?.label,
     ...levels,
+    ...(works ? [TRENCH_LINE] : []),
   ].join(', ');
 }
 
@@ -221,7 +228,10 @@ export function GeneratedMapForm({
   }, [copied]);
 
   const change = (next: Partial<IBattlefieldRecipe>, typing?: boolean) => {
-    onChange({ ...recipe, ...next }, typing);
+    const { works, ...rest } = { ...recipe, ...next };
+    // A recipe without works does not name them.
+    const kept = works && canHaveWorks(rest.site.landform);
+    onChange({ ...rest, ...(kept && { works }) }, typing);
   };
   const place = (
     landform: Landform,
@@ -335,6 +345,28 @@ export function GeneratedMapForm({
             place(site.landform, site.water, { woods, hills: level })
           }
         />
+        <div className="col-span-2">
+          <Select
+            label="Works"
+            value={recipe.works?.kind ?? 'none'}
+            disabled={!canHaveWorks(site.landform)}
+            description={
+              !canHaveWorks(site.landform)
+                ? 'No works can be laid here yet.'
+                : recipe.works &&
+                  "The bank covers 'Mechs behind it. Infantry on it still counts as in the open."
+            }
+            onChange={(event) =>
+              change({
+                works: event.target.value === TRENCH.kind ? TRENCH : undefined,
+              })
+            }
+            options={[
+              { value: 'none', label: 'None' },
+              { value: TRENCH.kind, label: TRENCH_LINE },
+            ]}
+          />
+        </div>
         <div className="col-span-2 flex items-start gap-2">
           {/* 12 characters and the field's own padding. */}
           <div className="w-[calc(12ch+1.75rem)] shrink-0">

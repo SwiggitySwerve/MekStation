@@ -7,10 +7,13 @@
  *
  * With `--climate frozen` each seed has its own site of that climate, drawn without a planet, and the waters are
  * those of the climate that can be made of the landform.
+ * With `--works south` each map is asked to have a trench line held by that side, and the maps it was left out of
+ * are counted.
  */
 import type {
   BattlefieldRadius,
   Guarantee,
+  MapSide,
 } from '@/types/battlefield/Battlefield';
 
 import {
@@ -41,6 +44,8 @@ interface ICheckArgs {
   readonly from: number;
   /** The rows of an ordinary battle, or those of one with hidden forces. */
   readonly rows: 'usual' | 'hidden';
+  /** Who holds a trench line; absent: none is laid. */
+  readonly works?: MapSide;
 }
 
 /** The options of the command line, with their defaults. Throws on any other. */
@@ -52,6 +57,7 @@ export function parseArgs(argv: readonly string[]): ICheckArgs {
   let seeds = 1000;
   let from = 1;
   let rows: ICheckArgs['rows'] = 'usual';
+  let works: MapSide | undefined;
   for (let at = 0; at < argv.length; at += 2) {
     const [name, value = ''] = [argv[at], argv[at + 1]];
     const bad = () => new Error(`Cannot use ${name} ${value}`);
@@ -80,6 +86,9 @@ export function parseArgs(argv: readonly string[]): ICheckArgs {
     else if (name === '--rows') {
       if (value !== 'usual' && value !== 'hidden') throw bad();
       rows = value;
+    } else if (name === '--works') {
+      if (value !== 'north' && value !== 'south') throw bad();
+      works = value;
     } else throw bad();
   }
   // Asked here, as the landform may stand after the water.
@@ -99,6 +108,7 @@ export function parseArgs(argv: readonly string[]): ICheckArgs {
     seeds,
     from,
     rows,
+    ...(works && { works }),
   };
 }
 
@@ -110,7 +120,7 @@ const byName = (counts: ReadonlyMap<Guarantee, number>): string =>
  * passed.
  */
 function checkRadius(
-  { landform, climate, seeds, from, rows: kind }: ICheckArgs,
+  { landform, climate, seeds, from, rows: kind, works: holder }: ICheckArgs,
   water: SiteWater,
   radius: BattlefieldRadius,
 ): boolean {
@@ -130,6 +140,7 @@ function checkRadius(
   let noMap = 0;
   let unevenMaps = 0;
   let tries = 0;
+  let dropped = 0;
   let wrong = false;
   const count = (
     into: Map<Guarantee, number>,
@@ -139,7 +150,12 @@ function checkRadius(
       into.set(name, (into.get(name) ?? 0) + 1);
   };
   for (let seed = from; seed < from + seeds; seed++) {
-    const request = { site: siteOf(seed), seed, radius };
+    const request = {
+      site: siteOf(seed),
+      seed,
+      radius,
+      ...(holder && { works: { kind: 'trench_line', holder } as const }),
+    };
     const started = performance.now();
     const result = generateBattlefield(request, { rows }, (faults) =>
       count(failedTries, faults),
@@ -161,6 +177,7 @@ function checkRadius(
     maps++;
     tries += result.battlefield.tries;
     if (uneven) unevenMaps++;
+    if (result.battlefield.worksDropped) dropped++;
     const faults = guaranteeFaults(hexes, radius, rows);
     if (faults.length > 0) {
       wrong = true;
@@ -174,6 +191,7 @@ function checkRadius(
   console.log(
     `${climate ? `${climate} ` : ''}${landform} ${water} r${radius} rows ${rows.south} seeds ${from}-${from + seeds - 1}: maps ${maps}, ` +
       `no map ${noMap}, uneven ${unevenMaps}, ` +
+      (holder ? `works of the ${holder} dropped ${dropped}, ` : '') +
       `average tries ${(tries / Math.max(1, maps)).toFixed(2)}, ` +
       `faults in returned maps: ${byName(returned)}, ` +
       `failed tries: ${byName(failedTries)}, ` +

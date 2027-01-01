@@ -17,6 +17,11 @@ it('reads the rows of hidden forces', () => {
   expect(parseArgs(['--rows', 'hidden']).rows).toBe('hidden');
 });
 
+it('reads who holds a trench line', () => {
+  expect(parseArgs(['--works', 'south']).works).toBe('south');
+  expect(parseArgs([])).not.toHaveProperty('works');
+});
+
 it('has a default for each', () => {
   expect(parseArgs([])).toEqual({
     landform: 'valley',
@@ -51,6 +56,7 @@ it.each([
   ['--landform', 'canyon'],
   ['--color', 'red'],
   ['--rows', 'edge'],
+  ['--works', 'east'],
   ['--seeds', undefined],
 ])('refuses %s %s', (name, value) => {
   expect(() => parseArgs(value === undefined ? [name] : [name, value])).toThrow(

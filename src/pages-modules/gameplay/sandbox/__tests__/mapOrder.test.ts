@@ -30,6 +30,7 @@ const result = (
       warnings: figureWarnings(figures),
       uneven: false,
       settlementDropped: false,
+      worksDropped: false,
       ...extra,
     } as IBattlefield,
   };

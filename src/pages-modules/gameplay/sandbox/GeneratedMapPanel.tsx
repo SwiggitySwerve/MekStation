@@ -209,6 +209,7 @@ export function GeneratedMapPanel({
         radius={board.radius}
         preset={TerrainPreset.Clear}
         board={board}
+        trench={battlefield?.works?.trench}
         beside={beside}
         foldKey
         sandbox

@@ -5,6 +5,9 @@
  */
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
+import { hexPoints } from './battlefieldPicture.geometry';
+import { type WorksPart } from './battlefieldPicture.model';
+
 /** White dots round the middle of a ford. */
 const FORD_DOTS = [
   [-8, 3],
@@ -94,6 +97,55 @@ export function GroundMark({
         stroke={ink}
         strokeWidth={drawing.filled ? 0.5 : 1.4}
       />
+    </g>
+  );
+}
+
+/**
+ * Field works, large enough to be told apart on a phone: a trench is an amber
+ * hex with a zigzag, a bunker a black block with a yellow edge and a slit.
+ */
+export function WorksMark({
+  works,
+  x,
+  y,
+}: {
+  works: WorksPart;
+  x: number;
+  y: number;
+}): React.ReactElement {
+  return (
+    <g data-testid={`mark-${works}`} transform={`translate(${x} ${y})`}>
+      {works === 'trench' ? (
+        <>
+          <polygon
+            points={hexPoints(0, 0, 11)}
+            fill="#f59e0b"
+            stroke="#451a03"
+            strokeWidth={1.8}
+          />
+          <path
+            d="M-8 2.5l4-5.5 4 5.5 4-5.5 4 5.5"
+            fill="none"
+            stroke="#451a03"
+            strokeWidth={2.2}
+            strokeLinejoin="round"
+          />
+        </>
+      ) : (
+        <>
+          <rect
+            x={-9}
+            y={-7.5}
+            width={18}
+            height={15}
+            fill="#111827"
+            stroke="#facc15"
+            strokeWidth={2.4}
+          />
+          <path d="M-5.5 0h11" stroke="#facc15" strokeWidth={3} />
+        </>
+      )}
     </g>
   );
 }

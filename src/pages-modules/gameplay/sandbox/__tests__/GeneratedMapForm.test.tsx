@@ -335,3 +335,43 @@ it('drops the code error once another code is typed', () => {
   choose('Map Code', 'mekmap1-');
   expect(screen.queryByRole('alert')).toBeNull();
 });
+
+describe('Works', () => {
+  const NOTE =
+    "The bank covers 'Mechs behind it. Infantry on it still counts as in the open.";
+
+  it('lays a trench line for the player, and takes it away again', () => {
+    render(<Form />);
+    const works = field('Works');
+    expect(works).toHaveDisplayValue('None');
+    expect(
+      Array.from(works.querySelectorAll('option'), (o) => o.textContent),
+    ).toEqual(['None', 'Trench Line']);
+    expect(works).not.toHaveAccessibleDescription();
+
+    choose('Works', 'trench_line');
+    expect(last()).toEqual({
+      ...FIRST,
+      works: { kind: 'trench_line', holder: 'south' },
+    });
+    expect(field('Works')).toHaveAccessibleDescription(NOTE);
+
+    choose('Works', 'none');
+    expect(last()).toStrictEqual(FIRST);
+  });
+
+  it('keeps the choice when another setting changes, and names it', () => {
+    render(<Form />);
+    choose('Works', 'trench_line');
+    choose('Landform', 'plain');
+    choose('Woods', 'more');
+    choose('Size', '12');
+    choose('Map Number', '9');
+    expect(last().works).toEqual({ kind: 'trench_line', holder: 'south' });
+    expect(
+      screen.getByRole('button', {
+        name: 'Plain, River, Medium, More Woods, Trench Line',
+      }),
+    ).toBeInTheDocument();
+  });
+});

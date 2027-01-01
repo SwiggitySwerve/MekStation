@@ -63,7 +63,7 @@ function fromStored(value: unknown): ISandboxSetup | null {
   if (
     parsed.success &&
     (parsed.data.map.kind !== 'generated' ||
-      !siteRefusal(parsed.data.map.recipe.site))
+      !siteRefusal(parsed.data.map.recipe.site, parsed.data.map.recipe.works))
   )
     return parsed.data;
   if (typeof value !== 'object' || value === null) return null;

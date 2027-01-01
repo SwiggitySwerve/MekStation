@@ -1,7 +1,10 @@
 /** A recipe as a short text a player can copy, and back. */
 import { z } from 'zod';
 
-import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
+import type {
+  IBattlefieldRecipe,
+  IWorksRequest,
+} from '@/types/battlefield/Battlefield';
 
 import {
   type ISiteProfile,
@@ -17,7 +20,7 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 
 import { GENERATOR_VERSION } from './generate';
-import { canMake } from './pairs';
+import { canHaveWorks, canMake } from './pairs';
 import {
   LANDFORM_WORDS,
   SETTLEMENT_WORDS,
@@ -75,6 +78,12 @@ export const battlefieldRecipeSchema: z.ZodType<IBattlefieldRecipe> =
     seed: z.number().int().min(0).max(0xffffffff),
     radius: z.literal([...SUPPORTED_MAP_RADII]),
     generatorVersion: z.literal(GENERATOR_VERSION),
+    works: z
+      .strictObject({
+        kind: z.literal('trench_line'),
+        holder: z.enum(['north', 'south']),
+      })
+      .optional(),
   });
 
 const PREFIX = 'mekmap1-';
@@ -84,21 +93,22 @@ const OTHER_VERSION =
   'This map code was made by another version of the map generator. It cannot be drawn here.';
 
 /**
- * Why a site cannot be made, or nothing: `canMake` says which landform, water
- * and settlement go together.
+ * Why a site cannot be made, or not with the works asked for, or nothing:
+ * `pairs.ts` says what goes together.
  */
-export function siteRefusal({
-  landform,
-  water,
-  settlement,
-}: ISiteProfile): string | undefined {
+export function siteRefusal(
+  { landform, water, settlement }: ISiteProfile,
+  works?: IWorksRequest,
+): string | undefined {
   const asked = !canMake(landform, water)
     ? `${some(LANDFORM_WORDS[landform])} ${water === 'none' ? 'without water' : `with ${some(WATER_WORDS[water])}`}`
     : !canMake(landform, water, settlement)
       ? settlement === 'none'
         ? 'no settlement'
         : some(SETTLEMENT_WORDS[settlement])
-      : undefined;
+      : works && !canHaveWorks(landform)
+        ? `a trench line on ${some(LANDFORM_WORDS[landform])}`
+        : undefined;
   return asked && `This map code asks for ${asked}, which cannot be made yet.`;
 }
 
@@ -113,15 +123,19 @@ const keysByName = (key: string, value: unknown): unknown =>
       )
     : value;
 
-/** `mekmap1-` and base64url of the recipe's JSON, its keys in a fixed order. */
+/**
+ * `mekmap1-` and base64url of the recipe's JSON, its keys in a fixed order.
+ * Works are in it only where there are some.
+ */
 export function recipeText({
   site,
   seed,
   radius,
   generatorVersion,
+  works,
 }: IBattlefieldRecipe): string {
   const json = JSON.stringify(
-    { site, seed, radius, generatorVersion },
+    { site, seed, radius, generatorVersion, works },
     keysByName,
   );
   const bytes = String.fromCharCode(...new TextEncoder().encode(json));
@@ -156,6 +170,6 @@ export function readRecipe(
     return { error: OTHER_VERSION };
   const parsed = battlefieldRecipeSchema.safeParse(value);
   if (!parsed.success) return { error: NOT_A_CODE };
-  const refusal = siteRefusal(parsed.data.site);
+  const refusal = siteRefusal(parsed.data.site, parsed.data.works);
   return refusal ? { error: refusal } : { recipe: parsed.data };
 }

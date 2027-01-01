@@ -59,6 +59,7 @@ const made = (
     tries: 1,
     uneven: false,
     settlementDropped: false,
+    worksDropped: false,
     ...extra,
   },
 });
@@ -478,4 +479,11 @@ it('keeps the opening out of sight while the next map is drawn', () => {
   expect(
     screen.getByText(/pairs of units/).closest('.invisible'),
   ).not.toBeNull();
+});
+
+it('says that a trench line was left out', () => {
+  render(<Report result={made({}, { worksDropped: true })} />);
+  expect(checks()).toHaveTextContent(
+    'Playable, 1 WarningThe trench line did not fit, so it was left out.',
+  );
 });

@@ -307,3 +307,36 @@ export function HardenedRoof(block: Block): React.ReactElement {
     </g>
   );
 }
+
+/**
+ * A squat bunker: an earth bank round a dark concrete slab with cut corners, a
+ * wide firing slit on each long side and a yellow line that marks it from afar.
+ */
+export function BunkerRoof(block: Block): React.ReactElement {
+  const [x, y, w, h] = block;
+  /** The slab with its corners cut, `by` units inside the block. */
+  const slab = (by: number) => {
+    const [left, top, right, foot] = [x + by, y + by, x + w - by, y + h - by];
+    const cut = 16;
+    return `M${left + cut},${top} H${right - cut} L${right},${top + cut} V${foot - cut} L${right - cut},${foot} H${left + cut} L${left},${foot - cut} V${top + cut} Z`;
+  };
+  return (
+    <g>
+      <path d={slab(-10)} fill="#7a6a49" stroke={ART_INK} strokeWidth={1.4} />
+      <path d={slab(0)} fill="#33363a" stroke="#d9b13b" strokeWidth={4} />
+      <path d={slab(12)} fill="#4a4e53" />
+      <g fill="#0c0d0f" stroke="#8d9298" strokeWidth={1.4}>
+        <rect x={x + 24} y={y + 15} width={w - 48} height={10} />
+        <rect x={x + 24} y={y + h - 25} width={w - 48} height={10} />
+      </g>
+      <circle
+        cx={x + w / 2}
+        cy={y + h / 2}
+        r={8}
+        fill="#26282b"
+        stroke="#8d9298"
+        strokeWidth={1.6}
+      />
+    </g>
+  );
+}
