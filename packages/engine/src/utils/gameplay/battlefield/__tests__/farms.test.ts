@@ -37,6 +37,24 @@ it('has three farms or more, each a house and a barn', () => {
     }
 });
 
+it('drains marsh for a yard where too few farms find dry ground', () => {
+  for (const [landform, water] of [
+    ['plain', 'lake'],
+    ['hills', 'river'],
+  ] as const)
+    for (const seed of seeds(9)) {
+      const site = siteProfile(
+        undefined,
+        seed,
+        { climate: 'wet', landform, water, settlement: 'farmland' },
+        8,
+      );
+      const made = madeMap(site, seed, 8);
+      expect(made.settlementDropped).toBe(false);
+      expect(countryWrongs(made)).toEqual([]);
+    }
+});
+
 /** Means of 400 seeds: 0.30 farmland, 0.13 village, 0.08 town. */
 const SHARES = { farmland: 0.25, village: [0.095, 0.16], town: [0.055, 0.095] };
 
@@ -219,9 +237,12 @@ it('throws for farmland under a seal and says when there is no room', () => {
   expect(() => layOutSettlement(newWork(sealed, new SeededRandom(1)))).toThrow(
     RangeError,
   );
-  const marsh = newDraft(PLAIN, 8, new SeededRandom(1));
-  marsh.ground.fill(TerrainType.Swamp);
-  expect(layOutSettlement(newWork(marsh, new SeededRandom(1)))).toContainEqual({
+  const taken = newWork(
+    newDraft(PLAIN, 8, new SeededRandom(1)),
+    new SeededRandom(1),
+  );
+  for (const i of range(taken.draft.board.count)) taken.draft.built.set(i, []);
+  expect(layOutSettlement(taken)).toContainEqual({
     guarantee: 'settlement',
     text: 'The farmland has 0 of 3 farms.',
   });

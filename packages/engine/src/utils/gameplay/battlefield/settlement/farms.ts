@@ -75,10 +75,15 @@ export interface IFarms {
    * farms find room so.
    */
   readonly apart: readonly number[];
+  /** Farms for which marsh is drained where dry ground has room for fewer. */
+  readonly drainFor?: number;
 }
 
-/** Whether a yard may lie here: between the start rows or well behind them. */
-function roomAt(work: ISettlementWork, i: number): boolean {
+/**
+ * Whether a yard may lie here: between the start rows or well behind them, on
+ * dry ground or, drained, on marsh as well.
+ */
+function roomAt(work: ISettlementWork, i: number, drained: boolean): boolean {
   const { board, level, ridge } = work.draft;
   const { north, south } = board.rows;
   const r = board.r[i]!;
@@ -90,7 +95,9 @@ function roomAt(work: ISettlementWork, i: number): boolean {
     !board.onEdge[i] &&
     [i, ...board.near[i]!].every(
       (j) =>
-        lot(work, j) &&
+        (drained
+          ? work.use[j] === Use.Free && !isWater(work, j) && !isStart(board, j)
+          : lot(work, j)) &&
         !work.draft.built.has(j) &&
         !ridge?.crest.has(j) &&
         Math.abs(level[j]! - level[i]!) <= 1,
@@ -203,7 +210,7 @@ function buildYard(
  */
 export function layFarms(
   work: ISettlementWork,
-  { count, may, apart }: IFarms,
+  { count, may, apart, drainFor = 0 }: IFarms,
 ): number[] {
   const { draft, random, use } = work;
   const { board } = draft;
@@ -211,34 +218,39 @@ export function layFarms(
   let pockets = pocketsOf(work);
   const ringOf = (yard: number, track: readonly number[]) =>
     board.near[yard]!.filter((i) => !track.includes(i));
-  const spots = range(board.count)
-    .filter((i) => may(i) && roomAt(work, i))
-    .map((i) => ({ i, at: random.next() }))
-    .toSorted((x, y) => x.at - y.at)
-    .map(({ i }) => i);
   const wishes = apart.flatMap((steps) =>
     TRACKS.map((track) => ({ track, steps })),
   );
-  for (const wish of wishes)
-    for (const yard of spots) {
-      if (yards.length >= count) return yards;
-      if (yards.some((y) => hexGap(board, y, yard) < wish.steps)) continue;
-      if (!roomAt(work, yard)) continue;
-      const track = trackFrom(work, yard, wish.track);
-      if (!track) continue;
-      const barns = barnsOf(work, yard, track);
-      if (barns.length === 0) continue;
-      // The whole ring as if built on, whatever of it stays open.
-      if (!pockets.close(ringOf(yard, track), 'building')) continue;
-      layRoad(work, track, ROAD_LEVEL_DIRT);
-      buildYard(work, yard, barns);
-      const beside = track
-        .slice(0, -1)
-        .filter((i) => !isWater(work, i) && inTriangle(work, i));
-      paveGround(work, beside);
-      pockets = pocketsOf(work);
-      yards.push(yard);
-    }
+  const layOn = (drained: boolean, most: number) => {
+    if (yards.length >= most) return;
+    const spots = range(board.count)
+      .filter((i) => may(i) && roomAt(work, i, drained))
+      .map((i) => ({ i, at: random.next() }))
+      .toSorted((x, y) => x.at - y.at)
+      .map(({ i }) => i);
+    for (const wish of wishes)
+      for (const yard of spots) {
+        if (yards.length >= most) return;
+        if (yards.some((y) => hexGap(board, y, yard) < wish.steps)) continue;
+        if (!roomAt(work, yard, drained)) continue;
+        const track = trackFrom(work, yard, wish.track);
+        if (!track) continue;
+        const barns = barnsOf(work, yard, track);
+        if (barns.length === 0) continue;
+        // The whole ring as if built on, whatever of it stays open.
+        if (!pockets.close(ringOf(yard, track), 'building')) continue;
+        layRoad(work, track, ROAD_LEVEL_DIRT);
+        buildYard(work, yard, barns);
+        const beside = track
+          .slice(0, -1)
+          .filter((i) => !isWater(work, i) && inTriangle(work, i));
+        paveGround(work, beside);
+        pockets = pocketsOf(work);
+        yards.push(yard);
+      }
+  };
+  layOn(false, count);
+  layOn(true, drainFor);
   return yards;
 }
 
@@ -315,6 +327,7 @@ export function buildFarmland(work: ISettlementWork): string[] {
     count: Math.min(7, Math.max(LEAST_FARMS, wanted)),
     may: () => true,
     apart: board.radius < 12 ? [6, 4] : [7],
+    drainFor: LEAST_FARMS,
   });
   layFields(work, {
     may: () => true,
