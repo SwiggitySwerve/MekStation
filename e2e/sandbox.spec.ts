@@ -406,6 +406,35 @@ const boardBattle = (page: Page) =>
     };
   });
 
+/** Chooses map number 4 of a shape in the setup and returns its Fight button. */
+async function chooseShapedMap(
+  page: Page,
+  phone: boolean,
+  shape: 'Long' | 'Wide' = 'Long',
+  landform: 'Valley' | 'Mountain Side' = 'Valley',
+): Promise<Locator> {
+  await page.goto('/gameplay/sandbox');
+  await page.getByRole('tab', { name: 'Generated Maps' }).click();
+  if (phone) await page.getByRole('button', { name: /^Valley, River/ }).click();
+  await page.getByLabel('Map Shape').selectOption(shape);
+  if (landform === 'Mountain Side') {
+    await page.getByRole('combobox', { name: 'Landform' }).click();
+    await page.getByRole('option', { name: landform }).click();
+    await page.getByLabel('Mountain On').selectOption('Left');
+  }
+  await expect(
+    page.getByText(
+      `The forces start ${shape === 'Long' ? 34 : 16} hexes apart.`,
+    ),
+  ).toBeVisible();
+  await page.getByLabel('Map Number').fill('4');
+  await expect(page.getByTestId('map-checks')).toHaveText(/^Playable/);
+  // The report of the map before stays while the new one is drawn.
+  const fight = page.getByRole('button', { name: 'Fight', exact: true });
+  await expect(fight).toBeEnabled();
+  return fight;
+}
+
 const WINDOWS = [
   [390, 844, true],
   [1440, 900, false],
@@ -416,45 +445,26 @@ const RECTANGLES = [
     shape: 'Long',
     landform: 'Valley',
     summary: 'Valley, River, Long',
-    apart: 34,
     board: { recorded: [19, 11], drawn: 877 },
   },
   {
     shape: 'Wide',
     landform: 'Mountain Side',
     summary: 'Mountain Side, None, Wide, Mountain Left',
-    apart: 16,
     board: { recorded: [10, 20], drawn: 851 },
   },
 ] as const;
-for (const { shape, landform, summary, apart, board } of RECTANGLES)
+for (const { shape, landform, summary, board } of RECTANGLES)
   for (const [width, height, hasTouch] of WINDOWS) {
     test.describe(`a ${shape} ${landform} map at ${width} x ${height}`, () => {
       test.use({ viewport: { width, height }, hasTouch });
 
       test('is chosen, fought on for a turn and reset', async ({ page }) => {
-        await page.goto('/gameplay/sandbox');
-        await page.getByRole('tab', { name: 'Generated Maps' }).click();
-        if (hasTouch)
-          await page.getByRole('button', { name: /^Valley, River/ }).click();
-        await page.getByLabel('Map Shape').selectOption(shape);
-        if (landform === 'Mountain Side') {
-          await page.getByRole('combobox', { name: 'Landform' }).click();
-          await page.getByRole('option', { name: landform }).click();
-          await page.getByLabel('Mountain On').selectOption('Left');
-        }
+        const fight = await chooseShapedMap(page, hasTouch, shape, landform);
         if (hasTouch)
           await expect(
             page.getByRole('button', { name: summary }),
           ).toBeVisible();
-        await expect(
-          page.getByText(`The forces start ${apart} hexes apart.`),
-        ).toBeVisible();
-        await page.getByLabel('Map Number').fill('4');
-        await expect(page.getByTestId('map-checks')).toHaveText(/^Playable/);
-        // The report of the map before stays while the new one is drawn.
-        const fight = page.getByRole('button', { name: 'Fight', exact: true });
-        await expect(fight).toBeEnabled();
         // The picture lies as the battle will: wider than high. The map before
         // it may show until the new one is drawn.
         await expect
@@ -516,6 +526,131 @@ for (const { shape, landform, summary, apart, board } of RECTANGLES)
       });
     });
   }
+
+for (const [width, height, hasTouch] of WINDOWS) {
+  test.describe(`directions of a long map at ${width} x ${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch });
+
+    test('names its left edge west, and records it as south', async ({
+      page,
+    }) => {
+      const fight = await chooseShapedMap(page, hasTouch);
+      await fight.click();
+      await expect(page.locator('[data-battle-root]')).toBeVisible({
+        timeout: 30_000,
+      });
+      // The middle of the recorded south edge lies level with the middle of
+      // the board, at its left.
+      const centre = (hex: string) =>
+        page.getByTestId(hex).evaluate((node) => {
+          const box = node.getBoundingClientRect();
+          return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        });
+      const [south, middle] = [
+        await centre('hex--9-19'),
+        await centre('hex-0-0'),
+      ];
+      expect(south.x).toBeLessThan(middle.x);
+      expect(Math.abs(south.y - middle.y)).toBeLessThan(
+        (middle.x - south.x) / 4,
+      );
+
+      // Withdraw waits for the player's turn to move.
+      await page.getByTestId('sp-advance-phase-button').click();
+      const first = page.getByRole('button', { name: 'Go first', exact: true });
+      const withdraw = page.getByTestId('withdraw-disclosure-toggle');
+      const menu = page.locator('[data-battle-panel="menu"]');
+      await expect
+        .poll(
+          async () => {
+            if (await first.isVisible())
+              await first.click({ timeout: 2_000 }).catch(() => {});
+            else if (!(await menu.isVisible()))
+              await battleMenu(page)
+                .click({ timeout: 2_000 })
+                .catch(() => {});
+            return withdraw.isVisible();
+          },
+          { timeout: 30_000 },
+        )
+        .toBe(true);
+      await withdraw.click();
+      const left = page
+        .getByTestId('withdraw-edge-picker')
+        .locator('[data-arm="left"]');
+      await expect(left).toHaveAccessibleName('West');
+      await expect(left).toHaveText('W');
+      await left.click();
+      await expect(page.getByText('Withdraw west?')).toBeVisible();
+      await page
+        .getByRole('button', { name: 'Withdraw unit toward west edge' })
+        .click();
+      await expect(page.getByTestId('withdraw-status')).toContainText(
+        'Withdrawing west',
+      );
+      const recorded = await page.evaluate(() =>
+        window
+          .__ZUSTAND_STORES__!.gameplay.getState()
+          .session!.events.filter(
+            (event) => event.type === 'withdrawal_declared',
+          )
+          .map((event) => (event.payload as { edge?: string }).edge),
+      );
+      expect(recorded).toEqual(['south']);
+      await page.getByTestId('event-log-toggle').click();
+      await expect(page.getByTestId('event-log-list')).toContainText(
+        'Withdrawing west',
+      );
+    });
+
+    test('names each facing by where its arrow points', async ({ page }) => {
+      const fight = await chooseShapedMap(page, hasTouch);
+      await fight.click();
+      await expect(page.locator('[data-battle-root]')).toBeVisible({
+        timeout: 30_000,
+      });
+      await page.getByTestId('sp-advance-phase-button').click();
+      const first = page.getByRole('button', { name: 'Go first', exact: true });
+      const dial = page.getByTestId('facing-picker-trigger');
+      await expect(first.or(dial).first()).toBeVisible({ timeout: 30_000 });
+      if (await first.isVisible()) await first.click();
+      await expect(dial).toBeVisible({ timeout: 30_000 });
+      if ((await dial.getAttribute('aria-expanded')) === 'false')
+        await dial.click();
+      const right = page.getByRole('button', {
+        name: 'Turn right',
+        exact: true,
+      });
+      const arrow = dial.getByTestId('facing-picker-glyph');
+      const seen: Record<string, string> = {};
+      for (let turn = 0; turn < 6; turn += 1) {
+        const facing = (await arrow.getAttribute('data-facing'))!;
+        // Clockwise screen degrees from up.
+        const angle =
+          (Number(await arrow.getAttribute('data-heading')) * Math.PI) / 180;
+        const across = Math.sin(angle);
+        const points =
+          (Math.cos(angle) > 0 ? 'N' : 'S') +
+          (Math.abs(across) < 0.3 ? '' : across > 0 ? 'E' : 'W');
+        await expect(page.getByTestId('facing-picker-selection')).toHaveText(
+          points,
+        );
+        seen[facing] = points;
+        await right.click();
+        await expect(arrow).not.toHaveAttribute('data-facing', facing);
+      }
+      // The order keeps the number of the facing.
+      expect(seen).toEqual({
+        0: 'NE',
+        1: 'SE',
+        2: 'S',
+        3: 'SW',
+        4: 'NW',
+        5: 'N',
+      });
+    });
+  });
+}
 
 /** A code of a map no try of which can be played: swamp everywhere. */
 const FAILING_CODE = `mekmap1-${Buffer.from(

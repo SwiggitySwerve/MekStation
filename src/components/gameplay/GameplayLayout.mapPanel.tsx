@@ -262,6 +262,7 @@ export function GameplayMapPanel({
   const movementUsed = usedBy
     ? { mp: mpSpentBeforeFall(selectedUnit), by: usedBy }
     : undefined;
+  const boardSize = boardOfBattle(session.config);
   const waypoints =
     composerActive && composedLegs?.length
       ? {
@@ -276,6 +277,7 @@ export function GameplayMapPanel({
                 mode: budget.mode,
                 mp: budget.ledgerMp,
                 facing: intentComposer?.finalFacing ?? undefined,
+                board: boardSize,
                 backward: composedLegs.every((leg) => leg.backward),
                 landingMp: budget.jumpLandingMp,
                 used: movementUsed,
@@ -388,7 +390,6 @@ export function GameplayMapPanel({
       ),
     [hexTerrain, tacticalProjectionFrame],
   );
-  const boardSize = boardOfBattle(session.config);
   const board = (
     <div className="relative min-w-0 flex-1" data-testid="map-panel">
       <HexMapDisplay

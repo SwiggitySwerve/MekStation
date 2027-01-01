@@ -3,6 +3,8 @@ import React from 'react';
 import type { Facing, IBudgetOption } from '@/types/gameplay';
 
 import { FACING_LABELS } from '../FacingPicker.model';
+import { useNamedBoard } from '../HexMapDisplay/BoardDirections';
+import { shownFacing } from '../HexMapDisplay/projection';
 import { MOVEMENT_TYPE_LABEL } from '../movementTypeLabels';
 import { formatConsequenceLine, signed } from './movementConsequences';
 
@@ -21,6 +23,7 @@ export function LockInSummary({
   readonly id: string;
   readonly budget: IBudgetOption;
 }): React.ReactElement {
+  const board = useNamedBoard();
   const rolls = budget.checks?.length ?? 0;
   const price = `${MOVEMENT_TYPE_LABEL[budget.mode]} ${budget.ledgerMp} of ${budget.budgetMp} MP`;
   const rollCount = `${rolls} roll${rolls === 1 ? '' : 's'}`;
@@ -43,7 +46,7 @@ export function LockInSummary({
                 <span className="sr-only @min-[365px]/battle:not-sr-only">
                   Facing{' '}
                 </span>
-                {FACING_LABELS[facing]}
+                {FACING_LABELS[shownFacing(facing, board)]}
               </span>
             )}
           </span>
@@ -67,7 +70,7 @@ export function LockInSummary({
                   <span className="sr-only @min-[365px]/battle:not-sr-only">
                     Facing{' '}
                   </span>
-                  {FACING_LABELS[facing]}
+                  {FACING_LABELS[shownFacing(facing, board)]}
                 </span>
               )}
               {facing != null && budget.evasion !== undefined && ' · '}

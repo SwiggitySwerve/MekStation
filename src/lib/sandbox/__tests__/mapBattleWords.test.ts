@@ -48,3 +48,16 @@ it('says how many battles stopped with an error', () => {
     battleWords(result(50, 48, { battles: 100, stopped: 2 }), false),
   ).toContain('2 of 100 battles stopped with an error.');
 });
+
+it('names the ends of a long map as it lies on the screen', () => {
+  const long = { radius: 19, halfWidth: 11 };
+  expect(battleWords(result(54, 43, { draws: 3 }), false, long)[0]).toBe(
+    'West won 54, east 43, 3 drawn. Median 11 turns.',
+  );
+  expect(battleWords(result(62, 38), false, long).at(-1)).toContain(
+    'West may have the better end (62%).',
+  );
+  expect(battleWords(result(38, 62), false, long).at(-1)).toContain(
+    'East may have the better end (62%).',
+  );
+});

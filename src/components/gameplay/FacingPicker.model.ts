@@ -6,9 +6,7 @@ import { HEX6_LABELS } from '@/lib/battle-session/facingRules';
 import { Facing } from '@/types/gameplay';
 
 /** World compass name of each facing, shared by every picker layout. */
-export const FACING_LABELS: Readonly<Record<Facing, string>> = {
-  ...HEX6_LABELS,
-};
+export const FACING_LABELS = HEX6_LABELS;
 
 /** The six facings in clockwise order from north. */
 export const FACING_ORDER: readonly Facing[] = [

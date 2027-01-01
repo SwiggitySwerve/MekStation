@@ -1,11 +1,12 @@
 import '@testing-library/jest-dom';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import { buildCommandRegistry } from '@/components/gameplay/TacticalActionDock/useCommandRegistry';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GamePhase } from '@/types/gameplay';
 
+import { BoardDirectionsProvider } from '../../HexMapDisplay/BoardDirections';
 import { FlightOrders } from '../FlightOrders';
 import {
   flightBattle,
@@ -321,6 +322,30 @@ describe('FlightOrders', () => {
         entry: { position: { q: 1, r: -8 }, facing: 2 },
       }),
     );
+  });
+
+  it('names the entry facings as a long map lies and keeps their numbers', () => {
+    const session = flightBattle(
+      { offMap: true, returning: true, offMapReturnTurn: 1 },
+      { position: { q: 0, r: -8 }, facing: 0 },
+    );
+    loadIntoStore(session);
+    render(
+      <BoardDirectionsProvider size={{ radius: 19, halfWidth: 11 }}>
+        <FlightOrders
+          session={session}
+          grid={gridOf(session)}
+          unitId="fighter"
+        />
+      </BoardDirectionsProvider>,
+    );
+    const names = ['NE', 'SE', 'S', 'SW', 'NW', 'N'];
+    const options = within(
+      screen.getByLabelText('Entry Facing'),
+    ).getAllByRole<HTMLOptionElement>('option');
+    expect(options).not.toHaveLength(0);
+    for (const { value, text } of options)
+      expect([value, text]).toEqual([value, names[Number(value)]]);
   });
 
   it('gives a spheroid hexes to drift in place of a velocity', () => {

@@ -102,6 +102,14 @@ it('fights 100 battles in the worker, from the map number', async () => {
   expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
 });
 
+it('names the ends of a long map by where they lie', async () => {
+  render(view({ recipe: { ...recipe, radius: 19, halfWidth: 11 } }));
+  await start();
+  await act(async () => asked().answer(result(100)));
+  expect(said()).toHaveTextContent('West won 100, east 0, 0 drawn.');
+  expect(said()).toHaveTextContent('West may have the better end');
+});
+
 it('fights 400 where that is chosen', async () => {
   render(view());
   fireEvent.change(screen.getByLabelText('Battles'), {
