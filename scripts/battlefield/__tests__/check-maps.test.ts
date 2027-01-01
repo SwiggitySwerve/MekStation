@@ -17,7 +17,7 @@ it('reads the rows of hidden forces', () => {
   expect(parseArgs(['--rows', 'hidden']).rows).toBe('hidden');
 });
 
-it('reads who holds a trench line', () => {
+it('reads who holds ramparts', () => {
   expect(parseArgs(['--works', 'south']).works).toBe('south');
   expect(parseArgs([])).not.toHaveProperty('works');
 });

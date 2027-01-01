@@ -80,7 +80,7 @@ export const battlefieldRecipeSchema: z.ZodType<IBattlefieldRecipe> =
     generatorVersion: z.literal(GENERATOR_VERSION),
     works: z
       .strictObject({
-        kind: z.literal('trench_line'),
+        kind: z.literal('ramparts'),
         holder: z.enum(['north', 'south']),
       })
       .optional(),
@@ -107,7 +107,7 @@ export function siteRefusal(
         ? 'no settlement'
         : some(SETTLEMENT_WORDS[settlement])
       : works && !canHaveWorks(landform)
-        ? `a trench line on ${some(LANDFORM_WORDS[landform])}`
+        ? `ramparts on ${some(LANDFORM_WORDS[landform])}`
         : undefined;
   return asked && `This map code asks for ${asked}, which cannot be made yet.`;
 }

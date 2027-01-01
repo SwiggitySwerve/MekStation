@@ -57,14 +57,14 @@ it('leaves out a settlement that does not fit, and says so', () => {
 });
 
 it('leaves out works before the settlement, and says what it left out', () => {
-  const works = { kind: 'trench_line', holder: 'south' } as const;
+  const works = { kind: 'ramparts', holder: 'south' } as const;
   const town = { ...SITE, settlement: 'village' } as const;
   const without = made(generateBattlefield(request));
   const both = made(generateBattlefield({ ...request, site: town, works }));
   expect(both).toMatchObject({
     worksDropped: true,
     settlementDropped: true,
-    tries: 16 + without.tries,
+    tries: 24 + 8 + without.tries,
   });
   expect(both.hexes).toEqual(without.hexes);
   expect(both).not.toHaveProperty('works');

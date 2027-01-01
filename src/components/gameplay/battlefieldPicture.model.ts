@@ -22,9 +22,9 @@ import { tabletopDirectionForEdge } from './tabletop/TabletopTile.model';
 export type EdgeStep = 1 | 2 | 3;
 
 /** Field works, drawn with a mark of their own. */
-export type WorksPart = 'trench' | 'bunker';
+export type WorksPart = 'rampart' | 'bunker';
 const WORKS_LABELS: Readonly<Record<WorksPart, string>> = {
-  trench: 'Trench',
+  rampart: 'Rampart',
   bunker: 'Bunker',
 };
 
@@ -175,7 +175,7 @@ export function hexName(hex: IPictureHex): string {
 function pictureHexes(
   grid: IHexGrid,
   top: number,
-  trench: ReadonlySet<string>,
+  ramparts: ReadonlySet<string>,
 ): IPictureHex[] {
   return Array.from(grid.hexes.values(), (hex) => {
     const features = terrainFeaturesFromString(hex.terrain);
@@ -198,8 +198,8 @@ function pictureHexes(
     const frozen = ice && TERRAIN_LAYER_ORDER[terrain] <= 1;
     const works = features.some(isBunker)
       ? 'bunker'
-      : trench.has(coordToKey(hex.coord))
-        ? 'trench'
+      : ramparts.has(coordToKey(hex.coord))
+        ? 'rampart'
         : undefined;
     const ground = frozen
       ? TerrainType.Ice
@@ -296,7 +296,7 @@ function keyEntries(hexes: readonly IPictureHex[]): IKeyEntry[] {
       ),
     );
   }
-  for (const works of ['trench', 'bunker'] as const) {
+  for (const works of ['rampart', 'bunker'] as const) {
     if (!hexes.some((hex) => hex.works === works)) continue;
     entries.push({
       id: `works-${works}`,
@@ -323,17 +323,17 @@ function keyEntries(hexes: readonly IPictureHex[]): IKeyEntry[] {
 
 /**
  * The hexes of `grid` as they are drawn, with the key and the levels present.
- * The grid knows a trench as height only, so the caller says where one lies.
+ * The grid knows a rampart as height only, so the caller says where one lies.
  */
 export function pictureOf(
   grid: IHexGrid,
-  trench: readonly IHexCoordinate[] = [],
+  ramparts: readonly IHexCoordinate[] = [],
 ): IMapPicture {
   const present = Array.from(
     new Set(Array.from(grid.hexes.values(), (hex) => hex.elevation)),
   ).sort((a, b) => a - b);
   const top = present.at(-1) ?? 0;
-  const hexes = pictureHexes(grid, top, new Set(trench.map(coordToKey)));
+  const hexes = pictureHexes(grid, top, new Set(ramparts.map(coordToKey)));
   const levels = present.map((level) => ({
     level,
     fill: shaded(TERRAIN_COLORS[TerrainType.Clear], level, top),

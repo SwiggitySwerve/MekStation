@@ -44,6 +44,8 @@ export interface ITry {
 
 /** How many tries a map gets with its site. */
 export const TRIES = 8;
+/** And with works, as in a small river valley one ground in six has room for them. */
+export const WORKS_TRIES = 24;
 
 /** How much a try is to be avoided: ice on a start row before unevenness. */
 const drawbacks = ({ iced, uneven }: ITry): number =>
@@ -87,9 +89,7 @@ function worksFaults(
   const before = hexesOf(draft);
   const laid = layWorks(draft, works, random());
   if (!laid)
-    return [
-      { guarantee: 'works', text: 'There is no room for the trench line.' },
-    ];
+    return [{ guarantee: 'works', text: 'There is no room for the ramparts.' }];
   draft.works = { ...laid, before };
   return [];
 }
@@ -193,8 +193,9 @@ const LEAVE_OUT = [
 ] as const;
 
 /**
- * Makes the map of a request: up to 8 tries with all it asks for and, where
- * those give none, 8 more without its works, then 8 without its settlement too.
+ * Makes the map of a request: up to 8 tries with all it asks for, 24 with works,
+ * and, where those give none, 8 without the works, then 8 without its settlement
+ * too.
  * The same request and needs give the same answer. `onTry` hears the faults of
  * each try that was finished.
  */
@@ -223,17 +224,20 @@ export function generateBattlefield(
       ],
     };
   const triesOf = (of: IBattlefieldRequest) =>
-    pickTry((k) => {
-      const attempt = tryOf(of, needs, k);
-      return {
-        ...attempt,
-        faults: () => {
-          const faults = attempt.faults();
-          onTry?.(faults);
-          return faults;
-        },
-      };
-    });
+    pickTry(
+      (k) => {
+        const attempt = tryOf(of, needs, k);
+        return {
+          ...attempt,
+          faults: () => {
+            const faults = attempt.faults();
+            onTry?.(faults);
+            return faults;
+          },
+        };
+      },
+      of.works ? WORKS_TRIES : TRIES,
+    );
 
   let asked = request;
   let picked = triesOf(asked);
@@ -265,7 +269,7 @@ export function generateBattlefield(
       settlementDropped: dropped.has('settlement'),
       ...(draft.works && {
         works: {
-          trench: at(draft.works.trench),
+          ramparts: at(draft.works.ramparts),
           bunkers: at(draft.works.bunkers),
           gaps: at(draft.works.gaps),
         },

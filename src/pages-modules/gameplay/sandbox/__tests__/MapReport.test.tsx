@@ -481,9 +481,9 @@ it('keeps the opening out of sight while the next map is drawn', () => {
   ).not.toBeNull();
 });
 
-it('says that a trench line was left out', () => {
+it('says that the ramparts were left out', () => {
   render(<Report result={made({}, { worksDropped: true })} />);
   expect(checks()).toHaveTextContent(
-    'Playable, 1 WarningThe trench line did not fit, so it was left out.',
+    'Playable, 1 WarningThe ramparts did not fit, so they were left out.',
   );
 });

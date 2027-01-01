@@ -39,7 +39,7 @@ export const canMake = (
     ? PAIRS[landform] !== undefined
     : (PAIRS[landform]?.includes(water) ?? false));
 
-/** The landforms a trench line can be laid on, whatever their water. */
+/** The landforms works can be laid on, whatever their water. */
 const WITH_WORKS: ReadonlySet<Landform> = new Set(['plain', 'hills', 'valley']);
 
 /** Whether field works can be laid on a landform. */

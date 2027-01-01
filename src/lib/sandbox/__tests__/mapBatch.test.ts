@@ -143,7 +143,7 @@ it('answers a map that throws with a failed one, and goes on', async () => {
 
 it('makes the maps with the works asked for', async () => {
   const got: IMadeMap[] = [];
-  const works = { kind: 'trench_line', holder: 'south' } as const;
+  const works = { kind: 'ramparts', holder: 'south' } as const;
   makeMaps({ site, radius: 5, seeds: [5], works }, (map) => got.push(map));
   await settle();
   expect(results(got)).toEqual([

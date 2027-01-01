@@ -21,6 +21,6 @@ export function mapPictureOf({
       terrain: TerrainPreset.Clear,
       board: asImportedBoard(hexes, radius, 'Generated Map'),
     }),
-    works?.trench,
+    works?.ramparts,
   );
 }

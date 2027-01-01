@@ -118,7 +118,7 @@ export function warningsOf({
       ? ['The town did not fit, so there are no buildings.']
       : []),
     ...(worksDropped
-      ? ['The trench line did not fit, so it was left out.']
+      ? ['The ramparts did not fit, so they were left out.']
       : []),
     ...warnings.map((name) =>
       warningText(

@@ -162,7 +162,7 @@ it('asks for 24 maps from the map number and shows each as it comes', () => {
 });
 
 it('asks for the works of the recipe on each map', () => {
-  const works: IWorksRequest = { kind: 'trench_line', holder: 'south' };
+  const works: IWorksRequest = { kind: 'ramparts', holder: 'south' };
   render(<Sheet recipe={{ ...recipe, works }} />);
   start();
   expect(run().works).toEqual(works);

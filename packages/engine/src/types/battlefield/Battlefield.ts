@@ -16,15 +16,15 @@ export type MapSide = 'north' | 'south';
 
 /** Field works a map is asked to have. */
 export interface IWorksRequest {
-  readonly kind: 'trench_line';
+  readonly kind: 'ramparts';
   /** The side that starts behind them. */
   readonly holder: MapSide;
 }
 
 /** The field works on a map, each hex in one list only. */
 export interface IFieldWorks {
-  /** Along the line, without its bunkers and gaps. */
-  readonly trench: readonly IHexCoordinate[];
+  /** Banks a level high, in pieces of 2 to 4 hexes. */
+  readonly ramparts: readonly IHexCoordinate[];
   readonly bunkers: readonly IHexCoordinate[];
   /** Hexes of the line left open: where a lane or road crosses, and others. */
   readonly gaps: readonly IHexCoordinate[];

@@ -1,6 +1,6 @@
 /**
- * Where a trench line runs: the way from side to side before the holder's start
- * row that suits a defender best, the stretch of it that is dug and its gaps.
+ * Where a line of works runs: the way from side to side before the holder's start
+ * row that suits a defender best, the stretch of it that is held and its gaps.
  */
 import type { SeededRandom } from '@/simulation/core/SeededRandom';
 import type { MapSide } from '@/types/battlefield/Battlefield';
@@ -75,10 +75,10 @@ export const isWet = ({ depth, bed }: IBattlefieldDraft, i: number): boolean =>
   depth[i] !== DRY || bed[i] === 1;
 
 /**
- * Whether works may be dug here: dry firm ground that the holder reaches, off
+ * Whether works may be built here: dry firm ground that the holder reaches, off
  * lanes, roads and start rows.
  */
-export const mayDig = ({ draft, kept, land }: IFront, i: number): boolean =>
+export const mayBuild = ({ draft, kept, land }: IFront, i: number): boolean =>
   land.has(i) &&
   !isWet(draft, i) &&
   draft.ground[i] !== TerrainType.Swamp &&
@@ -161,7 +161,7 @@ const ANCHOR = 0.35;
 const STUB = 0.6;
 
 /**
- * The stretch of a way with `dug` hexes to dig and `gaps` left open. The best
+ * The stretch of a way with `held` hexes to hold and `gaps` left open. The best
  * has cheap ground, lies near the middle, is cut by little water and rests its
  * ends on water, a steep step or the edge of the map. None has a piece cut off
  * by water or swamp of less than a quarter of the line: nobody could hold it.
@@ -170,11 +170,11 @@ function stretchOf(
   front: IFront,
   way: readonly number[],
   price: Float64Array,
-  { dug, gaps }: { readonly dug: number; readonly gaps: number },
+  { held, gaps }: { readonly held: number; readonly gaps: number },
 ): readonly number[] | undefined {
   const { draft, kept } = front;
   const { board, level } = draft;
-  const digs = way.map((i) => mayDig(front, i));
+  const holds = way.map((i) => mayBuild(front, i));
   const open = (i: number) => kept.has(i);
   const rests = (at: number, beyond: number) => {
     const i = way[at]!;
@@ -185,11 +185,11 @@ function stretchOf(
       board.near[i]!.some((n) => Math.abs(level[n]! - level[i]!) > 1)
     );
   };
-  /** The fewest hexes to dig in a row, gaps aside, of way[from] to way[to]. */
+  /** The fewest hexes to hold in a row, gaps aside, of way[from] to way[to]. */
   const shortest = (from: number, to: number) => {
     const pieces = [0];
     for (let at = from; at <= to; at++) {
-      if (digs[at]) pieces[0]!++;
+      if (holds[at]) pieces[0]!++;
       else if (!open(way[at]!) && pieces[0]! > 0) pieces.unshift(0);
     }
     return Math.min(...pieces);
@@ -197,25 +197,25 @@ function stretchOf(
   let best: readonly number[] | undefined;
   let least = Infinity;
   for (let from = 0; from < way.length; from++) {
-    if (!digs[from]) continue;
+    if (!holds[from]) continue;
     let count = 0;
     let sum = 0;
     for (let to = from; to < way.length; to++) {
-      if (!digs[to]) continue;
+      if (!holds[to]) continue;
       count++;
       sum += price[way[to]!]!;
       const stretch = way.slice(from, to + 1);
-      const wanted = dug + Math.max(0, gaps - runs(stretch, open));
+      const wanted = held + Math.max(0, gaps - runs(stretch, open));
       if (count < wanted) continue;
       // A crossing just before the end: a stretch that starts later is exact.
-      if (count > wanted || shortest(from, to) < Math.ceil(dug / 4)) break;
+      if (count > wanted || shortest(from, to) < Math.ceil(held / 4)) break;
       const middle = (board.u[way[from]!]! + board.u[way[to]!]!) / 2;
       const score =
         sum / count +
         (Math.abs(middle) / board.radius) * 1.5 +
         (stretch.filter((i) => isWet(draft, i)).length / count) * 2 +
-        (digs[from + 1] ? 0 : STUB) +
-        (digs[to - 1] ? 0 : STUB) -
+        (holds[from + 1] ? 0 : STUB) +
+        (holds[to - 1] ? 0 : STUB) -
         (rests(from, from - 1) ? ANCHOR : 0) -
         (rests(to, to + 1) ? ANCHOR : 0);
       if (score < least) {
@@ -262,7 +262,7 @@ function gapsOf(
         // Two hexes from an end where there is room, and not beside a gap.
         may:
           Math.min(at, last - at) >= Math.min(2, last / 2) &&
-          mayDig(front, i) &&
+          mayBuild(front, i) &&
           !open.some((gap) => draft.board.near[gap]!.includes(i)),
       }))
       .filter(({ may }) => may)
@@ -274,17 +274,20 @@ function gapsOf(
 
 /**
  * The line for the holder, or nothing where the ground has no room for one with
- * so many hexes to dig and gaps.
+ * so many hexes to hold and gaps. `wish` makes a hex cheaper by so much.
  */
 export function findLine(
   front: IFront,
   random: SeededRandom,
-  amounts: { readonly dug: number; readonly gaps: number },
+  amounts: { readonly held: number; readonly gaps: number },
+  wish: (i: number) => number = () => 0,
 ): ILine | undefined {
   const { board } = front.draft;
-  const length = amounts.dug + amounts.gaps;
+  const length = amounts.held + amounts.gaps;
   const half = Math.min(board.radius - 1.5, length / 2 + board.radius * 0.25);
-  const price = groundPrice(front, random, half);
+  const price = groundPrice(front, random, half).map((cost, i) =>
+    Math.max(0.3, cost - wish(i)),
+  );
   const { level, depth } = front.draft;
   const way = cheapestWay(
     board,

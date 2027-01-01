@@ -258,9 +258,9 @@ describe('field works', () => {
   ]);
   const drawn = pictureOf(grid, [{ q: 0, r: 0 }]);
 
-  it('marks and names the trench it is told of and every bunker', () => {
-    expect(hexAt(drawn, 0, 0).works).toBe('trench');
-    expect(hexName(hexAt(drawn, 0, 0))).toBe('Trench');
+  it('marks and names the ramparts it is told of and every bunker', () => {
+    expect(hexAt(drawn, 0, 0).works).toBe('rampart');
+    expect(hexName(hexAt(drawn, 0, 0))).toBe('Rampart');
     expect(hexAt(drawn, 1, 0)).toMatchObject({
       works: 'bunker',
       mark: undefined,
@@ -274,10 +274,10 @@ describe('field works', () => {
     expect(labels(drawn)).toEqual([
       'Clear',
       'Urban / Buildings',
-      'Trench',
+      'Rampart',
       'Bunker',
       '1 Level: Everyone Can Cross',
     ]);
-    expect(labels(pictureOf(grid))).not.toContain('Trench');
+    expect(labels(pictureOf(grid))).not.toContain('Rampart');
   });
 });

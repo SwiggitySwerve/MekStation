@@ -7,7 +7,7 @@
  *
  * With `--climate frozen` each seed has its own site of that climate, drawn without a planet, and the waters are
  * those of the climate that can be made of the landform.
- * With `--works south` each map is asked to have a trench line held by that side, and the maps it was left out of
+ * With `--works south` each map is asked to have ramparts held by that side, and the maps they were left out of
  * are counted.
  */
 import type {
@@ -44,7 +44,7 @@ interface ICheckArgs {
   readonly from: number;
   /** The rows of an ordinary battle, or those of one with hidden forces. */
   readonly rows: 'usual' | 'hidden';
-  /** Who holds a trench line; absent: none is laid. */
+  /** Who holds the ramparts; absent: there are none. */
   readonly works?: MapSide;
 }
 
@@ -154,7 +154,7 @@ function checkRadius(
       site: siteOf(seed),
       seed,
       radius,
-      ...(holder && { works: { kind: 'trench_line', holder } as const }),
+      ...(holder && { works: { kind: 'ramparts', holder } as const }),
     };
     const started = performance.now();
     const result = generateBattlefield(request, { rows }, (faults) =>

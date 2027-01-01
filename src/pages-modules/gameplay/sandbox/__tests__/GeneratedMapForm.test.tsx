@@ -337,22 +337,21 @@ it('drops the code error once another code is typed', () => {
 });
 
 describe('Works', () => {
-  const NOTE =
-    "The bank covers 'Mechs behind it. Infantry on it still counts as in the open.";
+  const NOTE = "Earth banks that cover 'Mechs, with bunkers for troops.";
 
-  it('lays a trench line for the player, and takes it away again', () => {
+  it('lays ramparts for the player, and takes them away again', () => {
     render(<Form />);
     const works = field('Works');
     expect(works).toHaveDisplayValue('None');
     expect(
       Array.from(works.querySelectorAll('option'), (o) => o.textContent),
-    ).toEqual(['None', 'Trench Line']);
+    ).toEqual(['None', 'Ramparts']);
     expect(works).not.toHaveAccessibleDescription();
 
-    choose('Works', 'trench_line');
+    choose('Works', 'ramparts');
     expect(last()).toEqual({
       ...FIRST,
-      works: { kind: 'trench_line', holder: 'south' },
+      works: { kind: 'ramparts', holder: 'south' },
     });
     expect(field('Works')).toHaveAccessibleDescription(NOTE);
 
@@ -362,15 +361,15 @@ describe('Works', () => {
 
   it('keeps the choice when another setting changes, and names it', () => {
     render(<Form />);
-    choose('Works', 'trench_line');
+    choose('Works', 'ramparts');
     choose('Landform', 'plain');
     choose('Woods', 'more');
     choose('Size', '12');
     choose('Map Number', '9');
-    expect(last().works).toEqual({ kind: 'trench_line', holder: 'south' });
+    expect(last().works).toEqual({ kind: 'ramparts', holder: 'south' });
     expect(
       screen.getByRole('button', {
-        name: 'Plain, River, Medium, More Woods, Trench Line',
+        name: 'Plain, River, Medium, More Woods, Ramparts',
       }),
     ).toBeInTheDocument();
   });

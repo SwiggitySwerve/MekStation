@@ -48,9 +48,9 @@ const LARGEST_SEED = 0xffffffff;
 /** How long the copy icon stays a tick. */
 const COPIED_MS = 2000;
 
-const TRENCH_LINE = 'Trench Line';
 /** The player starts in the south and holds the works. */
-const TRENCH: IWorksRequest = { kind: 'trench_line', holder: 'south' };
+const RAMPARTS: IWorksRequest = { kind: 'ramparts', holder: 'south' };
+const RAMPARTS_LABEL = 'Ramparts';
 
 interface ILevels {
   readonly woods?: SiteLevel;
@@ -136,7 +136,7 @@ function summaryOf(
     titleWords(site.water),
     SIZES.find((size) => size.radius === radius)?.label,
     ...levels,
-    ...(works ? [TRENCH_LINE] : []),
+    ...(works ? [RAMPARTS_LABEL] : []),
   ].join(', ');
 }
 
@@ -354,16 +354,17 @@ export function GeneratedMapForm({
               !canHaveWorks(site.landform)
                 ? 'No works can be laid here yet.'
                 : recipe.works &&
-                  "The bank covers 'Mechs behind it. Infantry on it still counts as in the open."
+                  "Earth banks that cover 'Mechs, with bunkers for troops."
             }
             onChange={(event) =>
               change({
-                works: event.target.value === TRENCH.kind ? TRENCH : undefined,
+                works:
+                  event.target.value === RAMPARTS.kind ? RAMPARTS : undefined,
               })
             }
             options={[
               { value: 'none', label: 'None' },
-              { value: TRENCH.kind, label: TRENCH_LINE },
+              { value: RAMPARTS.kind, label: RAMPARTS_LABEL },
             ]}
           />
         </div>
