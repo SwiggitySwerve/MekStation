@@ -288,4 +288,21 @@ describe.each([
     expect(mapOf(id).boardError).toBe(REFUSAL);
     warn.mockRestore();
   });
+
+  it('leaves a hexagon on offer when it is taken away', () => {
+    const warn = jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    const hexagon = { 19: 17, 10: 8, 23: 17, 12: 12 }[size.radius];
+    for (const change of [
+      { board: null },
+      { terrain: TerrainPreset.Urban },
+      { ...mapOf(newEncounter()), radius: size.radius, board: null },
+    ]) {
+      const id = newEncounter();
+      write(id, { ...mapOf(id), radius: size.radius, board: rectangle });
+      update(id, change);
+      expect(mapOf(id)).not.toHaveProperty('board');
+      expect(mapOf(id).radius).toBe(hexagon);
+    }
+    warn.mockRestore();
+  });
 });

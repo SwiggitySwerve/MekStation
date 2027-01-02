@@ -3,6 +3,7 @@ import type { IGeneratedMap, IHexTerrain } from '@/types/gameplay/TerrainTypes';
 import type { IQuickGameScenarioConfig } from '@/types/quickgame';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { convoyRoad } from '@/utils/gameplay/convoy/convoy';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
@@ -28,7 +29,7 @@ export function withConvoyRoad(
     coordToKey({ q: q + radius, r: r + radius });
   const road = convoyRoad(
     side,
-    radius,
+    hexagonOf(radius),
     (hex) => tiles.get(keyOf(hex))?.elevation,
     deployRow,
   );

@@ -24,7 +24,6 @@ import { boardOfBattle, hexagonOf, type IBoardSize } from './boardShape';
 import { convoyDeployRow, convoyRoad } from './convoy/convoy';
 import { createHexGrid } from './hexGrid';
 import { coordToKey } from './hexMath';
-import { assertMissionFits } from './objectives/missionCondition';
 import { presetGround } from './presetGround';
 import {
   hasFeatureMetadata,
@@ -130,8 +129,8 @@ type EncounterGridSource = {
  * The grid an encounter is fought on: its loaded board, else the generated map
  * of its recipe, else its preset. A generated map is made with the convoy's
  * road, and a board that has that road already keeps it. Any other board or
- * preset has the road laid over it. A rectangle is a loaded board or plain
- * ground: a preset, a generated map or a convoy on one is refused.
+ * preset has the road laid over it. Of the presets a rectangle can only be plain
+ * ground.
  */
 export function createEncounterGrid({
   radius,
@@ -145,31 +144,29 @@ export function createEncounterGrid({
 }: EncounterGridSource): IHexGrid {
   if (board && board.halfWidth !== halfWidth)
     throw new Error('The board has another shape than the map of the battle.');
-  if (halfWidth !== undefined) {
-    const size = { radius, halfWidth };
-    assertMissionFits(mission, size);
-    if (!board && (recipe || (terrain && terrain !== TerrainPreset.Clear)))
-      throw new Error('This terrain needs a hexagonal map.');
-    return createGridWithTerrain(size, board?.hexes ?? []);
-  }
+  const size: IBoardSize = { radius, halfWidth };
+  const rows = startRowsOf(size, deployRow);
   if (recipe && !board) {
     const { hexes } = prepareBattlefield(
       { kind: 'generated', recipe },
-      { radius, mission, rows: startRowsOf(hexagonOf(radius), deployRow) },
+      { ...size, mission, rows },
     );
-    return createGridFromHexTerrain(radius, hexes);
+    return createGridWithTerrain(size, hexes);
   }
-  const grid = board
-    ? createGridFromHexTerrain(radius, board.hexes)
-    : createGridFromTerrainPreset(radius, terrain, mapNumber);
+  const isPlain = !terrain || terrain === TerrainPreset.Clear;
+  if (!board && halfWidth !== undefined && !isPlain)
+    throw new Error('This terrain needs a hexagonal map.');
+  const grid =
+    board || halfWidth !== undefined
+      ? createGridWithTerrain(size, board?.hexes ?? [])
+      : createGridFromTerrainPreset(radius, terrain, mapNumber);
   if (mission?.kind !== 'convoy') return grid;
   // A stored map of a generated convoy has its road.
-  const rows = startRowsOf(hexagonOf(radius), deployRow);
   if (
     board &&
     hasConvoyRoad(
       hexTerrainFromGrid(grid),
-      radius,
+      size,
       rowOfSide(rows, mission.attacker),
     )
   )
@@ -177,7 +174,7 @@ export function createEncounterGrid({
   const hexes = new Map(grid.hexes);
   const road = convoyRoad(
     mission.attacker,
-    radius,
+    size,
     (hex) => hexes.get(coordToKey(hex))?.elevation,
     deployRow,
   );

@@ -29,6 +29,7 @@ import {
   type IGameUnit,
 } from '@/types/gameplay';
 import { arrivalsOfSide } from '@/utils/gameplay/arrivalTurn';
+import { recordOfSize, sizeOfMap } from '@/utils/gameplay/boardShape';
 import { crippleVictoryToken } from '@/utils/gameplay/objectives/crippleCondition';
 import { customVictoryToken } from '@/utils/gameplay/objectives/customCondition';
 import { missionVictoryToken } from '@/utils/gameplay/objectives/missionCondition';
@@ -99,7 +100,7 @@ export function buildGameConfigFromEncounter(
   linkage: IEncounterLinkage = {},
 ): IGameConfig {
   return {
-    mapRadius: encounter.mapConfig.radius,
+    ...recordOfSize(sizeOfMap(encounter.mapConfig)),
     turnLimit: deriveTurnLimit(encounter.victoryConditions),
     victoryConditions: encounter.victoryConditions.map(
       victoryConditionToString,

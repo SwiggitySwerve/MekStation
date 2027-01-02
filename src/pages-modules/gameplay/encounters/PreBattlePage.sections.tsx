@@ -33,7 +33,7 @@ import { TerrainPreset } from '@/types/encounter';
 import { normalizeUnitReferenceSafe } from '@/types/unit/UnitReference';
 import { plural } from '@/utils/formatting/plural';
 import { titleWords } from '@/utils/formatting/titleWords';
-import { hexagonOf } from '@/utils/gameplay/boardShape';
+import { hexesText, sizeOfMap } from '@/utils/gameplay/boardShape';
 import {
   MINEFIELD_HELP,
   MINEFIELD_OPTIONS,
@@ -345,7 +345,6 @@ export function MapConfigEditor({
     disabled,
     'aria-describedby': lockReason ? reasonId : undefined,
   };
-  const width = mapConfig.radius * 2 + 1;
   const shows = (kind: MapKind) => !map || map.kind === kind;
   // `null`, not absent: an update keeps every key it does not name.
   const setBoard =
@@ -410,7 +409,7 @@ export function MapConfigEditor({
             <Disclosure title="Map" frame="line" className="mt-3">
               <fieldset {...lock}>
                 <DeploymentZonePreview
-                  size={hexagonOf(mapConfig.radius)}
+                  size={sizeOfMap(mapConfig)}
                   preset={mapConfig.terrain}
                   mapNumber={mapConfig.mapNumber}
                   board={mapConfig.board}
@@ -452,8 +451,8 @@ export function MapConfigEditor({
           className="text-text-theme-secondary mb-3 text-sm"
           data-testid="map-info-card"
         >
-          {width}x{width} hexes, {mapGroundWords(mapConfig)}. You start in the{' '}
-          {mapConfig.playerDeploymentZone}, the opponent in the{' '}
+          {hexesText(sizeOfMap(mapConfig))} hexes, {mapGroundWords(mapConfig)}.
+          You start in the {mapConfig.playerDeploymentZone}, the opponent in the{' '}
           {mapConfig.opponentDeploymentZone}.
         </p>
         {map ? (

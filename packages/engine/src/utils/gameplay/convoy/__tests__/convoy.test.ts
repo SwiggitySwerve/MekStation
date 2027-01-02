@@ -1,8 +1,10 @@
 /** A recorded convoy battle: where both sides start, and the road between. */
 import { pilot } from '@/engine/__tests__/catalogBattle';
 import { GameSide, TerrainType } from '@/types/gameplay';
+import { boardHexes, hexagonOf, isOnBoard } from '@/utils/gameplay/boardShape';
 import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
+import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 import { missionVictoryToken } from '@/utils/gameplay/objectives/missionCondition';
 import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
 
@@ -33,7 +35,7 @@ it.each(['player', 'opponent'] as const)(
     // A slope no truck could climb.
     const road = convoyRoad(
       side,
-      radius,
+      hexagonOf(radius),
       ({ q, r }) =>
         hexDistance({ q, r }, { q: 0, r: 0 }) <= radius ? r * 3 : undefined,
       radius - 1,
@@ -53,6 +55,32 @@ it.each(['player', 'opponent'] as const)(
     }
   },
 );
+
+describe.each(Object.entries(RECTANGLE_SIZES))('on the %s map', (_, size) => {
+  it.each(['player', 'opponent'] as const)(
+    'paves the whole start row of the %s and a way to the far edge',
+    (side) => {
+      const row = size.radius - 1;
+      const start = side === 'player' ? row : -row;
+      const road = convoyRoad(
+        side,
+        size,
+        (hex) => (isOnBoard(size, hex) ? 0 : undefined),
+        row,
+      ).map(({ hex }) => hex);
+      const keys = new Set(road.map(coordToKey));
+      const onRow = boardHexes(size).filter(({ r }) => r === start);
+      expect(onRow.every((hex) => keys.has(coordToKey(hex)))).toBe(true);
+      const way = road.filter(({ r }) => r !== start);
+      // No hex of it lies off the map, so none is missing.
+      expect(way).toHaveLength(2 * size.radius - 1);
+      expect(way.at(-1)!.r).toBe(-Math.sign(start) * size.radius);
+      way.slice(1).forEach((hex, i) => {
+        expect(hexDistance(hex, way[i]!)).toBe(1);
+      });
+    },
+  );
+});
 
 it('paves the hexes the trucks start on', () => {
   const { hexes } = createEncounterGrid({

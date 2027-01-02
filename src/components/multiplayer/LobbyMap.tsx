@@ -13,7 +13,7 @@ import { Button, LoadingState, Notice } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
 import { TerrainPreset } from '@/types/encounter';
 import { isAtHomeDoor } from '@/utils/browserPage';
-import { hexagonOf } from '@/utils/gameplay/boardShape';
+import { sizeOfMap } from '@/utils/gameplay/boardShape';
 import { importedBoardSchema } from '@/utils/gameplay/importedBoard';
 import { loadJson } from '@/utils/loadJson';
 
@@ -125,7 +125,7 @@ export function LobbyMap({
   const { terrain, mission, boardHash } = match;
   const draw = (board?: IImportedBoard) => (
     <DeploymentZonePreview
-      size={hexagonOf(match.mapRadius)}
+      size={sizeOfMap({ radius: match.mapRadius, board })}
       preset={terrain ?? TerrainPreset.Clear}
       mapNumber={match.mapNumber}
       mission={mission}

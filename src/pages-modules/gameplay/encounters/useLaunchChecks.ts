@@ -27,6 +27,7 @@ import {
   type EncounterRulePreview,
 } from '@/services/encounter/encounterRulePreview';
 import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGameSession';
+import { recordOfSize, sizeOfMap } from '@/utils/gameplay/boardShape';
 import { getSkirmishConfigError } from '@/utils/gameplay/preBattleSessionBuilder';
 
 import { prepareEncounterBattle } from './prepareEncounterBattle';
@@ -74,7 +75,7 @@ export function useSkirmishCheck(
         encounter,
         config: {
           encounterId: encounter.id,
-          mapRadius: encounter.mapConfig.radius,
+          ...recordOfSize(sizeOfMap(encounter.mapConfig)),
           terrainPreset: encounter.mapConfig.terrain,
           player: { units: player },
           opponent: { units: opponent },

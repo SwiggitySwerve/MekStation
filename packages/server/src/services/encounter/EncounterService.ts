@@ -31,6 +31,7 @@ import {
   SCENARIO_TEMPLATES,
   type ScenarioTemplateType,
 } from '@/types/encounter';
+import { boardOfBattle } from '@/utils/gameplay/boardShape';
 import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
 import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 import { battlePatchError } from '@/utils/gameplay/houseRules';
@@ -39,7 +40,7 @@ import { importedBoardError } from '@/utils/gameplay/importedBoard';
 import { layMinefields } from '@/utils/gameplay/minefields/minefieldSetting';
 import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 import { SANDBOX_ONLY } from '@/utils/gameplay/rectangleDoors';
-import { createMinimalGrid } from '@/utils/gameplay/sessionTerrain';
+import { createGridWithTerrain } from '@/utils/gameplay/sessionTerrain';
 import { generateUUID } from '@/utils/uuid';
 
 import { getForceRepository } from '../forces/ForceRepository';
@@ -325,7 +326,7 @@ export class EncounterService {
         encounterMeta,
         sequencedTurns: true,
         minefields: layMinefields(
-          createMinimalGrid(config.mapRadius),
+          createGridWithTerrain(boardOfBattle(config), []),
           identitySeed(matchId),
           encounter.mapConfig.minefields,
           convoyDeployRow(

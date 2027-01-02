@@ -30,6 +30,7 @@ import {
   sequencedConfig,
   turnUnit,
 } from '@/utils/gameplay/__tests__/sequencedRoster';
+import { asImportedBoard } from '@/utils/gameplay/battlefield/asBoard';
 import {
   isPublishedBattleHistory,
   readBattleOpening,
@@ -54,20 +55,24 @@ import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
 import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
 import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 import { withdrawSide } from '@/utils/gameplay/morale/withdrawalProcessing';
+import { missionVictoryToken } from '@/utils/gameplay/objectives/missionCondition';
 import { boardOf } from '@/utils/gameplay/orderSight';
 import { cloneRecoveredGameConfig } from '@/utils/gameplay/recoveredGameConfig';
 import {
   createEncounterGrid,
   createRecoveredGridFromSession,
+  hexTerrainFromGrid,
   recordedSessionGrid,
 } from '@/utils/gameplay/sessionTerrain';
 import { unitsWithoutStart } from '@/utils/gameplay/startHexes';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 import { groundedDropShipFootprint } from '@/utils/gameplay/unitFootprint';
 
+import { createLiveBattleEngine } from '../createLiveBattleEngine';
 import { InteractiveSession } from '../InteractiveSession';
 import { putBack } from '../sandboxResets';
 import { runSpectatorTurn } from '../spectatorTurn';
+import { adapted, pilot } from './catalogBattle';
 import { battleOn, groundOn } from './rectangleBattle.test-helpers';
 
 const BOARDS = [
@@ -613,26 +618,104 @@ it('lays no mines on or before the start rows of Long', () => {
   expect(Math.max(...rows)).toBe(15);
 });
 
+describe.each(BOARDS)('a mission on $name', ({ size }) => {
+  it.each(['breakthrough', 'control_points', 'base', 'convoy'] as const)(
+    'plays %s with the computer on both sides and is rebuilt the same',
+    (kind) => {
+      const battle = battleOn(groundOn(size), 2, {
+        mission: { kind, attacker: 'opponent', convoy: ['opponent-1'] },
+      });
+      const { mission, objectives = {} } = openingOf(battle.getSession());
+      expect(mission?.kind).toBe(kind);
+      const grid = battle.getGrid();
+      const points = Object.keys(objectives);
+      expect(points).toHaveLength(
+        kind === 'control_points' ? 4 : kind === 'base' ? 1 : 0,
+      );
+      expect(points.every((key) => grid.hexes.has(key))).toBe(true);
+      for (let turn = 0; turn < 3; turn++) runSpectatorTurn(battle);
+      expectSameBoards(battle);
+    },
+  );
+});
+
+it.each(['long', 'wide'] as const)(
+  'drives a convoy on %s from its road off the far edge',
+  (shape) => {
+    const size = RECTANGLE_SIZES[shape];
+    const mission = { kind: 'convoy', attacker: 'opponent' } as const;
+    const truck = 'opponent-0';
+    const battle = createLiveBattleEngine({
+      seed: 987,
+      turnLimit: 20,
+      victoryConditions: [missionVictoryToken(mission)],
+      mission: { ...mission, convoy: [truck] },
+      grid: createEncounterGrid({
+        ...size,
+        mission,
+        board: asImportedBoard(
+          hexTerrainFromGrid(groundOn(size)),
+          size,
+          'Hills',
+        ),
+      }),
+    }).createInteractiveSession(
+      [adapted('vehicles/Flatbed Truck', GameSide.Player, 'player-0')],
+      [adapted('vehicles/Flatbed Truck', GameSide.Opponent, truck)],
+      [pilot('player-0', GameSide.Player), pilot(truck, GameSide.Opponent)],
+      undefined,
+      { id: 'rectangle' },
+    );
+    const unit = () => battle.getState().units[truck]!;
+    expect(unit().position.r).toBe(1 - size.radius);
+    expect(
+      battle.getGrid().hexes.get(coordToKey(unit().position)),
+    ).toMatchObject({ terrain: TerrainType.Road });
+    while (!battle.isGameOver()) runSpectatorTurn(battle);
+
+    expect(unit()).toMatchObject({
+      hasRetreated: true,
+      retreatTargetEdge: 'south',
+    });
+    expect(battle.getState().result).toMatchObject({
+      winner: GameSide.Opponent,
+      reason: 'objective',
+    });
+    expectSameBoards(battle);
+  },
+);
+
+it('ends a breakthrough on Long over the far edge', () => {
+  const battle = battleOn(groundOn(RECTANGLE_SIZES.long, 'plain'), 1, {
+    mission: { kind: 'breakthrough', attacker: 'opponent' },
+    turnLimit: 20,
+  });
+  battle.applyGmCorrection({
+    family: 'position-facing',
+    unitId: 'opponent-0',
+    position: { q: -9, r: 17 },
+    facing: Facing.South,
+    secondaryFacing: Facing.South,
+  });
+  for (let turn = 0; turn < 3 && !battle.isGameOver(); turn++)
+    runSpectatorTurn(battle);
+
+  expect(battle.getState().units['opponent-0']).toMatchObject({
+    hasRetreated: true,
+    retreatTargetEdge: 'south',
+  });
+  expect(battle.getState().result).toMatchObject({
+    winner: GameSide.Opponent,
+    reason: 'objective',
+  });
+});
+
 describe('what a rectangle cannot have yet', () => {
   const long = groundOn(RECTANGLE_SIZES.long);
 
   it('refuses a radius that differs from its grid', () => {
     expect(() => battleOn(long, 1, { mapRadius: 12 })).toThrow('radius');
   });
-
-  it.each(['breakthrough', 'control_points', 'base', 'convoy'] as const)(
-    'refuses the mission %s',
-    (kind) => {
-      expect(() =>
-        battleOn(long, 1, { victoryConditions: [`mission:${kind}:player`] }),
-      ).toThrow('A mission needs a hexagonal map');
-      expect(() =>
-        battleOn(long, 1, {
-          mission: { kind, attacker: 'player', convoy: ['player-0'] },
-        }),
-      ).toThrow('A mission needs a hexagonal map');
-    },
-  );
 
   it('refuses more than two sides', () => {
     const units = [GameSide.Player, GameSide.Opponent, GameSide.Third].map(
@@ -643,16 +726,12 @@ describe('what a rectangle cannot have yet', () => {
     );
   });
 
-  it('refuses a ready-made terrain, a recipe and a convoy, not a board', () => {
+  it('refuses a ready-made terrain, not a board', () => {
     const { radius, halfWidth } = RECTANGLE_SIZES.long;
     const made = (source: object) => () =>
       createEncounterGrid({ radius, halfWidth, ...source });
 
     expect(made({ terrain: TerrainPreset.Urban })).toThrow('hexagonal map');
-    expect(made({ recipe: {}, deployRow: 17 })).toThrow('hexagonal map');
-    expect(made({ mission: { kind: 'convoy', attacker: 'player' } })).toThrow(
-      'hexagonal map',
-    );
     expect(made({ terrain: TerrainPreset.Clear })().hexes.size).toBe(877);
     const hexes = [
       { coordinate: { q: -1, r: 19 }, elevation: 2, features: [] },

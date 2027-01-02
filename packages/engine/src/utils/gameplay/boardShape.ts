@@ -56,6 +56,22 @@ export const storedSize = <R extends number>({
   ...(halfWidth !== undefined && { halfWidth }),
 });
 
+/**
+ * The size of a stored map, whose board alone says that it is a rectangle: what
+ * stores a map has the radius beside the board, and no half width of its own.
+ */
+export const sizeOfMap = ({
+  radius,
+  board,
+}: {
+  readonly radius: number;
+  readonly board?: { readonly halfWidth?: number } | null;
+}): IBoardSize => ({ radius, halfWidth: board?.halfWidth });
+
+/** Hexes from side to side and from end to end, e.g. "23x39". */
+export const hexesText = ({ radius, halfWidth }: IBoardSize): string =>
+  `${2 * (halfWidth ?? radius) + 1}x${2 * radius + 1}`;
+
 /** The size of a grid. */
 export const sizeOfGrid = ({ config }: Pick<IHexGrid, 'config'>): IBoardSize =>
   sizeOf(config);

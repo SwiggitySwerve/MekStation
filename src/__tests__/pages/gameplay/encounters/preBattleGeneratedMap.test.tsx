@@ -456,12 +456,12 @@ it('makes the map for the road and the rows of a convoy', async () => {
   await openPicked();
   await choose('Generated Maps');
   await canLaunch();
-  const needs = encounterNeeds(8, {
+  const needs = encounterNeeds(hexagonOf(8), {
     mission: { kind: 'convoy', attacker: 'player' },
   });
   expect(made.mock.calls.at(-1)![1]).toEqual(needs);
   const { hexes } = stored.mapConfig.board!;
-  expect(hasConvoyRoad(hexes, 8, needs.rows!.south)).toBe(true);
+  expect(hasConvoyRoad(hexes, hexagonOf(8), needs.rows!.south)).toBe(true);
 });
 
 it('stores the planet with the map, and another day on the same map', async () => {

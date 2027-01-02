@@ -14,7 +14,6 @@ import type { IHexTerrain } from '@/types/gameplay/TerrainTypes';
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 
 import {
-  hexagonOf,
   type IBoardSize,
   sizeOf,
   storedSize,
@@ -57,7 +56,7 @@ export const generatorNeeds = ({
  * and it or hidden sides start on rows of their own.
  */
 export const encounterNeeds = (
-  radius: number,
+  size: IBoardSize,
   {
     mission,
     hidden = false,
@@ -70,8 +69,10 @@ export const encounterNeeds = (
   generatorNeeds({
     mission,
     rows: startRowsOf(
-      hexagonOf(radius),
-      hidden ? hiddenDeployRow(radius) : convoyDeployRow(mission, radius),
+      size,
+      hidden
+        ? hiddenDeployRow(size.radius)
+        : convoyDeployRow(mission, size.radius),
     ),
   });
 

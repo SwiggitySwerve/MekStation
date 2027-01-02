@@ -3,9 +3,9 @@
  * whether a finished map has it.
  */
 import type { MissionSide } from '@/types/scenario/BattleMission';
+import type { IBoardSize } from '@/utils/gameplay/boardShape';
 
 import { type IHexTerrain, TerrainType } from '@/types/gameplay/TerrainTypes';
-import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import type { ISettlementWork } from './settlement/site';
 
@@ -27,16 +27,16 @@ function wheelsTake(
 }
 
 /**
- * Whether a hexagon has the road of a convoy that starts on `row`: every hex
+ * Whether a map has the road of a convoy that starts on `row`: every hex
  * of the row that is on the map is road or bridge, and from there wheels get to
  * the far edge on road and bridge alone.
  */
 export function hasConvoyRoad(
   hexes: readonly IHexTerrain[],
-  radius: number,
+  size: IBoardSize,
   row: number,
 ): boolean {
-  const board = boardOf(hexagonOf(radius));
+  const board = boardOf(size);
   const paved = new Set(
     hexes
       .filter(({ features }) =>
@@ -54,7 +54,7 @@ export function hasConvoyRoad(
   for (const i of reached)
     for (const next of board.near[i]!)
       if (paved.has(next) && taken(i, next)) reached.add(next);
-  const far = -Math.sign(row) * radius;
+  const far = -Math.sign(row) * size.radius;
   return Array.from(reached).some((i) => board.r[i] === far);
 }
 

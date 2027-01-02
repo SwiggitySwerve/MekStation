@@ -24,6 +24,7 @@ import { settleQueuedBattles } from '@/stores/campaign/settleQueuedBattles';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { isGeneratedBoard } from '@/utils/gameplay/battlefield/origin';
+import { sizeOfMap } from '@/utils/gameplay/boardShape';
 import { soloHiddenOpening } from '@/utils/gameplay/hiddenInformation';
 import { assertUsableBoard } from '@/utils/gameplay/importedBoard';
 import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
@@ -196,7 +197,7 @@ export async function prepareEncounterBattle({
         Object.freeze([...gameConfig.optionalRules]),
       environmentalConditions: gameConfig?.environmentalConditions,
       grid: createEncounterGrid({
-        radius: mapRadius,
+        ...sizeOfMap({ radius: mapRadius, board: mapConfig?.board }),
         terrain: mapConfig?.terrain,
         mapNumber: mapConfig?.mapNumber,
         board: mapConfig?.board,

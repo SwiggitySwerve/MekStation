@@ -7,6 +7,7 @@ import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBu
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
+import { recordOfSize, sizeOfGrid } from '@/utils/gameplay/boardShape';
 import { createGameSession } from '@/utils/gameplay/gameSession';
 import { soloHiddenOpening } from '@/utils/gameplay/hiddenInformation';
 import { missionVictoryToken } from '@/utils/gameplay/objectives/missionCondition';
@@ -93,7 +94,7 @@ export function useSkirmishStarts(
       ].map((unit) => known.get(unit.id) ?? unit);
       const { currentState } = createGameSession(
         {
-          mapRadius: grid.config.radius,
+          ...recordOfSize(sizeOfGrid(grid)),
           deployRow: soloHiddenOpening(hiddenInformation, grid.config.radius)
             ?.deployRow,
           turnLimit: 0,

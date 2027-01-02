@@ -21,6 +21,7 @@ import {
   storedMapOf,
 } from '@/utils/gameplay/battlefield/origin';
 import { encounterNeeds } from '@/utils/gameplay/battlefield/prepare';
+import { sizeOf, storedSize } from '@/utils/gameplay/boardShape';
 
 export { GENERATOR_VERSION, originOf };
 
@@ -56,21 +57,27 @@ export function generatedBoard({
   site,
   seed,
   radius,
+  halfWidth,
   mission,
   hidden,
 }: {
   readonly site: ISiteProfile;
   readonly seed: number;
   readonly radius: BattlefieldRadius;
+  /** Of a long or wide map. */
+  readonly halfWidth?: number;
   readonly mission?: EncounterMission;
   /** The sides may not see each other, and so start further apart. */
   readonly hidden?: boolean;
 }): IGeneratedBoard | undefined {
-  const needs = encounterNeeds(radius, { mission, hidden });
+  const needs = encounterNeeds(sizeOf({ radius, halfWidth }), {
+    mission,
+    hidden,
+  });
   for (let next = 0; next < NUMBERS; next += 1) {
     const made = generateBattlefield(
       // After the largest number comes 0.
-      { site, seed: (seed + next) >>> 0, radius },
+      { site, seed: (seed + next) >>> 0, ...storedSize({ radius, halfWidth }) },
       needs,
     );
     if (!made.ok) continue;

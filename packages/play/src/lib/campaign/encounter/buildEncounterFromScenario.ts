@@ -33,6 +33,7 @@ import {
   VictoryConditionType,
 } from '@/types/encounter';
 import { extremeTemperature } from '@/types/gameplay/EnvironmentalConditions';
+import { type IBoardSize } from '@/utils/gameplay/boardShape';
 import { CONVOY_INTERDICTION } from '@/utils/gameplay/convoy/convoy';
 import { campaignOptionalRules } from '@/utils/gameplay/quirkModifiers';
 
@@ -316,8 +317,10 @@ export function clearMissionMap(playerUnits: number): IMapConfiguration {
 }
 
 /** Whether a loaded board leaves so many units a side little room. */
-export const isCrowded = (radius: number, playerUnits: number): boolean =>
-  radius < roomyRadius(playerUnits);
+export const isCrowded = (
+  { radius, halfWidth = radius }: IBoardSize,
+  playerUnits: number,
+): boolean => halfWidth < roomyRadius(playerUnits);
 
 /** A shorter road leaves no time to stop a convoy. */
 const CONVOY_RADIUS = 12;

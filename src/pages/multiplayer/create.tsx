@@ -55,6 +55,7 @@ import { storeMultiplayerToken } from '@/pages-modules/multiplayer/multiplayerAu
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
 import { usePilotSelector } from '@/stores/usePilotStore';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
+import { hexesText, sizeOf } from '@/utils/gameplay/boardShape';
 import {
   BV_IMBALANCE_WARNING_THRESHOLD,
   bvImbalance,
@@ -226,7 +227,9 @@ export default function ChooseUnitsPage(): React.ReactElement {
                   `Up to ${unitsPerPlayer} Units per Player`,
                 ]
               : [teamSize(defaultSeats(layout))]),
-            `Map Radius ${mapRadius} Hexes`,
+            board?.halfWidth === undefined
+              ? `Map Radius ${mapRadius} Hexes`
+              : `Map ${hexesText(sizeOf(board))} Hexes`,
             ...[terrainSummary({ terrain, board }) ?? []].flat(),
             `${turnLimit} Turns`,
             objectiveLabel(playedObjective(draft)),

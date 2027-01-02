@@ -77,6 +77,14 @@ describe('getSkirmishConfigError', () => {
     );
   });
 
+  it('takes a long map by both of its numbers, and no other rectangle', () => {
+    const errorOf = (mapRadius: number, mapHalfWidth?: number) =>
+      getSkirmishConfigError(makeConfig({ mapRadius, mapHalfWidth }));
+    expect(errorOf(19, 11)).toBeNull();
+    expect(errorOf(19)).toMatch(/not in supported set/);
+    expect(errorOf(8, 11)).toMatch(/not in supported set/);
+  });
+
   it('rejects a config when a player unit has no pilot (tasks 3.4, 10.1)', () => {
     const config = makeConfig({
       player: {

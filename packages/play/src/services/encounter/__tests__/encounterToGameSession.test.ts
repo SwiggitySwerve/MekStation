@@ -2,7 +2,7 @@
  * Tests for the encounter → game session bridge.
  */
 
-import type { IEncounter } from '@/types/encounter';
+import type { IEncounter, IImportedBoard } from '@/types/encounter';
 import type { IForce } from '@/types/force';
 import type { IPilot } from '@/types/pilot';
 
@@ -137,6 +137,19 @@ describe('buildGameConfigFromEncounter', () => {
     });
     const config = buildGameConfigFromEncounter(encounter);
     expect(config.mapRadius).toBe(12);
+  });
+
+  it('takes the half width of a long or wide map from its board', () => {
+    const { mapConfig } = makeEncounter();
+    const board = { radius: 19, halfWidth: 11 } as IImportedBoard;
+    expect(
+      buildGameConfigFromEncounter(
+        makeEncounter({ mapConfig: { ...mapConfig, radius: 19, board } }),
+      ),
+    ).toMatchObject({ mapRadius: 19, mapHalfWidth: 11 });
+    expect(buildGameConfigFromEncounter(makeEncounter())).not.toHaveProperty(
+      'mapHalfWidth',
+    );
   });
 
   it('extracts turnLimit from a VictoryConditionType.TurnLimit entry', () => {

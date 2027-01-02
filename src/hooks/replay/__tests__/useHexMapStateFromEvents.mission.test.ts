@@ -5,6 +5,7 @@ import { renderHook } from '@testing-library/react';
 import { adapted, pilot } from '@/engine/__tests__/catalogBattle';
 import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
 import { GameEventType, GameSide, type IGameEvent } from '@/types/gameplay';
+import { createHexGrid } from '@/utils/gameplay/hexGrid';
 
 import {
   deriveHexMapStateFromEvents,
@@ -41,6 +42,26 @@ function runControlPointBattle(turnLimit: number) {
     [pilot('p1', GameSide.Player), pilot('o1', GameSide.Opponent)],
   );
 }
+
+it('has the half width of a long map at every event, and none of a hexagon', () => {
+  const battle = createLiveBattleEngine({
+    grid: createHexGrid({ radius: 19, halfWidth: 11 }),
+    turnLimit: 1,
+    seed: 7,
+  }).runToCompletion(
+    [adapted(LOCUST, GameSide.Player, 'p1')],
+    [adapted(LOCUST, GameSide.Opponent, 'o1')],
+    [pilot('p1', GameSide.Player), pilot('o1', GameSide.Opponent)],
+  );
+  const long = { mapRadius: 19, mapHalfWidth: 11 };
+  walkTheHook(battle.events);
+  for (const at of [0, 3, Infinity])
+    expect(deriveHexMapStateFromEvents(battle.events, at)).toMatchObject(long);
+  const { events } = runControlPointBattle(1);
+  expect(deriveHexMapStateFromEvents(events, 0)).not.toHaveProperty(
+    'mapHalfWidth',
+  );
+});
 
 describe('a mission on the replayed board', () => {
   it('shows a control point changing hands at the event that says so', () => {

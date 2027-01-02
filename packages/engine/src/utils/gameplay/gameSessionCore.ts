@@ -55,10 +55,7 @@ import {
 import { appendAttackRevealIfReady } from './gameSessionAttackReveal';
 import { projectRevealedLocks } from './gameSessionBroadcast';
 import { vehiclesSweepingINarcPods } from './iNarcPodSweep';
-import {
-  assertMissionFits,
-  recordedMission,
-} from './objectives/missionCondition';
+import { recordedMission } from './objectives/missionCondition';
 import { phaseOfMeleeOrder } from './physicalTiming';
 import { spotRefusal } from './spotRefusal';
 import {
@@ -126,7 +123,6 @@ export function createGameSession(
   const now = options.createdAt ?? new Date().toISOString();
   const size = boardOfBattle(config);
   const mission = recordedMission(config.victoryConditions);
-  assertMissionFits(options.mission ?? mission, size);
   const deployRow =
     config.deployRow ??
     convoyDeployRow(mission, size.radius) ??

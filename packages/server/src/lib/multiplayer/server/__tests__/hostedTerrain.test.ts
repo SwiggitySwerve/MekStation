@@ -6,6 +6,7 @@ import { CreateMultiplayerMatchBodySchema } from '@/lib/api/securitySchemas';
 import { TerrainPreset, type IImportedBoard } from '@/types/encounter';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { stripedGround } from '@/utils/gameplay/__tests__/stripedGround.test-helpers';
+import { boardHexes } from '@/utils/gameplay/boardShape';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { presetGround } from '@/utils/gameplay/presetGround';
 import { SANDBOX_ONLY } from '@/utils/gameplay/rectangleDoors';
@@ -149,6 +150,49 @@ it('keeps the map a battle opened with when the ready-made terrain is drawn anew
     expect(openingSentTo(battle.sockets.get('guest')!).hexTerrain).toEqual(old);
   }
 });
+
+it.each([
+  ['long', { radius: 19, halfWidth: 11 }, 17],
+  ['wide', { radius: 10, halfWidth: 20 }, 8],
+])(
+  'opens a match on a %s map on all of its board, also after a restart',
+  async (_name, size, row) => {
+    const corner = { q: size.halfWidth - size.radius / 2, r: size.radius };
+    const far = {
+      coordinate: { q: Math.floor(corner.q), r: corner.r },
+      elevation: 2,
+      features: [{ type: TerrainType.Clear, level: 0 }],
+    };
+    battle = await CrewBattle.open({
+      versus: true,
+      mapRadius: size.radius,
+      meta: (meta) => ({
+        ...meta,
+        config: { ...meta.config, board: { ...board([far]), ...size } },
+      }),
+    });
+    const check = () => {
+      const session = battle.host.getSessionForTests();
+      const opening = openingSentTo(battle.sockets.get('guest')!);
+      expect(opening.config).toMatchObject({
+        mapRadius: size.radius,
+        mapHalfWidth: size.halfWidth,
+        deployRow: row,
+      });
+      expect(opening.hexTerrain).toEqual([far]);
+      const grid = createRecoveredGridFromSession(session);
+      expect(grid.hexes.size).toBe(boardHexes(size).length);
+    };
+    check();
+    const rows = Object.values(battle.state.units).map(({ position }) =>
+      Math.abs(position.r),
+    );
+    expect(Math.min(...rows)).toBe(row);
+    await battle.restart();
+    await battle.join('guest');
+    check();
+  },
+);
 
 it('moves a unit out of a start hex it cannot stand in', async () => {
   await open({ versus: true }, {});

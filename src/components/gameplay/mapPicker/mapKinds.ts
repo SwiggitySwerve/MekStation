@@ -6,6 +6,8 @@ import { useState } from 'react';
 
 import type { IImportedBoard, IMapConfiguration } from '@/types/encounter';
 
+import { nearestHexagon } from '@/utils/gameplay/mapRadii';
+
 export const MAP_KINDS = [
   { id: 'preset', label: 'Preset Maps' },
   { id: 'generated', label: 'Generated Maps' },
@@ -83,7 +85,11 @@ export function useMapKind({
       if (next === 'board' && aside)
         save({ board: aside, radius: aside.radius });
       if (next === 'preset' && stored !== 'preset')
-        save({ board: null, radius: visit.presetRadius ?? radius });
+        save({
+          board: null,
+          // The map taken away can have been a long or wide one.
+          radius: visit.presetRadius ?? nearestHexagon(radius),
+        });
     },
     setBoard: (next) => {
       change(next ? { kind: 'board', aside: undefined } : { kind: 'preset' });

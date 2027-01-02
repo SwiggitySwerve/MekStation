@@ -52,6 +52,7 @@ import {
 } from '@/types/unit/CombatUnitFamily';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
 import { battleSides, isFreeForAll } from '@/utils/gameplay/battleSides';
+import { sizeOfMap } from '@/utils/gameplay/boardShape';
 import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
 import {
   facingMiddle,
@@ -333,7 +334,7 @@ export async function buildMatchHostBootstrapFromMeta(
   const { mapRadius, terrain, mapNumber, board, onGeneratedMap, mission } =
     meta.config;
   const grid = createEncounterGrid({
-    radius: mapRadius,
+    ...sizeOfMap({ radius: mapRadius, board }),
     terrain,
     mapNumber,
     board,

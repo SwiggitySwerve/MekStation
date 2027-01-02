@@ -21,10 +21,14 @@ import {
   type RangeBracket,
 } from '@/types/gameplay';
 import { assertSkirmishUnitReference } from '@/types/unit/CombatUnitFamily';
-import { agreedSize, recordOfSize } from '@/utils/gameplay/boardShape';
+import {
+  agreedSize,
+  boardOfBattle,
+  recordOfSize,
+} from '@/utils/gameplay/boardShape';
 import { bvImbalance } from '@/utils/gameplay/bvImbalance';
 import { createGameSession } from '@/utils/gameplay/gameSession';
-import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
+import { isOfferedSize, SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 import { projectSkirmishPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
 import { seedHexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
 
@@ -97,6 +101,8 @@ interface ISkirmishSideConfig {
 export interface ISkirmishLaunchConfig {
   readonly encounterId: string;
   readonly mapRadius: number;
+  /** Of a long or wide map, as its board has it. */
+  readonly mapHalfWidth?: number;
   readonly terrainPreset: string;
   readonly player: ISkirmishSideConfig;
   readonly opponent: ISkirmishSideConfig;
@@ -137,7 +143,7 @@ export { resolveBattleSeed as resolveSkirmishLaunchSeed } from './identitySeed';
  */
 function validateSkirmishConfig(config: ISkirmishLaunchConfig): void {
   // Map radius must be one of the canonical sizes
-  if (!(SUPPORTED_MAP_RADII as readonly number[]).includes(config.mapRadius)) {
+  if (!isOfferedSize(boardOfBattle(config))) {
     throw new Error(
       `Map radius ${config.mapRadius} not in supported set {${SUPPORTED_MAP_RADII.join(
         ', ',
@@ -254,9 +260,11 @@ export function buildFromSkirmishConfig(
   );
 
   const gameConfig: IGameConfig = {
-    ...(opening
-      ? recordOfSize(agreedSize(config.mapRadius, opening.grid))
-      : { mapRadius: config.mapRadius }),
+    ...recordOfSize(
+      opening
+        ? agreedSize(config.mapRadius, opening.grid)
+        : boardOfBattle(config),
+    ),
     turnLimit: config.turnLimit ?? 30,
     victoryConditions: [
       ...(config.victoryConditions ?? SKIRMISH_VICTORY_CONDITIONS),

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type {
-  BattlefieldRadius,
   IBattlefield,
   IBattlefieldOrigin,
   IBattlefieldRecipe,
@@ -18,7 +17,7 @@ import { encounterNeeds } from '@/utils/gameplay/battlefield/prepare';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
 import { changeSite } from '@/utils/gameplay/battlefield/siteChoice';
 import { settlementDroppedText } from '@/utils/gameplay/battlefield/siteWords';
-import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
+import { nearestHexagon } from '@/utils/gameplay/mapRadii';
 
 import { MAP_NOT_SAVED, NO_MAP, WAITING_FOR_MAP } from './mapKinds';
 import {
@@ -73,9 +72,7 @@ const ofToday = (recipe: IBattlefieldRecipe): IBattlefieldRecipe => ({
 
 /** The first map offered, in the size nearest to the one the battle has. */
 function firstMap(radius: number): Pick<IVisit, 'asked' | 'resized'> {
-  const size = SUPPORTED_MAP_RADII.reduce((best, one) =>
-    Math.abs(one - radius) < Math.abs(best - radius) ? one : best,
-  );
+  const size = nearestHexagon(radius);
   const { recipe } = changeSite({ recipe: FIRST_RECIPE }, undefined, {
     size: { radius: size },
   });
@@ -104,7 +101,7 @@ function anewNote(
   const { recipe: before } = stored;
   const { recipe: now } = made;
   if (before.seed !== now.seed) return undefined;
-  if (before.radius !== now.radius)
+  if (before.radius !== now.radius || before.halfWidth !== now.halfWidth)
     return `Map ${now.seed} was made anew for the new size.`;
   if (recipeText(ofToday(before)) !== recipeText(now)) return undefined;
   return [
@@ -167,17 +164,22 @@ export function useGeneratedMap({
   const { asked } = visit;
   const board = config?.board;
 
-  const radius: BattlefieldRadius = (asked ?? own)?.recipe.radius ?? 8;
+  const { radius = 8, halfWidth } = (asked ?? own)?.recipe ?? {};
   const missionKind = mission?.kind;
   const attacker = mission?.attacker;
   const needs = useMemo(
     () =>
-      encounterNeeds(radius, {
-        mission:
-          missionKind && attacker ? { kind: missionKind, attacker } : undefined,
-        hidden,
-      }),
-    [radius, missionKind, attacker, hidden],
+      encounterNeeds(
+        { radius, halfWidth },
+        {
+          mission:
+            missionKind && attacker
+              ? { kind: missionKind, attacker }
+              : undefined,
+          hidden,
+        },
+      ),
+    [radius, halfWidth, missionKind, attacker, hidden],
   );
   if (visit.id !== id) setVisit({ id });
   // A map that another kind took the place of is stored again when it is back.

@@ -29,6 +29,7 @@ import { plural } from '@/utils/formatting/plural';
 import { titleWords } from '@/utils/formatting/titleWords';
 import { type PreviewGround } from '@/utils/gameplay/battlefield/previewGround';
 import {
+  hexesText,
   type IBoardSize,
   sizeOfGrid,
   storedSize,
@@ -467,7 +468,7 @@ export function DeploymentZonePreview({
                   ) : (
                     <>
                       {/* A phone has one row for this line and the buttons. */}
-                      <span className="hidden @md:inline">{`Radius ${radius} ·`}</span>{' '}
+                      <span className="hidden @md:inline">{`${boardSize.halfWidth === undefined ? `Radius ${radius}` : hexesText(boardSize)} ·`}</span>{' '}
                       {`${plural(picture.hexes.length, 'Hex', 'Hexes')} · ${levelRange(picture.levels)}`}
                     </>
                   )}

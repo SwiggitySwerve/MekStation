@@ -87,6 +87,7 @@ import { getPilotRepository } from '@/services/pilots';
 import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import { contractBattleIds, isContract } from '@/types/campaign/Mission';
 import { EncounterStatus } from '@/types/encounter';
+import { sizeOfMap } from '@/utils/gameplay/boardShape';
 import { convoyTrucksIn } from '@/utils/gameplay/convoy/convoy';
 import { battlePatchError } from '@/utils/gameplay/houseRules';
 import {
@@ -639,7 +640,10 @@ export function admitCoopMission(
     // The trucks take their places first.
     unitLimit: Math.max(
       1,
-      sideRoom(body.config.mapRadius, COOP_MISSION_UNIT_LIMIT) - trucks.length,
+      sideRoom(
+        sizeOfMap({ radius: body.config.mapRadius, board: body.config.board }),
+        COOP_MISSION_UNIT_LIMIT,
+      ) - trucks.length,
     ),
     canFight: opponentCanFight(body.config?.environmentalConditions),
     // Whoever has the campaign can repeat an open mission's draw. A hidden one

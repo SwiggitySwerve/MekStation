@@ -53,6 +53,7 @@ import { ForcePosition } from '@/types/force';
 import { PilotType } from '@/types/pilot';
 import { UnsupportedBattleUnitError } from '@/types/unit/CombatUnitFamily';
 import { ENEMY_AIR_SUPPORT } from '@/utils/gameplay/aerospace/airSupportId';
+import { sizeOfMap } from '@/utils/gameplay/boardShape';
 import { type IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
 
 import { deployedAirRefusal, opponentCanFight } from './opponentCanFight';
@@ -124,7 +125,7 @@ function opponentUnits(
   missionId: string,
   player: readonly AssignedForceUnit[],
   opponentRef: string | undefined,
-  { radius, conditions }: Pick<ISoloDeploymentRequest, 'radius' | 'conditions'>,
+  map: Pick<ISoloDeploymentRequest, 'radius' | 'board' | 'conditions'>,
   airSupport: boolean,
 ): readonly AssignedForceUnit[] {
   if (opponentRef !== undefined) {
@@ -139,13 +140,13 @@ function opponentUnits(
   return selectBattleOpponents({
     battle: missionBattleTerms(missionId, mission, body.currentDate),
     equipment: enemyEquipmentOf(mission),
-    lances: enemyLancesOf(body.options, conditions),
+    lances: enemyLancesOf(body.options, map.conditions),
     airSupport,
     playerBV: fieldedBattleValue(campaignId, player),
     playerUnits: player.length,
-    unitLimit: sideRoom(radius, SOLO_DEPLOYMENT_MAX_UNITS),
+    unitLimit: sideRoom(sizeOfMap(map), SOLO_DEPLOYMENT_MAX_UNITS),
     seed: `${campaignId}:${missionId}`,
-    canFight: opponentCanFight(conditions),
+    canFight: opponentCanFight(map.conditions),
   }).map(({ bv: _bv, ...unit }) => unit);
 }
 
@@ -253,7 +254,10 @@ export function materializeSoloDeployment(
     input.conditions,
   );
   // Refuse a force that does not fit before any row is written.
-  SoloDeploymentCapacityError.check(player.length, settings.mapConfig.radius);
+  SoloDeploymentCapacityError.check(
+    player.length,
+    sizeOfMap(settings.mapConfig),
+  );
   // Fighters help the mission's enemy, never one the player chose.
   const airSupport =
     input.opponentRef === undefined &&

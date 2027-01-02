@@ -33,7 +33,8 @@ export function MatchSummary({
       )}
       {match && (
         <>
-          <li>Map Radius {match.mapRadius} Hexes</li>
+          {/* The picture of a board says how large it is. */}
+          {!match.boardHash && <li>Map Radius {match.mapRadius} Hexes</li>}
           <li>{match.goal}</li>
           {authority && (
             <li id="lobby-result-authority" className="font-normal">

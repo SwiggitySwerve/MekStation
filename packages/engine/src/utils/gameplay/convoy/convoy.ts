@@ -9,6 +9,8 @@ import type {
   MissionSide,
 } from '@/types/scenario/BattleMission';
 
+import type { IBoardSize } from '../boardShape';
+
 import { PLAYER_DEPLOY_ROW } from '../deployRows';
 
 /** The published unarmed Flatbed Truck (Introductory, wheeled 5/8). */
@@ -43,7 +45,7 @@ export const convoyTrucksIn = (
  */
 export function convoyRoad(
   side: MissionSide,
-  radius: number,
+  { radius, halfWidth = radius }: IBoardSize,
   heightAt: (hex: IHexCoordinate) => number | undefined,
   deployRow = PLAYER_DEPLOY_ROW,
 ): readonly { readonly hex: IHexCoordinate; readonly elevation: number }[] {
@@ -62,10 +64,12 @@ export function convoyRoad(
   const start = side === 'player' ? deployRow : -deployRow;
   // The middle column of row r is -r / 2.
   const column = deployRow === PLAYER_DEPLOY_ROW ? 0 : -Math.trunc(start / 2);
+  // Far enough to leave the map on both sides of it.
+  const reach = halfWidth + radius;
   const middle = pave({ q: column, r: start });
   for (const step of [-1, 1]) {
     let level = middle;
-    for (let q = column + step; Math.abs(q) <= radius; q += step)
+    for (let q = column + step; Math.abs(q) <= reach; q += step)
       level = pave({ q, r: start }, level);
   }
   const ahead = -Math.sign(start);

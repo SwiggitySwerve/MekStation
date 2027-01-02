@@ -110,7 +110,7 @@ function missionPoints(
     return coord ? [pointMarker('base', coord, defender, BASE_HOLD_TURNS)] : [];
   }
   if (kind !== 'control_points') return [];
-  const across = Math.max(1, Math.round(size.radius / 2));
+  const across = Math.max(1, Math.round((size.halfWidth ?? size.radius) / 2));
   return (['player', 'opponent'] as const).flatMap((side) =>
     [-across, across].flatMap((offset, index) => {
       const coord = place(side, offset);

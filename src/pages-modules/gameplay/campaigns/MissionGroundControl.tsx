@@ -10,7 +10,7 @@ import { TerrainPreset } from '@/types/encounter';
 import { FOG_DETAILS } from '@/types/gameplay/FogView';
 import { plural } from '@/utils/formatting/plural';
 import { titleWords } from '@/utils/formatting/titleWords';
-import { hexagonOf } from '@/utils/gameplay/boardShape';
+import { sizeOf, sizeOfMap } from '@/utils/gameplay/boardShape';
 import { boardWords } from '@/utils/gameplay/terrainSummary';
 
 import type { MissionGround } from './missionLaunchPage.helpers';
@@ -85,7 +85,7 @@ export function CrowdedNotice({
 }): React.ReactElement | null {
   return ground &&
     'board' in ground &&
-    isCrowded(ground.board.radius, units) ? (
+    isCrowded(sizeOf(ground.board), units) ? (
     <Notice tone="warning" className="max-w-xl">
       This board is small for the {plural(units, 'unit')} on your side.
     </Notice>
@@ -127,7 +127,7 @@ export function MissionGroundControl({
         <div className="space-y-3">
           <GroundChoices {...{ ground, own, disabled, onChange }} />
           <DeploymentZonePreview
-            size={hexagonOf(map.radius)}
+            size={sizeOfMap(map)}
             preset={map.terrain}
             mapNumber={map.mapNumber}
             board={map.board}

@@ -28,6 +28,7 @@ import { victoryDecidedByNote } from '@/types/encounter';
 import { encounterForceName } from '@/utils/encounterForceName';
 import { plural } from '@/utils/formatting/plural';
 import { titleWords } from '@/utils/formatting/titleWords';
+import { hexesText, sizeOfMap } from '@/utils/gameplay/boardShape';
 import { mapGroundWords } from '@/utils/gameplay/terrainSummary';
 
 export function EncounterDetailLoadingState(): React.ReactElement {
@@ -281,8 +282,7 @@ export function EncounterBattleSettingsCard({
           Map
         </h3>
         <div className="text-text-theme-primary text-sm" data-testid="map-size">
-          {encounter.mapConfig.radius * 2 + 1}x
-          {encounter.mapConfig.radius * 2 + 1} hex grid
+          {hexesText(sizeOfMap(encounter.mapConfig))} hex grid
         </div>
         <div
           className="text-text-theme-muted text-sm"
