@@ -9,6 +9,8 @@ import { TerrainType } from '@/types/gameplay';
 import { boardHexes } from '@/utils/gameplay/boardShape';
 import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
 
+import { MAX_POLAR } from '../../BattleView3D/battleView3d.model';
+import { LEVEL_HEIGHT } from '../../BattleView3D/boardGeometry';
 import { tabletopChannels } from '../../tabletop/tabletopColor';
 import {
   distanceBeyond,
@@ -152,6 +154,32 @@ describe('the land beyond the edge', () => {
     expect(straight.length / all.length).toBeLessThan(0.85);
   });
 
+  it('hides no hex of the edge, even from the flattest view in 3D', () => {
+    // Terraces that climb along the edge, so that high land lies beside low.
+    const steep = groundOf(HEXAGON, undefined, ({ q, r }) =>
+      Math.max(0, Math.round((q + 2 * r) / 2)),
+    );
+    const edge = HEXAGON.filter((hex) =>
+      hexNeighbors(hex).some((next) => !steep.has(coordToKey(next))),
+    );
+    for (const cell of landBeyond(HEXAGON, steep).cells) {
+      // The first ring is as low as the board beside it.
+      if (cell.ring === 1) continue;
+      const from = hexToPixel(cell);
+      for (const hex of edge) {
+        const at = hexToPixel(hex);
+        // From the side of the land to the far side of the hex, in hex radii.
+        const gap =
+          (Math.hypot(at.x - from.x, at.y - from.y) - HEX_HEIGHT) / HEX_SIZE;
+        const above =
+          cell.terrain.elevation - steep.get(coordToKey(hex))!.elevation;
+        const sight =
+          Math.tan(Math.PI / 2 - MAX_POLAR) * Math.max(0, gap) + 1e-6;
+        expect(above * LEVEL_HEIGHT).toBeLessThanOrEqual(sight);
+      }
+    }
+  });
+
   it('stays level before a level edge', () => {
     const land = landBeyond(
       HEXAGON,
@@ -223,6 +251,19 @@ describe('the land beyond the edge', () => {
       // Both mouths together; the sea that it once became had over twenty.
       expect(wet.length).toBeLessThanOrEqual(12);
     }
+  });
+
+  it('ends a pond outside as it ends inside', () => {
+    const pond = groundOf(HEXAGON, ({ q, r }) =>
+      q > RADIUS - 3 && Math.abs(2 * r + q) <= 3
+        ? [{ type: TerrainType.Ice, level: 1 }]
+        : [],
+    );
+    const land = landBeyond(HEXAGON, pond);
+    const wet = (n: number) =>
+      ring(land, n).filter(({ terrain }) => holds(terrain, TerrainType.Ice));
+    expect(wet(1).length).toBeGreaterThan(1);
+    for (let n = 7; n <= LAND_RINGS; n++) expect(wet(n)).toEqual([]);
   });
 
   it('carries the sea on along the whole coast', () => {

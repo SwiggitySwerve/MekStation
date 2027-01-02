@@ -277,6 +277,9 @@ export function orbitFocus(tokens: readonly IToken3D[]): IToken3D | undefined {
   );
 }
 
+/** The flattest view: how far the camera leans from straight above. */
+export const MAX_POLAR = 1.35;
+
 /** Tilt toward overhead on tall displays to use more of the vertical field
  * without zooming past the outside hexes. Dragging overrides this default. */
 export function restingPolarAngle(aspect: number): number {

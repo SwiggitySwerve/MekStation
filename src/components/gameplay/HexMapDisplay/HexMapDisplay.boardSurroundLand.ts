@@ -223,20 +223,42 @@ function settledHeights(
   return { heights, rough: levels.length ? rough : 0 };
 }
 
+/** Levels that the land may rise for each hex radius it lies further outside.
+ * So much hides no hex of the edge, even from the flattest view in 3D. */
+export const LAND_RISE = 0.56;
+
+/** The highest level from which ground at `hex` hides nothing of the edge. */
+function clearOf(
+  edge: readonly (IPoint & { readonly at: number })[],
+  hex: IHexCoordinate,
+): number {
+  const { x, y } = hexToPixel(hex);
+  return edge.reduce((lowest, place) => {
+    const gap = Math.hypot(x - place.x, y - place.y) - HEX_HEIGHT;
+    const rise = (LAND_RISE * Math.max(0, gap)) / HEX_SIZE;
+    return Math.min(lowest, Math.floor(place.at + rise));
+  }, Infinity);
+}
+
 /** The widest mouth, in hexes, that is a river and not a coast. */
 const RIVER_WIDEST = 9;
+/** Water with one mouth that reaches no further inside than this is a pond. */
+const POND_DEEPEST = 7;
 
 interface IRiversOut {
   /** The hex at the edge whose water runs through a cell outside. */
   readonly cells: ReadonlyMap<string, IHexCoordinate>;
   /** For each hex of a river mouth the ground of its bank. */
   readonly banks: ReadonlyMap<string, readonly ITerrainFeature[]>;
+  /** The hexes of the ponds that lie at the edge. */
+  readonly ponds: ReadonlySet<string>;
 }
 
 /**
  * Carries each river that reaches the edge straight on at its own width. Left
  * to the nearest hex of the edge, one that leaves at a corner would widen to a
- * sea there. A longer stretch of water is a coast and does just that.
+ * sea there. A longer stretch of water is a coast and does just that, and a
+ * pond ends outside as it does inside.
  */
 function riversOut(
   hexes: readonly IHexCoordinate[],
@@ -252,6 +274,7 @@ function riversOut(
   );
   const cells = new Map<string, IHexCoordinate>();
   const banks = new Map<string, readonly ITerrainFeature[]>();
+  const ponds = new Set<string>();
   const seen = new Set<string>();
   for (const [start, first] of mouths) {
     if (seen.has(start)) continue;
@@ -279,6 +302,12 @@ function riversOut(
         out.y += to.y - from.y;
       }
     }
+    const pond = pondOf(mouth, mouths, (hex) => onBoard(hex) && wet(hex));
+    if (pond) {
+      for (const key of pond) ponds.add(key);
+      for (const hex of mouth) banks.set(coordToKey(hex), bank);
+      continue;
+    }
     const length = Math.hypot(out.x, out.y);
     // A board so small that the water leaves it on all sides is a sea.
     if (length < 1) continue;
@@ -300,7 +329,31 @@ function riversOut(
       }
     }
   }
-  return { cells, banks };
+  return { cells, banks, ponds };
+}
+
+/** The whole water behind a mouth, if it is a pond. */
+function pondOf(
+  mouth: readonly IHexCoordinate[],
+  mouths: ReadonlyMap<string, IHexCoordinate>,
+  wet: (hex: IHexCoordinate) => boolean,
+): ReadonlySet<string> | null {
+  const water = new Set(mouth.map(coordToKey));
+  let shore = mouth;
+  for (let depth = 0; shore.length; depth++) {
+    if (depth > POND_DEEPEST) return null;
+    const next: IHexCoordinate[] = [];
+    for (const hex of shore.flatMap((from) => hexNeighbors(from))) {
+      const key = coordToKey(hex);
+      if (water.has(key) || !wet(hex)) continue;
+      // It leaves the board elsewhere too.
+      if (mouths.has(key)) return null;
+      water.add(key);
+      next.push(hex);
+    }
+    shore = next;
+  }
+  return water;
 }
 
 interface ILandStep {
@@ -340,6 +393,7 @@ function makeLand(
     (hex) => !hexNeighbors(hex).every((next) => board.has(coordToKey(next))),
   );
   const { heights, rough } = settledHeights(edge, level);
+  const rim = edge.map((hex) => ({ ...hexToPixel(hex), at: level(hex) }));
   const visited = new Set(board);
   const cells: ILandCell[] = [];
   let previous = new Map<string, ILandStep>(
@@ -376,9 +430,16 @@ function makeLand(
             : best,
         );
         const river = rivers.cells.get(key);
-        const source = river ?? nearest.source;
+        const mirror = reflected(coord, nearest.source, ring);
+        // No deeper than a pond is, or it would show one from across the map.
+        const pond =
+          !river &&
+          ring <= POND_DEEPEST + 1 &&
+          rivers.ponds.has(coordToKey(mirror));
+        const source = river ?? (pond ? mirror : nearest.source);
         const wet =
           river !== undefined ||
+          pond ||
           (!rivers.banks.has(coordToKey(source)) &&
             landCover(at(source)).some(isWater));
         const before =
@@ -391,9 +452,14 @@ function makeLand(
           source,
           wet,
           level:
-            ring === 1 || wet
-              ? level(source)
-              : before + (settled - before) * SETTLE_SHARE,
+            ring === 1
+              ? level(nearest.source)
+              : Math.min(
+                  clearOf(rim, coord),
+                  wet
+                    ? level(source)
+                    : before + (settled - before) * SETTLE_SHARE,
+                ),
         });
       }
     for (const [key, { coord, source, wet, level: height }] of current) {
