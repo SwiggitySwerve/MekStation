@@ -21,7 +21,11 @@ import {
   useUnitShift,
 } from './Overlays.tabletopAnchor';
 import { hexToPixel } from './renderHelpers';
-import { TabletopFootprintsContext, useTabletopScale } from './TabletopContext';
+import {
+  TabletopFootprintsContext,
+  useHexStacks,
+  useTabletopScale,
+} from './TabletopContext';
 
 export const CHIP_HEIGHT = 18;
 export const CHIP_GAP = 3;
@@ -119,6 +123,7 @@ export function useShotPlacement(occupied: readonly IHexCoordinate[] = []): {
   const projection = useOverlayTabletopProjection();
   const scale = useTabletopScale();
   const unitShift = useUnitShift();
+  const stacks = useHexStacks();
   const scene = useContext(TabletopFootprintsContext);
   const screen = projection?.screen ?? hexToPixel;
   // In the flat view there are no tabletop plates or measured silhouettes.
@@ -203,6 +208,14 @@ export function useShotPlacement(occupied: readonly IHexCoordinate[] = []): {
     const radius = shotReticleRadius(scale);
     const side = radius + width / 2 + 1;
     const avoid = [...obstacles, ...placed];
+    // With no measured figure to keep clear of, a number could still stand
+    // nearer to another unit of the hex than to its own.
+    const others = scene
+      ? []
+      : stacks
+          .flatMap(({ unitIds }) => (unitIds.includes(id) ? unitIds : []))
+          .filter((unitId) => unitId !== id)
+          .map((unitId) => unitShift(hex, unitId));
     for (const y of [-radius / 4, 0, -radius, radius / 2]) {
       for (const x of [shift.x - side, shift.x + side]) {
         const rect = {
@@ -212,6 +225,9 @@ export function useShotPlacement(occupied: readonly IHexCoordinate[] = []): {
           height: 14,
         };
         if (scene?.viewport && !rectInside(rect, scene.viewport)) continue;
+        const own = Math.hypot(x - shift.x, y);
+        if (others.some((at) => Math.hypot(x - at.x, shift.y + y - at.y) < own))
+          continue;
         if (avoid.some((r) => rectsOverlap(rect, r))) continue;
         placed.push(rect);
         return { x, y: shift.y + y };

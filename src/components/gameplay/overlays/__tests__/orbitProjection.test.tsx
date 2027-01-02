@@ -35,6 +35,7 @@ import { MapFireLayer } from '../../HexMapDisplay/MapFireLayer';
 import { MissionExitLayer } from '../../HexMapDisplay/MissionExitLayer';
 import { OrbitReadings } from '../../HexMapDisplay/OrbitReadings';
 import { LOSLine } from '../../HexMapDisplay/Overlays';
+import { hexToPixel } from '../../HexMapDisplay/renderHelpers';
 import { TabletopProjectionContext } from '../../HexMapDisplay/TabletopContext';
 import { createTabletopProjection } from '../../HexMapDisplay/tabletopProjection';
 import { BackwardMarks } from '../../turnSequence/MovementTraces';
@@ -333,27 +334,71 @@ describe('two enemies in one hex', () => {
     },
   );
 
-  it('sets the numbers of a split attack beside their own unit, turned half way', () => {
-    const eye = camera(Math.PI);
-    show(eye, {
-      shooting: {
-        choices: new Map(),
-        reach: new Map(),
-        targetNumbers: new Map([
-          ['first', 1],
-          ['second', 2],
-        ]),
-      },
+  it.each([0, 1, 2, 3, 4, 5])(
+    'sets the numbers of a split attack beside their own unit from heading %d',
+    (step) => {
+      const eye = camera((step * Math.PI) / 3);
+      show(eye, {
+        shooting: {
+          choices: new Map(),
+          reach: new Map(),
+          targetNumbers: new Map([
+            ['first', 1],
+            ['second', 2],
+          ]),
+        },
+      });
+      const middle = seen(eye, hex);
+      for (const [own, other] of [
+        ['first', 'second'],
+        ['second', 'first'],
+      ]) {
+        const number = document.querySelector(`[data-split-target="${own}"]`)!;
+        const x = middle.x + Number(number.getAttribute('x'));
+        const y = middle.y + Number(number.getAttribute('y'));
+        const away = (unitId: string) => {
+          const unit = at(eye, unitId);
+          return Math.hypot(unit.x - x, unit.y - y);
+        };
+        expect(away(own)).toBeLessThan(away(other));
+        // At the height of its sights, not of the middle of the hex.
+        expect(y).toBeCloseTo(at(eye, own).y - (HEX_SIZE * 0.8) / 4, 1);
+      }
+    },
+  );
+
+  it('keeps both numbers beside the sights from straight above, where the two stand as one', () => {
+    render(
+      <BattleSurface.Provider
+        value={
+          {
+            ...DESKTOP_SURFACE,
+            shooting: {
+              choices: new Map(),
+              reach: new Map(),
+              targetNumbers: new Map([
+                ['first', 1],
+                ['second', 2],
+              ]),
+            },
+          } as unknown as IBattleSurface
+        }
+      >
+        <HexMapDisplay
+          size={hexagonOf(4)}
+          tokens={pair}
+          selectedHex={null}
+          projectionMode="topDown"
+          svgOverlayChildren={<BattleShotMarkers tokens={pair} mapId="map" />}
+        />
+      </BattleSurface.Provider>,
+    );
+    const middle = hexToPixel(hex);
+    const sides = ['first', 'second'].map((id) => {
+      const number = document.querySelector(`[data-split-target="${id}"]`)!;
+      expect(Number(number.getAttribute('y')) - middle.y).toBeCloseTo(-10, 5);
+      return Math.sign(Number(number.getAttribute('x')) - middle.x);
     });
-    const [first, second] = ['first', 'second'].map((id) =>
-      Number(
-        document
-          .querySelector(`[data-split-target="${id}"]`)!
-          .getAttribute('x'),
-      ),
-    );
-    expect(Math.sign(first - second)).toBe(
-      Math.sign(at(eye, 'first').x - at(eye, 'second').x),
-    );
+    expect(sides).toEqual([-1, 1]);
   });
 });
