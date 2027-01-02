@@ -1722,6 +1722,50 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     await expect(line).toHaveCount(0);
     await page.mouse.move(at.x, at.y);
     await expect(line).toHaveCount(1);
+
+    // The land past the edge answers neither the pointer nor a click.
+    const beyond = await page.evaluate(
+      (ids) => {
+        const view = window.__MEKSTATION_BATTLE_VIEW_3D__!;
+        const canvas = document.querySelector(
+          '[data-testid="battle-view-3d-canvas"] canvas',
+        );
+        // Under a unit the pick finds no ground either.
+        const taken = ids.map((id) => view.unitHex(id)!);
+        const isFree = ({ x, y }: { x: number; y: number }) =>
+          document.elementFromPoint(x, y) === canvas && !view.pickHex(x, y);
+        for (let ring = 1; ring < 60; ring++)
+          for (const [q, r] of [
+            [ring, 0],
+            [-ring, 0],
+            [0, ring],
+            [0, -ring],
+            [ring, -ring],
+            [-ring, ring],
+          ]) {
+            const point = view.projectHex(q, r);
+            if (taken.some((hex) => hex.q === q && hex.r === r)) continue;
+            if (point && isFree(point)) return point;
+          }
+        return null;
+      },
+      [player, enemy],
+    );
+    expect(beyond, 'land past the edge in view').not.toBeNull();
+    await page.mouse.move(beyond!.x, beyond!.y);
+    await expect(line).toHaveCount(0);
+    const choices = () =>
+      page.evaluate(() =>
+        JSON.stringify(window.__ZUSTAND_STORES__?.gameplay.getState().ui),
+      );
+    const before = await choices();
+    await page.mouse.click(beyond!.x, beyond!.y);
+    await settle(page);
+    expect(await choices()).toBe(before);
+    await expect(page.getByRole('menu')).toHaveCount(0);
+
+    await page.mouse.move(at.x, at.y);
+    await expect(line).toHaveCount(1);
     await page.keyboard.press('l');
     await expect(line).toHaveCount(0);
 
