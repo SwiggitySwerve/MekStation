@@ -32,10 +32,11 @@ const vertexShader = `
     #ifdef USE_INSTANCING_COLOR
       vTint = instanceColor;
     #endif
+    gl_Position = projectionMatrix * modelViewMatrix * point;
     #ifdef BEYOND
       vBeyond = beyondShade(vPoint.xz);
+      vRow = gl_Position.yw;
     #endif
-    gl_Position = projectionMatrix * modelViewMatrix * point;
   }
 `;
 

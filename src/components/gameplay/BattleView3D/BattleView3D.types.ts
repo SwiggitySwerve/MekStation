@@ -1,5 +1,4 @@
 import type { IMovementBandCell } from '@/lib/battle-session/planning/movementBands';
-import type { SiteClimate } from '@/types/battlefield/SiteProfile';
 import type {
   GameSide,
   IHexCoordinate,
@@ -10,6 +9,7 @@ import type {
 import type { IFogViewState } from '@/types/gameplay/FogView';
 
 import type { MapPick } from '../HexMapDisplay/useMapMenuTrigger';
+import type { IClimateSky } from '../terrain/climateSky';
 import type { IMovementTrace } from '../turnSequence/movementTraceModel';
 
 /** The actions of the 3D camera; `centerOn` and `panBy` as on the Tabletop. */
@@ -63,8 +63,8 @@ export interface BattleView3DBoardProps {
   readonly pickRef?: React.Ref<MapPick>;
   /** What the player knows in a battle with hidden information. */
   readonly fogView?: IFogViewState;
-  /** Gives the sky. Absent: temperate. */
-  readonly climate?: SiteClimate;
+  /** Absent: that of a temperate day. */
+  readonly sky?: IClimateSky;
 }
 
 /** Props of the lazily loaded WebGL scene. */

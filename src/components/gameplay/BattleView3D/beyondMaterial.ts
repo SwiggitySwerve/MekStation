@@ -32,31 +32,31 @@ export const BEYOND_VERTEX = `
   #ifdef BEYOND
     ${BEYOND_DISTANCE}
     varying float vBeyond;
-    varying vec2 vBeyondAt;
+    varying vec2 vRow;
     float beyondShade(vec2 at) {
-      vBeyondAt = at;
       return pow(min(1.0, beyondFar(at) / ${glsl(LAND_REACH)}), ${glsl(LAND_HAZE_BEND)});
     }
   #endif
 `;
 
-/** What the land and the sky share. `horizonAhead` is the way the camera looks
- * over the ground (x, z), where the fade begins on it and where the land ends. */
+/** What the land and the sky share. `horizonRows` are the heights on the screen
+ * (-1 to 1) where the fade into the sky begins and where the land ends. By the
+ * screen and not by the ground, so that land above or below its surroundings
+ * shows no shape of its own in the fade. */
 export interface IHorizon {
-  readonly horizonAhead: { readonly value: THREE.Vector4 };
+  readonly horizonRows: { readonly value: THREE.Vector2 };
   readonly horizonColour: { readonly value: readonly number[] };
 }
 
 /** Ground toward the end of the land turns into the lowest colour of the sky. */
 export const HORIZON = `
-  uniform vec4 horizonAhead;
+  uniform vec2 horizonRows;
   uniform vec3 horizonColour;
-  float horizonShare(vec2 at) {
-    return smoothstep(
-      horizonAhead.z, horizonAhead.w, dot(at, horizonAhead.xy));
+  float horizonShare(float row) {
+    return smoothstep(horizonRows.x, horizonRows.y, row);
   }
-  vec3 underHorizon(vec3 colour, vec2 at) {
-    return mix(colour, horizonColour, horizonShare(at));
+  vec3 underHorizon(vec3 colour, float row) {
+    return mix(colour, horizonColour, horizonShare(row));
   }
 `;
 
@@ -64,7 +64,7 @@ export const BEYOND_FRAGMENT = `
   #ifdef BEYOND
     uniform vec3 beyondHaze;
     varying float vBeyond;
-    varying vec2 vBeyondAt;
+    varying vec2 vRow;
     ${HORIZON}
   #endif
 `;
@@ -73,10 +73,11 @@ export const BEYOND_FRAGMENT = `
 export const BEYOND_TONE = `
   #ifdef BEYOND
     // Past the line only the sky shows, without the outline of the last ring.
-    if (horizonShare(vBeyondAt) > 0.998) discard;
+    float row = vRow.x / vRow.y;
+    if (horizonShare(row) > 0.998) discard;
     gl_FragColor.rgb = underHorizon(
       mix(gl_FragColor.rgb * ${glsl(LAND_DIM)}, beyondHaze, vBeyond),
-      vBeyondAt);
+      row);
   #endif
 `;
 
@@ -119,7 +120,8 @@ export function beyondProps(
           #ifdef USE_INSTANCING
             beyondAt = instanceMatrix * beyondAt;
           #endif
-          vBeyond = beyondShade(beyondAt.xz);`,
+          vBeyond = beyondShade(beyondAt.xz);
+          vRow = gl_Position.yw;`,
         );
       shader.fragmentShader = shader.fragmentShader
         .replace(

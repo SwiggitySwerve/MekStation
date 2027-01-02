@@ -1,8 +1,17 @@
-/** The sky of each climate in the 3D view, and the one that applies. */
+/** The sky of each climate in the 3D view, and what light and weather do to it. */
 import type { SiteClimate } from '@/types/battlefield/SiteProfile';
-import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
+import type {
+  IEnvironmentalConditions,
+  LightCondition,
+} from '@/types/gameplay/EnvironmentalConditions';
 
-import { isAirless } from '@/types/unit/CombatUnitFamily';
+import {
+  type BattleWeather,
+  chosenLight,
+  chosenWeather,
+} from '@/constants/scenario/battleConditions';
+
+import { mixTabletopColor } from '../tabletop/tabletopColor';
 
 export interface IClimateSky {
   /** Where the land ends. The land fades into it. */
@@ -31,14 +40,78 @@ export const CLIMATE_SKY: Readonly<Record<SiteClimate, IClimateSky>> = {
   volcanic: { horizon: '#85604f', middle: '#5d4946', top: '#302c30' },
 };
 
-/** The climate to show: air too thin for weather, then the map's own. */
-export function skyClimate(
-  conditions:
-    | Pick<IEnvironmentalConditions, 'atmosphere' | 'taint'>
-    | undefined,
-  site: SiteClimate | undefined,
-): SiteClimate {
-  if (isAirless(conditions?.atmosphere)) return 'airless';
-  if (site) return site;
-  return conditions?.taint === 'toxic' ? 'toxic' : 'temperate';
+/** A colour each of the three turns into, and how far. */
+interface ISkyChange {
+  readonly toward: readonly [horizon: string, middle: string, top: string];
+  readonly share: number;
+  readonly stars?: true;
+}
+
+const all = (colour: string): ISkyChange['toward'] => [colour, colour, colour];
+
+const LIGHT: Readonly<Partial<Record<LightCondition, ISkyChange>>> = {
+  dusk: { toward: ['#d98f62', '#7b6284', '#28304f'], share: 0.75 },
+  full_moon: {
+    toward: ['#33435a', '#18233c', '#0a1022'],
+    share: 0.9,
+    stars: true,
+  },
+  moonless: {
+    toward: ['#1d2636', '#0e1524', '#060a14'],
+    share: 0.94,
+    stars: true,
+  },
+  pitch_black: { toward: ['#0d1017', '#07090e', '#030407'], share: 0.97 },
+  glare: { toward: all('#f6eccb'), share: 0.5 },
+  solar_flare: { toward: all('#f3c56f'), share: 0.5 },
+};
+
+const WEATHER: Readonly<Partial<Record<BattleWeather, ISkyChange>>> = {
+  light_rain: { toward: all('#85919a'), share: 0.75 },
+  heavy_rain: { toward: all('#616c74'), share: 0.8 },
+  snow: { toward: all('#bcc6cc'), share: 0.75 },
+  light_fog: { toward: all('#b4bcbc'), share: 0.75 },
+  heavy_fog: { toward: all('#b4bcbc'), share: 0.92 },
+  blowing_sand: { toward: all('#c49d68'), share: 0.85 },
+};
+
+function changed(
+  sky: IClimateSky,
+  change: ISkyChange | undefined,
+): IClimateSky {
+  if (!change) return sky;
+  const { toward, share, stars } = change;
+  return {
+    horizon: mixTabletopColor(sky.horizon, toward[0], share),
+    middle: mixTabletopColor(sky.middle, toward[1], share),
+    top: mixTabletopColor(sky.top, toward[2], share),
+    ...(stars && { stars }),
+  };
+}
+
+const made = new Map<string, IClimateSky>();
+
+/**
+ * The sky of a climate under the recorded light and weather, which neither
+ * contradicts: weather veils it, then the light falls. The same object for the
+ * same sky, so that nothing is painted again when a new session tells it.
+ */
+export function skyOf(
+  climate: SiteClimate,
+  conditions: Partial<IEnvironmentalConditions> = {},
+): IClimateSky {
+  // Without air there is no weather, and the sky is black by day.
+  if (climate === 'airless') return CLIMATE_SKY.airless;
+  const light = chosenLight(conditions.light ?? 'daylight');
+  const weather = chosenWeather(conditions);
+  const key = `${climate} ${light} ${weather}`;
+  const known = made.get(key);
+  if (known) return known;
+  const { stars, ...sky } = changed(
+    changed(CLIMATE_SKY[climate], WEATHER[weather]),
+    LIGHT[light],
+  );
+  const result = stars && weather === 'clear' ? { ...sky, stars } : sky;
+  made.set(key, result);
+  return result;
 }

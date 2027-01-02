@@ -262,7 +262,7 @@ export default function BattleView3DScene({
   firstWaypoint,
   movementBands,
   fogView,
-  climate = 'temperate',
+  sky = CLIMATE_SKY.temperate,
   validTargetUnitIds,
   headingStep,
   reducedMotion,
@@ -279,8 +279,8 @@ export default function BattleView3DScene({
     () => buildBoard3D(radius, hexTerrain),
     [radius, hexTerrain],
   );
-  const horizon = useMemo(() => horizonOf(climate), [climate]);
-  const skyFloor = useMemo(() => landEnd(board), [board]);
+  const horizon = useMemo(() => horizonOf(sky), [sky]);
+  const landEnds = useMemo(() => landEnd(board), [board]);
   const viewer = useBattleViewer(viewerSide);
   const tokens3d = useMemo(
     () => buildTokens3D(tokens, board, validTargetUnitIds, viewer),
@@ -385,9 +385,9 @@ export default function BattleView3DScene({
         />
         {/* After the camera, whose place it reads in each frame. */}
         <Sky
-          sky={CLIMATE_SKY[climate]}
+          sky={sky}
           beyond={board.beyond}
-          floorY={skyFloor}
+          landEnds={landEnds}
           horizon={horizon}
         />
         <TrackOrbitLabels

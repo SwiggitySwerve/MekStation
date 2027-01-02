@@ -455,7 +455,7 @@ describe('the land past the edge', () => {
     const ground = uniforms(land()!);
     expect(ground.beyondHaze.value).toEqual(sky.beyondHaze.value);
     // One uniform for both, so that they turn with the camera together.
-    expect(ground.horizonAhead).toBe(sky.horizonAhead);
+    expect(ground.horizonRows).toBe(sky.horizonRows);
     expect(ground.horizonColour).toBe(sky.horizonColour);
   });
 });

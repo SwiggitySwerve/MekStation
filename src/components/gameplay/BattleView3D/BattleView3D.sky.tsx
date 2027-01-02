@@ -6,12 +6,13 @@ import { useFrame, useThree } from '@react-three/fiber';
 import React, { useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
 
+import type { IClimateSky } from '../terrain/climateSky';
+
 import {
   LAND_REACH,
   type ILandBeyond,
 } from '../HexMapDisplay/HexMapDisplay.boardSurroundLand';
 import { tabletopChannels } from '../tabletop/tabletopColor';
-import { CLIMATE_SKY, type IClimateSky } from '../terrain/climateSky';
 import { ORBIT_FOV } from './battleView3d.model';
 import {
   BEYOND_DISTANCE,
@@ -19,14 +20,15 @@ import {
   HORIZON,
   type IHorizon,
 } from './beyondMaterial';
+import { skyLine } from './skyLine';
 
 const screenColour = (colour: string): number[] =>
   tabletopChannels(colour).map((channel) => channel / 255);
 
 /** Uniforms the land and the sky share, so that they meet in one colour. */
-export const horizonOf = (climate: keyof typeof CLIMATE_SKY): IHorizon => ({
-  horizonAhead: { value: new THREE.Vector4(0, -1, 0, 1) },
-  horizonColour: { value: screenColour(CLIMATE_SKY[climate].horizon) },
+export const horizonOf = (sky: IClimateSky): IHorizon => ({
+  horizonRows: { value: new THREE.Vector2(2, 3) },
+  horizonColour: { value: screenColour(sky.horizon) },
 });
 
 const vertexShader = `
@@ -46,7 +48,6 @@ const fragmentShader = `
   uniform vec3 middle;
   uniform vec3 top;
   uniform float stars;
-  uniform float lineY;
   uniform float floorY;
   uniform vec3 eye;
   varying vec2 vScreen;
@@ -69,7 +70,7 @@ const fragmentShader = `
   void main() {
     vec3 ray = normalize(vFar - eye);
     // Degrees above the line where the land ends.
-    float above = (vScreen.y - lineY) * ${(ORBIT_FOV / 2).toFixed(1)};
+    float above = (vScreen.y - horizonRows.y) * ${(ORBIT_FOV / 2).toFixed(1)};
     vec3 colour;
     if (above > 0.0) {
       colour = mix(horizonColour, middle, 1.0 - exp(-above / 3.5));
@@ -89,37 +90,24 @@ const fragmentShader = `
       vec2 at = eye.xz + ray.xz * (floorY - eye.y) / min(ray.y, -0.001);
       float tone = patches(at / 17.0) * 0.65 + patches(at / 6.0) * 0.35 - 0.5;
       tone *= smoothstep(0.0, 12.0, beyondFar(at) - ${(LAND_REACH + 7).toFixed(1)});
-      colour = underHorizon(beyondHaze * (1.0 + 0.16 * tone), at);
+      colour = underHorizon(beyondHaze * (1.0 + 0.16 * tone), vScreen.y);
     }
     gl_FragColor = vec4(colour, 1.0);
   }
 `;
 
-/** How far the board reaches from its middle toward this angle. */
-function supportAt(supports: readonly number[], angle: number): number {
-  const step = Math.PI / 6;
-  const at = (angle + 4 * Math.PI) / step;
-  const i = Math.floor(at);
-  const part = (at - i) * step;
-  const from = supports[i % 12]!;
-  const to = supports[(i + 1) % 12]!;
-  return (from * Math.sin(step - part) + to * Math.sin(part)) / Math.sin(step);
-}
-
-const ahead = new THREE.Vector3();
-const point = new THREE.Vector3();
 const nowhere = (): void => {};
 
 export function Sky({
   sky,
   beyond,
-  floorY,
+  landEnds,
   horizon,
 }: {
   readonly sky: IClimateSky;
   readonly beyond: ILandBeyond;
-  /** The height of the land where it ends. */
-  readonly floorY: number;
+  /** The height of the land where it ends, toward each of its directions. */
+  readonly landEnds: readonly number[];
   readonly horizon: IHorizon;
 }): React.ReactElement {
   const invalidate = useThree((state) => state.invalidate);
@@ -133,15 +121,13 @@ export function Sky({
           middle: { value: screenColour(sky.middle) },
           top: { value: screenColour(sky.top) },
           stars: { value: sky.stars ? 1 : 0 },
-          lineY: { value: 2 },
-          floorY: { value: floorY },
+          floorY: { value: 0 },
           eye: { value: new THREE.Vector3() },
           fromScreen: { value: new THREE.Matrix4() },
         },
-        depthTest: false,
         depthWrite: false,
       }),
-    [sky, beyond, floorY, horizon],
+    [sky, beyond, horizon],
   );
   useLayoutEffect(() => {
     invalidate();
@@ -149,31 +135,23 @@ export function Sky({
   }, [material, invalidate]);
   useFrame(({ camera }) => {
     camera.updateMatrixWorld();
-    camera.getWorldDirection(ahead);
-    // Seen from straight above there is no sky: the line moves away.
-    const steep = THREE.MathUtils.smoothstep(-ahead.y, 0.87, 0.95);
-    const length = Math.hypot(ahead.x, ahead.z);
-    const x = ahead.x / length;
-    const z = ahead.z / length;
-    const edge = supportAt(beyond.supports, Math.atan2(z, x));
-    const line = edge + LAND_REACH * (0.95 + 12 * steep);
-    horizon.horizonAhead.value.set(x, z, edge + 2, line);
+    const { from, end, floor } = skyLine(camera, beyond.supports, landEnds);
+    horizon.horizonRows.value.set(from, end);
     const { uniforms } = material;
-    uniforms.lineY.value = point
-      .set(x * line, floorY, z * line)
-      .project(camera).y;
+    uniforms.floorY.value = floor;
     uniforms.eye.value.copy(camera.position);
     uniforms.fromScreen.value.multiplyMatrices(
       camera.matrixWorld,
       camera.projectionMatrixInverse,
     );
   });
+  // Behind everything and after all that is solid, so only the free part is painted.
   return (
     <mesh
       name="battle-view-3d-sky"
       material={material}
       frustumCulled={false}
-      renderOrder={-1000}
+      renderOrder={1000}
       raycast={nowhere}
     >
       <planeGeometry args={[2, 2]} />
