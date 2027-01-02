@@ -80,7 +80,7 @@ export function ComparisonStage({
       className={
         pinnedDesign
           ? 'max-sm:not-short-screen:sticky relative max-sm:top-0 max-sm:z-10'
-          : undefined
+          : 'relative'
       }
     >
       <div

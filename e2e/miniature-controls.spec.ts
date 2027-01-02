@@ -147,6 +147,86 @@ test('enlargement keeps the failed weapon warning and recovers in the Workshop @
   await expect(panel.getByRole('slider')).toHaveValue(rotated);
 });
 
+// @spec src/components/gameplay/miniatureWorkshop/RULES.md
+test('closing while stock is loading keeps focus on the visible studio opener @game', async ({
+  page,
+}, info) => {
+  const stock = /\/data\/units\/battlemechs\/.*\/Atlas%20AS7-D\.json(?:\?.*)?$/;
+  let resume!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  let retrying = false;
+  await page.route(stock, async (route) => {
+    if (!retrying) return route.fulfill({ status: 503 });
+    await pending;
+    await route.continue();
+  });
+  await page.goto('/gameplay/miniatures');
+  const panel = page.getByRole('region', { name: 'Model Comparison' });
+  const opener = panel.getByRole('button', { name: 'Enlarge Model' });
+  await expect(panel.getByText(/Stock weapons cannot be verified/)).toBeVisible(
+    { timeout: 30000 },
+  );
+  await expect(opener).toBeVisible();
+  await panel
+    .getByRole('combobox', { name: 'Force Paint' })
+    .evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await expect(opener).toBeInViewport({ ratio: 1 });
+  await opener.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('alert')).toContainText(
+    'Stock weapons cannot be verified.',
+  );
+  retrying = true;
+  try {
+    const request = page.waitForRequest(stock);
+    await dialog
+      .getByRole('button', { name: 'Retry', exact: true })
+      .press('Enter');
+    await request;
+    await expect(dialog.getByText('Loading stock equipment…')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    await expect(opener).toHaveAttribute('aria-disabled', 'true');
+    await page.screenshot({
+      path: info.outputPath('pending-stock-closed.png'),
+    });
+    const figure = await panel.locator('figure').first().boundingBox();
+    const button = await opener.boundingBox();
+    if (!figure || !button)
+      throw new Error('Expected a studio and opener during recovery');
+    expect(button.y, 'Enlarge stays inside the studio').toBeGreaterThanOrEqual(
+      figure.y,
+    );
+    expect(button.y + button.height).toBeLessThanOrEqual(
+      figure.y + figure.height,
+    );
+    await expect(opener).toBeInViewport({ ratio: 1 });
+    expect(
+      await opener.evaluate((el) => {
+        const { left, top, width, height } = el.getBoundingClientRect();
+        return el.contains(
+          document.elementFromPoint(left + width / 2, top + height / 2),
+        );
+      }),
+    ).toBe(true);
+  } finally {
+    resume();
+  }
+  await expect(panel.getByRole('group', { name: 'Weapon Shapes' })).toBeVisible(
+    { timeout: 30000 },
+  );
+  await expect(opener).toBeEnabled();
+  await expect(opener).toBeFocused();
+  await opener.press('Enter');
+  await expect(
+    dialog.locator('svg[data-sculpt="candidate"] image'),
+  ).toBeVisible();
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+});
+
 for (const surface of ['Workshop', 'Customizer'] as const) {
   // @spec src/components/gameplay/miniatureWorkshop/RULES.md
   test(

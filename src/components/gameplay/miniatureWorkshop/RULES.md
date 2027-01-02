@@ -4,7 +4,7 @@
 
 Opening **Equipment** on a phone keeps the stock design selector, its arrows and **Paint** clear of the pinned model. Choosing Paint takes the player to Appearance for that design. In the Customizer, keep the draft name and the capacity figures legible while inspecting a model. A load confirmation must leave the editor controls reachable.
 
-**Enlarge Model** opens a larger view of the loaded studio model with the same equipment, angle and selection. Rotate it there and close it to continue at that angle. If the Workshop cannot verify stock equipment or load weapon models, show the corresponding warning and retry action in both sizes. Keep a loaded body visible during a weapon retry. Keep the dialog open and keyboard focus inside it during recovery. Closing it returns focus to Enlarge Model.
+**Enlarge Model** opens a larger view of the loaded studio model with the same equipment, angle and selection. Rotate it there and close it to continue at that angle. If the Workshop cannot verify stock equipment or load weapon models, show the corresponding warning and retry action in both sizes. Keep a loaded body visible while retrying its connection points or weapon files. Keep the dialog open and keyboard focus inside it during recovery. Closing it returns focus to Enlarge Model beside the studio, even while the stock record is loading.
 
 On short, wide screens the controls sit beside the enlarged picture. Comparison and silhouette views keep their own layouts. On short screens the Workshop preview scrolls away so it cannot cover the active controls. In the Customizer, the header uses the live draft name, including a copy or a rename. The original designation remains visible when it differs.
 

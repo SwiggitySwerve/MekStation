@@ -40,8 +40,6 @@ export function useWeaponFit(
 }
 
 interface IPlan {
-  /** Of the design, the body and the detail level. */
-  readonly subject: string;
   /** Of all which decides what is drawn. */
   readonly key: string;
   readonly asset: IMiniatureAsset;
@@ -60,7 +58,7 @@ function usePlan(
     if (!body || !fit || !subject) return;
     const weapons = fit.weapons.map((w) => [w.seat.id, w.shape.id, w.frame]);
     const key = JSON.stringify([subject, weapons]);
-    return { subject, key, asset: body.asset, fit };
+    return { key, asset: body.asset, fit };
   }, [body, fit, subject]);
   const [held, setHeld] = useState(next);
   if (held?.key !== next?.key) setHeld(next);
@@ -68,7 +66,9 @@ function usePlan(
 }
 
 interface IResult {
-  readonly plan: IPlan;
+  /** The design, body and detail level are known even if points failed. */
+  readonly subject: string;
+  readonly plan?: IPlan;
   readonly attempt: number;
   readonly parts?: Shown['parts'];
 }
@@ -95,10 +95,10 @@ export function useFittedModel(
   const [result, setResult] = useState<IResult>();
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (!plan) return;
+    if (!plan || !subject) return;
     const request = new AbortController();
     const finish = (parts?: Shown['parts']) => {
-      if (!request.signal.aborted) setResult({ plan, attempt, parts });
+      if (!request.signal.aborted) setResult({ subject, plan, attempt, parts });
     };
     void loadFitted(plan.asset, plan.fit, level, request.signal)
       .then(
@@ -119,9 +119,10 @@ export function useFittedModel(
         finish();
       });
     return () => request.abort();
-  }, [plan, level, attempt]);
+  }, [plan, subject, level, attempt]);
 
-  const last = subject && result?.plan.subject === subject ? result : undefined;
+  const last = subject && result?.subject === subject ? result : undefined;
+  const loading = !plan || last?.plan !== plan || last.attempt !== attempt;
   const armed = !!body && fit !== null && !(last && !last.parts);
   const other = useBodyOrPrint(
     armed ? undefined : otherwise.body,
@@ -131,7 +132,6 @@ export function useFittedModel(
     tonnage,
   );
   if (armed) {
-    const loading = !plan || last?.plan !== plan || last.attempt !== attempt;
     return {
       armed,
       parts: last?.parts,
@@ -146,9 +146,12 @@ export function useFittedModel(
   return {
     ...other,
     armed,
-    loading: other.loading || (!!plan && last?.attempt !== attempt),
+    loading: other.loading || (!!body && fit !== null && loading),
     retry: (): void => {
       forgetMissingWeapons();
+      // A failed point import has no plan. Remember its subject so the
+      // print stays on show until that subject's fitted parts arrive.
+      if (fit === null && subject) setResult({ subject, attempt });
       if (body) retryFitter(body.asset.id);
       setAttempt((n) => n + 1);
       // Keep a good print visible while its weapons are retried.
