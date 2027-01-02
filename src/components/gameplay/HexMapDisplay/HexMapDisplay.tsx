@@ -20,7 +20,7 @@ import { isTokenVisibleToViewer } from '../fogVisibility';
 import sightStyles from '../overlays/LineOfSightArea.module.css';
 import { useMapDirections } from './BoardDirections';
 import { useHexesInView } from './hexesInView';
-import { BOARD_SURROUND_BACKDROP } from './HexMapDisplay.boardSurroundLayer';
+import { BOARD_SURROUND_BACKDROP } from './HexMapDisplay.boardSurround';
 import {
   BOARD_FOCUS_RING_CLASS,
   BoardSvg,

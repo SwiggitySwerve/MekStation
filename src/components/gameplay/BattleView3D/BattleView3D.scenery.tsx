@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { IBoard3D, IToken3D } from './battleView3d.model';
+import type { BeyondProps } from './beyondMaterial';
 
 import { RAMPART_BANK } from '../terrain/RampartBank';
 import {
@@ -69,7 +70,9 @@ const UP = new THREE.Vector3(0, 1, 0);
 function SceneryMesh({
   shape,
   instances,
+  fade,
 }: {
+  readonly fade?: BeyondProps;
   readonly shape: OrbitShape;
   readonly instances: readonly ISceneryInstance[];
 }): React.ReactElement {
@@ -104,9 +107,14 @@ function SceneryMesh({
       raycast={() => null}
     >
       {shape === OrbitShape.Shade ? (
-        <meshBasicMaterial transparent opacity={0.26} depthWrite={false} />
+        <meshBasicMaterial
+          transparent
+          opacity={0.26}
+          depthWrite={false}
+          {...fade}
+        />
       ) : (
-        <meshStandardMaterial flatShading roughness={0.93} />
+        <meshStandardMaterial flatShading roughness={0.93} {...fade} />
       )}
     </instancedMesh>
   );
@@ -132,6 +140,43 @@ export function BattlefieldScenery({
     <group>
       {[...batches].map(([shape, instances]) => (
         <SceneryMesh key={shape} shape={shape} instances={instances} />
+      ))}
+    </group>
+  );
+}
+
+/** Rings of the land past the edge that carry trees, rocks and houses. */
+const PROP_RINGS = 7;
+const NOBODY: ReadonlySet<string> = new Set();
+
+/** The cover of the land past the edge; further out its colour is enough. */
+export function LandScenery({
+  land,
+  fade,
+}: {
+  readonly land: IBoard3D;
+  readonly fade: BeyondProps;
+}): React.ReactElement {
+  const batches = useMemo(
+    () =>
+      sceneryBatches(
+        land.hexes.filter((_, i) => {
+          const { ring } = land.beyond.cells[i];
+          return ring > 1 && ring <= PROP_RINGS;
+        }),
+        NOBODY,
+      ),
+    [land],
+  );
+  return (
+    <group>
+      {[...batches].map(([shape, instances]) => (
+        <SceneryMesh
+          key={shape}
+          shape={shape}
+          instances={instances}
+          fade={fade}
+        />
       ))}
     </group>
   );

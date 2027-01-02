@@ -5,13 +5,17 @@ import React, { useLayoutEffect, useMemo } from 'react';
 import * as THREE from 'three';
 
 import type { IBoard3D } from './battleView3d.model';
+import type { BeyondProps } from './beyondMaterial';
 
 import { buildRoadGeometry } from './roadGeometry';
 
 export function BattlefieldRoads({
   board,
+  fade,
 }: {
   readonly board: IBoard3D;
+  /** Of the land past the edge. */
+  readonly fade?: BeyondProps;
 }): React.ReactElement | null {
   const geometry = useMemo(() => {
     const layers = buildRoadGeometry(board);
@@ -34,7 +38,7 @@ export function BattlefieldRoads({
   if (!geometry) return null;
   return (
     <mesh geometry={geometry} name="battlefield-roads" raycast={() => null}>
-      <meshBasicMaterial vertexColors side={THREE.DoubleSide} />
+      <meshBasicMaterial vertexColors side={THREE.DoubleSide} {...fade} />
     </mesh>
   );
 }

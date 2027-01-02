@@ -43,7 +43,7 @@ Quick Game, solo campaign and hosted player seats use the same controls. The map
 
 The right edge has three map groups. Choose a group again or press `Esc` to fold it away. Your settings stay in effect.
 
-- **Map** switches between Tabletop, top-down, isometric and Orbit views. It also holds the minimap and details controls. In Orbit, drag to turn the board, drag with the right button or two fingers to slide it, and use the wheel or pinch to zoom. Orbit shows the same marks and takes the same orders. Choose **Back to Tabletop** for the terrain layers and the minimap.
+- **Map** switches between Tabletop, top-down, isometric and Orbit views. It also holds the minimap and details controls. In Orbit, drag to turn the board, drag with the right button or two fingers to slide it, and use the wheel or pinch to zoom. Orbit shows the same marks and takes the same orders. Choose **Back to Tabletop** for the terrain layers and the minimap. A bright line marks the edge of the map in Tabletop and Orbit. The dimmed land beyond it is scenery: no unit can go there.
 - **Terrain** shows extra movement cost, elevation and cover. Orbit does not have this group.
 - **Targeting** shows firing arcs, line of sight, objectives and sensor coverage where available.
 

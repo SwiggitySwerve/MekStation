@@ -7,7 +7,7 @@
  * to front: exposed side walls (screen-aligned, the only art that takes
  * pointer events, so a wall click selects the upper tile that owns it),
  * the textured top with soft directional lips, water shore, connected
- * roads, the gold-and-dark rim at the real board edge, then scenery.
+ * roads, the line where play ends at the board's edge, then scenery.
  * The top's hit path stays HexCell's native polygon.
  */
 
@@ -17,6 +17,7 @@ import type { IHexCoordinate, IHexTerrain } from '@/types/gameplay';
 
 import type { ITabletopProjection } from '../HexMapDisplay/tabletopProjection';
 
+import { EDGE_LINE } from '../HexMapDisplay/HexMapDisplay.boardSurroundLand';
 import { hexPath, hexToPixel } from '../HexMapDisplay/renderHelpers';
 import { projectTabletopVertex } from '../HexMapDisplay/tabletopProjection';
 import { GroundTexture } from '../terrain/GroundTexture';
@@ -28,9 +29,9 @@ import { shadeTabletopColor } from './tabletopColor';
 import { TabletopScenery } from './TabletopScenery';
 import { TABLETOP_TILE_CLIP_ID } from './TabletopTile.defs';
 import {
-  TABLETOP_PLINTH_DEPTH,
   buildTabletopWalls,
-  tabletopBoardFloorLift,
+  EARTH_FACE,
+  FACE_LIGHT,
   tabletopReliefEdges,
   tabletopCastShadow,
   tabletopEdgesPath,
@@ -56,48 +57,14 @@ export interface ITabletopTileProps {
 const HEX_D = hexPath(0, 0);
 const CLIP = `url(#${TABLETOP_TILE_CLIP_ID})`;
 
-/** Earth strata, lit from the screen's upper left: right, front, left. */
-const EARTH_FACE = '#826848';
-const RIM_FACE = '#2b302d';
-const FACE_LIGHT: readonly [number, number, number] = [0.69, 0.94, 1.14];
 const JOINT_INK = '#3b3328';
-const RIM_GOLD = '#b89a5c';
 const RIM_DARK = '#1d221f';
 const TOP_JOINT = '#46503f';
 const LIT_LIP = '#fbf5dc';
 const SHADE_LIP = '#26301f';
 
-const floorCache = new WeakMap<
-  ITabletopProjection,
-  WeakMap<ReadonlyMap<string, IHexTerrain>, number>
->();
-
-/** Shared plinth floor for a board, computed once per projection + lookup. */
-function boardFloorLift(
-  projection: ITabletopProjection,
-  terrainLookup: ReadonlyMap<string, IHexTerrain>,
-): number {
-  let byLookup = floorCache.get(projection);
-  if (!byLookup) {
-    byLookup = new WeakMap();
-    floorCache.set(projection, byLookup);
-  }
-  const cached = byLookup.get(terrainLookup);
-  if (cached !== undefined) return cached;
-  const floor = tabletopBoardFloorLift(
-    terrainLookup,
-    projection.lift,
-    projection.contains,
-  );
-  byLookup.set(terrainLookup, floor);
-  return floor;
-}
-
 function wallFill(wall: ITabletopWall): string {
-  return shadeTabletopColor(
-    wall.kind === 'rim' ? RIM_FACE : EARTH_FACE,
-    FACE_LIGHT[wall.facing],
-  );
+  return shadeTabletopColor(EARTH_FACE, FACE_LIGHT[wall.facing]);
 }
 
 /** Thin turf lip along each wall's top edge, a step's crisp shoulder. */
@@ -129,17 +96,6 @@ function footPath(walls: readonly ITabletopWall[]): string {
     .join('');
 }
 
-/** Side transitions at the ends of rim walls. */
-function rimEndPath(walls: readonly ITabletopWall[]): string {
-  return walls
-    .filter((wall) => wall.kind === 'rim')
-    .map(
-      ({ points: [a, b], drop }) =>
-        `M${a.x.toFixed(2)},${a.y.toFixed(2)}v${drop.toFixed(2)}M${b.x.toFixed(2)},${b.y.toFixed(2)}v${drop.toFixed(2)}`,
-    )
-    .join('');
-}
-
 function TabletopTileWalls({
   hex,
   walls,
@@ -152,7 +108,6 @@ function TabletopTileWalls({
   const details = walls
     .map((wall) => tabletopWallDetailPath(wall, levelHeight, hex))
     .join('');
-  const rimEnds = rimEndPath(walls);
   return (
     <>
       <g pointerEvents="visiblePainted" data-testid="tabletop-tile-walls">
@@ -161,11 +116,10 @@ function TabletopTileWalls({
             key={wall.edge}
             d={tabletopPolygonPath(wall.points)}
             fill={wallFill(wall)}
-            stroke={wall.kind === 'rim' ? RIM_DARK : JOINT_INK}
+            stroke={JOINT_INK}
             strokeWidth={0.6}
             strokeLinejoin="round"
             data-wall-edge={wall.edge}
-            data-wall-kind={wall.kind}
             data-wall-drop={wall.drop.toFixed(2)}
           />
         ))}
@@ -178,15 +132,6 @@ function TabletopTileWalls({
         strokeOpacity={0.54}
       />
       <path d={footPath(walls)} fill="#141a16" fillOpacity={0.32} />
-      {rimEnds && (
-        <path
-          d={rimEnds}
-          fill="none"
-          stroke={RIM_GOLD}
-          strokeWidth={0.7}
-          opacity={0.55}
-        />
-      )}
     </>
   );
 }
@@ -223,19 +168,16 @@ export const TabletopTile = React.memo(function TabletopTile({
   projection,
   occupied,
 }: ITabletopTileProps): React.ReactElement {
-  const { rotationStep, levelHeight, upright, lift } = projection;
-  const { contains } = projection;
+  const { rotationStep, levelHeight, upright, lift, contains } = projection;
   const project: TabletopProjectPoint = (x, y) =>
     projectTabletopVertex(x, y, 0, rotationStep);
   const surface = tabletopSurfaceFor(hex, terrain);
-  const floor = boardFloorLift(projection, terrainLookup);
+  const ground = projection.groundLookup();
   const walls = buildTabletopWalls({
     hex,
     rotationStep,
     project,
     liftOf: lift,
-    contains,
-    rimDrop: lift(hex) - floor + TABLETOP_PLINTH_DEPTH,
   });
   const rimEdges = tabletopRimEdges(hex, contains);
   const { lit, shaded } = tabletopLitEdges(rotationStep);
@@ -272,7 +214,7 @@ export const TabletopTile = React.memo(function TabletopTile({
       <path d={HEX_D} fill={surface.fill} />
       <GroundTexture
         hex={hex}
-        terrainLookup={terrainLookup}
+        terrainLookup={ground}
         kind={surface.kind}
         tabletopHeading={rotationStep}
       />
@@ -319,7 +261,7 @@ export const TabletopTile = React.memo(function TabletopTile({
       {surface.road && (
         <TabletopTileRoad
           hex={hex}
-          terrainLookup={terrainLookup}
+          terrainLookup={ground}
           bridge={surface.bridge}
         />
       )}
@@ -364,16 +306,15 @@ export const TabletopTile = React.memo(function TabletopTile({
           strokeLinecap="round"
           data-testid="tabletop-tile-rim"
         >
-          <path
-            d={tabletopEdgesPath(rimEdges, project)}
-            stroke={RIM_DARK}
-            strokeWidth={2.6}
-          />
-          <path
-            d={tabletopEdgesPath(rimEdges, project)}
-            stroke={RIM_GOLD}
-            strokeWidth={1.1}
-          />
+          {EDGE_LINE.map(({ colour, width }) => (
+            <path
+              key={colour}
+              d={tabletopEdgesPath(rimEdges, project)}
+              stroke={colour}
+              strokeWidth={width}
+              vectorEffect="non-scaling-stroke"
+            />
+          ))}
         </g>
       )}
       <TabletopScenery

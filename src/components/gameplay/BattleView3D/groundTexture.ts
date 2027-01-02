@@ -27,7 +27,7 @@ export interface IGroundTexture {
 
 // Snap the image origin to the sample lattice. Expanding the play area then
 // leaves the paint at an existing world point untouched at the same scale.
-function blank(board: IBoard3D, limit: number): IGroundTexture {
+function blank(board: IBoard3D, limit: number, detail: number): IGroundTexture {
   let west = 0,
     east = 0,
     north = 0,
@@ -41,7 +41,7 @@ function blank(board: IBoard3D, limit: number): IGroundTexture {
     south = Math.max(south, z + APOTHEM);
   }
   const scale = Math.min(
-    TEXELS_PER_RADIUS,
+    detail,
     (limit - 4) / Math.max(east - west, south - north),
   );
   const left = Math.floor(west * scale) - 1;
@@ -174,8 +174,9 @@ function paintHex(
 export function paintGround(
   board: IBoard3D,
   maxTextureSize = 2048,
+  detail = TEXELS_PER_RADIUS,
 ): IGroundTexture {
-  const image = blank(board, Math.min(maxTextureSize, 2048));
+  const image = blank(board, Math.min(maxTextureSize, 2048), detail);
   for (const hex of board.hexes) paintHex(image, board, hex);
   return image;
 }
