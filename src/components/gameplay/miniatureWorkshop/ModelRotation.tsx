@@ -11,10 +11,12 @@ export function ModelRotation({
   step,
   label,
   rotate,
+  className = '',
 }: {
   readonly angle: number;
   readonly step: number;
   readonly label: string;
+  readonly className?: string;
   readonly rotate: (value: number) => void;
 }): React.ReactElement {
   const title = useId();
@@ -22,7 +24,7 @@ export function ModelRotation({
     <div
       role="group"
       aria-labelledby={title}
-      className="flex min-w-0 items-center gap-2 text-sm"
+      className={`flex min-w-0 items-center gap-2 text-sm ${className}`}
     >
       <span id={title} className="text-text-theme-secondary">
         Rotation

@@ -48,6 +48,7 @@ interface IComparisonPanel {
 /** The original, map and studio views share a drag surface and rotation. */
 export function ComparisonStage({
   frameRef,
+  notice,
   pinnedDesign,
   loadout,
   angle,
@@ -57,6 +58,7 @@ export function ComparisonStage({
   children,
 }: {
   readonly frameRef: React.Ref<HTMLDivElement>;
+  readonly notice?: React.ReactNode;
   /** On phones, keep a single loaded design and its controls together while scrolling. */
   readonly pinnedDesign?: string;
   readonly loadout: IMiniatureLoadout;
@@ -125,6 +127,7 @@ export function ComparisonStage({
         <div className="absolute top-1 right-1 sm:top-3 sm:right-3">
           <ModelEnlargement
             title={pinnedDesign}
+            notice={notice}
             loadout={loadout}
             {...rotation}
           >

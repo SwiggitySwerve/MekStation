@@ -13,6 +13,7 @@ import {
 } from '@testing-library/react';
 import React from 'react';
 
+import { useNativeDialogStub } from '@/components/multiplayer/__tests__/nativeDialog.test-support';
 import { workshopEntries } from '@/pages-modules/gameplay/miniatureWorkshopCatalog';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
@@ -403,6 +404,29 @@ it('says so when the weapon models are missing, and tries again when asked', asy
   fireEvent.click(screen.getByRole('button', { name: 'Retry Weapons' }));
   await screen.findByRole('group', { name: 'Weapon Shapes' });
   expect(screen.queryByRole('alert')).toBeNull();
+});
+
+describe('enlarged Workshop model', () => {
+  useNativeDialogStub();
+
+  it('carries the missing weapons warning and retry into the dialog', async () => {
+    jest.mocked(loadWeapon).mockRejectedValue(Error('gone'));
+    compare();
+    await screen.findByText(/Weapon models unavailable/);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Enlarge Model' }),
+    );
+    const modal = within(screen.getByRole('dialog'));
+    expect(modal.getByRole('alert')).toHaveTextContent(
+      'Weapon models unavailable. The body is shown without them.',
+    );
+    jest
+      .mocked(loadWeapon)
+      .mockImplementation(async ({ id }) => weaponSurfaces(id));
+    fireEvent.click(modal.getByRole('button', { name: 'Retry Weapons' }));
+    await screen.findByRole('group', { name: 'Weapon Shapes' });
+    expect(screen.queryAllByRole('alert')).toHaveLength(0);
+  });
 });
 
 it('follows the unsaved loadout in the customizer', async () => {

@@ -74,6 +74,121 @@ async function inspectLarger(
 }
 
 // @spec src/components/gameplay/miniatureWorkshop/RULES.md
+test('enlargement keeps the failed weapon warning and recovers in the Workshop @game', async ({
+  page,
+}, info) => {
+  const weapons = /\/miniature-weapons\/[^/?]+\.studio\.glb(?:\?.*)?$/;
+  let blocked = 0;
+  await page.route(weapons, (route) => {
+    blocked++;
+    return route.fulfill({ status: 503 });
+  });
+  await page.goto('/gameplay/miniatures');
+  const panel = page.getByRole('region', { name: 'Model Comparison' });
+  const message = 'Weapon models unavailable. The body is shown without them.';
+  await expect(panel.getByText(message)).toBeVisible({ timeout: 30000 });
+  expect(blocked).toBeGreaterThan(0);
+  await panel.getByRole('button', { name: 'Enlarge Model' }).tap();
+  const modal = page.getByRole('dialog');
+  await expect(
+    modal.locator('svg[data-sculpt="candidate"] image'),
+  ).toBeVisible();
+  const warning = modal.getByRole('alert');
+  await page.screenshot({ path: info.outputPath('enlarged-missing.png') });
+  await expect(warning).toHaveText(new RegExp('Weapon models unavailable'));
+  await expect(warning.getByText(message)).toBeInViewport({ ratio: 1 });
+  await page.unroute(weapons);
+  const recovered = page.waitForResponse(
+    (response) => weapons.test(response.url()) && response.ok(),
+  );
+  await modal.getByRole('button', { name: 'Retry Weapons' }).tap();
+  await recovered;
+  await expect(page.getByText(message)).toHaveCount(0, { timeout: 30000 });
+  await expect(
+    panel.getByRole('group', { name: 'Weapon Shapes' }),
+  ).toBeVisible();
+  if (await modal.isVisible())
+    await modal.getByRole('button', { name: 'Close dialog' }).tap();
+  await expect(
+    panel.getByRole('button', { name: 'Enlarge Model' }),
+  ).toBeVisible();
+});
+
+for (const surface of ['Workshop', 'Customizer'] as const) {
+  // @spec src/components/gameplay/miniatureWorkshop/RULES.md
+  test(
+    'landscape enlargement improves inspection in ' +
+      surface +
+      (surface === 'Workshop' ? ' @game' : ' @customizer'),
+    async ({ page }, info) => {
+      await page.setViewportSize({ width: 844, height: 390 });
+      const workshop = surface === 'Workshop';
+      if (workshop) {
+        await page.goto('/gameplay/miniatures');
+      } else {
+        await loadStock(page, 'Archangel C-ANG-OA', 'C-ANG-OA Dominus');
+        await page.getByTestId('customizer-model-toggle').tap();
+        await page.getByTestId('toast-container').waitFor({ state: 'hidden' });
+      }
+      const viewer = workshop
+        ? page.getByRole('region', { name: 'Model Comparison' })
+        : page.getByTestId('customizer-model-panel');
+      const normal = viewer.locator('svg[data-sculpt="candidate"]');
+      await expect(normal.locator('image')).toBeVisible({ timeout: 30000 });
+      const diameter = (image: Locator) =>
+        image.evaluate((el) =>
+          Math.min(
+            el.getBoundingClientRect().height,
+            el.getBoundingClientRect().width,
+          ),
+        );
+      for (const [width, height] of [
+        [844, 390],
+        [568, 320],
+        [1024, 580],
+      ]) {
+        await page.setViewportSize({ width, height });
+        const opener = viewer.getByRole('button', { name: 'Enlarge Model' });
+        await opener.tap();
+        const dialog = page.getByRole('dialog');
+        const large = dialog.locator('svg[data-sculpt="candidate"]');
+        await expect(large.locator('image')).toBeVisible();
+        await page.screenshot({
+          path: info.outputPath('wide-' + surface + '-' + width + '.png'),
+        });
+        expect(
+          await diameter(large),
+          'Enlargement at ' + width,
+        ).toBeGreaterThan(await diameter(normal));
+        await expect(large).toBeInViewport({ ratio: 1 });
+        const turn = dialog.getByRole('button', { name: 'Rotate Right' });
+        await expect(turn).toBeInViewport({ ratio: 1 });
+        await expect(
+          dialog.getByRole('button', { name: 'Close dialog' }),
+        ).toBeInViewport({ ratio: 1 });
+        expect(
+          await dialog.evaluate((el) => el.scrollWidth - el.clientWidth),
+        ).toBeLessThanOrEqual(1);
+        const slider = dialog.getByRole('slider');
+        await expect(slider).toBeInViewport({ ratio: 1 });
+        expect
+          .soft(
+            await slider.evaluate((el) => el.getBoundingClientRect().width),
+            'Space to drag at ' + width,
+          )
+          .toBeGreaterThanOrEqual(88);
+        const original = await slider.inputValue();
+        await turn.tap();
+        await expect(dialog.getByRole('slider')).not.toHaveValue(original);
+        await dialog.getByRole('button', { name: 'Close dialog' }).tap();
+        await expect(dialog).toHaveCount(0);
+        await expect(opener).toBeFocused();
+      }
+    },
+  );
+}
+
+// @spec src/components/gameplay/miniatureWorkshop/RULES.md
 test('larger Workshop view follows the selected fit, with one short variant label @game', async ({
   page,
 }) => {

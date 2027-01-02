@@ -5,6 +5,7 @@ import { Dialog, IconButton } from '@/components/ui';
 import type { IMiniatureLoadout } from './loadout/types';
 
 import { mountLabel } from './loadout/view';
+import styles from './ModelEnlargement.module.css';
 import { ModelRotation } from './ModelRotation';
 
 interface IRotation {
@@ -99,20 +100,24 @@ export function ModelEnlargement({
         isOpen={open}
         title={title}
         subtitle={selected ? 'Selected · ' + mountLabel(selected) : undefined}
-        className="max-w-3xl"
+        className={`max-w-3xl ${styles.enlargement}`}
         onClose={() => setOpen(false)}
         topLayer
       >
         <div
-          className="bg-surface-deep rounded-control h-[min(58dvh,80vw)] cursor-grab touch-pan-y select-none active:cursor-grabbing"
+          className={`bg-surface-deep rounded-control cursor-grab touch-pan-y select-none active:cursor-grabbing ${styles.picture}`}
           {...drag}
         >
           {children}
         </div>
-        <div className="mt-2">
-          <ModelRotation {...rotation} label="Enlarged Model Angle" />
+        <div className={`${styles.controls} space-y-2`}>
+          {notice}
+          <ModelRotation
+            {...rotation}
+            label="Enlarged Model Angle"
+            className={styles.rotation}
+          />
         </div>
-        {notice}
       </Dialog>
     </>
   );

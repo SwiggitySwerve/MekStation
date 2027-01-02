@@ -177,6 +177,25 @@ export function ModelComparison({
       : [];
   const models = [studio, board, original];
   const broken = models.filter((m) => m.failed);
+  const failureNotice = broken.length + unarmed.length > 0 && (
+    <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
+      <span>
+        {original.failed
+          ? 'Original model unavailable.'
+          : broken.length
+            ? '3D model unavailable.'
+            : 'Weapon models unavailable. The body is shown without them.'}
+      </span>
+      <Button
+        type="button"
+        onClick={() => {
+          for (const model of new Set([...broken, ...unarmed])) model.retry();
+        }}
+      >
+        {broken.length ? 'Retry Model' : 'Retry Weapons'}
+      </Button>
+    </div>
+  );
   const fixed = studio.parts;
   // On short screens even a loaded model must scroll away. Apply the focus
   // offset at exactly the same heights where ComparisonStage sticks.
@@ -287,6 +306,7 @@ export function ModelComparison({
       </div>
       <ComparisonStage
         frameRef={frame}
+        notice={failureNotice}
         loadout={loadout}
         pinnedDesign={
           pinOnPhone ? stockDesignName(item.chassis, variant.name) : undefined
@@ -378,29 +398,7 @@ export function ModelComparison({
             Loading 3D model…
           </p>
         )}
-        {broken.length + unarmed.length > 0 && (
-          <div
-            role="alert"
-            className="flex flex-wrap items-center gap-2 text-sm"
-          >
-            <span>
-              {original.failed
-                ? 'Original model unavailable.'
-                : broken.length
-                  ? '3D model unavailable.'
-                  : 'Weapon models unavailable. The body is shown without them.'}
-            </span>
-            <Button
-              type="button"
-              onClick={() => {
-                for (const model of new Set([...broken, ...unarmed]))
-                  model.retry();
-              }}
-            >
-              {broken.length ? 'Retry Model' : 'Retry Weapons'}
-            </Button>
-          </div>
-        )}
+        {failureNotice}
         {asset && <ModelSource asset={asset} designId={variant.id} />}
       </div>
     </section>

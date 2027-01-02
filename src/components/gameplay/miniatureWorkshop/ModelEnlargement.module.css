@@ -1,0 +1,68 @@
+.picture {
+  height: min(58dvh, 80vw);
+}
+
+.controls {
+  container-type: inline-size;
+}
+
+/* In a narrow column the range needs its own row between the arrows. */
+@container (max-width: 19rem) {
+  .controls .rotation {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .rotation > span:first-child {
+    grid-area: 1 / 1 / 2 / 3;
+  }
+
+  .rotation > span:last-of-type {
+    grid-area: 1 / 3;
+    text-align: right;
+  }
+
+  .rotation > input {
+    width: 100%;
+  }
+}
+
+/* On a short, wide screen the header and controls would otherwise use up
+   the height the picture needs. Keep the native dialog and its focus trap. */
+@media (min-width: 35rem) and (min-aspect-ratio: 4/3) and (max-height: 42rem) {
+  dialog.enlargement {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(15.5rem, 38vw, 22rem);
+    grid-template-rows: auto minmax(0, 1fr);
+    width: calc(100vw - 1rem);
+    max-width: 70rem;
+    height: calc(100dvh - 1rem);
+    max-height: none;
+  }
+
+  .enlargement :global(.dialog-header) {
+    grid-column: 2;
+    padding: 8px;
+    gap: 8px;
+    overflow-wrap: anywhere;
+  }
+
+  .enlargement :global(.dialog-content) {
+    display: contents;
+  }
+
+  .enlargement .picture {
+    grid-row: 1 / -1;
+    grid-column: 1;
+    min-height: 0;
+    height: 100%;
+    margin: 0;
+  }
+
+  .controls {
+    grid-column: 2;
+    grid-row: 2;
+    overflow-y: auto;
+    padding: 8px;
+  }
+}
