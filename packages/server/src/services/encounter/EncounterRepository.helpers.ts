@@ -93,8 +93,10 @@ function storedGround(
     input.terrain !== undefined && input.terrain !== existing.terrain;
   if (input.board === null || (input.board === undefined && otherTerrain)) {
     const { board: taken } = JSON.parse(storedText) as IMapConfiguration;
-    return input.radius === undefined && taken?.halfWidth !== undefined
-      ? { radius: nearestHexagon(existing.radius) }
+    // A page that sends all its settings sends the radius of that board too.
+    const { radius = existing.radius } = input;
+    return taken?.halfWidth !== undefined && radius === existing.radius
+      ? { radius: nearestHexagon(radius) }
       : {};
   }
   const board = input.board ?? existing.board;
