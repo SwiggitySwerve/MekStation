@@ -5,10 +5,18 @@ import React, {
   useState,
 } from 'react';
 
-import type { MapProjectionMode } from '@/types/gameplay';
+import type {
+  MapIsometricRotationStep,
+  MapProjectionMode,
+} from '@/types/gameplay';
 import type { IBoardSize } from '@/utils/gameplay/boardShape';
 
-import { mapDirections, type IBoardDirections } from './projection';
+import {
+  homeHeading,
+  mapDirections,
+  normalizeRotationStep,
+  type IBoardDirections,
+} from './projection';
 import { useFlatProjection, useTabletopProjection } from './TabletopContext';
 
 // Menus are siblings of the board. Only directional controls subscribe to
@@ -17,6 +25,14 @@ import { useFlatProjection, useTabletopProjection } from './TabletopContext';
 const NamedBoard = createContext<IBoardSize | undefined>(undefined);
 export const useNamedBoard = (): IBoardSize | undefined =>
   useContext(NamedBoard);
+
+/** How far the camera is turned from how the board opens: what people are told. */
+export function useTurnFromHome(
+  step: MapIsometricRotationStep,
+): MapIsometricRotationStep {
+  const size = useNamedBoard();
+  return normalizeRotationStep(step - (size ? homeHeading(size) : 0));
+}
 
 const Directions = createContext<IBoardDirections | null>(null);
 export const PublishBoardDirections = createContext<

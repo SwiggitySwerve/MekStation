@@ -935,6 +935,17 @@ it.each([
         'data-compass-degrees',
         String(degrees),
       );
+      // So does every word for the heading.
+      expect(
+        screen.getByTestId('isometric-rotation-heading'),
+      ).toHaveAccessibleName(`Tabletop camera heading ${degrees} degrees`);
+      expect(
+        screen.getByTestId('projection-rotate-right'),
+      ).toHaveAccessibleName(
+        expect.stringContaining(
+          `current heading ${degrees} degrees; next heading ${degrees + 60} degrees`,
+        ),
+      );
       act(() => interaction.rotateIsometricRight());
     }
   },
