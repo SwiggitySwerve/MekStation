@@ -43,13 +43,13 @@ Quick Game, solo campaign and hosted player seats use the same controls. The map
 
 The right edge has three map groups. Choose a group again or press `Esc` to fold it away. Your settings stay in effect.
 
-- **Map** switches between Tabletop, top-down, isometric and Orbit views. It also holds the minimap and details controls. In Orbit, drag to circle the battlefield. Choose **Back to Tabletop** to return to the full set of layers.
-- **Terrain** shows extra movement cost, elevation and cover.
+- **Map** switches between Tabletop, top-down, isometric and Orbit views. It also holds the minimap and details controls. In Orbit, drag to turn the board, drag with the right button or two fingers to slide it, and use the wheel or pinch to zoom. Orbit shows the same marks and takes the same orders. Choose **Back to Tabletop** for the terrain layers and the minimap.
+- **Terrain** shows extra movement cost, elevation and cover. Orbit does not have this group.
 - **Targeting** shows firing arcs, line of sight, objectives and sensor coverage where available.
 
 ### Map Layers
 
-Roads meet at hex edges and bridges cross the water. Look for pale banks at the waterline, lines of crops in fields and broken ground around rubble. Grass, sand, ice and snow keep their patterns as you turn the board. An amber zigzag is a trench: infantry and battle armor in it are harder to hit. An amber bank is a rampart: ground one level higher than behind it, which covers a 'Mech that stands behind it. A violet sign with an arch is the entrance of a tunnel: infantry and battle armor can go in there and come up at another entrance some rounds later. Orbit draws none of these yet. In Orbit, trees and buildings leave room around visible units. You can select a hex through the scenery.
+Roads meet at hex edges and bridges cross the water. Look for pale banks at the waterline, lines of crops in fields and broken ground around rubble. Grass, sand, ice and snow keep their patterns as you turn the board. An amber zigzag is a trench: infantry and battle armor in it are harder to hit. An amber bank is a rampart: ground one level higher than behind it, which covers a 'Mech that stands behind it. A violet sign with an arch is the entrance of a tunnel: infantry and battle armor can go in there and come up at another entrance some rounds later. In Orbit, trees and buildings leave room around visible units. You can select a hex through the scenery.
 
 The artwork follows the terrain in each hex. Use the terrain layers to check costs, elevation and cover before you commit a move. A patch of grass or a gap between trees has no separate effect on movement or line of sight.
 

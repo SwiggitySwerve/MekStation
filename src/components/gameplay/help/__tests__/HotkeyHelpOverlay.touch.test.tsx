@@ -55,7 +55,7 @@ describe('HotkeyHelpOverlay on touch', () => {
           : 'Tap a hex to plot a move, choose a speed, then tap the gold check.',
         'Tap a unit model to see its details.',
         'Tap the Mech name to see your roster. Pick an ally to focus the camera or tap the focused ally to see the battlefield.',
-        'On the 2D map, pinch to zoom and drag to pan. In 3D, drag to orbit.',
+        'Pinch to zoom. On the 2D map, drag to pan. In 3D, drag to turn and use two fingers to slide.',
       ]);
     },
   );
@@ -67,7 +67,7 @@ describe('HotkeyHelpOverlay on touch', () => {
     expect(touchLines()).toEqual([
       'Tap a hex to plot a move, then choose a mode in the movement orders and tap Lock In.',
       'Tap a unit to select it. Double-tap a unit on the 2D map to centre on it.',
-      'On the 2D map, pinch to zoom and drag to pan. In 3D, drag to orbit.',
+      'Pinch to zoom. On the 2D map, drag to pan. In 3D, drag to turn and use two fingers to slide.',
     ]);
   });
 });

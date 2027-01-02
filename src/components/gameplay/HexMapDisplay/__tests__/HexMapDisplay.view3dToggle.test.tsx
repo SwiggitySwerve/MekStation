@@ -57,9 +57,9 @@ describe('HexMapDisplay Orbit toggle and board override', () => {
     expect(screen.getByTestId('board-override')).toBeInTheDocument();
     // No combat projection here, so the override gets no target set and
     // each token's own flag applies, as on the SVG board.
-    expect(boardOverride).toHaveBeenCalledWith({
-      validTargetUnitIds: undefined,
-    });
+    expect(boardOverride).toHaveBeenCalledWith(
+      expect.objectContaining({ validTargetUnitIds: undefined }),
+    );
     const svg = screen.getByTestId('hex-grid');
     expect(svg).toHaveStyle({ visibility: 'hidden' });
     expect(svg).toHaveAttribute('aria-hidden', 'true');
@@ -79,7 +79,7 @@ describe('HexMapDisplay Orbit toggle and board override', () => {
       screen.getByRole('button', { name: 'Orbit 3D inspection' }),
     ).toBeVisible();
     expect(screen.getByTestId('battle-view-3d-overlay-hint')).toHaveTextContent(
-      'Orbit shows movement. Tabletop adds attack overlays.',
+      'Orbit shows every order and mark. Tabletop adds terrain layers.',
     );
     for (const testId of [
       'zoom-in-btn',

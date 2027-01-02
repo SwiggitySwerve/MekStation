@@ -55,12 +55,13 @@ import {
   TabletopDefs,
 } from './HexMapDisplay.tabletop';
 import { MapHtmlOverlays } from './HexMapDisplay.tooltips';
+import { OrbitReadings } from './OrbitReadings';
 import { TerrainPatternDefs } from './Overlays.patternDefs';
 import {
   BoardProjectionProvider,
   ElevationOriginContext,
 } from './TabletopContext';
-import { useMapMenuTrigger } from './useMapMenuTrigger';
+import { type MapPick, useMapMenuTrigger } from './useMapMenuTrigger';
 import { useTabletopCursor } from './useTabletopCursor';
 
 export type { HexMapDisplayProps } from './HexMapDisplay.types';
@@ -103,11 +104,18 @@ function HexMapBoard(
     useDamageMode().watching || props.spectator || compact?.spectating;
   const boardOverridden = boardOverride != null;
   const board = useHexMapDisplayState(props);
-  const cursor = useTabletopCursor(board, props);
+  const cursor = useTabletopCursor(board, props, boardOverridden);
   const menuTrigger = useMapMenuTrigger({
     tokens: board.tokens,
     cursorHex: cursor.hex,
     onMapMenu: props.onMapMenu,
+  });
+  const pickRef = React.useRef<MapPick>(null);
+  const overrideMenuTrigger = useMapMenuTrigger({
+    tokens: board.tokens,
+    cursorHex: cursor.hex,
+    onMapMenu: props.onMapMenu,
+    pick: pickRef,
   });
   const {
     mapId,
@@ -172,7 +180,6 @@ function HexMapBoard(
     planningMovement &&
     interaction.showLOSOverlay &&
     observer !== null &&
-    !boardOverridden &&
     !hasActiveMovementAnimation;
   const reachPrices = React.useMemo(
     () =>
@@ -209,6 +216,32 @@ function HexMapBoard(
       framed={interaction.framed}
       viewportWidth={interaction.viewportSize?.width}
       inView={keyInView}
+    />
+  );
+
+  const sightLayers = (
+    <MapSightLayers
+      board={board}
+      options={props}
+      observer={observer}
+      plannedHex={plannedHex}
+      areaVisible={areaVisible}
+      compactTabletop={compactLabels}
+    />
+  );
+  const optionalLayers = (
+    <OptionalLayers
+      orbit={boardOverridden}
+      layerState={interaction.layerState}
+      objectives={objectives}
+      tokens={tokens}
+      orderedTokens={orderedTokens}
+      friendlySide={friendlySide}
+      minefields={props.combatState?.minefields}
+      mission={props.mission}
+      size={props.size}
+      spectator={props.spectator}
+      hexTerrain={props.hexTerrain}
     />
   );
 
@@ -341,14 +374,7 @@ function HexMapBoard(
                 </ElevationOriginContext.Provider>
               )}
 
-              <MapSightLayers
-                board={board}
-                options={props}
-                observer={observer}
-                plannedHex={plannedHex}
-                areaVisible={areaVisible}
-                compactTabletop={compactLabels}
-              />
+              {!boardOverridden && sightLayers}
 
               <TerrainOverlayLayers
                 interaction={interaction}
@@ -357,7 +383,7 @@ function HexMapBoard(
                 tacticalMapProjectionLookup={tacticalMapProjectionLookup}
               />
 
-              {props.svgOverlayChildren}
+              {!boardOverridden && props.svgOverlayChildren}
               <MapHeadingPlates
                 renderUnderlay={(replaced) => (
                   <>
@@ -375,18 +401,7 @@ function HexMapBoard(
                       />
                     )}
 
-                    <OptionalLayers
-                      layerState={interaction.layerState}
-                      objectives={objectives}
-                      tokens={tokens}
-                      orderedTokens={orderedTokens}
-                      friendlySide={friendlySide}
-                      minefields={props.combatState?.minefields}
-                      mission={props.mission}
-                      size={props.size}
-                      spectator={props.spectator}
-                      hexTerrain={props.hexTerrain}
-                    />
+                    {!boardOverridden && optionalLayers}
 
                     <PersistentEffectsLayer
                       tokens={tokens}
@@ -427,7 +442,7 @@ function HexMapBoard(
                       />
                       {props.effectSvgChildren}
                     </PersistentEffectsLayer>
-                    {cursor.mark}
+                    {!boardOverridden && cursor.mark}
                   </>
                 )}
                 viewerSide={viewer}
@@ -452,14 +467,36 @@ function HexMapBoard(
                     facing={props.draftFacing}
                   />
                 )}
-                {props.foregroundSvgChildren}
+                {!boardOverridden && props.foregroundSvgChildren}
               </MapHeadingPlates>
             </g>
           </BoardSvg>
         </div>
-        {boardOverride?.({
-          validTargetUnitIds: combatProjectionValidTargetUnitIds,
-        })}
+        {boardOverride && (
+          <div ref={board.overrideRef} className="contents">
+            {boardOverride({
+              validTargetUnitIds: combatProjectionValidTargetUnitIds,
+              marks: (
+                <>
+                  {sightLayers}
+                  {props.svgOverlayChildren}
+                  <OrbitReadings
+                    hexTerrain={props.hexTerrain}
+                    tokens={tokens}
+                  />
+                  {optionalLayers}
+                  {cursor.mark}
+                  {props.foregroundSvgChildren}
+                </>
+              ),
+              cursor,
+              menuTrigger: overrideMenuTrigger,
+              pickRef,
+              onHexHover: board.handleHexHover,
+              onHexClick: board.handleHexClick,
+            })}
+          </div>
+        )}
 
         <div className="sr-only" aria-live="polite">
           {screenShake.liveMessage}

@@ -12,7 +12,13 @@ import dynamic from 'next/dynamic';
  * The board and this view take no MegaMek `mm-data` art. That art is for record
  * sheets only.
  */
-import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import type { MapIsometricRotationStep } from '@/types/gameplay';
 
@@ -20,9 +26,17 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
 
-import type { BattleView3DBoardProps } from './BattleView3D.types';
+import type { MapMenuTriggerProps } from '../HexMapDisplay/useMapMenuTrigger';
+import type { IBoardCursor } from '../HexMapDisplay/useTabletopCursor';
+import type {
+  BattleView3DBoardProps,
+  IOrbitCamera,
+} from './BattleView3D.types';
 
-import { useNamedBoard } from '../HexMapDisplay/BoardDirections';
+import {
+  useNamedBoard,
+  useTurnFromHome,
+} from '../HexMapDisplay/BoardDirections';
 import { formatIsometricRotationDegrees } from '../HexMapDisplay/HexMapDisplay.projectionControls';
 import {
   homeHeading,
@@ -47,6 +61,9 @@ const BattleView3DScene = dynamic(() => import('./BattleView3D.scene'), {
 
 export interface BattleView3DProps extends BattleView3DBoardProps {
   readonly onContextLost: () => void;
+  /** The keyboard cursor and the orders menu, shared with the Tabletop. */
+  readonly cursor?: IBoardCursor;
+  readonly menuTrigger?: MapMenuTriggerProps;
   /** Same drafted order and final unit heading as the Tabletop badge. */
   readonly routeTotal?: IWaypointRouteTotal;
   /**
@@ -64,6 +81,9 @@ export function BattleView3D({
   onContextLost,
   onUnmountWithFocus,
   routeTotal,
+  cursor,
+  menuTrigger,
+  cameraRef,
   ...board
 }: BattleView3DProps): React.ReactElement {
   const systemReducedMotion = usePrefersReducedMotion();
@@ -77,6 +97,17 @@ export function BattleView3D({
   const [headingStep, setHeadingStep] =
     useState<MapIsometricRotationStep>(home);
   const hostRef = useRef<HTMLDivElement>(null);
+  const camera = useRef<IOrbitCamera>(null);
+  useImperativeHandle(
+    cameraRef,
+    () => ({
+      zoomBy: (factor) => camera.current?.zoomBy(factor),
+      panBy: (dx, dy) => camera.current?.panBy(dx, dy),
+      centerOn: (hex) => camera.current?.centerOn(hex),
+      reveal: (hex) => camera.current?.reveal(hex),
+    }),
+    [],
+  );
   const onUnmountWithFocusRef = useRef(onUnmountWithFocus);
   onUnmountWithFocusRef.current = onUnmountWithFocus;
 
@@ -114,14 +145,16 @@ export function BattleView3D({
         event.preventDefault();
         event.stopPropagation();
         rotate(1);
-      }
+      } else
+        cursor?.press(event, {
+          step: headingStep,
+          reveal: (hex) => camera.current?.reveal(hex),
+        });
     },
-    [rotate],
+    [rotate, cursor, headingStep],
   );
 
-  const degrees = formatIsometricRotationDegrees(
-    normalizeRotationStep(headingStep - home),
-  );
+  const degrees = formatIsometricRotationDegrees(useTurnFromHome(headingStep));
 
   return (
     <div
@@ -129,8 +162,22 @@ export function BattleView3D({
       className="absolute inset-0"
       tabIndex={0}
       role="region"
-      aria-label={`Orbit 3D inspection, camera heading ${degrees} degrees. Press Q or E to rotate the camera. Choose Back to Tabletop for keyboard hex selection and attack overlays.`}
-      aria-roledescription="Orbit 3D inspection"
+      aria-label={`3D battle map, camera heading ${degrees} degrees`}
+      aria-description={cursor?.help(headingStep)}
+      aria-roledescription="3D battle map"
+      {...menuTrigger}
+      onPointerDownCapture={(event) => {
+        cursor?.reset();
+        menuTrigger?.onPointerDownCapture?.(event);
+      }}
+      // The orders menu returns to the cursor it was opened from.
+      onBlur={({ currentTarget, relatedTarget }) => {
+        if (
+          !currentTarget.contains(relatedTarget) &&
+          !relatedTarget?.closest('[data-map-menu]')
+        )
+          cursor?.reset();
+      }}
       onKeyDown={handleKeyDown}
       data-testid="battle-view-3d"
       data-frame-rendered="false"
@@ -140,6 +187,7 @@ export function BattleView3D({
     >
       <BattleView3DScene
         {...board}
+        cameraRef={camera}
         headingStep={headingStep}
         reducedMotion={reducedMotion}
         onHeadingChange={setHeadingStep}

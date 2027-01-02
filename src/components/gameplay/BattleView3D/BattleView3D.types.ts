@@ -8,15 +8,26 @@ import type {
 } from '@/types/gameplay';
 import type { IFogViewState } from '@/types/gameplay/FogView';
 
+import type { MapPick } from '../HexMapDisplay/useMapMenuTrigger';
 import type { IMovementTrace } from '../turnSequence/movementTraceModel';
+
+/** The actions of the 3D camera; `centerOn` and `panBy` as on the Tabletop. */
+export interface IOrbitCamera {
+  readonly zoomBy: (factor: number) => void;
+  /** Carries the board along by so many pixels. */
+  readonly panBy: (dx: number, dy: number) => void;
+  readonly centerOn: (hex: IHexCoordinate) => void;
+  /** Centres on a hex that is outside the picture or close to its edge. */
+  readonly reveal: (hex: IHexCoordinate) => void;
+}
 
 /**
  * Board inputs shared with `HexMapDisplay`: the same radius, terrain, tokens
  * and handlers the SVG board receives from `GameplayMapPanel`.
  */
 export interface BattleView3DBoardProps {
-  /** A mounted Orbit camera owns zoom, including the toolbar buttons. */
-  readonly zoomRef?: React.RefObject<((factor: number) => void) | null>;
+  /** The mounted camera, for the buttons, the keys and whoever shows a hex. */
+  readonly cameraRef?: React.Ref<IOrbitCamera>;
   /** Frame the opening formation between phone controls. */
   readonly fitFormation?: boolean;
   readonly viewerSide?: GameSide | null;
@@ -45,6 +56,10 @@ export interface BattleView3DBoardProps {
    * mode tints with walk / run and evasion contours. Absent draws none.
    */
   readonly movementBands?: readonly IMovementBandCell[];
+  /** The Tabletop's own marks, drawn over the picture in its camera. */
+  readonly marks?: React.ReactNode;
+  /** Filled with what lies under a point of the picture. */
+  readonly pickRef?: React.Ref<MapPick>;
   /** What the player knows in a battle with hidden information. */
   readonly fogView?: IFogViewState;
 }

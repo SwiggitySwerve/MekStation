@@ -17,7 +17,7 @@ import scrollStyles from './BattleScroll.module.css';
 import { BattleScrollRim } from './BattleScrollRim';
 import { battleStyles as styles } from './battleStyles';
 import {
-  COMPACT_MAP_GROUPS,
+  mapGroups,
   ForecastHeading,
   GmOrderScope,
   PANEL_TITLES,
@@ -82,7 +82,12 @@ export function BattlePanelContent({
     surface.phone && (tools || panel === 'equipment' || panel === 'volley');
   const slot =
     panel === 'map'
-      ? COMPACT_MAP_GROUPS.findIndex((name) => name === surface.mapSection)
+      ? Math.max(
+          0,
+          mapGroups(controls.view3d.active).findIndex(
+            (name) => name === surface.mapSection,
+          ),
+        )
       : 0;
   const list =
     (phoneMenu && panel !== 'volley') ||

@@ -9,14 +9,17 @@
  * whose mode is not chosen yet ends in a plain arrowhead, so it never reads as
  * an explicit walk. A committed route also gets a hex endpoint mark; a pending
  * (draft) route instead puts its shaft into `flow`, with the distance along
- * the route per vertex, so the scene can march dashes along it.
+ * the route per vertex, so the scene can march dashes along it. As on the
+ * Tabletop, a leg walked backwards is a broken line, and then nothing marches.
  */
 
+import { HEX_SIZE } from '@/constants/hexMap';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { IBoard3D, IBoardHex3D } from './battleView3d.model';
 
 import {
+  BACKWARD_DASH,
   type IMovementTrace,
   type MovementTraceGait,
   movementTraceGait,
@@ -95,7 +98,13 @@ export function buildRouteGeometry(
     0.2,
     20,
   );
-  ribbon(shaftLine, pending ? flow : solid, pending ? flowAlong : null);
+  const backward = new Set(trace.backwardLegs);
+  if (backward.size) {
+    for (const { leg, points } of shaftLegs(shaftLine, hexes)) {
+      const runs = backward.has(leg) ? dashes(points) : [points];
+      for (const run of runs) ribbon(run, solid, null);
+    }
+  } else ribbon(shaftLine, pending ? flow : solid, pending ? flowAlong : null);
 
   const y = surface(last);
   const tip = { x: last.world.x - dir.x * 0.2, z: last.world.z - dir.z * 0.2 };
@@ -124,6 +133,7 @@ export function routeSignature(traces: readonly IMovementTrace[]): string {
       (trace) =>
         `${trace.id}|${traceColour(trace)}|${movementTraceGait(trace)}|` +
         `${trace.draft === true ? 'p' : 'c'}|` +
+        `${trace.backwardLegs?.join() ?? ''}|` +
         trace.path.map(coordToKey).join(';'),
     )
     .join('/');
@@ -198,6 +208,55 @@ function trimEnd(line: readonly Vertex[], amount: number): Vertex[] {
     out.pop();
   }
   return out;
+}
+
+/** The shaft of a walked route, leg by leg; leg n enters hex n of the path. */
+function shaftLegs(
+  line: readonly Vertex[],
+  hexes: readonly IBoardHex3D[],
+): { readonly leg: number; readonly points: readonly Vertex[] }[] {
+  const legs: { leg: number; points: Vertex[] }[] = [];
+  let points = [line[0]];
+  for (const point of line.slice(1)) {
+    points.push(point);
+    const { world } = hexes[legs.length + 1];
+    if (point[0] !== world.x || point[2] !== world.z) continue;
+    legs.push({ leg: legs.length + 1, points });
+    points = [point];
+  }
+  // The shaft ends short of the last hex.
+  if (points.length > 1) legs.push({ leg: legs.length + 1, points });
+  return legs;
+}
+
+/** The runs of a broken line, in the dash of the Tabletop. */
+function dashes(line: readonly Vertex[]): Vertex[][] {
+  const [on, off] = BACKWARD_DASH.map((length) => length / HEX_SIZE);
+  const runs: Vertex[][] = [];
+  let run: Vertex[] | null = [line[0]];
+  let left = on;
+  for (let i = 1; i < line.length; i += 1) {
+    let from = line[i - 1];
+    const to = line[i];
+    let length = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+    while (length > left) {
+      const t = left / length;
+      const at: Vertex = [
+        from[0] + (to[0] - from[0]) * t,
+        from[1] + (to[1] - from[1]) * t,
+        from[2] + (to[2] - from[2]) * t,
+      ];
+      length -= left;
+      from = at;
+      if (run) runs.push([...run, at]);
+      run = run ? null : [at];
+      left = run ? on : off;
+    }
+    left -= length;
+    run?.push(to);
+  }
+  if (run && run.length > 1) runs.push(run);
+  return runs;
 }
 
 // ---------------------------------------------------------------- shapes

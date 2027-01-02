@@ -138,7 +138,7 @@ describe('Map view group', () => {
     expect(orbit).toHaveAccessibleName('Orbit 3D inspection');
     expect(orbit).toHaveAttribute(
       'title',
-      'Orbit with a free camera and movement routes',
+      'Orbit: turn and slide the board freely',
     );
     expect(screen.getByTestId('battle-view-3d-toggle-label')).toHaveTextContent(
       'Orbit',
@@ -147,7 +147,7 @@ describe('Map view group', () => {
 });
 
 describe('Orbit inspection controls', () => {
-  it('describes movement, identifies where to find attack overlays and returns to Tabletop', () => {
+  it('says what it shows and where the terrain layers are, and returns to Tabletop', () => {
     const onToggle = jest.fn();
     const onReturnToTabletop = jest.fn();
     render(
@@ -157,7 +157,7 @@ describe('Orbit inspection controls', () => {
       />,
     );
     expect(screen.getByTestId('battle-view-3d-overlay-hint')).toHaveTextContent(
-      /Orbit shows movement.*Tabletop adds attack overlays/i,
+      /Orbit shows every order and mark.*Tabletop adds terrain layers/i,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Back to Tabletop' }));
     expect(onReturnToTabletop).toHaveBeenCalledTimes(1);

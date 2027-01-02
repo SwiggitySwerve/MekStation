@@ -9,9 +9,9 @@ import { missionExitHexes } from '@/utils/gameplay/objectives/battleMission';
 import {
   OverlayUpright,
   overlayHexCenter,
+  overlayHexPath,
   useOverlayTabletopProjection,
 } from './Overlays.tabletopAnchor';
-import { hexPath } from './renderHelpers';
 
 /** The board edge a breakthrough or a convoy has to leave over. */
 export function MissionExitLayer({
@@ -33,13 +33,12 @@ export function MissionExitLayer({
       pointerEvents="none"
     >
       {hexes.map((hex) => {
-        const { x, y } = overlayHexCenter(projection, hex);
         return (
           <path
             key={`${hex.q},${hex.r}`}
             data-testid={`mission-exit-hex-${hex.q},${hex.r}`}
             data-map-key="exit-edge"
-            d={hexPath(x, y, HEX_SIZE * 0.92)}
+            d={overlayHexPath(projection, hex, HEX_SIZE * 0.92)}
             fill={MAP_EXIT_PAINT.fill}
             fillOpacity={0.18}
             stroke={MAP_EXIT_PAINT.edge}

@@ -46,7 +46,7 @@ export function RevealNotice({
   readonly events: readonly IGameEvent[];
   readonly contacts: IFogViewState['contacts'];
   readonly tokens: readonly IUnitToken[];
-  /** The units the map can move to; none in the 3D view. */
+  /** The units the map can move to. */
   readonly locatedUnitIds: ReadonlySet<string>;
   /** Moves the map to the unit. */
   readonly onShow: (unitId: string) => void;

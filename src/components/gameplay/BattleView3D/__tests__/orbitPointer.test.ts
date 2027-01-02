@@ -73,3 +73,54 @@ describe('attachOrbitPointer', () => {
     expect(onRelease).not.toHaveBeenCalled();
   });
 });
+
+describe('sliding and pinching', () => {
+  const touch = (type: string, id: number, clientX: number, clientY = 0) =>
+    Object.assign(new MouseEvent(type, { clientX, clientY }), {
+      pointerId: id,
+      pointerType: 'touch',
+    });
+
+  function fingers() {
+    const el = document.createElement('canvas');
+    const on = {
+      onDrag: jest.fn(),
+      onRelease: jest.fn(),
+      onPan: jest.fn(),
+      onPinch: jest.fn(),
+    };
+    attachOrbitPointer(el, window, on);
+    return { el, ...on };
+  }
+
+  it('slides the board with the right button and does not turn it', () => {
+    const { el, onDrag, onPan, onRelease } = fingers();
+    el.dispatchEvent(
+      pointer('pointerdown', { clientX: 10, clientY: 10, button: 2 }),
+    );
+    window.dispatchEvent(pointer('pointermove', { clientX: 40, clientY: 25 }));
+    window.dispatchEvent(pointer('pointerup'));
+    expect(onPan).toHaveBeenCalledWith(30, 15);
+    expect(onDrag).not.toHaveBeenCalled();
+    // Nothing turned, so no heading is to be settled.
+    expect(onRelease).toHaveBeenCalledWith(false);
+  });
+
+  it('slides and zooms with two fingers, and turns with one', () => {
+    const { el, onDrag, onPan, onPinch } = fingers();
+    el.dispatchEvent(touch('pointerdown', 1, 100));
+    el.dispatchEvent(touch('pointerdown', 2, 200));
+    window.dispatchEvent(touch('pointermove', 2, 300));
+    expect(onPinch).toHaveBeenCalledWith(2);
+    expect(onPan).toHaveBeenCalledWith(50, 0);
+    expect(onDrag).not.toHaveBeenCalled();
+    window.dispatchEvent(touch('pointerup', 2, 300));
+    // The finger that stays must not jerk the board round.
+    window.dispatchEvent(touch('pointermove', 1, 140));
+    expect(onDrag).not.toHaveBeenCalled();
+    window.dispatchEvent(touch('pointerup', 1, 140));
+    el.dispatchEvent(touch('pointerdown', 1, 100));
+    window.dispatchEvent(touch('pointermove', 1, 140));
+    expect(onDrag).toHaveBeenCalledWith(40, 0);
+  });
+});

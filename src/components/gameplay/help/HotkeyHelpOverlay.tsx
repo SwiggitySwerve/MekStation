@@ -50,9 +50,9 @@ import {
 
 const COARSE_POINTER_QUERY = '(pointer: coarse)';
 
-/** 2D pinch/pan (useMapInteraction) and 3D drag orbit (orbitPointer). */
+/** 2D pinch/pan (useMapInteraction) and the 3D gestures (orbitPointer). */
 const TOUCH_CAMERA =
-  'On the 2D map, pinch to zoom and drag to pan. In 3D, drag to orbit.';
+  'Pinch to zoom. On the 2D map, drag to pan. In 3D, drag to turn and use two fingers to slide.';
 /** Battle surfaces route a model tap to inspect (GameplayLayout.mapPanel). */
 const TOUCH_INSPECT = 'Tap a unit model to see its details.';
 

@@ -11,6 +11,7 @@ import type {
 } from '@/types/gameplay';
 
 import { HEX_SIZE } from '@/constants/hexMap';
+import { TERRAIN_COLORS } from '@/constants/terrain';
 import { GameSide, TerrainType } from '@/types/gameplay';
 import { bunkerAt } from '@/types/gameplay/Bunker';
 
@@ -20,7 +21,13 @@ import {
   SCENERY_OCCUPIED_MAX_HEIGHT,
 } from '../../tabletop/sceneryModel';
 import { SCENERY_BUNKER } from '../../tabletop/sceneryPalette';
+import {
+  RAMPART_BANK,
+  RAMPART_EDGE,
+  RAMPART_HATCHES,
+} from '../../terrain/RampartBank';
 import { roadHalfWidth } from '../../terrain/TerrainRoadNetwork.model';
+import { TRENCH_POINTS, TRENCH_STROKES } from '../../terrain/TrenchLine';
 import {
   buildBoard3D,
   buildTokens3D,
@@ -284,5 +291,69 @@ describe('Orbit terrain props', () => {
           .map((p) => p.colour),
       ).size,
     ).toBeGreaterThan(1);
+  });
+});
+
+describe('field works', () => {
+  const works = (type: TerrainType, extra: readonly ITerrainFeature[] = []) =>
+    pieces(cell(0, type, extra));
+
+  it('lays the trench along the zigzag of the Tabletop, in its two colours', () => {
+    const drawn = works(TerrainType.Trench).filter(({ colour }) =>
+      TRENCH_STROKES.some((stroke) => stroke.color === colour),
+    );
+    expect(drawn.length).toBeGreaterThan(0);
+    for (const { color } of TRENCH_STROKES) {
+      const line = drawn.filter(({ colour }) => colour === color);
+      expect(line).toHaveLength(TRENCH_POINTS.length - 1);
+      line.forEach((part, index) => {
+        const [x, y] = TRENCH_POINTS[index];
+        const [nextX, nextY] = TRENCH_POINTS[index + 1];
+        expect(part.x).toBeCloseTo((x + nextX) / 2 / HEX_SIZE);
+        expect(part.z).toBeCloseTo((y + nextY) / 2 / HEX_SIZE);
+        // Its length runs along the stretch.
+        expect(Math.cos(part.yaw)).toBeCloseTo(
+          (nextX - x) / Math.hypot(nextX - x, nextY - y),
+        );
+      });
+    }
+  });
+
+  it('draws the bank of a rampart in the colours of the Tabletop, as wide as there', () => {
+    const drawn = works(TerrainType.Rampart);
+    const bank = drawn.filter(
+      ({ colour }) => colour === TERRAIN_COLORS[TerrainType.Rampart],
+    );
+    expect(bank).toHaveLength(1);
+    expect(bank[0].width * HEX_SIZE).toBeCloseTo(
+      RAMPART_BANK[3][0] - RAMPART_BANK[0][0],
+    );
+    const ribs = drawn.filter(
+      ({ colour, width, depth }) =>
+        colour === RAMPART_EDGE && Math.min(width, depth) * HEX_SIZE < 10,
+    );
+    expect(ribs).toHaveLength(RAMPART_HATCHES.length);
+  });
+
+  it.each([TerrainType.Trench, TerrainType.Rampart])(
+    'stands the %s on the height of its hex',
+    (type) => {
+      const hex = cell(0, type);
+      expect(hex.topY).toBeGreaterThan(0);
+      for (const { y, height } of works(type))
+        expect(y - height / 2).toBeCloseTo(hex.topY);
+    },
+  );
+
+  it('shows works on ground that holds something else, and none without them', () => {
+    const kinds = (parts: ReturnType<typeof works>) =>
+      parts.filter(({ colour }) => colour === TRENCH_STROKES[0].color).length;
+    expect(
+      kinds(
+        works(TerrainType.LightWoods, [{ type: TerrainType.Trench, level: 1 }]),
+      ),
+    ).toBe(TRENCH_POINTS.length - 1);
+    expect(kinds(works(TerrainType.LightWoods))).toBe(0);
+    expect(kinds(works(TerrainType.Clear))).toBe(0);
   });
 });
