@@ -4,6 +4,7 @@ import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipme
 /** The miniature reads a design snapshot. It never changes the unit or its rules.
  */
 import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import type { IUnitDefinitionReference } from '@/types/unit/UnitDefinition';
 
 import type { IMiniatureCredit } from '../../miniatureAssets/pack';
 
@@ -70,6 +71,8 @@ export interface IEditedMiniatureProps {
   chassis: string;
   tonnage: number;
   configuration: MechConfiguration;
+  /** Original artwork only. The current loadout supplies every weapon. */
+  sourceDefinition?: IUnitDefinitionReference;
   loadout: IMiniatureLoadout;
   angle: number;
   /** Told who made the model on show, or nothing while none is shown. */

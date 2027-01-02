@@ -10,35 +10,32 @@ import { logger } from '@/utils/logger';
 
 import type { IEditedMiniatureProps } from './loadout/types';
 
-import { modelBody, modelCredit, stockModel } from '../miniatureAssets/catalog';
-import { liveBody } from '../miniatureAssets/liveBody';
-import { fittedBody } from '../miniatureSwaps/fittedBody';
+import { modelCredit } from '../miniatureAssets/catalog';
 import { useFittedModel, useWeaponFit } from '../miniatureSwaps/useFittedModel';
 import {
-  indexWorkshop,
-  modelConfiguration,
-  type IWorkshopItem,
-} from './catalog';
+  editorBody,
+  indexEditorBodies,
+  type IEditorBodyIndex,
+} from './editorBody';
 import { Sculpt } from './Sculpt';
-
-type Bodies = ReturnType<typeof indexWorkshop>;
 
 /** Only an index is needed. Never read the saved design over an unsaved edit. */
 export function EditedMiniature({
   chassis,
   tonnage,
   configuration,
+  sourceDefinition,
   angle,
   loadout,
   onCredit,
 }: IEditedMiniatureProps): React.ReactElement {
-  const [index, setIndex] = useState<Bodies | null>();
+  const [index, setIndex] = useState<IEditorBodyIndex | null>();
   useEffect(() => {
     let live = true;
     void getCanonicalUnitService()
       .getIndex({ family: 'battlemechs', strict: true })
       .then((entries) => {
-        if (live) setIndex(indexWorkshop(entries));
+        if (live) setIndex(indexEditorBodies(entries));
       })
       .catch((error: unknown) => {
         if (live) {
@@ -51,38 +48,18 @@ export function EditedMiniature({
     };
   }, []);
 
-  const matched = useMemo(() => {
-    if (!index) return undefined;
-    const found = index.get(chassis.trim())?.get(tonnage);
-    if (!found || modelConfiguration(found.stance) !== configuration) {
-      return undefined;
-    }
-    const item: IWorkshopItem = {
-      chassis,
-      tonnage,
-      configuration,
-      model: found,
-      id: found.referenceId,
-      variant: '',
-      variants: [],
-    };
-    const body = modelBody(found.referenceId, tonnage, found.referenceId);
-    const defaultAsset = stockModel(
-      found.referenceId,
-      undefined,
-      tonnage,
-      found.referenceId,
-    );
-    const bareBody = body && liveBody(body);
-    const bodyPrint = body?.models.find((m) => m.id === bareBody?.baseId);
-    const armory = fittedBody(
-      found.referenceId,
-      undefined,
-      tonnage,
-      found.referenceId,
-    );
-    return { item, defaultAsset, bareBody, bodyPrint, armory };
-  }, [index, chassis, tonnage, configuration]);
+  const matched = useMemo(
+    () =>
+      index
+        ? editorBody(index, {
+            chassis,
+            tonnage,
+            configuration,
+            sourceDefinition,
+          })
+        : undefined,
+    [index, chassis, tonnage, configuration, sourceDefinition],
+  );
 
   const { parts: fixed, loading } = useFittedModel(
     matched?.armory,

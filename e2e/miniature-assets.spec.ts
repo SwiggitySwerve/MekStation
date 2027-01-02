@@ -131,6 +131,44 @@ test('workshop loads the selected STL conversion and can recover a missing file 
   expect(errors).toEqual([]);
 });
 
+// @spec docs/miniature-weapon-mounts.md
+test('3D Only shows a walking LAM and both Peacekeeper weights @game', async ({
+  page,
+}, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 1440, height: 980 });
+  await page.goto('/gameplay/miniatures', { timeout: 90_000 });
+  const catalog = page.getByRole('region', { name: 'Miniature Catalog' });
+  const viewer = page.getByRole('region', { name: 'Model Comparison' });
+  const models = catalog.getByRole('button', { name: '3D Only', exact: true });
+  await models.click();
+  await expect(models).toHaveAttribute('aria-pressed', 'true');
+  await expect(catalog.getByText(/1–12 of 754$/)).toBeVisible();
+  for (const [chassis, tons, id] of [
+    ['Pwwka', 30, 'pwwka-original'],
+    ['Peacekeeper', 25, 'peacekeeper-25t-original'],
+    ['Peacekeeper', 95, 'peacekeeper-95t-original'],
+  ] as const) {
+    await catalog.getByRole('searchbox').fill(chassis);
+    const card = catalog.getByRole('button', {
+      name: new RegExp('^Inspect ' + chassis + ' .*' + tons + ' t$'),
+    });
+    const thumb = card.locator('img[src*="/miniatures/' + id + '.webp"]');
+    await expect(thumb).toBeVisible();
+    await thumb.scrollIntoViewIfNeeded();
+    await thumb.evaluate((image: HTMLImageElement) => image.decode());
+    await card.click();
+    const model = viewer.locator('svg[data-miniature-asset="' + id + '"]');
+    await expect(
+      model.locator('image[data-miniature-render="smooth"]'),
+    ).toBeVisible({ timeout: 25_000 });
+    await expectNonBlankRender(model, id);
+    await model.screenshot({ path: info.outputPath(id + '.png') });
+  }
+  expect(errors).toEqual([]);
+});
+
 async function unitSelection(page: Page) {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.clock.setFixedTime(new Date('2026-12-16T12:00:00Z'));

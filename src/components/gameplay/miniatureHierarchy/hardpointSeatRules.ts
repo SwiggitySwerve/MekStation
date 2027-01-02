@@ -28,12 +28,13 @@ import {
   sectionSubtree,
 } from './sectionHierarchy';
 
-/** Configurations with a physical section tree for gallery preparation. */
+/** A LAM retains its configuration and uses its walking section tree. */
 export function isGalleryConfiguration(
   value: unknown,
-): value is Exclude<MechConfiguration, MechConfiguration.LAM> {
+): value is MechConfiguration {
   return (
     value === MechConfiguration.BIPED ||
+    value === MechConfiguration.LAM ||
     value === MechConfiguration.TRIPOD ||
     value === MechConfiguration.QUAD ||
     value === MechConfiguration.QUADVEE

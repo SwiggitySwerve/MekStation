@@ -216,11 +216,15 @@ it('finds exact homonyms across layouts, paginates, and clears empty results', a
   await waitForEquipment();
 });
 
-it('shows clean unavailable notice instead of blocky fallback for a chassis without an artist model', async () => {
+it('shows clean unavailable notice for a stock variant absent from the gallery', async () => {
   const { props } = await getStaticProps();
+  // Retain a real Workshop reference and simulate an unlisted variant.
+  const item = props.entries.find((entry) => entry.id === 'pwwka-s-pw-1lam')!;
   render(
     <MiniatureWorkshopPage
-      entries={props.entries.filter((item) => item.id === 'pwwka-s-pw-1lam')}
+      entries={[
+        { ...item, variants: ['X1'], variantIds: ['unlisted-fixture-x1'] },
+      ]}
     />,
   );
   const comparison = await screen.findByRole('region', {

@@ -3,10 +3,12 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 
 import type { IMiniatureCredit } from '@/components/gameplay/miniatureAssets/pack';
-import type { IMiniatureLoadout } from '@/components/gameplay/miniatureWorkshop/loadout/types';
+import type { IEditedMiniatureProps } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
 import { ToastProvider } from '@/components/shared/Toast';
+import { unitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
+import { buildDuplicateUnitState } from '@/stores/unit/duplicateUnitState';
 import { createUnitStore, UnitStoreContext } from '@/stores/useUnitStore';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
@@ -16,12 +18,7 @@ import { createDefaultUnitState } from '@/unit-editor/unitState';
 
 import { UnitEditorWithRouting } from '../UnitEditorWithRouting';
 
-interface IMiniatureProps {
-  chassis: string;
-  tonnage: number;
-  configuration: MechConfiguration;
-  loadout: IMiniatureLoadout;
-  angle: number;
+interface IMiniatureProps extends IEditedMiniatureProps {
   onCredit: (credit?: IMiniatureCredit) => void;
 }
 
@@ -348,4 +345,48 @@ it('credits the model it shows, in the panel, and nothing without one', async ()
   expect(
     within(panel).queryByRole('button', { name: 'Model Credit' }),
   ).not.toBeInTheDocument();
+});
+
+/** @spec docs/miniature-weapon-mounts.md */
+it('keeps the original across edits and drops it on a same-frame duplicate', async () => {
+  const source = {
+    source: 'canonical',
+    id: 'archangel-c-ang-oa-dominus',
+  } as const;
+  const loaded = unitLoaderService.mapToUnitState(
+    {
+      id: source.id,
+      chassis: 'Archangel',
+      model: 'C-ANG-OA Dominus',
+      tonnage: 100,
+      techBase: TechBase.INNER_SPHERE,
+    },
+    true,
+    source,
+  );
+  const store = createUnitStore({
+    ...loaded,
+    equipment: [laser()],
+    librarySave: { id: 'saved-copy', version: 1, fingerprint: 'saved' },
+  });
+  const { rerender } = render(editor(store, 'overview'));
+  const before = store.getState();
+  await userEvent.click(screen.getByRole('button', { name: 'Show Model' }));
+  await screen.findByTestId('edited-miniature');
+  expect(store.getState()).toBe(before);
+  expect(lastProps().sourceDefinition).toEqual(source);
+
+  act(() => {
+    store.getState().setModel('My refit');
+    store.getState().setEquipmentRearMounted('laser-1', true);
+  });
+  expect(lastProps().sourceDefinition).toEqual(source);
+  expect(lastProps().loadout.equipment).toBe(store.getState().equipment);
+  expect(laserMount()?.isRearMounted).toBe(true);
+
+  const copy = createUnitStore(buildDuplicateUnitState(store.getState()));
+  expect(copy.getState().bvContext?.source.id).toBe(source.id);
+  rerender(editor(copy, 'overview'));
+  expect(lastProps().sourceDefinition).toBeUndefined();
+  expect(lastProps().loadout.equipment).toBe(copy.getState().equipment);
 });

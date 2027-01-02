@@ -6,10 +6,12 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 
+import type { IUnitDefinitionReference } from '@/types/unit/UnitDefinition';
+
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
-import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { MechConfiguration, UnitType } from '@/types/unit/BattleMechInterfaces';
 import { logger } from '@/utils/logger';
 
 import type { IMiniatureSurface } from '../../miniatureAssets/format';
@@ -28,6 +30,7 @@ import {
   sculpt,
   surfaces,
 } from '../../miniatureAssets/weaponGeometry';
+import { useWeaponFit } from '../../miniatureSwaps/useFittedModel';
 import { MechPartGroup, MechPartMaterial } from '../../tabletop/mechKitParts';
 import { EditedMiniature } from '../EditedMiniature';
 
@@ -41,6 +44,7 @@ jest.mock('../../miniatureAssets/catalog', () => {
   return {
     ...actual,
     mountBodyForBase: jest.fn(actual.mountBodyForBase),
+    stockModel: jest.fn(actual.stockModel),
   };
 });
 jest.mock('../../miniatureAssets/load', () => {
@@ -51,6 +55,12 @@ jest.mock('../../miniatureAssets/load', () => {
     ...actual,
     loadBodySurfaces: jest.fn(actual.loadBodySurfaces),
   };
+});
+jest.mock('../../miniatureSwaps/useFittedModel', () => {
+  const actual = jest.requireActual<
+    typeof import('../../miniatureSwaps/useFittedModel')
+  >('../../miniatureSwaps/useFittedModel');
+  return { ...actual, useWeaponFit: jest.fn(actual.useWeaponFit) };
 });
 jest.mock('../../miniatureAssets/useSelectedModel', () => ({
   useSelectedModel: jest.fn(),
@@ -119,6 +129,7 @@ beforeEach(() => {
   });
   jest.mocked(getCanonicalUnitService).mockReturnValue({
     getIndex: jest.fn().mockResolvedValue(realIndex),
+    getById: jest.fn(),
   } as unknown as ReturnType<typeof getCanonicalUnitService>);
 });
 
@@ -182,16 +193,20 @@ it('live-assembles custom weapons on a v2 bare body via assembleCustomMount when
   );
 });
 
-it('shows the unarmed default when the prepared body cannot be loaded', async () => {
-  const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
-  jest.mocked(mountBodyForBase).mockReturnValue(bareBody);
-  jest.mocked(loadBodySurfaces).mockRejectedValue(Error('Unavailable body'));
+function showSelectedPrint() {
   jest.mocked(useSelectedModel).mockImplementation((asset) => ({
     parts: asset ? [{ ...artistPart, assetId: asset.id }] : undefined,
     loading: false,
     failed: false,
     retry: jest.fn(),
   }));
+}
+
+it('shows the unarmed default when the prepared body cannot be loaded', async () => {
+  const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+  jest.mocked(mountBodyForBase).mockReturnValue(bareBody);
+  jest.mocked(loadBodySurfaces).mockRejectedValue(Error('Unavailable body'));
+  showSelectedPrint();
   const { container } = render(
     <EditedMiniature
       chassis="Panther"
@@ -253,12 +268,7 @@ const creditOf = (design: string, tonnage: number) =>
   modelCredit(stockModel(design, undefined, tonnage)!);
 
 it('reports the credit of the print it draws', async () => {
-  jest.mocked(useSelectedModel).mockImplementation((asset) => ({
-    parts: asset ? [{ ...artistPart, assetId: asset.id }] : undefined,
-    loading: false,
-    failed: false,
-    retry: jest.fn(),
-  }));
+  showSelectedPrint();
   const credit = await reportedCredit('Cicada', 40, 'cicada-original');
   expect(credit).toBe(creditOf('cicada-cda-2a', 40));
   expect(credit.author).toBe('JediMaveriC');
@@ -275,4 +285,183 @@ it('reports the credit of the print a live body was made from', async () => {
   expect(credit).toBe(
     modelCredit(stockModel('panther-pnt-9r', 'panther-alley-cat-1')!),
   );
+});
+
+/** @spec docs/miniature-weapon-mounts.md */
+describe('the original design of a live edit', () => {
+  const id = 'archangel-c-ang-oa-dominus';
+  const source = { source: 'canonical', id } as const;
+  const reference = 'archangel-c-ang-o-invictus';
+  const row = realIndex.find((unit) => unit.id === id)!;
+  const without = realIndex.filter((unit) => unit.id !== id);
+  const frame = {
+    chassis: ' Archangel ',
+    tonnage: 100,
+    configuration: MechConfiguration.BIPED,
+    angle: 30,
+    loadout,
+  };
+
+  beforeEach(() => {
+    // Missing points exercise the real fallback and credit path.
+    jest.mocked(useWeaponFit).mockReturnValue(null);
+    showSelectedPrint();
+  });
+
+  afterEach(() => {
+    jest
+      .mocked(useWeaponFit)
+      .mockImplementation(
+        jest.requireActual('../../miniatureSwaps/useFittedModel').useWeaponFit,
+      );
+  });
+
+  it('fits only live equipment on Automatic and keeps its print and credit on failure', async () => {
+    const onCredit = jest.fn();
+    const view = (
+      sourceDefinition?: IUnitDefinitionReference,
+      equipment = loadout.equipment,
+    ) => (
+      <EditedMiniature
+        {...frame}
+        sourceDefinition={sourceDefinition}
+        loadout={{ ...loadout, equipment }}
+        onCredit={onCredit}
+      />
+    );
+    const service = getCanonicalUnitService();
+    const { container, rerender } = render(view(source));
+    const drawn = () =>
+      container
+        .querySelector('svg[data-miniature-asset]')
+        ?.getAttribute('data-miniature-asset');
+    expect(screen.getByRole('status')).toHaveTextContent('Loading');
+    await waitFor(() => expect(drawn()).toBe('archangel-l2r2-original'));
+    expect(useWeaponFit).toHaveBeenLastCalledWith(
+      { designId: id, asset: stockModel(id) },
+      loadout.equipment,
+      100,
+    );
+    expect(onCredit).toHaveBeenLastCalledWith(creditOf(id, 100));
+    expect(mountBodyForBase).not.toHaveBeenCalledWith('archangel-original');
+    rerender(view({ ...source, family: 'battlemechs' }, []));
+    expect(useWeaponFit).toHaveBeenLastCalledWith(
+      { designId: id, asset: stockModel(id) },
+      [],
+      100,
+    );
+
+    const other = 'archangel-c-ang-oc-comminus';
+    rerender(view({ ...source, id: other }));
+    expect(drawn()).toBe('archangel-l4r4-original');
+    expect(onCredit).toHaveBeenLastCalledWith(creditOf(other, 100));
+    for (const candidate of [
+      undefined,
+      { source: 'custom', id },
+      { ...source, family: 'vehicles' },
+      { ...source, id: '' },
+      { ...source, id: ' ' + id },
+      { ...source, id: id.toUpperCase() },
+    ] as const) {
+      rerender(view(candidate));
+      expect(drawn()).toBe('archangel-original');
+      expect(onCredit).toHaveBeenLastCalledWith(creditOf(reference, 100));
+    }
+    expect(service.getIndex).toHaveBeenCalledTimes(1);
+    expect(service.getIndex).toHaveBeenCalledWith({
+      family: 'battlemechs',
+      strict: true,
+    });
+    expect(service.getById).not.toHaveBeenCalled();
+  });
+
+  it('keeps the representative when Automatic offers a fixed print with its own guns', async () => {
+    const actual = jest.requireActual<
+      typeof import('../../miniatureAssets/catalog')
+    >('../../miniatureAssets/catalog');
+    // Model a fixed-print profile with the real design-specific sculptures.
+    jest
+      .mocked(stockModel)
+      .mockImplementation((design, choice, tons, profile) =>
+        actual.stockModel(design, choice ?? design, tons, profile),
+      );
+    try {
+      const { container } = render(
+        <EditedMiniature {...frame} sourceDefinition={source} />,
+      );
+      await waitFor(() =>
+        expect(
+          container.querySelector(
+            'svg[data-miniature-asset="' + reference + '"]',
+          ),
+        ).toBeTruthy(),
+      );
+      expect(useWeaponFit).toHaveBeenLastCalledWith(
+        undefined,
+        loadout.equipment,
+        100,
+      );
+    } finally {
+      jest.mocked(stockModel).mockImplementation(actual.stockModel);
+    }
+  });
+
+  it.each<[string, typeof realIndex]>([
+    ['missing', without],
+    ['duplicate', [...realIndex, row]],
+    ['conflicting duplicate', [...realIndex, { ...row, chassis: 'Atlas' }]],
+    ['foreign family', [...without, { ...row, family: 'vehicles' }]],
+    ['foreign type', [...without, { ...row, unitType: UnitType.VEHICLE }]],
+    ['other chassis', [...without, { ...row, chassis: 'Atlas' }]],
+    ['other weight', [...without, { ...row, tonnage: 95 }]],
+  ])('keeps the representative for a %s index entry', async (_, entries) => {
+    jest.mocked(getCanonicalUnitService().getIndex).mockResolvedValue(entries);
+    render(<EditedMiniature {...frame} sourceDefinition={source} />);
+    await waitFor(() =>
+      expect(useWeaponFit).toHaveBeenLastCalledWith(
+        { designId: reference, asset: stockModel(reference) },
+        loadout.equipment,
+        100,
+      ),
+    );
+  });
+
+  it('checks the gallery profile and live configuration even if the index agrees', async () => {
+    jest
+      .mocked(getCanonicalUnitService().getIndex)
+      .mockResolvedValue([...without, { ...row, chassis: 'Atlas' }]);
+    const { rerender } = render(
+      <EditedMiniature {...frame} chassis="Atlas" sourceDefinition={source} />,
+    );
+    await waitFor(() =>
+      expect(useWeaponFit).toHaveBeenLastCalledWith(
+        { designId: 'atlas-as7-d', asset: stockModel('atlas-as7-d') },
+        loadout.equipment,
+        100,
+      ),
+    );
+    rerender(
+      <EditedMiniature
+        {...frame}
+        sourceDefinition={source}
+        configuration={MechConfiguration.QUAD}
+      />,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('No 3D artist model');
+    rerender(
+      <EditedMiniature {...frame} sourceDefinition={source} tonnage={95} />,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('No 3D artist model');
+  });
+
+  it('keeps the unavailable state when the strict index fails', async () => {
+    jest
+      .mocked(getCanonicalUnitService().getIndex)
+      .mockRejectedValue(Error('offline'));
+    render(<EditedMiniature {...frame} sourceDefinition={source} />);
+    expect(
+      await screen.findByText('Miniature catalog unavailable.'),
+    ).toBeInTheDocument();
+    expect(useSelectedModel).toHaveBeenLastCalledWith(undefined, 'studio');
+  });
 });

@@ -113,6 +113,7 @@ function MiniatureInspector({
   const chassis = useUnitStore((s) => s.chassis);
   const tonnage = useUnitStore((s) => s.tonnage);
   const configuration = useUnitStore((s) => s.configuration);
+  const sourceDefinition = useUnitStore((s) => s.sourceDefinition);
   const equipment = useUnitStore((s) => s.equipment);
   const engineType = useUnitStore((s) => s.engineType);
   const engineRating = useUnitStore((s) => s.engineRating);
@@ -277,6 +278,7 @@ function MiniatureInspector({
                     chassis={chassis}
                     tonnage={tonnage}
                     configuration={configuration}
+                    sourceDefinition={sourceDefinition}
                     loadout={loadout}
                     angle={angle}
                     onCredit={showCreditOf}

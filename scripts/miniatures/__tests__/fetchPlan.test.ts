@@ -60,12 +60,12 @@ const PIN = {
 describe('pin and index contract', () => {
   it('reads the committed pin', () => {
     const pin = parsePin(readJson('config/miniature-packs.json'));
-    expect(pin.tag).toBe('pack-10');
-    expect(pin.baseUrl.endsWith('/releases/download/pack-10')).toBe(true);
+    expect(pin.tag).toBe('pack-11');
+    expect(pin.baseUrl.endsWith('/releases/download/pack-11')).toBe(true);
     expect(pin.index).toEqual({
       sha256:
-        '67330d5470ffb6d51ea9ec62b8e796cf348ca2c7d8c19df4639f31c3ac34ae28',
-      bytes: 908728,
+        '231356ef66f3e2a98364f39b3512046d73ddbc4ae2b932bfc4b5c0ed0ffcbeab',
+      bytes: 1136428,
     });
   });
 
@@ -465,14 +465,14 @@ describe('committed manifests', () => {
     const manifests = manifestsAt('public');
     const plan = planFetch(manifests, { bodies: null, thumbnails: false });
     const names = plan.bundles.map((b) => b.name);
-    expect(names.filter((n) => n.startsWith('gallery.'))).toHaveLength(538);
+    expect(names.filter((n) => n.startsWith('gallery.'))).toHaveLength(754);
     expect(names.filter((n) => n.startsWith('mounts.'))).toEqual([
       'mounts.panther-alley-cat-1.bin.br',
       'mounts.wasp-wsp-1l.bin.br',
       'mounts.catapult-cplt-c1.bin.br',
     ]);
     expect(names.slice(-2)).toEqual(['weapons.bin.br', 'thumbnails.bin.br']);
-    expect(names).toHaveLength(543);
+    expect(names).toHaveLength(759);
 
     const gallery = readJson('public/miniatures/manifest.json') as {
       bodies: {
@@ -501,7 +501,7 @@ describe('committed manifests', () => {
       for (const level of ['board', 'studio'])
         described.push(`miniature-weapons/${id}.${level}.glb`);
     const members = plan.bundles.flatMap((b) => b.files.map((f) => f.path));
-    expect(described).toHaveLength(4019);
+    expect(described).toHaveLength(4901);
     expect(new Set(members).size).toBe(members.length);
     expect([...members].sort()).toEqual([...described].sort());
   });
