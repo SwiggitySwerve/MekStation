@@ -1250,6 +1250,7 @@
   "src/components/gameplay/tabletop/miniatureRendering/__tests__/machinedSurface.test.ts": 2760,
   "src/components/gameplay/terrain/__tests__/TerrainArtLayer.cartography.test.tsx": 2400,
   "src/components/gameplay/terrain/__tests__/TerrainArtLayer.test.tsx": 1740,
+  "src/components/gameplay/terrain/__tests__/useBattleSky.test.ts": 1700,
   "src/components/gameplay/turnSequence/__tests__/LocalTurnBar.test.tsx": 3270,
   "src/components/gameplay/turnSequence/__tests__/MovementBandsLayer.test.tsx": 1130,
   "src/components/gameplay/turnSequence/__tests__/MovementCheckMarkers.test.tsx": 660,
