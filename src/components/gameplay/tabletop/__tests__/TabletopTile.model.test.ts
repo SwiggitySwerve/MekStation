@@ -9,7 +9,6 @@ import { tabletopChannels } from '../tabletopColor';
 import {
   buildTabletopWalls,
   isTabletopEdgeVisible,
-  tabletopBoardFloorLift,
   tabletopDirectionForEdge,
   tabletopRimEdges,
   tabletopHexVertex,
@@ -101,12 +100,10 @@ describe('tabletop tile walls', () => {
         rotationStep: step,
         project: projector(step),
         liftOf,
-        rimDrop: 30,
       });
       for (const wall of walls) {
         expect(isTabletopEdgeVisible(wall.edge, step)).toBe(true);
         const neighbour = hexNeighbors(origin)[wall.direction];
-        expect(wall.kind).toBe('step');
         expect(wall.drop).toBeCloseTo(liftOf(origin) - liftOf(neighbour), 8);
         expect(wall.drop).toBeGreaterThan(0);
         // Wall hangs straight down on screen from its own top edge.
@@ -131,40 +128,14 @@ describe('tabletop tile walls', () => {
       rotationStep: 0,
       project: projector(0),
       liftOf: () => 0,
-      rimDrop: 30,
     });
     expect(walls).toEqual([]);
   });
 
-  it('turns visible off-board faces into rim plinth walls of the given depth', () => {
+  it('knows the sides that end the board, and none without a board', () => {
     const contains = (hex: IHexCoordinate): boolean => hex.r <= 0;
-    const walls = buildTabletopWalls({
-      hex: origin,
-      rotationStep: 0,
-      project: projector(0),
-      liftOf: () => 0,
-      contains,
-      rimDrop: 12,
-    });
-    // South-east (q+1,r0) stays on board and level; south and south-west fall off.
-    expect(walls.map((wall) => [wall.edge, wall.kind])).toEqual([
-      [1, 'rim'],
-      [2, 'rim'],
-    ]);
-    expect(walls.every((wall) => wall.drop === 12)).toBe(true);
     expect(tabletopRimEdges(origin, contains)).toEqual([1, 2]);
     expect(tabletopRimEdges(origin)).toEqual([]);
-  });
-
-  it('measures the plinth floor from the lowest on-board lift and level zero', () => {
-    const rows = lookup(terrain(0, 0, -2), terrain(9, 0, -5), terrain(1, 0, 3));
-    const lift = (hex: IHexCoordinate): number =>
-      (rows.get(coordToKey(hex))?.elevation ?? 0) * 5;
-    expect(tabletopBoardFloorLift(rows, lift, (hex) => hex.q < 5)).toBe(-10);
-    const raised = lookup(terrain(0, 0, 2));
-    const raisedLift = (hex: IHexCoordinate): number =>
-      (raised.get(coordToKey(hex))?.elevation ?? 0) * 5;
-    expect(tabletopBoardFloorLift(raised, raisedLift)).toBe(0);
   });
 
   it('draws one joint per level and a seeded running-bond vertical joint', () => {
@@ -173,7 +144,6 @@ describe('tabletop tile walls', () => {
       rotationStep: 0,
       project: projector(0),
       liftOf: (hex) => (hex.q === 0 && hex.r === 0 ? 3 * levelHeight : 0),
-      rimDrop: 30,
     });
     const path = tabletopWallDetailPath(wall, levelHeight, origin);
     // Two internal level joints (between 3 levels) plus three vertical joints.

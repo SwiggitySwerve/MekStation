@@ -25,7 +25,6 @@ import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
 import type { MapInteractionState } from './useMapInteraction';
 
 import { viewerKnownTokenHexes } from '../fogVisibility';
-import { TABLETOP_PLINTH_DEPTH } from '../tabletop/TabletopTile.model';
 import { parseViewBox } from './HexMapDisplay.boardSurround';
 import {
   cameraHexCenter,
@@ -61,7 +60,7 @@ interface IHexPlace {
   readonly x: number;
   /** The middle of its top. High ground is drawn above its own hex. */
   readonly top: number;
-  /** Down to the foot of the board, which no wall goes below. */
+  /** Down to the lowest ground, which no wall goes below. */
   readonly foot: number;
 }
 
@@ -75,9 +74,7 @@ function placesOf(
     : 0;
   return hexes.map((hex) => {
     const { x, y } = cameraHexCenter(hex, layers);
-    const wall = tabletop
-      ? tabletop.lift(hex) - floor + TABLETOP_PLINTH_DEPTH
-      : 0;
+    const wall = tabletop ? tabletop.lift(hex) - floor : 0;
     return { hex, key: coordToKey(hex), x, top: y, foot: y + wall };
   });
 }

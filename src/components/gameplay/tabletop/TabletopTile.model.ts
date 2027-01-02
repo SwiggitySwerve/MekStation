@@ -3,7 +3,7 @@
  *
  * Pure presentation geometry for one raised hex on the tabletop board:
  * which side faces the camera, how far each exposed wall drops to the
- * lower neighbour or the board plinth, where the fine strata joints sit,
+ * lower neighbour, where the fine strata joints sit,
  * and where raised edges cast shadows. Wall details use a seed derived
  * from the coordinate.
  *
@@ -27,8 +27,6 @@ export interface ITabletopPoint {
 /** Ground point in tile-local space → screen-aligned point (no lift). */
 export type TabletopProjectPoint = (x: number, y: number) => ITabletopPoint;
 
-export type TabletopWallKind = 'step' | 'rim';
-
 /** Screen orientation of a visible face: right, front or left. */
 export type TabletopWallFacing = 0 | 1 | 2;
 
@@ -37,7 +35,6 @@ export interface ITabletopWall {
   readonly edge: number;
   /** `hexNeighbors` index of the neighbour across the edge. */
   readonly direction: number;
-  readonly kind: TabletopWallKind;
   readonly facing: TabletopWallFacing;
   /** Screen drop in world units from the top edge to the wall foot. */
   readonly drop: number;
@@ -50,8 +47,9 @@ export interface ITabletopWall {
   ];
 }
 
-/** Extra plinth below the lowest on-board top, so level ground has a rim. */
-export const TABLETOP_PLINTH_DEPTH = 9;
+/** Earth strata, lit from the screen's upper left: right, front, left. */
+export const EARTH_FACE = '#826848';
+export const FACE_LIGHT: readonly [number, number, number] = [0.69, 0.94, 1.14];
 
 /** Walls thinner than this are rounding noise between equal levels. */
 const MIN_WALL_DROP = 0.05;
@@ -106,10 +104,6 @@ export interface ITabletopWallInput {
   readonly project: TabletopProjectPoint;
   /** Signed screen rise of a hex (projection.lift). */
   readonly liftOf: (hex: IHexCoordinate) => number;
-  /** Playable-board membership; omitted means every neighbour is on board. */
-  readonly contains?: (hex: IHexCoordinate) => boolean;
-  /** Plinth drop used for faces at the real board edge. */
-  readonly rimDrop: number;
 }
 
 function wallPoints(
@@ -126,16 +120,14 @@ function wallPoints(
 
 /**
  * Exposed side walls of one tile, ordered by edge. Only camera-facing
- * edges qualify; a wall drops to a strictly lower on-board neighbour or,
- * at the real board edge, to the shared plinth floor.
+ * edges qualify; a wall drops to a strictly lower neighbour. Past the edge
+ * that is the land, which begins at the height of the board.
  */
 export function buildTabletopWalls({
   hex,
   rotationStep,
   project,
   liftOf,
-  contains,
-  rimDrop,
 }: ITabletopWallInput): readonly ITabletopWall[] {
   const neighbours = hexNeighbors(hex);
   const ownLift = liftOf(hex);
@@ -144,14 +136,11 @@ export function buildTabletopWalls({
     if (!isTabletopEdgeVisible(edge, rotationStep)) continue;
     const direction = tabletopDirectionForEdge(edge);
     const neighbour = neighbours[direction];
-    const offBoard = contains !== undefined && !contains(neighbour);
-    const kind: TabletopWallKind = offBoard ? 'rim' : 'step';
-    const drop = offBoard ? rimDrop : ownLift - liftOf(neighbour);
+    const drop = ownLift - liftOf(neighbour);
     if (drop <= MIN_WALL_DROP) continue;
     walls.push({
       edge,
       direction,
-      kind,
       facing: wallFacing(edge, rotationStep),
       drop,
       points: wallPoints(edge, drop, project),
@@ -172,24 +161,6 @@ export function tabletopRimEdges(
     if (!contains(neighbours[tabletopDirectionForEdge(edge)])) edges.push(edge);
   }
   return edges;
-}
-
-/**
- * Lowest top on the board (never above level 0, since missing cells are
- * level 0). The plinth hangs a fixed depth below it so every rim wall
- * reaches the same floor line.
- */
-export function tabletopBoardFloorLift(
-  terrainLookup: ReadonlyMap<string, IHexTerrain>,
-  liftOf: (hex: IHexCoordinate) => number,
-  contains?: (hex: IHexCoordinate) => boolean,
-): number {
-  let floor = 0;
-  terrainLookup.forEach((terrain) => {
-    if (contains && !contains(terrain.coordinate)) return;
-    floor = Math.min(floor, liftOf(terrain.coordinate));
-  });
-  return floor;
 }
 
 function seededFraction(hex: IHexCoordinate, salt: number): number {
@@ -223,8 +194,7 @@ export function tabletopWallDetailPath(
   hex: IHexCoordinate,
 ): string {
   const [a, b] = wall.points;
-  const band = wall.kind === 'rim' ? Math.max(levelHeight, 4) : levelHeight;
-  const safeBand = band > 0.5 ? band : wall.drop;
+  const safeBand = levelHeight > 0.5 ? levelHeight : wall.drop;
   const bandCount = Math.max(1, Math.round(wall.drop / safeBand));
   const bandHeight = wall.drop / bandCount;
   const parts: string[] = [];

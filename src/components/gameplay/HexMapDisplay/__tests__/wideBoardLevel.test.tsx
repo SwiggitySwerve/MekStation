@@ -133,8 +133,6 @@ describe.each(HEADINGS)('at heading %d', (step) => {
       rotationStep: step,
       project: (x, y) => projectTabletopVertex(x, y, 0, step),
       liftOf: board.lift,
-      contains: board.contains,
-      rimDrop: 9,
     });
     expect(keys(walls.map(({ direction }) => AROUND[direction]))).toEqual(
       keys(below),

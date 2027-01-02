@@ -12,6 +12,7 @@ import type {
 import { HEX_HEIGHT, HEX_SIZE } from '@/constants/hexMap';
 import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
 
+import { groundWithLand, landBeyond } from './HexMapDisplay.boardSurroundLand';
 import {
   projectMapPoint,
   rotateMapPoint,
@@ -38,6 +39,8 @@ export interface ITabletopProjection {
   readonly center: (hex: IHexCoordinate) => Point;
   readonly screen: (hex: IHexCoordinate) => Point;
   readonly contains: (hex: IHexCoordinate) => boolean;
+  /** The board's ground and the land past its edge, as a tile is drawn on. */
+  readonly groundLookup: () => ReadonlyMap<string, IHexTerrain>;
   /** The lowest y on a hex's middle line that the ground in front leaves clear. */
   readonly baseClearance: (hex: IHexCoordinate) => number;
   /** The same for each half, right and left, of a hex that stands on a point. */
@@ -97,14 +100,20 @@ export function createTabletopProjection(
   terrainLookup: ReadonlyMap<string, IHexTerrain>,
   rotationStep: MapIsometricRotationStep,
 ): ITabletopProjection {
-  // Include empty ground but exclude all synthetic surround tiles.
+  // Include empty ground. The land past the edge never scales the board.
   const elevations = new Map(
     hexes.map((hex) => {
       const key = coordToKey(hex);
       return [key, terrainLookup.get(key)?.elevation ?? 0] as const;
     }),
   );
-  const level = (hex: IHexCoordinate) => elevations.get(coordToKey(hex)) ?? 0;
+  // Asked for at the edge only: a surface without one needs no land.
+  const beyond = (key: string) =>
+    landBeyond(hexes, terrainLookup).terrain.get(key)?.elevation;
+  const level = (hex: IHexCoordinate) => {
+    const key = coordToKey(hex);
+    return elevations.get(key) ?? beyond(key) ?? 0;
+  };
   let maxDifference = 1;
   for (const hex of hexes) {
     const here = level(hex);
@@ -163,6 +172,7 @@ export function createTabletopProjection(
     center,
     screen,
     contains: (hex) => elevations.has(coordToKey(hex)),
+    groundLookup: () => groundWithLand(hexes, terrainLookup),
     baseClearance,
     halfClearances,
   };

@@ -39,6 +39,7 @@ import {
   orbitFrame,
   type IOrbitAnchor,
   headingToAzimuth,
+  MAX_POLAR,
   nearestHeading,
   restingPolarAngle,
   shortestTurn,
@@ -46,7 +47,6 @@ import {
 import { attachOrbitPointer } from './BattleView3D.orbitPointer';
 
 const MIN_POLAR = 0.25;
-const MAX_POLAR = 1.35;
 const SETTLE_EPSILON = 1e-3;
 /** A revealed hex keeps this far from the sides and the ends of the picture. */
 const REVEAL_MARGIN = { x: 64, y: 56 };

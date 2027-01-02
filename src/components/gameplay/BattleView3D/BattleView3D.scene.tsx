@@ -45,16 +45,14 @@ import type { BattleView3DSceneProps } from './BattleView3D.types';
 
 import { useBattleViewer } from '../battleSidesContext';
 import { PublishBoardDirections } from '../HexMapDisplay/BoardDirections';
-import { BOARD_SURROUND_BACKDROP } from '../HexMapDisplay/HexMapDisplay.boardSurroundLayer';
 import { OrbitLabels, orbitLabels } from '../overlays/OrbitLabels';
 import { OrbitMarks } from '../overlays/OrbitMarks';
 import { useLabelTextMeasure } from '../tabletop/labelTextMeasure';
-import { mixTabletopColor } from '../tabletop/tabletopColor';
 import { TagFeedback } from '../tabletop/TagFeedback';
+import { LAND_MESH_NAME, LandBeyond } from './BattleView3D.beyond';
 import { CameraRig } from './BattleView3D.camera';
 import { useHoverDispatch } from './BattleView3D.hover';
 import {
-  boardGroundColour,
   buildBoard3D,
   buildTokens3D,
   ORBIT_FOV,
@@ -111,7 +109,8 @@ function hitAt({ gl, camera, scene }: RootState, x: number, y: number) {
     camera,
   );
   const [nearest] = raycaster.intersectObject(scene, true);
-  return nearest?.instanceId === undefined
+  return nearest?.instanceId === undefined ||
+    nearest.object.name === LAND_MESH_NAME
     ? null
     : {
         index: nearest.instanceId,
@@ -276,11 +275,6 @@ export default function BattleView3DScene({
     () => buildBoard3D(radius, hexTerrain),
     [radius, hexTerrain],
   );
-  const background = useMemo(
-    () =>
-      mixTabletopColor(boardGroundColour(board), BOARD_SURROUND_BACKDROP, 0.5),
-    [board],
-  );
   const viewer = useBattleViewer(viewerSide);
   const tokens3d = useMemo(
     () => buildTokens3D(tokens, board, validTargetUnitIds, viewer),
@@ -343,10 +337,11 @@ export default function BattleView3DScene({
         onPointerMissed={() => hover(null)}
         data-testid="battle-view-3d-canvas"
       >
-        <color attach="background" args={[background]} />
+        <color attach="background" args={[board.beyond.haze]} />
         <hemisphereLight args={['#ffffff', '#4b4636', HEMISPHERE_INTENSITY]} />
         <directionalLight position={[18, 30, 12]} intensity={SUN_INTENSITY} />
         <Terrain board={board} hover={hover} onHexClick={onHexClick} />
+        <LandBeyond board={board} hover={hover} />
         <BattlefieldRoads board={board} />
         <BattlefieldScenery board={board} tokens={tokens3d} />
         <MapPinLayer3D board={board} />

@@ -13,7 +13,6 @@ import {
   SECONDARY_TARGET_RING_COLOR,
 } from '../../UnitToken/tokenVisuals';
 import {
-  boardGroundColour,
   buildBoard3D,
   buildTokens3D,
   fitCameraDistance,
@@ -215,21 +214,6 @@ describe('terrainColour', () => {
     }
     expect(terrainColour(terrain(0, 0, 0, TerrainType.Mines))).toBe(
       terrainColour(undefined),
-    );
-  });
-
-  it('carries each map’s palette beyond the board without depending on tile order', () => {
-    const snow = terrain(0, 0, 0, TerrainType.Snow, 1);
-    const sand = terrain(1, 0, 0, TerrainType.Sand, 1);
-    expect(boardGroundColour(buildBoard3D(0, [snow]))).toBe(
-      terrainColour(snow),
-    );
-    expect(boardGroundColour(buildBoard3D(0, [snow]))).not.toBe(
-      boardGroundColour(buildBoard3D(0, [])),
-    );
-    const mixed = buildBoard3D(1, [snow, sand]);
-    expect(boardGroundColour(mixed)).toBe(
-      boardGroundColour({ ...mixed, hexes: [...mixed.hexes].reverse() }),
     );
   });
 

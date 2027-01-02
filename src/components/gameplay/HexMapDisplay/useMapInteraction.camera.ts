@@ -12,7 +12,6 @@ import {
 import { type IBoardSize, boardHexes } from '@/utils/gameplay/boardShape';
 import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 
-import { TABLETOP_PLINTH_DEPTH } from '../tabletop/TabletopTile.model';
 import {
   cameraPlace,
   homeHeading,
@@ -38,6 +37,9 @@ import {
   nearestClearView,
   type ICameraFitHex,
 } from './useMapInteraction.focusPlacement';
+
+/** Kept free below the front hexes of the board, for the line at its edge. */
+const EDGE_ROOM = 9;
 
 export interface ViewBox {
   x: number;
@@ -573,7 +575,7 @@ function clearTurnButtons(input: BoardInput, fit: IBoardFit): IBoardFit {
   }
   const half = (HEX_HEIGHT * TABLETOP_DEPTH) / 2;
   const top = first - half,
-    bottom = last + half + TABLETOP_PLINTH_DEPTH;
+    bottom = last + half + EDGE_ROOM;
   const k = fitScale(viewBox, viewport);
   const { zoom, pan } = fit.target;
   const span = bottom - top;
