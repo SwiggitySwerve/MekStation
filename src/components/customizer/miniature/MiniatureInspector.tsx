@@ -133,6 +133,8 @@ function MiniatureInspector({
   const [collapsed, setCollapsed] = useState(false);
   const drag = useRef<{ x: number; angle: number } | null>(null);
   const [credit, setCredit] = useState<IMiniatureCredit>();
+  const [inspectionTarget, setInspectionTarget] =
+    useState<HTMLDivElement | null>(null);
   const [creditOpen, setCreditOpen] = useState(false);
   const headingId = useId();
   const bodyId = useId();
@@ -266,10 +268,24 @@ function MiniatureInspector({
           {unassignedMessage(unassigned)}
         </p>
         {!collapsed && (
+          <div
+            ref={setInspectionTarget}
+            className={styles.inspection}
+            aria-live="polite"
+          />
+        )}
+        {!collapsed && (
           <div id={bodyId} className={styles.body}>
             <div
               className={styles.stage}
               onPointerDown={(event) => {
+                // React also bubbles events from the inspection portal. Only
+                // capture a drag that started on the actual model surface.
+                if (
+                  !(event.target instanceof Node) ||
+                  !event.currentTarget.contains(event.target)
+                )
+                  return;
                 drag.current = { x: event.clientX, angle };
                 event.currentTarget.setPointerCapture?.(event.pointerId);
               }}
@@ -304,6 +320,7 @@ function MiniatureInspector({
                     loadout={loadout}
                     angle={angle}
                     onCredit={showCreditOf}
+                    inspectionTarget={inspectionTarget}
                   />
                 </Suspense>
               </ErrorBoundary>
@@ -312,7 +329,7 @@ function MiniatureInspector({
               <div className={styles.optionRow}>
                 <fieldset className="min-w-0">
                   <legend className="text-text-theme-secondary mb-1 text-sm">
-                    <span className="sr-only">Model </span>Detail
+                    Image detail
                   </legend>
                   <div className={styles.segmented}>
                     {MINIATURE_DETAILS.map((value) => (

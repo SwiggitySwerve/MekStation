@@ -2,6 +2,7 @@ import React, { memo, useEffect, useMemo, useState } from 'react';
 
 import { GameSide } from '@/types/gameplay';
 
+import type { IWeaponFit } from '../miniatureSwaps/fitWeapons';
 import type { IWorkshopItem } from './catalog';
 import type { IEquippedPart } from './loadout/equippedModel';
 import type { IMiniatureLoadout } from './loadout/types';
@@ -15,6 +16,7 @@ import {
   projectMechModel,
   type IMechMeshBounds,
 } from '../tabletop/mechMesh';
+import { placeOnGround } from '../tabletop/mechMeshGround';
 import { paintedPalette } from '../tabletop/mechPalette';
 import {
   useMiniatureCanvas,
@@ -23,7 +25,11 @@ import {
 } from '../tabletop/miniatureRendering/miniatureImage';
 import { studioCamera } from '../tabletop/miniatureRendering/studioCamera';
 import { BASE_RADIUS } from '../tabletop/tabletopMiniature';
-import { DEFAULT_MINIATURE_ANGLE } from './loadout/view';
+import {
+  DEFAULT_MINIATURE_ANGLE,
+  DEFAULT_MINIATURE_DETAIL,
+  mountLabel,
+} from './loadout/view';
 
 /** Keep the base and the studio scale stable. Only enlarge the frame when
  * the actual projection would clip a newly placed part or its keyline. */
@@ -56,20 +62,27 @@ const EMPTY_BOUNDS: IMechMeshBounds = {
 
 /** Use the same curved profiles while dragging. Refine the lighting and
  * sampling when rotation settles, without queuing the intervening views. */
-function useStudioDensity(angle: number, compact: boolean) {
+function useStudioDensity(
+  angle: number,
+  compact: boolean,
+  detail = DEFAULT_MINIATURE_DETAIL,
+) {
   const [settled, setSettled] = useState(angle);
   useEffect(() => {
     if (compact || angle === settled) return;
     const timer = setTimeout(() => setSettled(angle), 110);
     return () => clearTimeout(timer);
   }, [angle, settled, compact]);
-  return compact ? 3 : settled === angle ? 11 : 4;
+  if (compact) return 3;
+  const density = Math.ceil((11 * detail) / DEFAULT_MINIATURE_DETAIL);
+  return settled === angle ? density : Math.min(4, density);
 }
 
 interface ISculptProps {
   readonly item: IWorkshopItem;
   readonly loadout?: IMiniatureLoadout;
   readonly fixed?: readonly IEquippedPart[];
+  readonly drawnFit?: IWeaponFit;
   readonly angle?: number;
   readonly posture?: MechPosture;
   readonly tabletop?: boolean;
@@ -87,6 +100,7 @@ export const Sculpt = memo(function Sculpt({
   angle = DEFAULT_MINIATURE_ANGLE,
   loadout,
   fixed,
+  drawnFit,
   posture = MechPosture.Standing,
   tabletop = false,
   current = false,
@@ -110,7 +124,10 @@ export const Sculpt = memo(function Sculpt({
     [body, scaleForMap, item.tonnage],
   );
   const exterior = useMemo(
-    () => (showInternals ? parts.filter((p) => !p.style?.internal) : parts),
+    () =>
+      showInternals && parts.some((p) => p.style?.internal)
+        ? parts.filter((p) => !p.style?.internal)
+        : parts,
     [parts, showInternals],
   );
   const mounted = useMemo(
@@ -134,7 +151,11 @@ export const Sculpt = memo(function Sculpt({
     () => ({ headingSteps: angle / 60, posture, twistSteps: 0 }),
     [angle, posture],
   );
-  const density = useStudioDensity(angle, !!mapScale || !loadout || current);
+  const density = useStudioDensity(
+    angle,
+    !!mapScale || !loadout || current,
+    silhouette ? undefined : detail,
+  );
   const image = useMiniatureImage(
     exterior.length ? exterior : undefined,
     pose,
@@ -178,6 +199,22 @@ export const Sculpt = memo(function Sculpt({
         ? parts.reduce((sum, p) => sum + (p.skin?.indices.length ?? 0) / 3, 0)
         : undefined,
   };
+  // A fitted mesh combines weapons by material. Mark the actual connection
+  // point, even when a neighboring section is between it and the camera.
+  const selectedGun =
+    image && !silhouette && !mapScale && selectedInstanceId
+      ? drawnFit?.weapons.find(
+          ({ mount }) => mount.instanceId === selectedInstanceId,
+        )
+      : undefined;
+  const point = useMemo(
+    () =>
+      selectedGun &&
+      placeOnGround(exterior, pose, camera).projectPoint(
+        selectedGun.seat.origin,
+      ),
+    [selectedGun, exterior, pose, camera],
+  );
   if (silhouette)
     return (
       <svg
@@ -277,6 +314,30 @@ export const Sculpt = memo(function Sculpt({
         )}
       </g>
       {inner.length > 0 && <g strokeLinejoin="round">{inner}</g>}
+      {selectedGun && point && (
+        <g
+          data-instance-id={selectedGun.mount.instanceId}
+          data-highlighted="true"
+          fill="none"
+          pointerEvents="none"
+        >
+          <title>{mountLabel(selectedGun.mount)}</title>
+          <circle
+            cx={point[0]}
+            cy={point[1]}
+            r={3.4}
+            stroke="#10151e"
+            strokeWidth={1.8}
+          />
+          <circle
+            cx={point[0]}
+            cy={point[1]}
+            r={3.4}
+            stroke="#ffcf65"
+            strokeWidth={0.9}
+          />
+        </g>
+      )}
       {highlight.length > 0 && (
         <path
           d={highlight.join('')}

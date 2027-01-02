@@ -16,8 +16,12 @@ import type { IMiniatureMount, VoxelDetail } from './loadout/types';
 import type { StockLoadState } from './stockLoadout';
 import type { IWorkshopVariant } from './stockVariants';
 
+import { InternalEquipment } from './EquipmentInspection';
 import { mountStyle } from './loadout/mountStyle';
-import { MINIATURE_DETAILS as VOXEL_DETAILS } from './loadout/view';
+import {
+  MINIATURE_DETAILS as VOXEL_DETAILS,
+  mountPlacement,
+} from './loadout/view';
 import { stockDesignName } from './stockVariants';
 
 const control =
@@ -26,10 +30,7 @@ const control =
 const pressed =
   'aria-pressed:border-tactical-primary aria-pressed:bg-tactical-primary/10 aria-pressed:text-tactical-primary';
 
-export function mountPlacement(mount: IMiniatureMount): string {
-  const where = mount.location ?? 'Unassigned';
-  return mount.isRearMounted ? where + ' · Rear' : where;
-}
+export { mountPlacement } from './loadout/view';
 
 export function StockControls(props: {
   readonly chassis: string;
@@ -170,6 +171,12 @@ export function StockControls(props: {
             Retry
           </Button>
         </div>
+      )}
+      {state.status === 'ready' && props.showInternals && (
+        <InternalEquipment
+          equipment={mounts}
+          selected={props.selectedInstanceId}
+        />
       )}
       {state.status === 'ready' && (
         <Disclosure

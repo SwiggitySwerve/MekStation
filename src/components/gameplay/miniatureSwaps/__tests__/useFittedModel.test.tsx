@@ -97,9 +97,34 @@ it('keeps the model on show until a swapped weapon is there', async () => {
   const before = result.current.parts;
   rerender({ guns: arm('large-laser') });
   expect(result.current.parts).toBe(before);
+  expect(result.current.drawnFit).toBeUndefined();
   await waitFor(() => expect(result.current.loading).toBe(false));
+  expect(result.current.drawnFit?.weapons[0].mount.equipmentId).toBe(
+    'large-laser',
+  );
   expect(drawnWeapons(result.current.parts)).not.toBe(PPC);
   expect(drawnWeapons(result.current.parts)).toBeGreaterThan(0);
+});
+
+it('reports current identities and omissions when the drawn geometry is reused', async () => {
+  const { result, rerender } = show({ guns: arm('ppc') });
+  await waitFor(() => expect(drawnWeapons(result.current.parts)).toBe(PPC));
+  const before = result.current.parts;
+  const replacement = { ...arm('ppc')[0], instanceId: 'copy' };
+  const unplaced = { ...replacement, instanceId: 'spare', location: undefined };
+  rerender({ guns: [replacement, unplaced] });
+  expect(result.current.parts).toBe(before);
+  expect(result.current.drawnFit?.weapons[0].mount).toBe(replacement);
+  expect(result.current.drawnFit?.leftOff).toEqual([unplaced]);
+  expect(loadWeapon).toHaveBeenCalledTimes(1);
+  rerender({ guns: [replacement] });
+  expect(result.current.drawnFit?.leftOff).toEqual([]);
+  act(() => result.current.retry());
+  expect(result.current.parts).toBe(before);
+  expect(result.current.drawnFit).toBeUndefined();
+  await waitFor(() =>
+    expect(result.current.drawnFit?.weapons[0].mount).toBe(replacement),
+  );
 });
 
 it('shows the last weapon asked for, though an earlier one arrives later', async () => {
@@ -144,6 +169,7 @@ it('shows the bare body, with a warning, when a weapon cannot be loaded', async 
   const { result, rerender } = show({ guns: arm('ppc') });
   await waitFor(() => expect(result.current.parts).toBeDefined());
   expect(result.current).toMatchObject({ armed: false, failed: false });
+  expect(result.current.drawnFit).toBeUndefined();
   expect(drawnWeapons(result.current.parts)).toBe(0);
   expect(warn).toHaveBeenCalled();
   // The bare body stays while the next weapon is on its way.
@@ -156,6 +182,9 @@ it('shows the bare body, with a warning, when a weapon cannot be loaded', async 
     expect(drawnWeapons(result.current.parts)).toBeGreaterThan(0),
   );
   expect(result.current.armed).toBe(true);
+  expect(result.current.drawnFit?.weapons[0].mount.equipmentId).toBe(
+    'large-laser',
+  );
 });
 
 it('reports a body which cannot be loaded, and loads all again on retry', async () => {

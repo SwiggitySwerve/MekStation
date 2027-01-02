@@ -4,6 +4,7 @@
  * unavailable placeholder when no artist model exists.
  */
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { logger } from '@/utils/logger';
@@ -17,6 +18,7 @@ import {
   indexEditorBodies,
   type IEditorBodyIndex,
 } from './editorBody';
+import { InternalEquipment, WeaponOmissions } from './EquipmentInspection';
 import { Sculpt } from './Sculpt';
 
 /** Only an index is needed. Never read the saved design over an unsaved edit. */
@@ -28,6 +30,7 @@ export function EditedMiniature({
   angle,
   loadout,
   onCredit,
+  inspectionTarget,
 }: IEditedMiniatureProps): React.ReactElement {
   const [index, setIndex] = useState<IEditorBodyIndex | null>();
   useEffect(() => {
@@ -61,7 +64,13 @@ export function EditedMiniature({
     [index, chassis, tonnage, configuration, sourceDefinition],
   );
 
-  const { parts: fixed, loading } = useFittedModel(
+  const {
+    parts: fixed,
+    loading,
+    armed,
+    drawnFit,
+    failed,
+  } = useFittedModel(
     matched?.armory,
     useWeaponFit(matched?.armory, loadout.equipment, tonnage),
     { body: matched?.bareBody, print: matched?.defaultAsset },
@@ -97,6 +106,28 @@ export function EditedMiniature({
       className="flex size-full min-h-0 flex-col"
       aria-label={`${chassis || 'Custom'} · ${configuration} · ${tonnage} t`}
     >
+      {inspectionTarget &&
+        createPortal(
+          <>
+            {matched?.armory && fixed?.length && !armed ? (
+              <p className="text-warning text-sm">
+                Weapon models unavailable. The preview may omit weapons.
+              </p>
+            ) : drawnFit ? (
+              // The editor already counts items still awaiting a location.
+              <WeaponOmissions
+                items={drawnFit.leftOff.filter((mount) => mount.location)}
+              />
+            ) : null}
+            {loadout.showInternals && (
+              <InternalEquipment
+                equipment={loadout.equipment}
+                selected={loadout.selectedInstanceId}
+              />
+            )}
+          </>,
+          inspectionTarget,
+        )}
       <div className="min-h-0 flex-1">
         {matched && fixed?.length ? (
           <Sculpt
@@ -104,6 +135,7 @@ export function EditedMiniature({
             angle={angle}
             loadout={loadout}
             fixed={fixed}
+            drawnFit={drawnFit}
           />
         ) : (
           <div
@@ -115,7 +147,9 @@ export function EditedMiniature({
               ? 'Loading 3D model…'
               : index === null
                 ? 'Miniature catalog unavailable.'
-                : 'No 3D artist model available for this chassis.'}
+                : failed
+                  ? 'Miniature files unavailable.'
+                  : 'No 3D artist model available for this chassis.'}
           </div>
         )}
       </div>

@@ -227,7 +227,9 @@ it('identifies the current draft and groups its live angle with the rotation con
   );
   expect(slider).toHaveAttribute('aria-valuetext', '113 degrees');
   expect(within(rotation).getByText('113°')).toBeVisible();
-  expect(within(panel).getByText('Detail')).toBeVisible();
+  expect(
+    within(panel).getByRole('group', { name: 'Image detail' }),
+  ).toBeVisible();
 });
 
 it('rotates, changes detail and exposes internals by touch or keyboard', async () => {

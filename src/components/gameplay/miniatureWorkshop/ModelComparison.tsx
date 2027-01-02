@@ -193,7 +193,12 @@ export function ModelComparison({
           ? 'Studio'
           : 'Studio · Drag To Rotate',
     model: fixed ? (
-      <Sculpt {...dims} loadout={loadout} fixed={fixed} />
+      <Sculpt
+        {...dims}
+        loadout={loadout}
+        fixed={fixed}
+        drawnFit={studio.drawnFit}
+      />
     ) : (
       <div
         role="status"
@@ -322,7 +327,11 @@ export function ModelComparison({
           onSelect={select}
         />
         {fit && studio.armed && (
-          <WeaponShapes designId={variant.id} fit={fit} />
+          <WeaponShapes
+            designId={variant.id}
+            fit={fit}
+            pending={!studio.drawnFit}
+          />
         )}
         <div
           id={appearanceId}

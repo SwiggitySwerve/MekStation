@@ -86,7 +86,11 @@ export function useFittedModel(
   level: MiniatureLevel,
   loadout: readonly IMiniatureMount[] | undefined,
   tonnage: number,
-): Shown & { readonly armed: boolean } {
+): Shown & {
+  readonly armed: boolean;
+  /** Only when the visible assembly represents this exact request. */
+  readonly drawnFit?: IWeaponFit;
+} {
   const { subject, plan } = usePlan(body, fit, level);
   const [result, setResult] = useState<IResult>();
   const [attempt, setAttempt] = useState(0);
@@ -126,14 +130,19 @@ export function useFittedModel(
     loadout,
     tonnage,
   );
-  if (armed)
+  if (armed) {
+    const loading = !plan || last?.plan !== plan || last.attempt !== attempt;
     return {
       armed,
       parts: last?.parts,
-      loading: last?.plan !== plan || last?.attempt !== attempt || !plan,
+      loading,
+      // A plan may reuse identical triangles for a different instance or
+      // different omitted companions. The current fit owns their identities.
+      drawnFit: !loading && last?.parts?.length && fit ? fit : undefined,
       failed: false,
       retry: (): void => setAttempt((n) => n + 1),
     };
+  }
   return {
     ...other,
     armed,

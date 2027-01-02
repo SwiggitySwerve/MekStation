@@ -273,6 +273,37 @@ describe('workshop stock controls', () => {
     expect(loadouts()[0]?.selectedInstanceId).toBeUndefined();
   });
 
+  it('counts identical internals together only at the same location and keeps the current item', async () => {
+    const ecm = mounts['marauder-mad-3r'][2];
+    const items = [
+      ecm,
+      { ...ecm, instanceId: 'second' },
+      { ...ecm, instanceId: 'third', location: MechLocation.LEFT_TORSO },
+    ];
+    setup(
+      jest.fn(
+        async (id: string): Promise<readonly IMiniatureMount[]> =>
+          id === 'marauder-mad-3r' ? items : [],
+      ),
+    );
+    await act(async () => undefined);
+    fireEvent.click(screen.getByText(/3 stock items/));
+    fireEvent.click(
+      screen.getAllByRole('button', {
+        name: /Guardian ECM Suite.*Internal/,
+      })[1],
+    );
+    const list = screen.getByRole('list', { name: 'Internal equipment' });
+    expect(screen.getByText('Internal equipment · 3')).toBeVisible();
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows.map((row) => row.textContent)).toEqual([
+      '2 × Guardian ECM Suite · Center Torso',
+      'Guardian ECM Suite · Left Torso',
+    ]);
+    expect(rows[0]).toHaveAttribute('aria-current', 'true');
+    expect(rows[1]).not.toHaveAttribute('aria-current');
+  });
+
   it('opens the internals to show an internal item that is chosen', async () => {
     setup();
     await act(async () => undefined);
@@ -289,6 +320,18 @@ describe('workshop stock controls', () => {
       showInternals: true,
       selectedInstanceId: 'mount:Center Torso:ecm:0',
     });
+    const inside = screen.getByRole('list', { name: 'Internal equipment' });
+    expect(inside).toHaveTextContent('Guardian ECM Suite · Center Torso');
+    expect(inside).not.toHaveTextContent('PPC');
+    expect(within(inside).getByRole('listitem')).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    fireEvent.click(internals);
+    expect(
+      screen.queryByRole('list', { name: 'Internal equipment' }),
+    ).toBeNull();
+    expect(screen.getByRole('list', { name: 'Stock equipment' })).toBeVisible();
   });
 
   it('reports a design choice and never shows the previous parts while the next loads', async () => {

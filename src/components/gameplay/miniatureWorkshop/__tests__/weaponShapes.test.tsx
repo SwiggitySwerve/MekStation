@@ -113,7 +113,8 @@ it('lists the weapons it draws and says which it does not', async () => {
       .getAllByRole('combobox')
       .map((s) => (s as HTMLSelectElement).labels![0].textContent),
   ).toEqual(['PPC · Left Arm', 'PPC · Right Arm']);
-  expect(section).toHaveTextContent('Not Shown On This Model: Long Tom.');
+  await within(section).findByText('1 weapon missing from preview');
+  expect(section).toHaveTextContent('Long Tom · Unassigned');
   const [first] = (await picker('PPC · Left Arm')).options;
   expect(first.selected).toBe(true);
   expect(first.textContent).toMatch(/^[A-Z]/);
@@ -248,6 +249,127 @@ it('offers no shapes when no weapon is fitted', async () => {
   await waitFor(() => expect(loadAssetSurfaces).toHaveBeenCalled());
   await act(async () => {});
   expect(screen.queryByRole('group', { name: 'Weapon Shapes' })).toBeNull();
+});
+
+it('keeps shape choices usable without announcing omissions for a pending assembly', async () => {
+  jest.mocked(loadWeapon).mockImplementation(() => new Promise(() => {}));
+  compare();
+  await waitFor(() => expect(loadWeapon).toHaveBeenCalled());
+  expect(await picker('PPC · Left Arm')).toBeEnabled();
+  expect(screen.queryByText(/missing from preview/)).toBeNull();
+});
+
+it('names every omission even when the body could not show a single weapon', () => {
+  const rear = { ...GUNS[0], isRearMounted: true };
+  const { rerender } = render(
+    <WeaponShapes
+      designId={design}
+      fit={{ weapons: [], leftOff: [rear, GUNS[1]] }}
+    />,
+  );
+  expect(screen.queryByRole('group', { name: 'Weapon Shapes' })).toBeNull();
+  const warning = screen.getByText('2 weapons missing from preview');
+  expect(warning).toBeVisible();
+  fireEvent.click(warning);
+  const list = screen.getByRole('list', {
+    name: 'Weapons missing from preview',
+  });
+  expect(
+    within(list)
+      .getAllByRole('listitem')
+      .map((row) => row.textContent),
+  ).toEqual(['PPC · Left Arm · Rear', 'PPC · Right Arm']);
+  rerender(
+    <WeaponShapes designId={design} fit={{ weapons: [], leftOff: [] }} />,
+  );
+  expect(screen.queryByText(/missing from preview/)).toBeNull();
+});
+
+it('marks the selected fitted weapon only on the Workshop model', async () => {
+  const { container } = compare();
+  await picker('PPC · Left Arm');
+  const marker = () => container.querySelector('[data-highlighted="true"]');
+  await waitFor(() =>
+    expect(container.querySelector('svg image')).toBeTruthy(),
+  );
+  expect(marker()).toBeNull();
+  fireEvent.click(screen.getByText(/3 stock items/));
+  fireEvent.click(screen.getByRole('button', { name: /PPC.*Right Arm/ }));
+  expect(marker()).toHaveAttribute('data-instance-id', GUNS[1].instanceId);
+  expect(marker()).toHaveTextContent('PPC · Right Arm');
+  fireEvent.click(screen.getByRole('button', { name: 'Compare Current Map' }));
+  await waitFor(() =>
+    expect(
+      container.querySelector('[data-sculpt="current"] image'),
+    ).toBeTruthy(),
+  );
+  expect(container.querySelectorAll('[data-highlighted="true"]')).toHaveLength(
+    1,
+  );
+  expect(marker()?.closest('svg')).toHaveAttribute('data-sculpt', 'candidate');
+  fireEvent.click(screen.getByRole('button', { name: /Long Tom.*Unassigned/ }));
+  expect(marker()).toBeNull();
+});
+
+it('clears the editor inspection when unmounted and separates unavailable files from omissions', async () => {
+  jest.mocked(getCanonicalUnitService).mockReturnValue({
+    getIndex: async () => workshopEntries(),
+  } as unknown as ReturnType<typeof getCanonicalUnitService>);
+  const target = document.createElement('div');
+  document.body.appendChild(target);
+  const here = within(target);
+  const unassigned = {
+    instanceId: 'ecm',
+    name: 'Guardian ECM Suite',
+    equipmentId: 'guardian-ecm',
+  };
+  const missing = gun('Extra PPC', 'ppc', MechLocation.LEFT_LEG);
+  const view = (equipment: readonly IMiniatureMount[]) => (
+    <EditedMiniature
+      chassis="Marauder"
+      tonnage={75}
+      configuration={MechConfiguration.BIPED}
+      angle={30}
+      inspectionTarget={target}
+      loadout={{
+        equipment,
+        detail: 4,
+        showInternals: true,
+        selectedInstanceId: GUNS[0].instanceId,
+      }}
+    />
+  );
+  const { container, rerender, unmount } = render(
+    view([GUNS[0], missing, GUNS[2], unassigned]),
+  );
+  try {
+    await here.findByText('1 weapon missing from preview');
+    expect(target).toHaveTextContent('Extra PPC · Left Leg');
+    expect(target).not.toHaveTextContent('Long Tom');
+    expect(
+      here.getByRole('list', { name: 'Internal equipment' }),
+    ).toHaveTextContent('Guardian ECM Suite · Unassigned');
+    expect(container.querySelector('[data-highlighted]')).toHaveAttribute(
+      'data-instance-id',
+      GUNS[0].instanceId,
+    );
+    rerender(view([GUNS[0]]));
+    expect(here.queryByText(/missing from preview/)).toBeNull();
+    expect(
+      here.getByText('No internal equipment in this loadout.'),
+    ).toBeVisible();
+    jest.mocked(loadWeapon).mockRejectedValue(Error('offline'));
+    rerender(view([GUNS[1], missing]));
+    expect(container.querySelector('[data-highlighted]')).toBeNull();
+    expect(here.queryByText(/missing from preview/)).toBeNull();
+    await here.findByText(/Weapon models unavailable/);
+    expect(here.queryByText(/missing from preview/)).toBeNull();
+    expect(container.querySelector('[data-highlighted]')).toBeNull();
+    unmount();
+    expect(target).toBeEmptyDOMElement();
+  } finally {
+    target.remove();
+  }
 });
 
 it('shows a chosen body without guns, and no shapes for it', async () => {

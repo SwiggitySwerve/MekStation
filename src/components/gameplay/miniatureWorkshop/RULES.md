@@ -1,5 +1,13 @@
 # Miniature Workshop
 
+## Inspecting the preview
+
+The Workshop and Customizer mark a selected fitted weapon at its connection point. The ring follows the current projection, including a point on the far side. A pending edit can keep the previous picture, but only a completed fit supplies markers and omission notices. A missing file gets a separate explanation. Map views and silhouettes stay unmarked.
+
+**Internals** lists internal equipment from the active loadout by location. An item without a location stays unassigned. The Customizer counts unassigned items separately and names assigned weapons without a compatible position, even when none fit. **Image detail** changes the resolution of the studio picture. None of these controls changes equipment, artwork, saved identity or battle rules.
+
+## Catalog and artwork
+
 The workshop and both battle views share the [stock model catalog](../miniatureAssets/catalog.ts). The [conversion guide](../../../../scripts/miniatures/README.md) describes how to add reviewed source files. The workshop never reads match data.
 
 - When the default is `unarmed`, [Automatic](../miniatureAssets/gallery.ts) uses the shared body unless a reviewed armor model in that profile lists the exact stock ID in `automaticFor`. A body with connection points in the [weapon manifest](../../../../public/miniature-weapons/manifest.json) carries the design's weapons there, and [one rule](../miniatureSwaps/fittedBody.ts) decides when. The body chosen by hand shows no guns. Explicit appearances and the existing opt-in switch still take priority. Other profiles keep their design-specific prints. See the [miniature contract](../../../../docs/miniature-weapon-mounts.md).

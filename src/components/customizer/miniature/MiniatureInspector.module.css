@@ -74,8 +74,42 @@
   padding: 6px 12px;
 }
 
+.inspection:empty,
 .notice:empty {
   display: none;
+}
+
+.inspection {
+  display: grid;
+  flex-shrink: 0;
+  gap: 8px;
+  margin: 0 12px 4px;
+  overflow-wrap: anywhere;
+}
+
+/* Long inventories scroll separately so their switch and the model stay in reach. */
+.inspection > div {
+  max-height: 10rem;
+  overflow-y: auto;
+}
+
+@media (max-width: 1023px) {
+  .inspection > div {
+    max-height: clamp(3rem, 8.5dvh, 6rem);
+  }
+
+  .inspection:has(details[open]) {
+    max-height: 7.25rem;
+    overflow-y: auto;
+  }
+
+  .panel:has(.inspection details[open]) {
+    max-height: 60%;
+  }
+
+  .panel:has(.inspection details[open]) .stage {
+    height: clamp(7.75rem, 16dvh, 10rem);
+  }
 }
 
 .notice {

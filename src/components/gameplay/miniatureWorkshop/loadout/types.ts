@@ -8,7 +8,7 @@ import type { IUnitDefinitionReference } from '@/types/unit/UnitDefinition';
 
 import type { IMiniatureCredit } from '../../miniatureAssets/pack';
 
-/** Number of steps in one original model-space unit. */
+/** Model detail level. Artist previews vary image sampling, never mesh geometry. */
 export type VoxelDetail = 1 | 2 | 4;
 export interface IMiniatureMount {
   readonly instanceId: string;
@@ -77,4 +77,6 @@ export interface IEditedMiniatureProps {
   angle: number;
   /** Told who made the model on show, or nothing while none is shown. */
   onCredit?: (credit: IMiniatureCredit | undefined) => void;
+  /** Outside the drag surface, so inspection never covers the model. */
+  inspectionTarget?: HTMLElement | null;
 }
