@@ -48,6 +48,9 @@ export interface IBattlefieldBoard {
   readonly at: (q: number, r: number) => number;
 }
 
+/** How far apart two rows are, with hex centres one apart. */
+export const ROW_HEIGHT = 0.8660254;
+
 const boards = new Map<string, IBattlefieldBoard>();
 
 /** The board of a size, built on first use. */
@@ -79,7 +82,7 @@ export function boardOf(size: IBoardSize): IBattlefieldBoard {
     q: hexes.map((h) => h.q),
     r: hexes.map((h) => h.r),
     u: hexes.map((h) => h.q + h.r / 2),
-    v: hexes.map((h) => h.r * 0.8660254),
+    v: hexes.map((h) => h.r * ROW_HEIGHT),
     near,
     beside,
     onEdge: near.map((n) => n.length < 6),

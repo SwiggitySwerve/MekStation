@@ -26,6 +26,7 @@ import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
 import { useGameplaySelector } from '@/stores/useGameplayStore';
+import { boardOfBattle } from '@/utils/gameplay/boardShape';
 import { heatToCome } from '@/utils/gameplay/heatToCome';
 import { stayOrders } from '@/utils/gameplay/movement';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
@@ -63,6 +64,7 @@ import { withoutUnitOrders } from './GameplayLayout.unitOrders';
 import { BoardDirectionsProvider } from './HexMapDisplay/BoardDirections';
 import { TacticalTurnRail } from './TacticalTurnRail';
 import { LocalTurnBar } from './turnSequence/LocalTurnBar';
+import { useBoardSize } from './useBoardSize';
 
 type PhaseQueueProjection = React.ComponentProps<
   typeof TacticalTurnRail
@@ -398,6 +400,7 @@ export function GameplayLayoutView(
       selectedUnit={selectedUnitModel.selectedUnit}
     />
   );
+  const boardSize = useBoardSize(boardOfBattle(session.config));
   return (
     <BattleSidesProvider units={session.units} viewer={viewerSideOf(view)}>
       <ElectedSpottersProvider>
@@ -405,7 +408,7 @@ export function GameplayLayoutView(
           className={`flex h-full min-h-0 flex-col overflow-hidden ${className}`}
           data-testid="gameplay-layout"
         >
-          <BoardDirectionsProvider key={session.id}>
+          <BoardDirectionsProvider key={session.id} size={boardSize}>
             <PlayableBattle
               fullscreen={fullscreen}
               view={view}

@@ -27,7 +27,13 @@ import { TRIAL_SITES } from './trialSites';
 type HexagonRadius = (typeof SUPPORTED_MAP_RADII)[number];
 
 const SITES = Object.entries(TRIAL_SITES)
-  .filter(([landform]) => !worksRefusal(landform as Landform, hexagonOf(8)))
+  .filter(
+    ([landform]) =>
+      !worksRefusal(
+        { landform: landform as Landform, settlement: 'none' },
+        hexagonOf(8),
+      ),
+  )
   .flatMap(([landform, waters]) =>
     Object.entries(waters).map(
       ([water, site]) => [`${landform} ${water}`, () => site] as const,
@@ -45,7 +51,12 @@ const COLD = (
     [
       `${climate} ${landform} ${water}`,
       (seed: number, radius: number) =>
-        siteProfile(undefined, seed, { climate, landform, water }, radius),
+        siteProfile(
+          undefined,
+          seed,
+          { climate, landform, water, settlement: 'none' },
+          radius,
+        ),
     ] as const,
 );
 const sideOf = (seed: number): MapSide => (seed % 2 ? 'south' : 'north');
@@ -92,7 +103,7 @@ describe.each([...SITES, ...COLD])('trenches on %s', (_, siteOf) => {
   it.each(SUPPORTED_MAP_RADII)(
     'change only their own hexes, radius %i',
     (radius) => {
-      if (worksRefusal(siteOf(1, radius)!.landform, hexagonOf(radius))) return;
+      if (worksRefusal(siteOf(1, radius)!, hexagonOf(radius))) return;
       const { rows } = boardOf(hexagonOf(radius));
       for (
         let seed = 1;

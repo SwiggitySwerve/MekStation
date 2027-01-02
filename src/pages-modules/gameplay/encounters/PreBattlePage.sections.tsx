@@ -1,12 +1,19 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 
-import type { IForceReference, IMapConfiguration } from '@/types/encounter';
+import type {
+  IForceReference,
+  IImportedBoard,
+  IMapConfiguration,
+} from '@/types/encounter';
 import type { IForce } from '@/types/force';
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 import type { IBriefedAlly } from '@/utils/gameplay/forceSummaryBuilder';
 
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
-import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
+import {
+  DeploymentZonePreview,
+  type StartsOnMap,
+} from '@/components/gameplay/DeploymentZonePreview';
 import { pickerLook } from '@/components/gameplay/forcePickerLook';
 import {
   MAP_RADIUS_SELECT_OPTIONS,
@@ -14,7 +21,12 @@ import {
 } from '@/components/gameplay/generatedEncounterMap';
 import { HiddenInformationSelect } from '@/components/gameplay/HiddenInformationSelect';
 import { MapBoardControl } from '@/components/gameplay/MapBoardControl';
-import { Badge, Card, Notice, Select } from '@/components/ui';
+import { GeneratedMapChoice } from '@/components/gameplay/mapPicker/GeneratedMapChoice';
+import {
+  MAP_KINDS,
+  type MapKind,
+} from '@/components/gameplay/mapPicker/mapKinds';
+import { Badge, Card, Notice, Select, TabPanel, Tabs } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
 import { battleConditions } from '@/constants/scenario/battleConditions';
 import { TerrainPreset } from '@/types/encounter';
@@ -29,6 +41,8 @@ import {
   minefieldSettingOf,
 } from '@/utils/gameplay/minefields/minefieldSetting';
 import { mapGroundWords } from '@/utils/gameplay/terrainSummary';
+
+import type { IEncounterMap } from './useEncounterMap';
 
 import {
   SlotArrival,
@@ -171,7 +185,7 @@ export function ForceCard({
             {name}
           </p>
           <p
-            className="text-text-theme-muted mt-1 text-sm"
+            className="text-text-theme-muted mt-1 text-sm whitespace-nowrap"
             data-testid={`${side}-force-bv`}
           >
             {forceRef.totalBV.toLocaleString()} Battle Value
@@ -308,6 +322,10 @@ interface MapConfigEditorProps {
   soloOperation?: boolean;
   /** What the battle is about; a convoy has a road on the map. */
   mission?: EncounterMission;
+  /** Offers generated maps too, each kind under its tab. */
+  map?: IEncounterMap;
+  /** Where the picked units start on a generated map. */
+  startsOn?: StartsOnMap;
 }
 
 export function MapConfigEditor({
@@ -318,6 +336,8 @@ export function MapConfigEditor({
   showMap = false,
   soloOperation = false,
   mission,
+  map,
+  startsOn,
 }: MapConfigEditorProps): React.ReactElement {
   const reasonId = useId();
   const lock = {
@@ -326,76 +346,65 @@ export function MapConfigEditor({
     'aria-describedby': lockReason ? reasonId : undefined,
   };
   const width = mapConfig.radius * 2 + 1;
-
-  return (
-    <Card className="mb-6" data-testid="map-config-editor">
-      <div className="p-4">
-        <h3 className="text-text-theme-secondary mb-3 text-sm font-semibold">
-          Battlefield
-        </h3>
-        <Notice className="mb-3">{mapConfig.boardError}</Notice>
-        {/* What the fields below do not say: its width, and who starts where. */}
-        <p
-          className="text-text-theme-secondary mb-3 text-sm"
-          data-testid="map-info-card"
-        >
-          {width}x{width} hexes, {mapGroundWords(mapConfig)}. You start in the{' '}
-          {mapConfig.playerDeploymentZone}, the opponent in the{' '}
-          {mapConfig.opponentDeploymentZone}.
-        </p>
-        {/* A loaded board decides the size and the terrain. */}
-        {!mapConfig.board && (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {/* An unreadable board keeps its radius; another terrain removes it. */}
-            {!mapConfig.boardError && (
-              <Select
-                label="Hex Radius"
-                id="map-radius-select"
-                data-testid="map-radius-select"
-                value={mapConfig.radius}
-                disabled={disabled}
-                onChange={(e) => onChange({ radius: Number(e.target.value) })}
-                options={MAP_RADIUS_SELECT_OPTIONS}
-              />
-            )}
+  const shows = (kind: MapKind) => !map || map.kind === kind;
+  // `null`, not absent: an update keeps every key it does not name.
+  const setBoard =
+    map?.setBoard ??
+    ((board: IImportedBoard | null) =>
+      onChange(board ? { board, radius: board.radius } : { board }));
+  const locked = lockReason && (
+    <p id={reasonId} className="text-text-theme-secondary min-w-0 text-xs">
+      {lockReason}
+    </p>
+  );
+  const ground = (
+    <>
+      {/* A loaded board decides the size and the terrain. */}
+      {shows('preset') && !(map ? map.board : mapConfig.board) && (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {/* An unreadable board keeps its radius; another terrain removes it. */}
+          {!mapConfig.boardError && (
             <Select
-              label="Terrain Preset"
-              id="terrain-preset-select"
-              data-testid="terrain-preset-select"
-              value={mapConfig.terrain}
+              label="Hex Radius"
+              id="map-radius-select"
+              data-testid="map-radius-select"
+              value={mapConfig.radius}
               disabled={disabled}
-              onChange={(e) =>
-                onChange({ terrain: e.target.value as TerrainPreset })
-              }
-              options={TERRAIN_PRESET_OPTIONS}
+              onChange={(e) => onChange({ radius: Number(e.target.value) })}
+              options={MAP_RADIUS_SELECT_OPTIONS}
             />
-          </div>
-        )}
-        <div className="mt-4">
-          <h4 className="text-text-theme-secondary mb-2 text-sm font-semibold">
-            Map Board
-          </h4>
+          )}
+          <Select
+            label="Terrain Preset"
+            id="terrain-preset-select"
+            data-testid="terrain-preset-select"
+            value={mapConfig.terrain}
+            disabled={disabled}
+            onChange={(e) =>
+              onChange({ terrain: e.target.value as TerrainPreset })
+            }
+            options={TERRAIN_PRESET_OPTIONS}
+          />
+        </div>
+      )}
+      {shows('board') && (
+        <div className={map ? undefined : 'mt-4'}>
+          {!map && (
+            <h4 className="text-text-theme-secondary mb-2 text-sm font-semibold">
+              Map Board
+            </h4>
+          )}
           <div className="flex items-center gap-3">
             {/* As wide as its button; the reason beside it takes the rest. */}
             <fieldset {...lock} className="min-w-min">
               <MapBoardControl
-                board={mapConfig.board}
+                board={map ? map.board : mapConfig.board}
                 unusable={!!mapConfig.boardError}
                 disabled={disabled}
-                // `null`, not absent: an update keeps every key it does not name.
-                onChange={(board) =>
-                  onChange(board ? { board, radius: board.radius } : { board })
-                }
+                onChange={setBoard}
               />
             </fieldset>
-            {lockReason && (
-              <p
-                id={reasonId}
-                className="text-text-theme-secondary min-w-0 text-xs"
-              >
-                {lockReason}
-              </p>
-            )}
+            {!map && locked}
           </div>
           {showMap && !mapConfig.boardError && (
             <Disclosure title="Map" frame="line" className="mt-3">
@@ -416,6 +425,64 @@ export function MapConfigEditor({
             </Disclosure>
           )}
         </div>
+      )}
+      {map?.kind === 'generated' && (
+        <GeneratedMapChoice
+          map={map}
+          disabled={disabled}
+          battle={{
+            startsOn,
+            hiddenInformation: mapConfig.hiddenInformation,
+            mission,
+          }}
+        />
+      )}
+    </>
+  );
+
+  return (
+    <Card className="mb-6" data-testid="map-config-editor">
+      <div className="p-4">
+        <h3 className="text-text-theme-secondary mb-3 text-sm font-semibold">
+          Battlefield
+        </h3>
+        <Notice className="mb-3">{mapConfig.boardError}</Notice>
+        {/* What the fields below do not say: its width, and who starts where. */}
+        <p
+          className="text-text-theme-secondary mb-3 text-sm"
+          data-testid="map-info-card"
+        >
+          {width}x{width} hexes, {mapGroundWords(mapConfig)}. You start in the{' '}
+          {mapConfig.playerDeploymentZone}, the opponent in the{' '}
+          {mapConfig.opponentDeploymentZone}.
+        </p>
+        {map ? (
+          <>
+            <Tabs
+              idBase="encounter-map"
+              label="Kind of map"
+              // On a phone the three stand side by side, none cut off.
+              className="mb-4 max-sm:-mx-4 max-sm:[&>button]:px-2"
+              tabs={MAP_KINDS}
+              active={map.kind}
+              onChange={(kind) => {
+                if (!disabled) map.choose(kind);
+              }}
+            />
+            <TabPanel idBase="encounter-map" active={map.kind}>
+              {locked && <div className="mb-3">{locked}</div>}
+              {map.aside && (
+                <p className="text-text-theme-primary mb-3 text-sm">
+                  {map.aside} is set aside. Load Board brings it back until you
+                  leave this page.
+                </p>
+              )}
+              {ground}
+            </TabPanel>
+          </>
+        ) : (
+          ground
+        )}
         <div className="mt-4">
           <Select
             label="Minefields"

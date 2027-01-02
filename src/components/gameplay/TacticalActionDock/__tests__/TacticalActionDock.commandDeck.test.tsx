@@ -656,10 +656,10 @@ describe('TacticalActionDock command deck', () => {
   });
 });
 
-function makeSession(): never {
+function makeSession(config: object = { mapRadius: 8 }): never {
   return {
     isGameOver: () => false,
-    getSession: () => ({ id: 's-1', events: [], currentState: {} }),
+    getSession: () => ({ id: 's-1', config, events: [], currentState: {} }),
     declareWithdrawal: jest.fn(),
     concede: jest.fn(),
   } as unknown as IGameplaySessionPort as never;
@@ -711,6 +711,33 @@ describe('WithdrawalTrailingActions', () => {
     expect(screen.getByText('Pick an exit edge')).toBeVisible();
     expect(screen.queryByRole('radio', { checked: true })).toBeNull();
     expect(screen.getByTestId('withdraw-declare-button')).toBeDisabled();
+  });
+
+  it('names the edges as the board of the battle lies', () => {
+    const session = makeSession({ mapRadius: 19, mapHalfWidth: 11 });
+    const actions = (unit: IUnitGameState) => (
+      <WithdrawalTrailingActions
+        interactiveSession={session}
+        sessionId="s-1"
+        playerSide={GameSide.Player}
+        selectedUnit={unit}
+        isPlayerTurn
+      />
+    );
+    const { rerender } = render(actions(playerUnit));
+    fireEvent.click(screen.getByTestId('withdraw-disclosure-toggle'));
+    fireEvent.click(screen.getByTestId('withdraw-edge-south'));
+    expect(screen.getByText('Withdraw west?')).toBeVisible();
+    rerender(
+      actions({
+        ...playerUnit,
+        isWithdrawing: true,
+        retreatTargetEdge: 'south',
+      }),
+    );
+    expect(screen.getByTestId('withdraw-status')).toHaveTextContent(
+      'Withdrawing west',
+    );
   });
 
   it('shows no dead withdraw control outside the player turn', () => {

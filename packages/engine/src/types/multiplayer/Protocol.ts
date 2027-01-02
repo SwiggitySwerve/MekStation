@@ -20,6 +20,7 @@
 
 import { z } from 'zod';
 
+import { SITE_CLIMATES } from '@/types/battlefield/SiteProfile';
 import {
   CampaignEventEnvelopeSchema,
   CampaignIntentSchema,
@@ -844,6 +845,20 @@ const missionHostChoicesShape = {
   /** The words for the ground; a board name has up to 100. */
   ground: z.string().min(1).max(120).optional(),
   /**
+   * The climate behind those words, where the host chose one: the site, map and
+   * conditions follow from it. Here and below a word this app does not know
+   * reads as none, so that the pick beside it still counts.
+   */
+  climate: z.enum(SITE_CLIMATES).optional().catch(undefined),
+  /** What is hidden of the enemy; absent: nothing, or an app that says less. */
+  hidden: z.enum(FOG_DETAILS).optional().catch(undefined),
+  /**
+   * The battle the host is setting up, which `ground`, `climate` and `hidden`
+   * are about, as a contract can have several. Absent: a mission without them,
+   * or an older app.
+   */
+  battleId: z.string().min(1).optional(),
+  /**
    * The battle other forces arrive later in, and how many have rolled. The rest
    * depends on who commands: a guest cannot read the pilots that decide it.
    */
@@ -1305,6 +1320,11 @@ export const LobbyUpdatedSchema = z.object({
       /** The ready-made terrain it is fought on; absent on open ground. */
       terrain: z.enum(TerrainPreset).optional(),
       mapNumber: mapNumberSchema.optional(),
+      /**
+       * Names a board (`hashHexes`). The board is too large to send with every
+       * change; a player with a seat reads it once from the stored match.
+       */
+      boardHash: z.string().min(1).optional(),
       /** What it is about, when that puts a road on the map. */
       mission: encounterMissionSchema.optional(),
       /** What decides the battle, in the words the battle uses. */

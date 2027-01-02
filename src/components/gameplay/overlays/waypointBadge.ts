@@ -4,6 +4,7 @@
  * axial heading, so a camera turn also turns the free side of the route.
  */
 import type { Facing, ILocomotionLeg } from '@/types/gameplay';
+import type { IBoardSize } from '@/utils/gameplay/boardShape';
 
 import {
   legMpCostForMode,
@@ -20,6 +21,7 @@ import type {
 import type { ILabelRect } from '../tabletop/labelTypes';
 
 import { overlayMidpoint } from '../HexMapDisplay/Overlays.tabletopAnchor';
+import { shownFacing } from '../HexMapDisplay/projection';
 import { hexToPixel } from '../HexMapDisplay/renderHelpers';
 import { backwardLabel, movementTypeLabel } from '../movementTypeLabels';
 import { liftClear, rectsOverlap } from '../tabletop/labelReserve';
@@ -32,6 +34,8 @@ export interface IWaypointRouteTotal {
   readonly mode: MovementType;
   readonly mp: number;
   readonly facing?: Facing;
+  /** The board, which says what the facing is called. */
+  readonly board?: IBoardSize;
   /** Every leg is walked backwards. */
   readonly backward?: boolean;
   /** What the landing check after a jump may cost, on top of the route. */
@@ -75,7 +79,7 @@ export function waypointRouteDescription(total: IWaypointRouteTotal): string {
     .join('. ');
   return total.facing === undefined
     ? label
-    : `${label}, facing ${getFacingName(total.facing)}`;
+    : `${label}, facing ${getFacingName(shownFacing(total.facing, total.board))}`;
 }
 
 export const movementUsedSentence = ({ mp, by }: IMovementUsed): string =>

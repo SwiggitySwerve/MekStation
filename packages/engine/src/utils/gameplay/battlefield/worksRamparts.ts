@@ -124,7 +124,7 @@ export function placeRamparts(
   most: number,
   viewFrom: (i: number) => number,
 ): readonly (readonly number[])[] {
-  const { draft, out, ahead, behind, kept } = front;
+  const { draft, out, ahead, behind, kept, lots } = front;
   const { board, level, fords, built } = draft;
   const crossing = (i: number) =>
     fords.has(i) ||
@@ -139,7 +139,11 @@ export function placeRamparts(
     const rows = new Set(hexes.map(out)).size;
     if (rows > ROWS || rows === hexes.length) return;
     const places = Array.from(new Set(hexes.flatMap(behind))).filter(
-      (i) => !hexes.includes(i) && !isWet(draft, i) && !built.has(i),
+      (i) =>
+        !hexes.includes(i) &&
+        !isWet(draft, i) &&
+        !lots.has(i) &&
+        !(kept.has(i) && built.has(i)),
     );
     const good = places.filter((i) => viewFrom(i) >= VIEW);
     if (good.length === 0) return;

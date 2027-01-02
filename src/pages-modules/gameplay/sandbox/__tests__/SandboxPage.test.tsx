@@ -1214,6 +1214,11 @@ it('has the options once more among the marked maps, for a phone', async () => {
   });
   const options = within(list).getByRole('button', { name: NONE });
   expect(options.closest('.md\\:hidden')).not.toBeNull();
+  // Over the choice of the two maps.
+  expect(
+    options.compareDocumentPosition(within(list).getByLabelText('First Map')) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
 }, 20_000);
 
 it('offers River Tunnel among the terrains, with its map and its units', async () => {

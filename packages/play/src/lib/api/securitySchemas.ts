@@ -160,6 +160,7 @@ const MatchConfigSchema = z
     terrain: z.enum(TerrainPreset).optional(),
     mapNumber: mapNumberSchema.optional(),
     board: importedBoardSchema.optional(),
+    onGeneratedMap: z.literal(true).optional(),
     turnLimit: battleTurnLimitSchema(1),
     crippleThreshold: z.number().int().min(1).max(100).optional(),
     forceRetreat: z.literal(true).optional(),
@@ -179,6 +180,10 @@ const MatchConfigSchema = z
   .refine(({ board, mapRadius }) => !board || board.radius === mapRadius, {
     message: 'The board does not have the size of the map',
     path: ['board'],
+  })
+  .refine(({ board, onGeneratedMap }) => !onGeneratedMap || board, {
+    message: 'A generated map comes with its board',
+    path: ['onGeneratedMap'],
   });
 
 const CampaignRosterUnitSchema = z
@@ -388,6 +393,11 @@ export const CreateCoopMissionMatchBodySchema =
           .strict(),
         /** The host lets the other forces of this battle arrive later. */
         forcesArriveLater: z.literal(true).optional(),
+        /**
+         * The map was generated, so units start on open ground within reach
+         * (`preferOpenStarts`). Only for making the opening: neither the match nor its events keep it.
+         */
+        onGeneratedMap: z.literal(true).optional(),
         contributions: z
           .array(
             z
@@ -404,6 +414,9 @@ export const CreateCoopMissionMatchBodySchema =
           .max(MISSION_DEPLOY_LIMIT),
       })
       .strict(),
+  }).refine(({ config }) => !config.onGeneratedMap, {
+    message: 'A mission says this in coopCampaign',
+    path: ['config', 'onGeneratedMap'],
   });
 
 export type CreateCoopMissionMatchBody = z.infer<

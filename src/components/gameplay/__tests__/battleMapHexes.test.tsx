@@ -23,7 +23,7 @@ import {
   type IGameSession,
 } from '@/types/gameplay';
 import { battlefieldOf } from '@/utils/gameplay/battlefield/generate';
-import { withSize } from '@/utils/gameplay/battlefield/recipe';
+import { changeSite } from '@/utils/gameplay/battlefield/siteChoice';
 import { boardOfBattle } from '@/utils/gameplay/boardShape';
 import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
@@ -127,11 +127,14 @@ const keys = (hexes: Iterable<IHexCoordinate>) =>
 
 it.each([
   ['a long map', { radius: 19, halfWidth: 11 }, 877, '1'],
+  ['a wide map', { radius: 10, halfWidth: 20 }, 851, '0'],
   ['a hexagon of radius 12', { radius: 12 }, 469, '0'],
 ] as const)(
   'draws every hex of %s and no other',
   async (_name, size, count, heading) => {
-    const recipe = withSize(FIRST_RECIPE, size);
+    const { recipe } = changeSite({ recipe: FIRST_RECIPE }, undefined, {
+      size,
+    });
     const made = battlefieldOf(recipe, undefined);
     if (!made.ok) throw new Error('no map');
     const battle = await createSandboxBattle({
@@ -169,7 +172,8 @@ it.each([
       'data-hex-count',
       String(count),
     );
-    // A long map opens level, the forces at left and right.
+    // A long map opens level, the forces at left and right; no turn levels
+    // a wide one.
     expect(screen.getByTestId('map-projection-layer')).toHaveAttribute(
       'data-isometric-rotation-step',
       heading,

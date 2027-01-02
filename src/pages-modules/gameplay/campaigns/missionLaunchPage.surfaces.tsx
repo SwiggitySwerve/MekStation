@@ -32,13 +32,18 @@ import { MissionReadinessPanel } from '../../../components/campaign/missionLaunc
 import { ArrivalNotes, arrivalSummary, chanceFacts } from './ArrivalNotes';
 import { battleFacts, battleGround } from './missionContractDisplay';
 import { groundWords, MissionGroundControl } from './MissionGroundControl';
-import { MissionHiddenControl } from './MissionHiddenControl';
+import {
+  MissionHiddenControl,
+  MissionHiddenWords,
+} from './MissionHiddenControl';
 import {
   type MissionGround,
   missionMap,
   unitsOnMap,
 } from './missionLaunchPage.helpers';
 import { MissionRefitReturnStatus } from './MissionRefitReturnStatus';
+import { GROUND_ID, GroundLink } from './MissionSitePanel';
+import { WaitingForMap } from './WaitingForMap';
 
 interface ISinglePlayerMissionLaunchSurfaceProps {
   /** The contract battle this launch fights, if one is open. */
@@ -55,6 +60,10 @@ interface ISinglePlayerMissionLaunchSurfaceProps {
   readonly readinessProjection: IMissionReadinessProjection;
   /** The battle's air leaves the player nobody to send. */
   readonly nobodyCanFight: boolean;
+  /** `MissionSitePanel` of a battle that names its site. */
+  readonly site?: React.ReactNode;
+  /** The launch waits for the map of the site. */
+  readonly waitingForMap: boolean;
   /** Absent when everybody starts on the map. */
   readonly arrivalOf?: ArrivalOf;
   /** The chosen forces that have yet to roll as reinforcements. */
@@ -98,9 +107,14 @@ interface ICoopMissionLaunchSurfaceProps {
   readonly participationUnconfirmed?: boolean;
   /** True while it is read whom the battle's air would kill. */
   readonly checkingAir: boolean;
-  /** A picked force holds a unit the battle's air would kill. */
-  readonly airBarsForce: boolean;
+  /** The units of the picked forces that the battle's air would kill, each
+   * named once. */
+  readonly barredUnits: readonly string[];
   readonly nobodyCanFight: boolean;
+  /** `MissionSitePanel`, in place of the ground control. */
+  readonly site?: React.ReactNode;
+  /** The launch waits for the map of the site. */
+  readonly waitingForMap: boolean;
   /** Changes when the shared rules should be read again. */
   readonly rulesPrompts?: number;
   /** For a guest: what became of the mission's last launch, if anything. */
@@ -109,17 +123,40 @@ interface ICoopMissionLaunchSurfaceProps {
   readonly battleOpen: boolean;
 }
 
+/** What a switched-off launch button names as its reason. */
+const WAITING_FOR_MAP_ID = 'launch-waiting-for-map';
+const BARRED_ID = 'coop-launch-barred';
+
+/** Leads to the host's climate, which bars units that the offer did not. */
+export const ClimateLink = ({
+  children,
+}: {
+  readonly children: string;
+}): React.ReactElement => (
+  <a className="text-accent underline" href={`#${GROUND_ID}`}>
+    {children}
+  </a>
+);
+
 /** Where to go when the air of a battle leaves nobody to send. */
 function NobodyCanFight({
   campaign,
+  otherClimate = false,
 }: {
   readonly campaign: ICampaign;
+  /** The host chose the climate, and can choose another. */
+  readonly otherClimate?: boolean;
 }): React.ReactElement {
   return (
     <Notice tone="warning" data-testid="launch-nobody-can-fight">
       None of your units can fight in the air of this battle.{' '}
       {campaign.coopSession?.mode === 'guest' ? (
         'The host can decline the battle.'
+      ) : otherClimate ? (
+        <>
+          <ClimateLink>Choose another climate</ClimateLink>, or bring a unit
+          that can.
+        </>
       ) : (
         <>
           Decline the battle on the{' '}
@@ -161,10 +198,13 @@ export function SinglePlayerMissionLaunchSurface({
   onToggleRosterUnit,
   readinessProjection,
   nobodyCanFight,
+  site,
+  waitingForMap,
   arrivalOf,
   toRoll,
   rollResults,
 }: ISinglePlayerMissionLaunchSurfaceProps): React.ReactElement {
+  const facts = battle ? battleFacts(battle, loadedCampaign) : [];
   return (
     <PageLayout
       title="Mission Launch"
@@ -186,6 +226,7 @@ export function SinglePlayerMissionLaunchSurface({
           <MissionReadinessPanel
             arrivalOf={arrivalOf}
             projection={readinessProjection}
+            waitingForMap={waitingForMap}
             onToggleUnit={onToggleRosterUnit}
             buildCustomizeHref={(unitId) =>
               buildCampaignCustomizerHref({
@@ -204,7 +245,7 @@ export function SinglePlayerMissionLaunchSurface({
         </div>
 
         <aside
-          className="lg:sticky lg:top-6 lg:self-start"
+          className={`lg:sticky lg:top-6 lg:self-start ${site ? 'lg:col-start-3 lg:row-span-2 lg:row-start-1' : ''}`}
           data-testid="mission-launch-briefing"
         >
           <CampaignPanel title="Mission Briefing">
@@ -225,7 +266,22 @@ export function SinglePlayerMissionLaunchSurface({
                     ]
                   : []),
                 ...chanceFacts(toRoll),
-                ...(battle ? battleFacts(battle, loadedCampaign) : []),
+                ...(site
+                  ? facts
+                      .filter(({ label }) => label !== 'Ground')
+                      .map(({ label, value }) => ({
+                        label,
+                        value:
+                          label === 'Goal' ? (
+                            <>
+                              {value}
+                              <GroundLink />
+                            </>
+                          ) : (
+                            value
+                          ),
+                      }))
+                  : facts),
               ]}
             />
             <ArrivalNotes
@@ -241,7 +297,8 @@ export function SinglePlayerMissionLaunchSurface({
               fullWidth
               className="mt-4"
               data-testid="launch-mission-direct"
-              disabled={!readinessProjection.canLaunch}
+              disabled={!readinessProjection.canLaunch || waitingForMap}
+              aria-describedby={waitingForMap ? WAITING_FOR_MAP_ID : undefined}
               isLoading={isLaunching}
               leftIcon={
                 readinessProjection.warnings.length > 0 && (
@@ -255,8 +312,10 @@ export function SinglePlayerMissionLaunchSurface({
                 warningCount: readinessProjection.warnings.length,
               })}
             </Button>
+            {waitingForMap && <WaitingForMap id={WAITING_FOR_MAP_ID} />}
           </CampaignPanel>
         </aside>
+        {site && <div className="min-w-0 lg:col-span-2">{site}</div>}
       </div>
       <CampaignAvailabilityFooter
         campaignId={loadedCampaign.id}
@@ -290,8 +349,10 @@ export function CoopMissionLaunchSurface({
   participationRefusal = null,
   participationUnconfirmed = false,
   checkingAir,
-  airBarsForce,
+  barredUnits,
   nobodyCanFight,
+  site,
+  waitingForMap,
   rulesPrompts,
   battleNotice,
   battleOpen,
@@ -299,15 +360,23 @@ export function CoopMissionLaunchSurface({
   const { allChosen, canLaunch, noDeploy, tooManyDeploy } = readiness;
   const sessionId = getCoopMatchId(loadedCampaign.coopSession);
   const guest = loadedCampaign.coopSession.mode === 'guest';
+  const climateChosen = !guest && !!ground && 'climate' in ground;
   const ownGround = battle
     ? battleGround(battle)
     : titleWords(missionMap(battle).terrain);
-  const chosenGround = guest ? hostGround : ground && groundWords(ground);
+  const chosenGround = guest
+    ? hostGround
+    : ground && !('climate' in ground)
+      ? groundWords(ground)
+      : undefined;
   const groundText =
     chosenGround ??
     (guest ? `${ownGround}, Unless the Host Changes It` : ownGround);
   const facts = battle
-    ? battleFacts(battle, loadedCampaign, () => groundText)
+    ? battleFacts(battle, loadedCampaign, () => groundText).filter(
+        // The panel of the site says it.
+        ({ label }) => !site || label !== 'Ground',
+      )
     : [];
   const launchGoal = battleOpen
     ? undefined
@@ -319,7 +388,14 @@ export function CoopMissionLaunchSurface({
         dayAdvanceInFlight ||
         participationUnconfirmed ||
         checkingAir ||
-        airBarsForce));
+        waitingForMap ||
+        barredUnits.length > 0));
+  const reasonId =
+    barredUnits.length > 0
+      ? BARRED_ID
+      : !guest && waitingForMap
+        ? WAITING_FOR_MAP_ID
+        : undefined;
 
   return (
     <PageLayout
@@ -348,19 +424,36 @@ export function CoopMissionLaunchSurface({
           )}
         </div>
         <div className="min-w-0 space-y-3 lg:col-start-1 lg:row-span-2 lg:row-start-1">
-          {nobodyCanFight && <NobodyCanFight campaign={loadedCampaign} />}
+          {nobodyCanFight && (
+            <NobodyCanFight
+              campaign={loadedCampaign}
+              otherClimate={climateChosen}
+            />
+          )}
           {children}
-          {!guest && (
+          {guest ? (
+            <MissionHiddenWords hidden={battleOpen ? '' : hidden} />
+          ) : (
             <MissionHiddenControl
               hidden={hidden}
               disabled={isLaunching}
               onChange={onHiddenChange}
             />
           )}
-          {airBarsForce ? (
+          {barredUnits.length > 0 ? (
             <Notice tone="warning" data-testid="coop-launch-air-bars-force">
-              A deploying force holds a unit that cannot fight in this
-              battle&apos;s air. Pick another force, or move the unit out.
+              <p id={BARRED_ID}>
+                {site
+                  ? barredUnits.join(', ')
+                  : 'A deploying force holds a unit that'}{' '}
+                cannot fight in this battle&apos;s air. Pick another force,{' '}
+                {climateChosen && (
+                  <>
+                    <ClimateLink>choose another climate</ClimateLink>,{' '}
+                  </>
+                )}
+                or move the unit out.
+              </p>
             </Notice>
           ) : null}
 
@@ -413,6 +506,7 @@ export function CoopMissionLaunchSurface({
                     <p className="text-text-theme-primary">
                       <strong>{launchGoal.label}</strong> ·{' '}
                       <span>{launchGoal.value}</span>
+                      {site && !(guest && hostGround) && <GroundLink />}
                     </p>
                   )}
                   {guest && (
@@ -428,9 +522,13 @@ export function CoopMissionLaunchSurface({
                   )}
                 </div>
               )}
+              {!guest && waitingForMap && (
+                <WaitingForMap id={WAITING_FOR_MAP_ID} />
+              )}
               {!guest && (
                 <SettleCoopBattleButton
                   disabled={disabled}
+                  reasonId={reasonId}
                   onSettle={onSettle}
                 />
               )}
@@ -443,7 +541,9 @@ export function CoopMissionLaunchSurface({
                 isLoading={isLaunching}
                 aria-busy={isLaunching}
                 aria-describedby={
-                  guest || launchGoal ? 'coop-launch-context' : undefined
+                  [reasonId, (guest || launchGoal) && 'coop-launch-context']
+                    .filter(Boolean)
+                    .join(' ') || undefined
                 }
                 onClick={onLaunch}
               >
@@ -477,7 +577,8 @@ export function CoopMissionLaunchSurface({
             </p>
           )}
           {arrival}
-          {!guest && (
+          {site}
+          {!guest && !site && (
             <MissionGroundControl
               ground={ground}
               own={ownGround}
@@ -489,7 +590,6 @@ export function CoopMissionLaunchSurface({
                 )?.mission
               }
               hidden={hidden}
-              atSite={!!battle?.site}
               units={unitsOnMap(battle, playerUnits)}
               disabled={isLaunching}
               onChange={onGroundChange}

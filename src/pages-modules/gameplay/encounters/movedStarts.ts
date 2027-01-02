@@ -3,6 +3,7 @@ import type { EncounterMission } from '@/types/scenario/BattleMission';
 
 import {
   MAP_STAYS,
+  mapNote,
   movedStartsBoard,
 } from '@/lib/campaign/encounter/missionBoard';
 import { logger } from '@/utils/logger';
@@ -39,9 +40,9 @@ export async function withMovedStarts(
   );
   if (!made) return { edit };
   if ('failed' in made) return { edit, note: made.failed };
-  const { board, origin, changed: note } = made;
+  const { board, origin } = made;
   return {
     edit: { ...edit, mapConfig: { ...mapConfig, board, origin } },
-    note,
+    note: mapNote(made),
   };
 }

@@ -43,7 +43,8 @@ export function MapTile({
           title="Open in One Map"
           data-map={seed}
           onClick={() => onOpen(seed)}
-          className="rounded-tag focus-visible:ring-accent absolute inset-0 cursor-pointer scroll-my-20 hover:ring-1 hover:ring-white/60 focus-visible:ring-2 focus-visible:outline-none"
+          // Any focus: a phone coming back to the map it opened has no keyboard.
+          className="rounded-tag focus:ring-accent absolute inset-0 cursor-pointer scroll-my-20 hover:ring-1 hover:ring-white/60 focus:ring-2 focus:outline-none"
         >
           <span className="rounded-tag absolute top-1 right-1 flex size-6 items-center justify-center bg-black/75 text-white">
             <AppIcon name="fullscreen" className="size-4" />
@@ -93,6 +94,9 @@ export function FailedMaps({
       title={`${maps.length} without a playable map`}
       open={open ?? all}
       onOpenChange={setOpen}
+      frame="line"
+      // On a phone it starts where the pictures do.
+      className="-mx-6 @2xl:mx-0"
       data-testid="failed-maps"
     >
       {/* The numbers have a column, so that a second line is indented. */}

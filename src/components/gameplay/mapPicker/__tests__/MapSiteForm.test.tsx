@@ -23,6 +23,7 @@ import {
   firstRecipe,
   readSite,
 } from '@/utils/gameplay/battlefield/siteChoice';
+import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 
 import type { IPlanets } from '../usePlanets';
 
@@ -107,7 +108,10 @@ const entry = (name: string, label: string) =>
 const pick = (name: string, label: string) =>
   fireEvent.click(entry(name, label));
 
-beforeEach(() => onChange.mockReset());
+beforeEach(() => {
+  onChange.mockReset();
+  localStorage.clear();
+});
 
 it('offers the landforms, sizes and levels, starting from the recipe', () => {
   render(<Form />);
@@ -135,6 +139,12 @@ it('changes the size and keeps the landform and the number', () => {
 
 const LONG = { ...FIRST, radius: 19, halfWidth: 11 } as const;
 const line = (name: string) => screen.getByRole('button', { name });
+const useMapCode = (code: string) => {
+  fireEvent.click(screen.getByRole('button', { name: 'More Map Actions' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Use Map Code' }));
+  choose('Map Code', code);
+  fireEvent.click(screen.getByRole('button', { name: 'Use Code' }));
+};
 
 it('makes the map long and a hexagon again, both numbers at once', () => {
   render(<Form shapes />);
@@ -163,43 +173,176 @@ it('makes the map long and a hexagon again, both numbers at once', () => {
   expect(field('Size')).toHaveValue('12');
 });
 
-it('offers a long map only the landforms it can have, and says why', () => {
-  render(<Form shapes first={LONG} />);
-  const off = entries('Landform').filter(
-    (option) => option.getAttribute('aria-disabled') === 'true',
-  );
-  expect(off.length).toBeGreaterThan(3);
-  for (const option of off)
-    expect(option).toHaveTextContent('A long map can only be a valley so far.');
-  expect(entry('Landform', 'Valley')).not.toHaveAttribute(
-    'aria-disabled',
-    'true',
-  );
+it.each(['long', 'wide'])(
+  'offers a %s map only the landforms it can have, and says why',
+  (shape) => {
+    render(<Form shapes />);
+    choose('Map Shape', shape);
+    const reasons = entries('Landform').flatMap((option) =>
+      option.getAttribute('aria-disabled') === 'true'
+        ? [option.textContent]
+        : [],
+    );
+    expect(reasons.length).toBeGreaterThan(2);
+    for (const reason of reasons)
+      expect(reason).toMatch(
+        /A long or wide map cannot be .* yet\.|cannot have a river/,
+      );
+    for (const name of ['Plain', 'Hills', 'Valley', 'Mountain Side'])
+      expect(entry('Landform', name)).not.toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+  },
+);
+
+it('makes the map wide and names its size, the longer side first', () => {
+  render(<Form shapes />);
+  choose('Map Shape', 'wide');
+  expect(last()).toMatchObject({ radius: 10, halfWidth: 20 });
+  expect(screen.getByText('The forces start 16 hexes apart.')).toBeVisible();
+  expect(screen.getByText('41 by 21 Hexes')).toBeVisible();
+  expect(line('Valley, River, Wide')).toBeInTheDocument();
 });
 
 it('gives up the landform for a long map and says so', () => {
-  render(<Form shapes first={made({ landform: 'hills' })} />);
+  render(<Form shapes first={made({ landform: 'canyon' })} />);
   choose('Map Shape', 'long');
-  expect(last().site.landform).toBe('valley');
+  expect(last().site.landform).not.toBe('canyon');
   expect(
     screen.getByText(
-      'Landform is now Any: a long map can only be a valley so far.',
+      'Canyon dropped: a long or wide map cannot be a canyon yet.',
     ),
   ).toBeVisible();
 });
 
-it('offers no shape, and takes no code of a long map, unless the page does', () => {
+it('goes back to the hexagon before, one that came by a code too', () => {
+  render(<Form shapes />);
+  useMapCode(recipeText({ ...FIRST, radius: 17 }));
+  expect(field('Size')).toHaveValue('17');
+  useMapCode(recipeText(LONG));
+  expect(field('Map Shape')).toHaveValue('long');
+  choose('Map Shape', 'hexagon');
+  expect(field('Size')).toHaveValue('17');
+});
+
+it('keeps the size of the last hexagon for a reload', () => {
+  const { unmount } = render(<Form shapes />);
+  choose('Size', '17');
+  choose('Map Shape', 'wide');
+  const wide = last();
+  unmount();
+  // After a reload only what the browser keeps is left.
+  const kept = { ...localStorage };
+  const reloaded = (size: string) => {
+    const form = render(<Form shapes first={wide} />);
+    choose('Map Shape', 'hexagon');
+    expect(field('Size')).toHaveValue(size);
+    form.unmount();
+  };
+  localStorage.clear();
+  reloaded('8');
+  Object.assign(localStorage, kept);
+  reloaded('17');
+});
+
+describe('a mountain side', () => {
+  const REASON = 'A mountain side needs a long or wide map.';
+  const chosen = (shape: 'long' | 'wide') => {
+    render(<Form shapes />);
+    choose('Map Shape', shape);
+    pick('Landform', 'Mountain Side');
+  };
+
+  it('has its reason on a hexagon, and is no entry without the shapes', () => {
+    const { unmount } = render(<Form shapes />);
+    expect(entry('Landform', 'Mountain Side')).toHaveTextContent(REASON);
+    expect(entry('Landform', 'Mountain Side')).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    pick('Landform', 'Mountain Side');
+    expect(onChange).not.toHaveBeenCalled();
+    unmount();
+    render(<Form />);
+    expect(entry('Landform', 'Mountain Side')).toBeUndefined();
+    expect(entry('Landform', 'Mountains')).toBeDefined();
+  });
+
+  it('gives way to a hexagon, and a line says so', () => {
+    chosen('wide');
+    expect(last().site.landform).toBe('mountain_side');
+    choose('Map Shape', 'hexagon');
+    expect(last().site.landform).not.toBe('mountain_side');
+    expect(
+      screen.getByText(
+        'Mountain Side dropped: a mountain side needs a long or wide map.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('asks for its flank in place of the hills', () => {
+    render(<Form shapes first={LONG} />);
+    expect(screen.queryByLabelText('Mountain On')).toBeNull();
+    pick('Landform', 'Mountain Side');
+    expect(screen.queryByLabelText('Hills')).toBeNull();
+    expect(field('Mountain On')).toHaveDisplayValue('Either');
+    expect(last().site).not.toHaveProperty('mountainOn');
+    choose('Mountain On', 'left');
+    expect(last().site.mountainOn).toBe('left');
+    choose('Mountain On', '');
+    expect(last().site).not.toHaveProperty('mountainOn');
+  });
+
+  it('keeps the flank through a number, a shape and another landform', () => {
+    chosen('long');
+    choose('Mountain On', 'right');
+    choose('Map Number', '12');
+    choose('Woods', 'more');
+    choose('Map Shape', 'wide');
+    expect(last().site.mountainOn).toBe('right');
+    pick('Landform', 'Hills');
+    expect(last().site).not.toHaveProperty('mountainOn');
+    pick('Landform', 'Mountain Side');
+    expect(last().site.mountainOn).toBe('right');
+  });
+
+  it.each([
+    ['long', 'Mountain Left (Above)'],
+    ['wide', 'Mountain Left'],
+  ] as const)('on a %s map reads "%s" in the folded line', (shape, words) => {
+    chosen(shape);
+    pick('Water', 'None');
+    choose('Mountain On', 'left');
+    const folded = screen.getByRole('button', {
+      name: `Mountain Side, No Water, ${shape === 'long' ? 'Long' : 'Wide'}, ${words}`,
+    });
+    expect(folded).toBeInTheDocument();
+    // The word of the list, in both places.
+    expect(field('Mountain On')).toHaveDisplayValue(
+      words.replace('Mountain ', ''),
+    );
+  });
+});
+
+it('offers no shape, and takes no code of a rectangle, unless the page does', () => {
   render(<Form />);
   expect(screen.queryByLabelText('Map Shape')).toBeNull();
   expect(screen.queryByText(/hexes apart/)).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'More Map Actions' }));
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Use Map Code' }));
-  choose('Map Code', recipeText(LONG));
-  fireEvent.click(screen.getByRole('button', { name: 'Use Code' }));
+  for (const shape of ['long', 'wide'] as const)
+    for (const landform of ['valley', 'mountain_side'] as const) {
+      const size = RECTANGLE_SIZES[shape];
+      const { recipe } = changeSite({ recipe: FIRST }, undefined, {
+        choices: { landform, water: undefined },
+        size,
+      });
+      useMapCode(recipeText(recipe));
+      expect(field('Map Code')).toHaveAccessibleDescription(
+        'This map code is of a long or wide map. It cannot be used here.',
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    }
   expect(onChange).not.toHaveBeenCalled();
-  expect(field('Map Code')).toHaveAccessibleDescription(
-    'This map code is of a long map. It cannot be used here.',
-  );
 });
 
 it('builds the site of the woods and hills chosen', () => {
@@ -265,29 +408,47 @@ it('keeps the water where it is offered, else draws it and says why', () => {
   pick('Water', 'Lake');
   pick('Landform', 'Plain');
   expect(last()).toEqual(made({ landform: 'plain', water: 'lake' }));
-  expect(screen.queryByText(/is now Any/)).toBeNull();
+  expect(screen.queryByText(/dropped/)).toBeNull();
   pick('Landform', 'Valley');
   expect(
-    screen.getByText('Water is now Any: a valley cannot have a lake.'),
+    screen.getByText('Lake dropped: a valley cannot have a lake.'),
   ).toBeVisible();
-  expect(list('Water')).toHaveTextContent('Drawn');
+  expect(list('Water')).toHaveTextContent('Random');
   expect(readSite({ recipe: last() }).choices).toEqual({
     climate: 'temperate',
     landform: 'valley',
   });
   // Said of that change, and of no other.
   choose('Woods', 'more');
-  expect(screen.queryByText(/is now Any/)).toBeNull();
+  expect(screen.queryByText(/dropped/)).toBeNull();
 });
 
 it('gives up only what the climate forbids', () => {
   render(<Form />);
   pick('Climate', 'Frozen');
   expect(
-    screen.getByText('Water is now Any: rivers freeze below 0 °C.'),
+    screen.getByText('River dropped: rivers freeze below 0 °C.'),
   ).toBeVisible();
   expect(list('Landform')).toHaveTextContent(/^Valley$/);
   expect(list('Climate')).toHaveTextContent(/^Frozen$/);
+});
+
+it('says each choice that one change gives up, and none given up before', () => {
+  const said = () =>
+    screen.queryAllByText(/dropped:/).map((line) => line.textContent);
+  const { unmount } = render(<Form />);
+  pick('Climate', 'Scorched');
+  expect(said()).toEqual([
+    'River dropped: a scorched site has no river.',
+    'Valley dropped: a scorched site has no valley.',
+  ]);
+  unmount();
+
+  // Frozen has let the river go already, so Scorched has only the valley to say.
+  render(<Form />);
+  pick('Climate', 'Frozen');
+  pick('Climate', 'Scorched');
+  expect(said()).toEqual(['Valley dropped: a scorched site has no valley.']);
 });
 
 it('keeps an entry that is off in the list, with its reason, and closed', () => {
@@ -323,9 +484,14 @@ it('puts Any first, and leaves the value to the map number with it', () => {
   expect(landforms.size).toBeGreaterThan(2);
 });
 
-it('offers no settlement while none can be made', () => {
+it('offers a town where one can stand, and names it in the folded line', () => {
   render(<Form />);
-  expect(screen.queryByLabelText('Settlement')).toBeNull();
+  pick('Settlement', 'Town');
+  expect(last().site.settlement).toBe('town');
+  expect(screen.getByRole('button', { name: /, Town, / })).toBeVisible();
+  pick('Landform', 'Mountains');
+  expect(last().site.settlement).toBe('none');
+  expect(screen.getByText(/^Town dropped: /)).toBeVisible();
 });
 
 const MOON: IClimateFacts = {
@@ -343,10 +509,13 @@ it('says where a value comes from, and explains the word in the list', () => {
     world: { facts: MOON },
   });
   render(<Form first={there.recipe} facts={MOON} />);
-  expect(list('Climate')).toHaveTextContent('AirlessPlanet, Unpublished');
-  expect(list('Landform')).toHaveTextContent('Drawn');
+  expect(list('Climate')).toHaveTextContent('AirlessFrom Planet, Unpublished');
+  expect(list('Climate')).toHaveAccessibleDescription(
+    'From Planet, Unpublished: in the data of this world, but no published book gives it.',
+  );
+  expect(list('Landform')).toHaveTextContent('Random');
   expect(list('Landform')).toHaveAccessibleDescription(
-    'Drawn: the map number decides it.',
+    'Random: the map number decides it.',
   );
   expect(entry('Water', 'River')).toHaveTextContent(
     'There is no water without air.',
@@ -362,6 +531,23 @@ it('disables Woods where nothing grows, with its reason', () => {
   pick('Climate', 'Scorched');
   expect(field('Woods')).toBeDisabled();
   expect(field('Woods')).toHaveAccessibleDescription('Nothing grows here.');
+  // Under the field, so that it stays level with Hills.
+  expect(
+    field('Woods').compareDocumentPosition(
+      screen.getByText('Nothing grows here.'),
+    ) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});
+
+it('leaves woods out of the folded line where nothing grows', () => {
+  render(<Form />);
+  choose('Woods', 'more');
+  choose('Hills', 'more');
+  pick('Climate', 'Scorched');
+  // Between them stand the landform and water drawn, whichever they are.
+  const line = screen.getByRole('button', { name: /^Scorched, / });
+  expect(line).toHaveTextContent(/, Small, More Hills$/);
+  expect(line).not.toHaveTextContent('Woods');
 });
 
 it('keeps the woods chosen where nothing grows, and gives them back', () => {
@@ -482,7 +668,7 @@ describe('a planet chosen', () => {
     });
     render(<Form first={there.recipe} place={MOON_PLACE} planets={planets} />);
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'The star map could not be loaded. Without it this map cannot be changed.',
+      'The star map could not be loaded. Try again, or remove the planet to change this map.',
     );
     expect(screen.queryByPlaceholderText(/Loading/)).toBeNull();
     for (const name of ['Climate', 'Landform', 'Water'])
@@ -491,6 +677,25 @@ describe('a planet chosen', () => {
       expect(field(name)).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     expect(planets.retry).toHaveBeenCalled();
+    // The way out that the sentence names.
+    fireEvent.click(screen.getByRole('button', { name: 'No Planet' }));
+    expect(onChange.mock.calls.at(-1)![1].place).toBeUndefined();
+    for (const name of ['Climate', 'Landform', 'Water'])
+      expect(list(name)).toBeEnabled();
+    for (const name of ['Size', 'Hills', 'Map Number'])
+      expect(field(name)).toBeEnabled();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /^The star map could not be loaded\.Try Again$/,
+    );
+  });
+
+  it('is asked for by a search field', () => {
+    render(<Form planets={planetsOf()} />);
+    const planet = screen.getByRole('combobox', { name: 'Planet' });
+    expect(planet).toHaveAttribute('placeholder', 'Search Planets');
+    expect(
+      planet.parentElement!.querySelector('[data-icon-name="search"]'),
+    ).not.toBeNull();
   });
 });
 
@@ -720,7 +925,7 @@ it('gives up mountains for a tiny map and says so', () => {
   expect(last().site.landform).not.toBe('mountains');
   expect(
     screen.getByText(
-      'Landform is now Any: mountains need a map of radius 8 or more.',
+      'Mountains dropped: mountains need a map of radius 8 or more.',
     ),
   ).toBeInTheDocument();
 });
@@ -739,6 +944,30 @@ it('names a dry bed a dry river bed, in the list, the field and the summary', ()
       name: 'Desert, Canyon, Dry River Bed, Small',
     }),
   ).toBeInTheDocument();
+});
+
+it('says No Water for a dry site, in the summary and when it is given up', () => {
+  render(<Form first={made({ landform: 'plain', water: 'none' })} />);
+  expect(
+    screen.getByRole('button', { name: 'Plain, No Water, Small' }),
+  ).toBeInTheDocument();
+  expect(list('Water')).toHaveTextContent(/^None$/);
+  pick('Landform', 'Valley');
+  expect(
+    screen.getByText('No Water dropped: a valley needs water.'),
+  ).toBeVisible();
+});
+
+it('names a dry bed that is given up as the field did', () => {
+  render(
+    <Form
+      first={made({ climate: 'desert', landform: 'canyon', water: 'dry_bed' })}
+    />,
+  );
+  pick('Climate', 'Airless');
+  expect(
+    screen.getByText('Dry River Bed dropped: there is no dry bed without air.'),
+  ).toBeVisible();
 });
 
 describe('Works', () => {
@@ -811,7 +1040,7 @@ describe('Works', () => {
     expect(last()).not.toHaveProperty('works');
     expect(field('Works')).toBeDisabled();
     expect(field('Works')).toHaveAccessibleDescription(
-      'A long map cannot have ramparts yet.',
+      'A long or wide map cannot have ramparts yet.',
     );
     choose('Map Shape', 'hexagon');
     expect(last()).toEqual({ ...FIRST, works });
@@ -821,6 +1050,7 @@ describe('Works', () => {
     render(<Form offersWorks />);
     choose('Works', 'ramparts');
     pick('Landform', 'Plain');
+    pick('Settlement', 'None');
     choose('Woods', 'more');
     choose('Size', '12');
     choose('Map Number', '9');

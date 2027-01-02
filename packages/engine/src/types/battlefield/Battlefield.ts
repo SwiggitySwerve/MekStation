@@ -98,13 +98,15 @@ export interface IBattlefieldRecipe extends IBattlefieldRequest {
 
 /**
  * What a map must have before anybody sees it. In the order they are checked.
- * `ridge` is asked of mountains only, `works` of a map asked to have them.
+ * `ridge` is asked of mountains only, `settlement` of a site with one, `works` of
+ * a map asked to have them.
  */
 export const GUARANTEES = [
   'works',
   'water',
   'ridge',
   'buildings',
+  'settlement',
   'start_room',
   'walker_routes',
   'tracked_route',
@@ -186,9 +188,9 @@ export interface IBattlefield {
   readonly warnings: readonly FigureWarning[];
   /** Attempts used, those with what was left out counted too. */
   readonly tries: number;
-  /** No even map came in the tries, so this is the first playable one. */
+  /** One side has more height, woods or water than is allowed; no try was better. */
   readonly uneven: boolean;
-  /** The town did not fit, so the ground stands without it. */
+  /** The settlement did not fit, so the ground stands without it. */
   readonly settlementDropped: boolean;
   /** The works laid; absent when none were asked for or they were dropped. */
   readonly works?: IFieldWorks;

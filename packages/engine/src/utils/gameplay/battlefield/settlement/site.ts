@@ -8,7 +8,7 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { hexesInRange } from '@/utils/gameplay/hexMath';
 
 import { coordOf } from '../board';
-import { type IBattlefieldDraft, DRY, isStart } from '../draft';
+import { type IBattlefieldDraft, DRY, isStart, range } from '../draft';
 
 /** What a hex is used for, so that later builders leave it alone. */
 export enum Use {
@@ -24,6 +24,9 @@ export enum Use {
   Kept,
 }
 
+/** Uses of a hex that leave a way through it. */
+const WAYS: ReadonlySet<Use> = new Set([Use.Road, Use.Bridge, Use.Paved]);
+
 /** What the builders of a settlement share. The ground itself stays in the draft. */
 export interface ISettlementWork {
   readonly draft: IBattlefieldDraft;
@@ -37,6 +40,19 @@ export interface ISettlementWork {
   /** Hexes from the centre that belong to the place. */
   readonly reach: number;
 }
+
+/** Nothing built yet on a draft; whoever builds sets the centre and reach. */
+export const newWork = (
+  draft: IBattlefieldDraft,
+  random: SeededRandom,
+): ISettlementWork => ({
+  draft,
+  random,
+  use: new Uint8Array(draft.board.count).fill(Use.Free),
+  links: [],
+  centre: draft.board.at(0, 0),
+  reach: 0,
+});
 
 /** Whether a hex has water, fords included. */
 export const isWater = ({ draft }: ISettlementWork, i: number): boolean =>
@@ -69,6 +85,31 @@ export const free = (work: ISettlementWork, i: number): boolean =>
 /** A free hex off the start rows. */
 export const lot = (work: ISettlementWork, i: number): boolean =>
   free(work, i) && !isStart(work.draft.board, i);
+
+/** The roads, bridges and squares on a draft; not its fords. */
+export const waysOf = ({ use, draft }: ISettlementWork): readonly number[] =>
+  Array.from(draft.built.keys()).filter((i) => WAYS.has(use[i]!));
+
+/**
+ * The houses, tanks and yards of a settlement. Its crops and gardens are none:
+ * they make way for field works as wild trees do.
+ */
+export const lotsOf = ({ use }: ISettlementWork): ReadonlySet<number> =>
+  new Set(
+    range(use.length).filter(
+      (i) => use[i] !== Use.Free && use[i] !== Use.Field && !WAYS.has(use[i]!),
+    ),
+  );
+
+/** Rows from a hex to the nearer start row. */
+export const rowsOff = (
+  { draft: { board } }: ISettlementWork,
+  i: number,
+): number =>
+  Math.min(
+    Math.abs(board.r[i]! - board.rows.north),
+    Math.abs(board.r[i]! - board.rows.south),
+  );
 
 /** Takes the trees and the ground cover off a hex. */
 export function strip({ draft }: ISettlementWork, i: number): void {

@@ -18,6 +18,7 @@ import {
   isWet,
   range,
 } from './draft';
+import { type ISettlementWork, lotsOf, waysOf } from './settlement/site';
 
 /** The ground as the holder of the works sees it, the same code for both sides. */
 export interface IFront {
@@ -31,15 +32,19 @@ export interface IFront {
   readonly ahead: (i: number, rows: number) => readonly number[];
   /** The two neighbours away from the enemy. */
   readonly behind: (i: number) => readonly number[];
-  /** Hexes of lanes and of what is already built, such as roads. */
+  /** Hexes of lanes, roads and squares: ways through that stay open. */
   readonly kept: ReadonlySet<number>;
+  /** Houses, tanks and yards: no way through, and nothing fits there. */
+  readonly lots: ReadonlySet<number>;
   /** The land the holder reaches without wading, so no island in a lake. */
   readonly land: ReadonlySet<number>;
 }
 
-/** Looks at a draft from the side of the holder. */
-export function frontOf(draft: IBattlefieldDraft, holder: MapSide): IFront {
-  const { board, lanes, built, depth, ice } = draft;
+/** Looks at a draft and what is built on it from the side of the holder. */
+export function frontOf(work: ISettlementWork, holder: MapSide): IFront {
+  const { draft } = work;
+  const { board, lanes, depth, ice } = draft;
+  const lots = lotsOf(work);
   const side = holder === 'south' ? 1 : -1;
   // What one row nearer to the enemy adds to `r`.
   const s = -side;
@@ -72,7 +77,11 @@ export function frontOf(draft: IBattlefieldDraft, holder: MapSide): IFront {
         [0, -s],
         [s, -s],
       ]),
-    kept: new Set([...lanes.flat(), ...built.keys()]),
+    // A house can stand on a lane.
+    kept: new Set(
+      [...lanes.flat(), ...waysOf(work)].filter((i) => !lots.has(i)),
+    ),
+    lots,
     land,
   };
 }
@@ -85,13 +94,17 @@ const UNFIT: ReadonlySet<TerrainType | undefined> = new Set([
 
 /**
  * Whether works may be built here: dry firm ground without ice that the holder
- * reaches, off lanes, roads and start rows.
+ * reaches, off lanes, roads, lots and start rows.
  */
-export const mayBuild = ({ draft, kept, land }: IFront, i: number): boolean =>
+export const mayBuild = (
+  { draft, kept, lots, land }: IFront,
+  i: number,
+): boolean =>
   land.has(i) &&
   !isWet(draft, i) &&
   !UNFIT.has(draft.ground[i]) &&
   !kept.has(i) &&
+  !lots.has(i) &&
   !isStart(draft.board, i);
 
 /** The part of these hexes that `are`, 0 to 1. */
@@ -112,7 +125,7 @@ const BAND = 4;
  * the enemy, its flanks bent back, and a little ragged.
  */
 function groundPrice(
-  { draft, fromFront, out, ahead, behind, kept }: IFront,
+  { draft, fromFront, out, ahead, behind, kept, lots }: IFront,
   random: SeededRandom,
   half: number,
 ): Float64Array {
@@ -130,7 +143,7 @@ function groundPrice(
     const wish = 1.5 + bow * (1 - aside * aside) + lean * aside;
     let cost = 3 + Math.abs(rows - wish) * 0.9 + ragged[i]! * 1.3;
     if (wet(i)) cost += 5;
-    else if (UNFIT.has(draft.ground[i])) cost += 3;
+    else if (UNFIT.has(draft.ground[i]) || lots.has(i)) cost += 3;
     else if (kept.has(i)) cost += 1.5;
     if (board.onEdge[i]) cost += 3;
 

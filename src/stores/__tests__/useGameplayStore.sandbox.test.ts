@@ -14,7 +14,7 @@ import {
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { TerrainPreset } from '@/types/encounter';
 import { GameSide, MovementType } from '@/types/gameplay';
-import { withSize } from '@/utils/gameplay/battlefield/recipe';
+import { changeSite } from '@/utils/gameplay/battlefield/siteChoice';
 import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 
 jest.mock('@/services/units/CustomUnitApiService', () => ({
@@ -96,31 +96,39 @@ const ground = () =>
     hex.elevation,
   ]);
 
-it('resets a long battle on its own hexes, after a fresh page load too', async () => {
-  store();
-  saveSandboxSetup({
-    ...readSandboxSetup()!,
-    map: {
-      kind: 'generated',
-      recipe: withSize(FIRST_RECIPE, RECTANGLE_SIZES.long),
-    },
-  });
-  await load('sandbox');
-  expect(state().error).toBeNull();
-  const opened = ground();
-  expect(opened).toHaveLength(877);
-  await load('sandbox');
-  expect(ground()).toEqual(opened);
+it.each([
+  ['long', 877],
+  ['wide', 851],
+] as const)(
+  'resets a %s battle on its own hexes, after a fresh page load too',
+  async (shape, count) => {
+    const size = RECTANGLE_SIZES[shape];
+    store();
+    saveSandboxSetup({
+      ...readSandboxSetup()!,
+      map: {
+        kind: 'generated',
+        recipe: changeSite({ recipe: FIRST_RECIPE }, undefined, { size })
+          .recipe,
+      },
+    });
+    await load('sandbox');
+    expect(state().error).toBeNull();
+    const opened = ground();
+    expect(opened).toHaveLength(count);
+    await load('sandbox');
+    expect(ground()).toEqual(opened);
 
-  forgetHeldSandboxSetup();
-  state().reset();
-  await load('sandbox');
-  expect(ground()).toEqual(opened);
-  expect(state().session?.config).toMatchObject({
-    mapRadius: 19,
-    mapHalfWidth: 11,
-  });
-});
+    forgetHeldSandboxSetup();
+    state().reset();
+    await load('sandbox');
+    expect(ground()).toEqual(opened);
+    expect(state().session?.config).toMatchObject({
+      mapRadius: size.radius,
+      mapHalfWidth: size.halfWidth,
+    });
+  },
+);
 
 it('opens the chosen units, and a second opening starts at turn 1', async () => {
   store();

@@ -28,9 +28,12 @@ import {
 
 import { battleSetup } from '../buildEncounterFromScenario';
 import {
+  brokenMap,
   type IMissionBoard,
+  mapQuestion,
   missionBoard,
   movedStartsBoard,
+  onItsSite,
 } from '../missionBoard';
 import { galateaSite } from './contractSite.test-helpers';
 
@@ -108,7 +111,7 @@ it.each([
   'gives %i units a map of radius %i, of the same site',
   async (units, radius) => {
     const battle = battleAt(site);
-    const { board, origin, changed } = await made(battle, units);
+    const { board, origin } = await made(battle, units);
     expect(board.radius).toBe(radius);
     expect(board.radius).toBeGreaterThanOrEqual(
       battleSetup(battle, units).mapConfig.radius,
@@ -119,7 +122,6 @@ it.each([
       radius,
       generatorVersion: GENERATOR_VERSION,
     });
-    expect(changed).toBeUndefined();
     // It is stored, checked and named like any other generated map.
     expect(
       importedBoardSchema.parse(JSON.parse(JSON.stringify(board))),
@@ -174,6 +176,53 @@ it('says when an earlier generator knew the site', async () => {
   expect(origin.recipe.generatorVersion).toBe(GENERATOR_VERSION);
   expect(changed).toBe(
     'MekStation makes maps differently since this battle was offered, so its map can look different.',
+  );
+});
+
+it('says when the town of a site did not fit, and stores the site as it was', async () => {
+  generate.mockImplementation((request, ...rest) => {
+    const result = real(request, ...rest);
+    if (!result.ok) return result;
+    const battlefield = { ...result.battlefield, settlementDropped: true };
+    return { ...result, battlefield };
+  });
+  const profile = { ...site.profile, settlement: 'town' } as const;
+  const battle = battleAt({ ...site, profile, generatorVersion: 0 });
+  const { mapConfig, note } = await onItsSite(
+    battleSetup(battle, 4).mapConfig,
+    battle,
+    4,
+  );
+  expect(note).toBe(
+    'The town did not fit, so the map has no buildings. MekStation makes maps differently since this battle was offered, so its map can look different.',
+  );
+  expect(mapConfig.origin?.recipe.site).toEqual(profile);
+  expect(mapConfig).not.toHaveProperty('settlementDropped');
+  const moved = (await movedStartsBoard(mapConfig, {
+    hidden: true,
+  })) as IMissionBoard;
+  expect(moved).toMatchObject({
+    dropped: 'The town did not fit, so the map has no buildings.',
+  });
+  expect(moved).not.toHaveProperty('changed');
+});
+
+it('names a settlement that did not fit in words', async () => {
+  generate.mockImplementation((request, ...rest) => {
+    const bare = { ...request.site, settlement: 'none' } as const;
+    const result = real({ ...request, site: bare }, ...rest);
+    if (!result.ok) return result;
+    const { battlefield } = result;
+    const recipe = { ...battlefield.recipe, site: request.site };
+    return {
+      ok: true,
+      battlefield: { ...battlefield, recipe, settlementDropped: true },
+    };
+  });
+  const profile = { ...site.profile, settlement: 'industrial' } as const;
+  const { dropped } = await made(battleAt({ ...site, profile }), 4);
+  expect(dropped).toBe(
+    'The industrial area did not fit, so the map has no buildings.',
   );
 });
 
@@ -279,5 +328,85 @@ describe('moving the starts of a map already made', () => {
       failed:
         'No map of this site could be made for those start rows, so the map stays as it was.',
     });
+  });
+});
+
+describe('a map made before the launch', () => {
+  /** What the launch page keeps of the map it shows. */
+  const shown = async (
+    battle: IContractBattle,
+    units: number,
+    hidden?: boolean,
+  ) => ({
+    question: mapQuestion(battle, units, hidden)!,
+    answer: await made(battle, units, { hidden }),
+  });
+
+  it('is the very board of a battle that asks for the same', async () => {
+    const battle = battleAt(site);
+    const map = await shown(battle, 4);
+    generate.mockClear();
+    // A fifth unit changes no size, and a hidden one is asked for as not hidden.
+    for (const units of [4, 5])
+      expect(await missionBoard(battle, units, { map, hidden: false })).toBe(
+        map.answer,
+      );
+    const usual = battleSetup(battle, 4).mapConfig;
+    const { mapConfig } = await onItsSite(usual, battle, 4, { map });
+    expect(mapConfig.board).toBe(map.answer.board);
+    expect(generate).not.toHaveBeenCalled();
+  });
+
+  it.each<
+    [string, number, boolean, (battle: IContractBattle) => IContractBattle]
+  >([
+    ['more units', 12, false, (battle) => battle],
+    ['hidden forces', 4, true, (battle) => battle],
+    [
+      'another climate',
+      4,
+      false,
+      (battle) => ({
+        ...battle,
+        site: {
+          ...battle.site!,
+          profile: { ...battle.site!.profile, vegetation: 0.9 },
+        },
+      }),
+    ],
+    [
+      'a convoy',
+      4,
+      false,
+      (battle) => ({
+        ...battle,
+        scenarioType: CONVOY_INTERDICTION,
+        isAttacker: true,
+      }),
+    ],
+  ])('is not used for %s', async (_name, units, hidden, changed) => {
+    const battle = changed(battleAt(site));
+    const map = await shown(battleAt(site), 4);
+    expect(await missionBoard(battle, units, { map, hidden })).toEqual(
+      await missionBoard(battle, units, { hidden }),
+    );
+    expect(await missionBoard(battle, units, { map, hidden })).not.toEqual(
+      map.answer,
+    );
+  });
+
+  it('hands on why there is none, for a launch on the same ground', async () => {
+    const battle = battleAt(site);
+    const answer = brokenMap(battle, 4);
+    expect(answer.failed).toBe(
+      'The map of this site could not be drawn. The battle is on Rough ground instead.',
+    );
+    const map = { question: mapQuestion(battle, 4)!, answer };
+    const usual = battleSetup(battle, 4).mapConfig;
+    expect(await onItsSite(usual, battle, 4, { map })).toEqual({
+      mapConfig: usual,
+      note: answer.failed,
+    });
+    expect(mapQuestion(battleAt(undefined), 4)).toBeUndefined();
   });
 });

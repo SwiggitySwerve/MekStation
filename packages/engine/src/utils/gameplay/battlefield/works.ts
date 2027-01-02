@@ -10,7 +10,9 @@ import type { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
 import { bunkerAt } from '@/types/gameplay/Bunker';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
-import { type IBattlefieldDraft, type ILaidWorks, range } from './draft';
+import { type ILaidWorks, range } from './draft';
+import { pocketsOf } from './settlement/pockets';
+import { type ISettlementWork, strip } from './settlement/site';
 import { placeBunkers } from './worksBunkers';
 import { findLine, frontOf, type ILine, mayBuild } from './worksLine';
 import { canRaise, placeRamparts, viewsOf } from './worksRamparts';
@@ -52,21 +54,19 @@ const WISH = 1;
  * nothing where no line, no rampart or too few bunkers fit; the draft is then of
  * no more use. Where the ground shelters 'Mechs by itself there are fewer
  * ramparts, but never none. Trees and ground cover go from the hexes of the
- * works only. The roof of a bunker is level with a rampart beside it.
+ * works only. The roof of a bunker is level with a rampart beside it. In a
+ * settlement the works stay off its streets and lots, and no bunker shuts in a
+ * vehicle between the houses.
  */
 export function layWorks(
-  draft: IBattlefieldDraft,
+  work: ISettlementWork,
   { holder }: IWorksRequest,
   random: SeededRandom,
 ): ILaidWorks | undefined {
-  const { board, level } = draft;
+  const { draft } = work;
+  const { board, level, site } = draft;
   const amounts = AMOUNTS[board.radius as HexagonRadius];
-  const front = frontOf(draft, holder);
-  const strip = (i: number) => {
-    draft.woods[i] = 0;
-    draft.ground[i] = undefined;
-    draft.groundLevel[i] = 1;
-  };
+  const front = frontOf(work, holder);
   const [fewest, most] = amounts.ramparts;
   const wanted = random.next() < 0.5 ? fewest : most;
   const raisable = new Set(
@@ -88,13 +88,21 @@ export function layWorks(
   const { line, pieces } = best;
   const ramparts = pieces.flat();
   for (const i of ramparts) {
-    strip(i);
+    strip(work, i);
+    draft.built.delete(i);
     level[i]!++;
   }
-  const bunkers = placeBunkers(front, line, ramparts, amounts.bunkers);
+  const pockets = site.settlement === 'none' ? undefined : pocketsOf(work);
+  const bunkers = placeBunkers(
+    front,
+    line,
+    ramparts,
+    amounts.bunkers,
+    (i) => pockets?.close([i], 'building') ?? true,
+  );
   if (bunkers.length < amounts.bunkers) return undefined;
   for (const i of bunkers) {
-    strip(i);
+    strip(work, i);
     draft.built.set(i, [bunkerAt(board.q[i]!, board.r[i]!)]);
   }
   return { ramparts, bunkers, ...line };
@@ -106,13 +114,14 @@ export function layWorks(
  * else moves, and no height does.
  */
 export function digTrenches(
-  draft: IBattlefieldDraft,
+  work: ISettlementWork,
   works: ILaidWorks,
   { holder }: IWorksRequest,
   random: SeededRandom,
 ): void {
+  const { draft } = work;
   const trenches = placeTrenches(
-    frontOf(draft, holder),
+    frontOf(work, holder),
     works,
     new Set([...works.ramparts, ...works.bunkers]),
     AMOUNTS[draft.board.radius as HexagonRadius].beyond,

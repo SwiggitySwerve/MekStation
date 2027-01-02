@@ -2,14 +2,16 @@
 import { z } from 'zod';
 
 import type {
+  IBattlefield,
   IBattlefieldOrigin,
   IBattlefieldRecipe,
 } from '@/types/battlefield/Battlefield';
-import type { IImportedBoard } from '@/types/encounter';
+import type { IImportedBoard, IMapConfiguration } from '@/types/encounter';
 
 import { sha256Sync, toCanonicalJson } from '@/utils/events/hashUtils';
-import { storedSize } from '@/utils/gameplay/boardShape';
+import { sizeOf, storedSize } from '@/utils/gameplay/boardShape';
 
+import { asImportedBoard } from './asBoard';
 import { GENERATOR_VERSION } from './generate';
 import { battlefieldRecipeSchema } from './recipe';
 
@@ -37,6 +39,24 @@ export function hashHexes(board: MapBoard): string {
   return sha256Sync(
     toCanonicalJson({ ...storedSize(board), hexes: sorted }),
   ).slice(0, 8);
+}
+
+export interface IStoredMap {
+  readonly board: IImportedBoard;
+  readonly origin: IBattlefieldOrigin;
+}
+
+/** A generated map as an encounter stores it. */
+export function storedMapOf({
+  recipe,
+  hexes,
+}: Pick<IBattlefield, 'recipe' | 'hexes'>): IStoredMap {
+  const board = asImportedBoard(
+    hexes,
+    sizeOf(recipe),
+    generatedMapName(recipe.seed),
+  );
+  return { board, origin: { recipe, hexesHash: hashHexes(board) } };
 }
 
 /**
@@ -81,3 +101,14 @@ export function originOf(
     ? data
     : undefined;
 }
+
+/**
+ * Whether a battle with these map settings is on a generated map: its board
+ * still has the hexes of its origin. Such a battle starts its units on dry,
+ * open ground (`preferOpenStarts`); a preset or loaded board does not.
+ */
+export const isGeneratedBoard = ({
+  board,
+  origin,
+}: Pick<IMapConfiguration, 'board' | 'origin'>): boolean =>
+  !!board && !!origin && originOf(board, origin) !== undefined;

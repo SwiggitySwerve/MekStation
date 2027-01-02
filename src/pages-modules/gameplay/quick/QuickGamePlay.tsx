@@ -16,6 +16,7 @@ import {
   navigateToGameSession,
   prefetchGameSession,
 } from '@/lib/battle-session/tacticalNavigation';
+import { quickGameMapWords } from '@/lib/quick-game/quickGameScenarios';
 import { GameSession } from '@/pages-modules/gameplay/games/GameSessionLoader';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
@@ -336,6 +337,7 @@ export function QuickGamePlay(): React.ReactElement {
   }
 
   if (isLoading) {
+    const ground = game.scenario && quickGameMapWords(game.scenario);
     return (
       <div className="bg-surface-deep flex min-h-screen items-center justify-center">
         <div className="mx-4 max-w-lg text-center">
@@ -362,8 +364,7 @@ export function QuickGamePlay(): React.ReactElement {
                     {game.scenario?.template.name}
                   </h3>
                   <p className="text-text-theme-muted mt-1 text-xs">
-                    {game.scenario?.mapPreset.name} -{' '}
-                    {game.scenario?.mapPreset.biome}
+                    {ground?.name} - {ground?.detail}
                   </p>
                 </div>
                 <div className="text-right">

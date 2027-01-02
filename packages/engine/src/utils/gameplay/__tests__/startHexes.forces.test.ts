@@ -14,20 +14,25 @@ import {
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-import { trialSite } from '../battlefield/__tests__/trialSites';
+import { TRIAL_SITES, trialSite } from '../battlefield/__tests__/trialSites';
+import { siteProfile } from '../battlefield/climate';
 import {
   generateBattlefield,
   GENERATOR_VERSION,
 } from '../battlefield/generate';
 import { worksRefusal } from '../battlefield/pairs';
-import { hexagonOf } from '../boardShape';
+import { hexagonOf, sizeOf } from '../boardShape';
 import { readBattleDeployment } from '../deployPlacement';
+import { startRowOf } from '../deployRows';
 import { createGameSession } from '../gameSessionCore';
 import { getHex } from '../hexGrid';
 import { coordToKey, hexesInRange, hexNeighbors } from '../hexMath';
-import { SUPPORTED_MAP_RADII } from '../mapRadii';
+import { RECTANGLE_SIZES, SUPPORTED_MAP_RADII } from '../mapRadii';
 import { getMovementStepCostBreakdown } from '../movement/calculations';
-import { createGridFromHexTerrain } from '../sessionTerrain';
+import {
+  createGridFromHexTerrain,
+  createGridWithTerrain,
+} from '../sessionTerrain';
 import { startNeeds, unitsWithoutStart } from '../startHexes';
 
 /** How a unit that is asked for its way out moves. */
@@ -113,7 +118,11 @@ it.each([
     (radius) => ['plain', 'none', radius, 'south'] as const,
   ),
   ...SUPPORTED_MAP_RADII.filter(
-    (radius) => !worksRefusal('hills', hexagonOf(radius)),
+    (radius) =>
+      !worksRefusal(
+        { landform: 'hills', settlement: 'none' },
+        hexagonOf(radius),
+      ),
   ).map((radius) => ['hills', 'lake', radius, 'north'] as const),
 ])(
   'starts whole forces of 12 on open ground: %s %s, radius %i, ramparts %s',
@@ -235,3 +244,122 @@ it.each([
   },
   600_000,
 );
+
+type Recipe = Parameters<typeof generateBattlefield>[0];
+
+/** An opening of `count` units of one kind a side on the map of a recipe. */
+function openOn(
+  { radius, halfWidth, ...rest }: Recipe,
+  count: number,
+  kind: Partial<IGameUnit> = KINDS[0]!,
+) {
+  const made = generateBattlefield({ ...rest, radius, halfWidth });
+  if (!made.ok) throw new Error(made.faults[0]!.text);
+  const { hexes } = made.battlefield;
+  const size = sizeOf({ radius, halfWidth });
+  const grid = createGridWithTerrain(size, hexes);
+  const { currentState, events } = createGameSession(
+    {
+      mapRadius: size.radius,
+      mapHalfWidth: size.halfWidth,
+      ...(halfWidth !== undefined && {
+        deployRow: startRowOf('player', size),
+      }),
+      turnLimit: 0,
+      victoryConditions: ['elimination'],
+      optionalRules: [],
+    },
+    [GameSide.Player, GameSide.Opponent].flatMap((side) =>
+      Array.from({ length: count }, (_, index) => ({
+        ...FORCES[0]!,
+        ...kind,
+        id: `${side}${index}`,
+        side,
+      })),
+    ),
+    { hexTerrain: hexes, preferOpenStarts: true },
+  );
+  expect(unitsWithoutStart(events[0]!.payload as IGameCreatedPayload)).toEqual(
+    [],
+  );
+  const starts = Object.values(currentState.units).map(({ position }) => ({
+    position,
+    level: getHex(grid, position)!.elevation,
+  }));
+  return { player: starts.slice(0, count), opponent: starts.slice(count) };
+}
+const levelsOf = (starts: readonly { readonly level: number }[]) =>
+  starts.map(({ level }) => level);
+
+const LONG_MOUNTAIN = {
+  site: TRIAL_SITES.mountain_side!.none!,
+  ...RECTANGLE_SIZES.long,
+};
+
+it.each([
+  [4, [20_019, 20_021, 20_045, 20_093, 20_192, 20_326]],
+  [12, [20_026, 20_061, 20_062, 20_093]],
+])(
+  'starts none of %i a side on the top of a mountain side',
+  (count, numbers) => {
+    // The shelf ends at level 5; what is higher is the wall.
+    for (const seed of numbers) {
+      const { player, opponent } = openOn({ ...LONG_MOUNTAIN, seed }, count);
+      expect(Math.max(...levelsOf([...player, ...opponent]))).toBeLessThan(6);
+    }
+  },
+);
+
+it('moves a vehicle that is shut in down the mountain, not up', () => {
+  const strikers = openOn(
+    { ...LONG_MOUNTAIN, seed: 20_103 },
+    4,
+    vehicle(GroundMotionType.WHEELED),
+  );
+  const saracens = openOn(
+    {
+      site: siteProfile(
+        undefined,
+        465,
+        { landform: 'mountain_side' },
+        RECTANGLE_SIZES.long,
+      ),
+      seed: 465,
+      ...RECTANGLE_SIZES.long,
+    },
+    4,
+    vehicle(GroundMotionType.HOVER),
+  );
+  for (const force of [...Object.values(strikers), ...Object.values(saracens)])
+    expect(Math.max(...levelsOf(force))).toBeLessThan(6);
+});
+
+it('leaves a force on a hexagon partly on the rim of a canyon', () => {
+  const { player, opponent } = openOn(
+    { site: TRIAL_SITES.canyon!.dry_bed!, seed: 109, radius: 12 },
+    4,
+  );
+  const of = (starts: typeof player) =>
+    starts.map(({ position: { q, r }, level }) => [q, r, level]);
+  expect([of(player), of(opponent)]).toEqual([
+    [
+      [-2, 5, 1],
+      [-1, 5, 0],
+      [0, 5, 0],
+      [1, 5, 1],
+    ],
+    [
+      [-2, -5, 7],
+      [-1, -5, 7],
+      [0, -5, 1],
+      [1, -5, 0],
+    ],
+  ]);
+});
+
+it('measures each side by its own force', () => {
+  const { player, opponent } = openOn({ ...LONG_MOUNTAIN, seed: 118 }, 4);
+  // The places are on levels 4, 0, 0, 1 and 4, 1, 1, 1: the limits are 3 and 4.
+  expect(Math.max(...levelsOf(player))).toBeLessThan(4);
+  expect(opponent[0]!.level).toBe(4);
+});

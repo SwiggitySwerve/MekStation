@@ -1,6 +1,12 @@
 /** @spec docs/features/playing-a-battle.md */
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import React from 'react';
 
 import type { IImportedBoard } from '@/types/encounter';
@@ -116,7 +122,7 @@ describe('preview of a board with a hill', () => {
     expect(group('steps')).toMatch(/^Height Steps2 Levels: 'Mechs Only/);
     expect(screen.getByTestId('legend-levels')).toHaveTextContent('Low02High');
     expect(group('starts')).toBe(
-      'StartsPlayer Start RowOpponent Start RowUnits start side by side on or near this row.',
+      'StartsPlayer Start RowOpponent Start RowUnits start on or near this row.',
     );
   });
 
@@ -321,6 +327,26 @@ describe('start rows where the exact hexes are not known', () => {
     expect(startRows('opponent').rows).toEqual([-7]);
   });
 
+  it('never marks the exact starts of a battle with hidden information', () => {
+    const startsOn = () => [
+      { side: GameSide.Player, position: { q: 0, r: 2 } },
+      { side: GameSide.Opponent, position: { q: 0, r: -2 } },
+    ];
+    show({ startsOn });
+    expect(startRows('opponent')).toEqual({ rows: [-2], count: 1 });
+    cleanup();
+
+    show({ startsOn, hiddenInformation: 'exact' });
+    expect(startRows('opponent').rows).toEqual([-7]);
+    expect(startRows('opponent').count).toBeGreaterThan(1);
+    expect(screen.getByTestId('legend-zone-opponent')).toHaveTextContent(
+      'Opponent Start Row',
+    );
+    expect(screen.getByTestId('key-group-starts')).toHaveTextContent(
+      'Hidden Information starts both sides near the edge.',
+    );
+  });
+
   it('moves the rows when information is hidden after the map is drawn', () => {
     const of = (hiddenInformation: 'exact' | null) => (
       <DeploymentZonePreview
@@ -357,6 +383,16 @@ describe('start rows where the exact hexes are not known', () => {
     );
     expect(screen.getByTestId('legend-zone-opponent')).toHaveTextContent(
       'North Start Row',
+    );
+  });
+
+  it('names the rows of a long map as its picture lies', () => {
+    show({ serverStarts: 'compass', size: { radius: 19, halfWidth: 11 } });
+    expect(screen.getByTestId('legend-zone-player')).toHaveTextContent(
+      'West Start Row',
+    );
+    expect(screen.getByTestId('legend-zone-opponent')).toHaveTextContent(
+      'East Start Row',
     );
   });
 
@@ -1036,9 +1072,7 @@ describe('the words round the map', () => {
     expect(starts()).toContain(
       'Hidden Information starts both sides near the edge.',
     );
-    expect(starts()).not.toContain(
-      'Units start side by side on or near this row.',
-    );
+    expect(starts()).not.toContain('Units start on or near this row.');
   });
 
   it('says nothing of rows where the start hexes are known', () => {
@@ -1084,7 +1118,12 @@ describe('the words round the map', () => {
 });
 
 describe('the slot beside the map and the folded key', () => {
-  const extra = (props: { beside?: React.ReactNode; foldKey?: boolean }) =>
+  const extra = (
+    props: Pick<
+      React.ComponentProps<typeof DeploymentZonePreview>,
+      'beside' | 'foldKey'
+    >,
+  ) =>
     render(
       <DeploymentZonePreview
         size={hexagonOf(2)}
@@ -1104,6 +1143,14 @@ describe('the slot beside the map and the folded key', () => {
     expect(follows(at, screen.getByTestId('deployment-zone-legend'))).toBe(
       true,
     );
+  });
+
+  it('can have the button of the key right under the map', () => {
+    extra({ beside: <p>marking</p>, foldKey: 'first' });
+    const legend = screen.getByTestId('deployment-zone-legend');
+    expect(legend.nextElementSibling).toHaveTextContent('marking');
+    // Beside the map the key stays below.
+    expect(legend).toHaveClass('@2xl:order-last');
   });
 
   it('has no button for the key unless asked to fold it', () => {

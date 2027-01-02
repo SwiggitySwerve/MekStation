@@ -32,6 +32,7 @@ import {
   UNREADABLE_BOARD,
 } from '@/utils/gameplay/importedBoard';
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
+import { mapPlaceSchema } from '@/utils/gameplay/sandboxSetup';
 import { logger } from '@/utils/logger';
 
 import { getSQLiteService } from '../persistence/SQLiteService';
@@ -201,6 +202,7 @@ export function buildEncounterUpdateParts(
       board: _board,
       origin: _origin,
       boardError: _boardError,
+      place,
       arrivals,
       onGround,
       aboard,
@@ -220,6 +222,7 @@ export function buildEncounterUpdateParts(
         ...(hiddenInformation && {
           hiddenInformation: z.enum(FOG_DETAILS).parse(hiddenInformation),
         }),
+        ...(place && { place: mapPlaceSchema.parse(place) }),
         ...(arrivals &&
           Object.keys(arrivals).length > 0 && {
             arrivals: arrivalTurnsSchema.parse(arrivals),

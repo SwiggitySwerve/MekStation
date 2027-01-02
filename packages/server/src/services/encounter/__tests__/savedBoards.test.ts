@@ -87,6 +87,16 @@ describe('a generated board', () => {
     expect(mapOf(id)).toMatchObject({ board, origin });
   });
 
+  it('keeps the planet it was chosen on, also in a copy, until told there is none', () => {
+    const place = { system: 'tharkad', date: '3025-01-01' };
+    const id = newEncounter();
+    update(id, { board, origin, place });
+    const copy = getEncounterService().cloneEncounter(id, 'Copy');
+    for (const each of [id, copy.id!]) expect(mapOf(each).place).toEqual(place);
+    update(id, { board, origin, place: null });
+    expect(mapOf(id)).not.toHaveProperty('place');
+  });
+
   it('loses the old origin with a new board, and both with null or a new terrain', () => {
     const id = newEncounter();
     const other = { ...board, name: 'Ridge', hexes: [] };
@@ -240,13 +250,18 @@ it('sends no origin in the settings of a hosted match', () => {
   expect(repository().getEncounterById(id)!.status).toBe(EncounterStatus.Draft);
 });
 
-describe('a long map', () => {
-  const long = { ...board, radius: 19, halfWidth: 11, hexes: [] };
+describe.each([
+  ['long', { radius: 19, halfWidth: 11 }],
+  ['wide', { radius: 10, halfWidth: 20 }],
+])('a %s map', (_shape, size) => {
+  const rectangle = { ...board, ...size, hexes: [] };
 
   it('is refused by an encounter', () => {
     const id = newEncounter();
     expect(
-      getEncounterService().updateEncounter(id, { mapConfig: { board: long } }),
+      getEncounterService().updateEncounter(id, {
+        mapConfig: { board: rectangle },
+      }),
     ).toEqual({ success: false, error: SANDBOX_ONLY });
     expect(mapOf(id)).not.toHaveProperty('board');
   });
@@ -254,8 +269,9 @@ describe('a long map', () => {
   it('is refused by an encounter as a size without a board', () => {
     const id = newEncounter();
     const before = storedText(id);
-    const mapConfig = { radius: 19, halfWidth: 11 };
-    expect(getEncounterService().updateEncounter(id, { mapConfig })).toEqual({
+    expect(
+      getEncounterService().updateEncounter(id, { mapConfig: size }),
+    ).toEqual({
       success: false,
       error: SANDBOX_ONLY,
     });
@@ -265,7 +281,7 @@ describe('a long map', () => {
   it('is never fought as open ground when one is stored', () => {
     const warn = jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
     const id = newEncounter();
-    write(id, { ...mapOf(id), board: long });
+    write(id, { ...mapOf(id), board: rectangle });
     expect(mapOf(id).board).toBeUndefined();
     expect(mapOf(id).boardError).toBe(REFUSAL);
     warn.mockRestore();

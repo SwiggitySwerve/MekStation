@@ -42,6 +42,7 @@ import {
   type IBoardSize,
 } from '@/utils/gameplay/boardShape';
 import { deployPlacementsFor } from '@/utils/gameplay/deployPlacement';
+import { startRowOf } from '@/utils/gameplay/deployRows';
 import { recordedBattlefield } from '@/utils/gameplay/ejection';
 import {
   createGameSession,
@@ -219,8 +220,8 @@ describe('the flank of Wide, which no hexagon of its radius has', () => {
   const isFlank = (hex: IHexCoordinate) => !isOnBoard(hexagonOf(10), hex);
 
   it('starts a unit beside the deep water its hex lies in', () => {
-    const plain = battleOn(groundOn(size, 'plain'), 12);
-    const last = plain.getState().units['player-11']!.position;
+    const plain = battleOn(groundOn(size, 'plain'), 4);
+    const last = plain.getState().units['player-3']!.position;
     expect(isFlank(last)).toBe(true);
     const grid = groundOn(size, 'plain');
     grid.hexes.set(coordToKey(last), {
@@ -229,9 +230,9 @@ describe('the flank of Wide, which no hexagon of its radius has', () => {
         { type: TerrainType.Water, level: 3 },
       ]),
     });
-    const battle = battleOn(grid, 12);
+    const battle = battleOn(grid, 4);
 
-    const { position } = battle.getState().units['player-11']!;
+    const { position } = battle.getState().units['player-3']!;
     expect(hexDistance(position, last)).toBe(1);
     expect(unitsWithoutStart(openingOf(battle.getSession()))).toEqual([]);
   });
@@ -427,12 +428,38 @@ it('places a force too wide for its row on hexes of Wide', () => {
   ).toBe(90);
   // Who found no room in the row stands beside its end, where a hexagon of
   // radius 10 has no hex.
-  const wanted = deployPlacementsFor(units, undefined, undefined, 8);
-  const moved = placed.filter((_, i) => !isOnBoard(size, wanted[i]!.position));
-  expect(moved.length).toBeGreaterThan(0);
+  const moved = placed.filter(({ position: { r } }) => Math.abs(r) !== 8);
+  expect(moved).toHaveLength(2 * (45 - 41));
   for (const { position } of moved)
     expect(isOnBoard(hexagonOf(size.radius), position)).toBe(false);
 });
+
+it.each([
+  ['Wide', RECTANGLE_SIZES.wide, 4, [-9, -3, 3, 9]],
+  ['Long', RECTANGLE_SIZES.long, 4, [-4.5, -1.5, 1.5, 4.5]],
+  ['Wide', RECTANGLE_SIZES.wide, 2, [-3, 3]],
+  ['Wide', RECTANGLE_SIZES.wide, 1, [0]],
+  ['Long', RECTANGLE_SIZES.long, 12, null],
+] as const)(
+  'spreads the force over the middle of the row of %s: %#',
+  (_name, size, count, wanted) => {
+    const units = Array.from({ length: 2 * count }, (_, i) => ({
+      side: i < count ? GameSide.Player : GameSide.Opponent,
+    }));
+    const row = startRowOf('player', size);
+    const placed = deployPlacementsFor(units, size, undefined, row);
+    /** Hexes east of the middle of its row. */
+    const east = ({ position: { q, r } }: (typeof placed)[number]) => q + r / 2;
+    const even = wanted ?? Array.from({ length: 12 }, (_, i) => i - 5.5);
+    for (const side of [placed.slice(0, count), placed.slice(count)]) {
+      // A row may have its hexes half a hex beside the place asked for.
+      side.forEach((unit, i) =>
+        expect(Math.abs(east(unit) - even[i]!)).toBeLessThanOrEqual(0.5),
+      );
+      expect(new Set(side.map(({ position }) => position.q)).size).toBe(count);
+    }
+  },
+);
 
 it('never takes two boards of one radius for each other', () => {
   const hexagon = battleOn(groundOn({ radius: 12 }), 1);

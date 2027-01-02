@@ -5,11 +5,12 @@ import type {
 } from '@/types/battlefield/SiteOptions';
 
 import { LANDFORMS, SITE_CLIMATES } from '@/types/battlefield/SiteProfile';
+import { sizeOf } from '@/utils/gameplay/boardShape';
 import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 
 import { siteProfile } from '../climate';
-import { GENERATOR_VERSION } from '../generate';
-import { canMake } from '../pairs';
+import { GENERATOR_VERSION, generateBattlefield } from '../generate';
+import { canMake, sizeRefusal } from '../pairs';
 import { battlefieldRecipeSchema, readRecipe, recipeText } from '../recipe';
 import {
   changeSite,
@@ -213,7 +214,12 @@ describe('what can be chosen', () => {
     expect(landform.map((entry) => entry.value)).toEqual(
       LANDFORMS.filter((one) => canMake(one)),
     );
-    expect(settlement).toEqual([{ value: 'none' }]);
+    expect(settlement.map((entry) => entry.value)).toEqual([
+      'none',
+      'farmland',
+      'village',
+      'town',
+    ]);
     expect(reasonOf('water', 'lake', { climate: 'frozen' })).toBe(
       'Lakes freeze below 0 °C.',
     );
@@ -383,6 +389,16 @@ describe('changing one choice', () => {
 });
 
 describe('a site that is kept as it is', () => {
+  it('gives up a settlement that cannot stand on the new size', () => {
+    const town = { ...OLD, site: { ...OLD.site, settlement: 'town' } } as const;
+    const long = changeSite({ recipe: town }, undefined, {
+      size: RECTANGLE_SIZES.long,
+    });
+    expect(long.recipe.site.settlement).toBe('none');
+    expect(long.dropped).toMatchObject([{ key: 'settlement', value: 'town' }]);
+    expect(generateBattlefield(long.recipe).ok).toBe(true);
+  });
+
   it('keeps its values as choices once one is changed', () => {
     const { recipe } = changeSite({ recipe: OLD }, undefined, {
       choices: { landform: 'hills' },
@@ -421,8 +437,9 @@ describe('works', () => {
   });
 
   it('go along with another number, size, landform and level', () => {
-    expect(numberedMap(walled, 9).recipe).toEqual({
-      ...numberedMap({ recipe: FIRST }, 9).recipe,
+    // The site of number 4 has no settlement, beside which there is less room.
+    expect(numberedMap(walled, 4).recipe).toEqual({
+      ...numberedMap({ recipe: FIRST }, 4).recipe,
       works,
     });
     for (const change of [
@@ -435,7 +452,7 @@ describe('works', () => {
         works,
       });
     const old = withWorks({ recipe: OLD }, works);
-    expect(numberedMap(old, 9).recipe.works).toEqual(works);
+    expect(numberedMap(old, 4).recipe.works).toEqual(works);
     expect(
       changeSite(old, undefined, { size: { radius: 12 } }).recipe.works,
     ).toEqual(works);
@@ -500,32 +517,48 @@ describe('a landform that needs room', () => {
   );
 });
 
-describe('a long map', () => {
-  const { long: LONG } = RECTANGLE_SIZES;
-  const ONLY_VALLEY = 'A long map can only be a valley so far.';
+describe('a long or wide map', () => {
+  const { long: LONG, wide: WIDE } = RECTANGLE_SIZES;
+  const NO_CANYON = 'A long or wide map cannot be a canyon yet.';
+  const ANY = { climate: undefined, landform: undefined, water: undefined };
+  const CANYON = made({ landform: 'canyon' });
 
-  it('is drawn as a valley under every number, and keeps its shape', () => {
+  it.each([LONG, WIDE])('keeps its shape under every number: %j', (size) => {
     const open = changeSite({ recipe: FIRST }, undefined, {
-      choices: { climate: undefined, landform: undefined, water: undefined },
-      size: LONG,
+      choices: ANY,
+      size,
     });
     for (let seed = 1; seed < 40; seed++) {
       const { recipe } = numberedMap(open, seed);
-      expect(recipe).toMatchObject({ ...LONG, site: { landform: 'valley' } });
+      expect(recipe).toMatchObject(size);
+      expect(sizeRefusal(sizeOf(recipe), recipe.site)).toBeUndefined();
       expect(readSite({ recipe }).levels).toBeDefined();
     }
   });
 
+  it('keeps the valley of a long map whose number drew nothing else', () => {
+    // Number 2 would draw another landform today.
+    const choices = { landform: 'valley' } as const;
+    const site = siteProfile(undefined, 2, choices, LONG);
+    expect(siteProfile(undefined, 2, {}, LONG).landform).not.toBe('valley');
+    const recipe = {
+      ...FIRST,
+      ...LONG,
+      seed: 2,
+      site: { ...site, sources: { ...site.sources, landform: 'drawn' } },
+    } as const;
+    expect(readSite({ recipe })).toEqual({
+      choices,
+      levels: { woods: 'usual', hills: 'usual' },
+    });
+    for (let seed = 3; seed < 20; seed++)
+      expect(numberedMap({ recipe }, seed).recipe.site.landform).toBe('valley');
+  });
+
   it('gives up what it cannot have, and a hexagon takes its place again', () => {
-    const long = changeSite(
-      { recipe: made({ landform: 'hills' }) },
-      undefined,
-      {
-        size: LONG,
-      },
-    );
+    const long = changeSite({ recipe: CANYON }, undefined, { size: LONG });
     expect(long.dropped).toEqual([
-      { key: 'landform', value: 'hills', reason: ONLY_VALLEY },
+      { key: 'landform', value: 'canyon', reason: NO_CANYON },
     ]);
     const { recipe } = changeSite(long, undefined, { size: { radius: 12 } });
     expect(recipe.radius).toBe(12);
@@ -533,20 +566,98 @@ describe('a long map', () => {
   });
 
   it('is refused, and nothing changed, where the landform is locked', () => {
-    const recipe = made({ landform: 'hills' });
     const { refused, ...kept } = changeSite(
-      { recipe },
+      { recipe: CANYON },
       undefined,
       { size: LONG },
       ['landform'],
     );
-    expect(refused).toBe(ONLY_VALLEY);
-    expect(kept.recipe).toEqual(recipe);
+    expect(refused).toBe(NO_CANYON);
+    expect(kept.recipe).toEqual(CANYON);
   });
 
-  it('has a reason for each other landform in every climate', () => {
-    for (const climate of SITE_CLIMATES)
-      for (const { value, reason } of choiceOptions({ climate }, LONG).landform)
-        if (value !== 'valley') expect(reason).toBeTruthy();
+  it('has a reason for each landform it cannot have, in every climate', () => {
+    const can = ['plain', 'hills', 'valley', 'mountain_side'];
+    for (const size of [LONG, WIDE])
+      for (const climate of SITE_CLIMATES)
+        for (const { value, reason } of choiceOptions({ climate }, size)
+          .landform)
+          if (!can.includes(value)) expect(reason).toBeTruthy();
+  });
+});
+
+describe('a mountain side', () => {
+  const { long: LONG, wide: WIDE } = RECTANGLE_SIZES;
+  const onLeft = changeSite({ recipe: FIRST }, undefined, {
+    choices: { landform: 'mountain_side', water: undefined },
+    levels: { mountainOn: 'left' },
+    size: LONG,
+  });
+
+  it('gives way to a hexagon and says why, and is refused there', () => {
+    const { recipe, dropped } = changeSite(onLeft, undefined, {
+      size: { radius: 12 },
+    });
+    expect(recipe.site).not.toHaveProperty('mountainOn');
+    expect(dropped).toEqual([
+      {
+        key: 'landform',
+        value: 'mountain_side',
+        reason: 'A mountain side needs a long or wide map.',
+      },
+    ]);
+    const asked = changeSite({ recipe: FIRST }, undefined, {
+      choices: { landform: 'mountain_side' },
+    });
+    expect(asked.refused).toBe('A mountain side needs a long or wide map.');
+    expect(asked.recipe).toEqual(FIRST);
+  });
+
+  it('keeps its flank through a number, a shape, woods and a code', () => {
+    expect(onLeft.recipe.site.mountainOn).toBe('left');
+    const other = numberedMap(onLeft, 9);
+    expect(other.recipe.site.mountainOn).toBe('left');
+    const wide = changeSite(other, undefined, {
+      size: WIDE,
+      levels: { woods: 'more' },
+    });
+    expect(wide.recipe.site.mountainOn).toBe('left');
+    // A code brings the recipe alone.
+    const read = readRecipe(recipeText(wide.recipe));
+    if (!('recipe' in read)) throw new Error(read.error);
+    expect(readSite(read).levels).toEqual({
+      woods: 'more',
+      hills: 'usual',
+      mountainOn: 'left',
+    });
+    expect(numberedMap(read, 10).recipe.site.mountainOn).toBe('left');
+  });
+
+  it('has its flank again after another landform', () => {
+    const plain = changeSite(onLeft, undefined, {
+      choices: { landform: 'plain' },
+    });
+    expect(plain.recipe.site).not.toHaveProperty('mountainOn');
+    const back = changeSite(numberedMap(plain, 5), undefined, {
+      choices: { landform: 'mountain_side' },
+    });
+    expect(back.recipe.site.mountainOn).toBe('left');
+    const either = changeSite(back, undefined, {
+      levels: { mountainOn: undefined },
+    });
+    expect(either.recipe.site).not.toHaveProperty('mountainOn');
+  });
+
+  it('keeps the flank of a code no choice makes', () => {
+    const { recipe } = onLeft;
+    const old = {
+      ...recipe,
+      site: { ...recipe.site, celsius: 15, sources: {} },
+    };
+    expect(readSite({ recipe: old }).levels).toBeUndefined();
+    const changed = changeSite({ recipe: old }, undefined, {
+      levels: { woods: 'more' },
+    });
+    expect(changed.recipe.site.mountainOn).toBe('left');
   });
 });

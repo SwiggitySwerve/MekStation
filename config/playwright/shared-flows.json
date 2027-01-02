@@ -693,6 +693,21 @@
       "notes": "Two players with two units each against a smaller side of the computer: the form, the lobby and who may order which unit, also after a reload."
     },
     {
+      "id": "hosted-generated-map",
+      "owner": "C4",
+      "paths": [
+        "packages/server/src/lib/multiplayer/server/{lobbyUpdate,matchUnitBootstrap}.ts",
+        "src/components/gameplay/mapPicker/**",
+        "src/components/multiplayer/{CreateMatchForm,GeneratedMatchMap,LobbyMap,LobbyPanel,MatchBattlefield}.tsx",
+        "src/components/multiplayer/useMatchMap.ts",
+        "src/lib/multiplayer/client/matchDraft.ts",
+        "src/pages-modules/multiplayer/createMatch.ts"
+      ],
+      "specs": ["e2e/hosted-generated-map.spec.ts"],
+      "tier": "pr",
+      "notes": "A host chooses a generated map; the host's and the guest's lobby and the first event of the battle have the same hexes, the guest reads the board once for each visit, and no recipe is sent."
+    },
+    {
       "id": "scenario-pack-consumers",
       "owner": "C4",
       "paths": [

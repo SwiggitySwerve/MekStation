@@ -84,3 +84,20 @@ it('has nothing to say of arrivals when everybody starts on the map', () => {
   expect(show()).toHaveTextContent('0 warnings');
   expect(screen.queryByTestId('mission-arrival-own')).toBeNull();
 });
+
+it('does not say ready while the launch waits for its map', () => {
+  const view = (canLaunch: boolean) => (
+    <MissionReadinessPanel
+      projection={{ ...projection, canLaunch }}
+      waitingForMap
+      onToggleUnit={jest.fn()}
+    />
+  );
+  const { rerender } = render(view(true));
+  const status = screen.getByTestId('mission-readiness-status');
+  expect(status).toHaveTextContent('Waiting for the map');
+  expect(screen.queryByText(/ready/i, { selector: 'li, span' })).toBeNull();
+  // What stands in the way for longer comes first.
+  rerender(view(false));
+  expect(status).toHaveTextContent('Launch blocked');
+});

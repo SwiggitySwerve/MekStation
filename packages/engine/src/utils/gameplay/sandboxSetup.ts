@@ -1,8 +1,10 @@
 /** What a stored sandbox setup must look like before a battle is made of it. */
 import { z } from 'zod';
 
+import type { IMapPlace } from '@/types/battlefield/MapChoice';
 import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
 
+import { MOUNTAIN_FLANKS } from '@/types/battlefield/SiteProfile';
 import { TerrainPreset } from '@/types/encounter';
 import {
   battleSeedSchema,
@@ -23,6 +25,12 @@ export function hasBothSides(setup: {
 }): boolean {
   return setup.player.length > 0 && setup.opponent.length > 0;
 }
+
+/** The planet and the day a map was chosen on. */
+export const mapPlaceSchema: z.ZodType<IMapPlace> = z.strictObject({
+  system: z.string().min(1),
+  date: z.iso.date(),
+});
 
 /** Up to four units, none with a pilot. */
 const sideSchema = z
@@ -54,13 +62,12 @@ export const sandboxDraftSchema: z.ZodType<ISandboxSetup> = z.strictObject({
     z.strictObject({
       kind: z.literal('generated'),
       recipe: battlefieldRecipeSchema,
-      place: z
-        .strictObject({ system: z.string().min(1), date: z.iso.date() })
-        .optional(),
+      place: mapPlaceSchema.optional(),
       levels: z
         .strictObject({
           woods: z.enum(SITE_LEVELS),
           hills: z.enum(SITE_LEVELS),
+          mountainOn: z.enum(MOUNTAIN_FLANKS).optional(),
         })
         .optional(),
       works: worksRequestSchema.optional(),

@@ -6,6 +6,8 @@ import React, {
   useState,
 } from 'react';
 
+import type { IBoardSize } from '@/utils/gameplay/boardShape';
+
 import { useBattleSurface } from './compactBattle/BattleSurface';
 import {
   BattleAction,
@@ -15,6 +17,7 @@ import {
 } from './compactBattle/BattleWindow';
 import mapStyles from './compactBattle/MapTools.module.css';
 import { useBoardDirections } from './HexMapDisplay/BoardDirections';
+import { edgeName, quarterTurns } from './HexMapDisplay/projection';
 import { compactMapName } from './tabletop/labelNames';
 
 const COMPASS = [
@@ -37,14 +40,15 @@ const ARMS = [
 function WithdrawalPad({
   selected,
   choose,
+  size,
 }: {
   readonly selected: WithdrawEdge | undefined;
   readonly choose: (edge: WithdrawEdge) => void;
+  readonly size?: IBoardSize;
 }): React.ReactElement {
   const { step = 0 } = useBoardDirections();
-  // Snap the camera's yaw, independent of tilt. Round away floating-point
-  // noise at a half-quarter turn so an exact tie always goes clockwise.
-  const quarter = Math.round(Math.round(step * 60 * 1e6) / 90e6);
+  // Snap the camera's yaw, independent of tilt.
+  const quarter = quarterTurns(step);
   const at = (slot: number) => COMPASS[(((slot - quarter) % 4) + 4) % 4];
   const group = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -77,12 +81,14 @@ function WithdrawalPad({
           ?.focus({ preventScroll: true });
       }}
     >
-      {ARMS.map(({ name, slot }) => {
-        const { edge, label, letter } = at(slot);
+      {ARMS.map(({ name: arm, slot }) => {
+        const { edge } = at(slot);
+        const name = edgeName(edge, size);
+        const { label, letter } = COMPASS.find((c) => c.edge === name)!;
         return (
           <BattleAction
-            key={name}
-            data-arm={name}
+            key={arm}
+            data-arm={arm}
             compass={letter}
             label={label}
             role="radio"
@@ -109,6 +115,8 @@ export interface WithdrawControlProps {
   readonly isWithdrawing: boolean;
   /** The map edge a withdrawing unit has to reach, named in the badge. */
   readonly edge?: WithdrawEdge;
+  /** The board, which says what its edges are called (`edgeName`). */
+  readonly size?: IBoardSize;
   readonly onCancel?: () => void;
   /**
    * Declares withdrawal for `unitId` toward `edge`. Wired by the host
@@ -125,10 +133,12 @@ export function WithdrawControl({
   unitId,
   isWithdrawing,
   edge,
+  size,
   onCancel,
   onDeclareWithdrawal,
 }: WithdrawControlProps): React.ReactElement {
   const [selectedEdge, setSelectedEdge] = useState<WithdrawEdge>();
+  const selectedName = selectedEdge && edgeName(selectedEdge, size);
   const unit = useBattleSurface()?.mapLabels?.get(unitId);
   const noteId = useId();
   const unitName = unit && (
@@ -154,7 +164,7 @@ export function WithdrawControl({
           {edge && (
             <>
               {' '}
-              <strong className="font-semibold">{edge}</strong>
+              <strong className="font-semibold">{edgeName(edge, size)}</strong>
             </>
           )}
         </output>
@@ -171,7 +181,7 @@ export function WithdrawControl({
         className={`col-span-2 col-start-2 row-start-1 font-semibold ${selectedEdge ? 'text-tactical-primary' : ''}`}
         aria-live="polite"
       >
-        {selectedEdge ? `Withdraw ${selectedEdge}?` : 'Pick an exit edge'}
+        {selectedEdge ? `Withdraw ${selectedName}?` : 'Pick an exit edge'}
       </strong>
       <div
         id={noteId}
@@ -191,12 +201,16 @@ export function WithdrawControl({
           autoFocus
         />
       )}
-      <WithdrawalPad selected={selectedEdge} choose={setSelectedEdge} />
+      <WithdrawalPad
+        selected={selectedEdge}
+        choose={setSelectedEdge}
+        size={size}
+      />
       <BattleAction
         icon="check"
         label={
           selectedEdge
-            ? `Withdraw unit toward ${selectedEdge} edge`
+            ? `Withdraw unit toward ${selectedName} edge`
             : 'Choose an edge to withdraw'
         }
         disabled={!selectedEdge}
@@ -215,6 +229,7 @@ export function WithdrawControl({
 
 export interface WithdrawDisclosureProps {
   readonly unitId: string;
+  readonly size?: IBoardSize;
   readonly onDeclareWithdrawal: (unitId: string, edge: WithdrawEdge) => void;
 }
 
@@ -224,6 +239,7 @@ export interface WithdrawDisclosureProps {
  */
 export function WithdrawDisclosure({
   unitId,
+  size,
   onDeclareWithdrawal,
 }: WithdrawDisclosureProps): React.ReactElement {
   const [open, setOpen] = useState(false);
@@ -338,6 +354,7 @@ export function WithdrawDisclosure({
           <WithdrawControl
             unitId={unitId}
             isWithdrawing={false}
+            size={size}
             onCancel={cancel}
             onDeclareWithdrawal={(id, edge) => {
               setOpen(false);

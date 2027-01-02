@@ -13,6 +13,17 @@ export const RECTANGLE_SIZES = {
   wide: { radius: 10, halfWidth: 20 },
 } as const satisfies Record<string, IBoardSize>;
 
+/** What a player calls the shape of a board on offer. */
+export type MapShape = 'hexagon' | keyof typeof RECTANGLE_SIZES;
+export const shapeOf = ({
+  radius,
+  halfWidth,
+}: {
+  readonly radius: number;
+  readonly halfWidth?: number;
+}): MapShape =>
+  halfWidth === undefined ? 'hexagon' : radius > halfWidth ? 'long' : 'wide';
+
 const OFFERED_SIZES: readonly IBoardSize[] = [
   ...SUPPORTED_MAP_RADII.map((radius) => ({ radius, halfWidth: undefined })),
   ...Object.values(RECTANGLE_SIZES),

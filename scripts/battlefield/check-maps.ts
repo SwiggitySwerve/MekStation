@@ -8,7 +8,8 @@
  * `--shape long` checks a rectangle in place of hexagons of a `--radius`.
  *
  * Each seed has its own site, drawn without a planet, of the climate (`--climate frozen`, temperate unless asked) and
- * the landform; the waters are those of the climate that can be made of the landform.
+ * the landform; the waters are those of the climate that can be made of the landform. With `--settlement town` the maps
+ * have a town; the line then says on how many it was left out, and the count of tries shows why.
  * With `--works south` each map is asked to have ramparts held by that side, and the maps they were left out of
  * are counted. `--kind ramparts_and_trenches` asks for infantry trenches too and prints their average number of
  * hexes, and on how many maps with works there are none.
@@ -23,9 +24,11 @@ import type {
 import { WORKS_KINDS } from '@/types/battlefield/Battlefield';
 import {
   type Landform,
+  type Settlement,
   type SiteClimate,
   type SiteWater,
   LANDFORMS,
+  SETTLEMENTS,
   SITE_CLIMATES,
   SITE_WATERS,
 } from '@/types/battlefield/SiteProfile';
@@ -56,6 +59,7 @@ interface ICheckArgs {
   readonly from: number;
   /** The rows of an ordinary battle, or those of one with hidden forces. */
   readonly rows: 'usual' | 'hidden';
+  readonly settlement: Settlement;
   /** Who holds the ramparts; absent: there are none. */
   readonly works?: MapSide;
   /** Which works these are; ramparts unless given. */
@@ -73,6 +77,7 @@ export function parseArgs(argv: readonly string[]): ICheckArgs {
   let seeds = 1000;
   let from = 1;
   let rows: ICheckArgs['rows'] = 'usual';
+  let settlement: Settlement = 'none';
   let works: MapSide | undefined;
   let kind: ICheckArgs['kind'];
   for (let at = 0; at < argv.length; at += 2) {
@@ -108,6 +113,10 @@ export function parseArgs(argv: readonly string[]): ICheckArgs {
     else if (name === '--rows') {
       if (value !== 'usual' && value !== 'hidden') throw bad();
       rows = value;
+    } else if (name === '--settlement') {
+      const known = SETTLEMENTS.find((kind) => kind === value);
+      if (!known) throw bad();
+      settlement = known;
     } else if (name === '--works') {
       if (value !== 'north' && value !== 'south') throw bad();
       works = value;
@@ -119,14 +128,25 @@ export function parseArgs(argv: readonly string[]): ICheckArgs {
   }
   // Asked here, as the landform may stand after the water.
   const offered = SITE_WATERS.filter(
-    (w) => CLIMATE_TABLE[climate].waters[w] && canMake(landform, w),
+    (w) =>
+      CLIMATE_TABLE[climate].waters[w] &&
+      CLIMATE_TABLE[climate].settlements.includes(settlement) &&
+      canMake(landform, w, settlement),
   );
   const waters =
     water === undefined ? offered : offered.filter((w) => w === water);
-  if (waters.length === 0) throw new Error(`Cannot use --water ${water}`);
+  if (waters.length === 0) {
+    const asked = [
+      `--climate ${climate}`,
+      `--landform ${landform}`,
+      ...(settlement === 'none' ? [] : [`--settlement ${settlement}`]),
+      ...(water === undefined ? [] : [`--water ${water}`]),
+    ];
+    throw new Error(`These cannot go together: ${asked.join(' ')}`);
+  }
   // A size the landform cannot be made on is left out.
   const refusal = (size: IBattlefieldSize) =>
-    sizeRefusal(sizeOf(size), { landform, settlement: 'none' });
+    sizeRefusal(sizeOf(size), { landform, settlement });
   const made = sizes.filter((size) => !refusal(size));
   if (made.length === 0) throw new Error(refusal(sizes[0]!));
   return {
@@ -137,6 +157,7 @@ export function parseArgs(argv: readonly string[]): ICheckArgs {
     seeds,
     from,
     rows,
+    settlement,
     ...(kind && { kind }),
     ...(works && { works }),
   };
@@ -156,6 +177,7 @@ function checkSize(
     seeds,
     from,
     rows: asked,
+    settlement,
     works: holder,
     kind = 'ramparts',
   }: ICheckArgs,
@@ -165,7 +187,7 @@ function checkSize(
   const size = sizeOf(stored);
   const { radius, halfWidth } = size;
   const sizeText = `r${radius}${halfWidth === undefined ? '' : ` half width ${halfWidth}`}`;
-  const refusal = holder && worksRefusal(landform, size);
+  const refusal = holder && worksRefusal({ landform, settlement }, size);
   if (refusal) {
     console.log(`${landform} ${water} ${sizeText}: ${refusal}`);
     return true;
@@ -175,7 +197,12 @@ function checkSize(
     asked === 'hidden' ? hiddenDeployRow(radius) : undefined,
   );
   const siteOf = (seed: number) =>
-    siteProfile(undefined, seed, { climate, landform, water }, size);
+    siteProfile(
+      undefined,
+      seed,
+      { climate, landform, water, settlement },
+      size,
+    );
   const times: number[] = [];
   const failedTries = new Map<Guarantee, number>();
   const returned = new Map<Guarantee, number>();
@@ -183,10 +210,11 @@ function checkSize(
   let maps = 0;
   let noMap = 0;
   let unevenMaps = 0;
-  let tries = 0;
   let dropped = 0;
+  let worksDropped = 0;
   let dug = 0;
   let undug = 0;
+  let tries = 0;
   let wrong = false;
   const count = (
     into: Map<Guarantee, number>,
@@ -219,11 +247,15 @@ function checkSize(
       problems.push(`${seed} (no map)`);
       continue;
     }
-    const { hexes, uneven } = result.battlefield;
+    const { hexes, uneven, settlementDropped } = result.battlefield;
     maps++;
     tries += result.battlefield.tries;
     if (uneven) unevenMaps++;
-    if (result.battlefield.worksDropped) dropped++;
+    if (settlementDropped) {
+      dropped++;
+      problems.push(`${seed} (no ${settlement})`);
+    }
+    if (result.battlefield.worksDropped) worksDropped++;
     else {
       const trenches = hexes.filter(({ features }) =>
         features.some(({ type }) => type === TerrainType.Trench),
@@ -242,11 +274,12 @@ function checkSize(
   const at = (share: number) =>
     Math.round(times[Math.floor((times.length - 1) * share)]!);
   console.log(
-    `${climate} ${landform} ${water} ${sizeText} rows ${rows.south} seeds ${from}-${from + seeds - 1}: maps ${maps}, ` +
+    `${climate} ${landform} ${water}${settlement === 'none' ? '' : ` ${settlement}`} ${sizeText} rows ${rows.south} seeds ${from}-${from + seeds - 1}: maps ${maps}, ` +
       `no map ${noMap}, uneven ${unevenMaps}, ` +
-      (holder ? `works of the ${holder} dropped ${dropped}, ` : '') +
+      (settlement === 'none' ? '' : `${settlement}s dropped ${dropped}, `) +
+      (holder ? `works of the ${holder} dropped ${worksDropped}, ` : '') +
       (holder && kind === 'ramparts_and_trenches'
-        ? `trench hexes ${(dug / Math.max(1, maps - dropped)).toFixed(1)}, maps without a trench ${undug}, `
+        ? `trench hexes ${(dug / Math.max(1, maps - worksDropped)).toFixed(1)}, maps without a trench ${undug}, `
         : '') +
       `average tries ${(tries / Math.max(1, maps)).toFixed(2)}, ` +
       `faults in returned maps: ${byName(returned)}, ` +

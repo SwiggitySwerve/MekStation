@@ -29,14 +29,19 @@ import { joinRows, openLanes } from '../lanes';
 import { mixSeed } from '../mixSeed';
 import { worksRefusal } from '../pairs';
 import { readRecipe, recipeText } from '../recipe';
+import { newWork } from '../settlement/site';
 import { layWorks } from '../works';
 import { findLine, frontOf, mayBuild } from '../worksLine';
 import { TRIAL_SITES } from './trialSites';
 
 type HexagonRadius = (typeof SUPPORTED_MAP_RADII)[number];
 
+const bare = (landform: Landform) =>
+  ({ landform, settlement: 'none' }) as const;
 const SITES = Object.entries(TRIAL_SITES)
-  .filter(([landform]) => !worksRefusal(landform as Landform, hexagonOf(8)))
+  .filter(
+    ([landform]) => !worksRefusal(bare(landform as Landform), hexagonOf(8)),
+  )
   .flatMap(([landform, waters]) =>
     Object.entries(waters).map(
       ([water, site]) => [`${landform} ${water}`, site] as const,
@@ -109,7 +114,7 @@ const laid = (
   const level = Int16Array.from(draft.level);
   const woods = Uint8Array.from(draft.woods);
   const works = layWorks(
-    draft,
+    newWork(draft, new SeededRandom(0)),
     ramparts(holder),
     new SeededRandom(mixSeed(mixSeed(seed, k), 0x3a7)),
   );
@@ -124,7 +129,7 @@ describe.each(SITES)('ramparts on %s', (_, site) => {
   it.each(SUPPORTED_MAP_RADII)(
     'keeps every guarantee and lies before its holder, radius %i',
     (radius) => {
-      if (worksRefusal(site.landform, hexagonOf(radius))) return;
+      if (worksRefusal(site, hexagonOf(radius))) return;
       const { ramparts: most, gaps, bunkers } = AMOUNTS[radius];
       const { north, south } = boardOf(hexagonOf(radius)).rows;
       const seeds = radius > 8 ? 12 : 40;
@@ -417,7 +422,7 @@ const lineOn = (site: ISiteProfile, seed: number, radius: HexagonRadius) => {
   );
   openLanes(draft);
   joinRows(draft);
-  const front = frontOf(draft, sideOf(seed));
+  const front = frontOf(newWork(draft, new SeededRandom(0)), sideOf(seed));
   const line = findLine(
     front,
     new SeededRandom(mixSeed(mixSeed(seed, 0), 0x3a7)),
@@ -697,7 +702,7 @@ describe('the recipe', () => {
         water,
       };
       const asked = { site, seed: 1, radius, works: ramparts('south') };
-      expect(worksRefusal(landform, hexagonOf(radius))).toBe(text);
+      expect(worksRefusal(bare(landform), hexagonOf(radius))).toBe(text);
       expect(generateBattlefield(asked)).toMatchObject({
         ok: false,
         faults: [{ guarantee: 'board_format', text }],
@@ -715,11 +720,11 @@ describe('the recipe', () => {
   );
 
   it('are refused on a long map, which can be made without them', () => {
-    const text = 'A long map cannot have ramparts yet.';
+    const text = 'A long or wide map cannot have ramparts yet.';
     const site = TRIAL_SITES.valley!.river!;
     const long = { site, seed: 1, ...RECTANGLE_SIZES.long };
     const asked = { ...long, works: ramparts('south') };
-    expect(worksRefusal('valley', RECTANGLE_SIZES.long)).toBe(text);
+    expect(worksRefusal(bare('valley'), RECTANGLE_SIZES.long)).toBe(text);
     expect(generateBattlefield(asked)).toMatchObject({
       ok: false,
       faults: [{ guarantee: 'board_format', text }],
@@ -732,11 +737,11 @@ describe('the recipe', () => {
 
   it('are laid on plains of every size, on larger hills and valleys', () => {
     for (const radius of SUPPORTED_MAP_RADII) {
-      expect(worksRefusal('plain', hexagonOf(radius))).toBeUndefined();
+      expect(worksRefusal(bare('plain'), hexagonOf(radius))).toBeUndefined();
       for (const landform of ['hills', 'valley'] as const)
-        expect(worksRefusal(landform, hexagonOf(radius)) === undefined).toBe(
-          radius >= 8,
-        );
+        expect(
+          worksRefusal(bare(landform), hexagonOf(radius)) === undefined,
+        ).toBe(radius >= 8);
     }
   });
 });

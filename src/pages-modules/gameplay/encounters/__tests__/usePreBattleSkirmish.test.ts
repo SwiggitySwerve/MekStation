@@ -231,6 +231,11 @@ describe('usePreBattleSkirmish recovery persistence', () => {
       'The board cannot be used (test).',
     ],
     ['on a long map', { radius: 19, board: LONG_BOARD }, SANDBOX_ONLY],
+    [
+      'on a wide map',
+      { radius: 10, board: { ...LONG_BOARD, radius: 10, halfWidth: 20 } },
+      SANDBOX_ONLY,
+    ],
   ])('refuses a launch %s', async (_name, mapConfig, message) => {
     const showToast = jest.fn();
     const push = jest.fn();

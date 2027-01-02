@@ -6,24 +6,35 @@ import React, {
 } from 'react';
 
 import type { MapProjectionMode } from '@/types/gameplay';
+import type { IBoardSize } from '@/utils/gameplay/boardShape';
 
 import { mapDirections, type IBoardDirections } from './projection';
 import { useTabletopProjection } from './TabletopContext';
 
 // Menus are siblings of the board. Only directional controls subscribe to
 // the camera, so turning Orbit doesn't rerender the terrain or the battle.
+/** The board of the battle, which says what its facings are called. */
+const NamedBoard = createContext<IBoardSize | undefined>(undefined);
+export const useNamedBoard = (): IBoardSize | undefined =>
+  useContext(NamedBoard);
+
 const Directions = createContext<IBoardDirections | null>(null);
 export const PublishBoardDirections = createContext<
   ((view: IBoardDirections) => void) | undefined
 >(undefined);
 
 export function BoardDirectionsProvider({
+  size,
   children,
-}: React.PropsWithChildren): React.ReactElement {
+}: React.PropsWithChildren<{
+  readonly size?: IBoardSize;
+}>): React.ReactElement {
   const [view, publish] = useState<IBoardDirections | null>(null);
   return (
     <PublishBoardDirections.Provider value={publish}>
-      <Directions.Provider value={view}>{children}</Directions.Provider>
+      <NamedBoard.Provider value={size}>
+        <Directions.Provider value={view}>{children}</Directions.Provider>
+      </NamedBoard.Provider>
     </PublishBoardDirections.Provider>
   );
 }

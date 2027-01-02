@@ -437,7 +437,7 @@ function minimumProjectionStretch(): number {
 
 const MIN_PROJECTION_STRETCH = minimumProjectionStretch();
 
-function parseViewBox(viewBox: string): IRect {
+export function parseViewBox(viewBox: string): IRect {
   const [x = 0, y = 0, width = 0, height = 0] = viewBox
     .trim()
     .split(/[\s,]+/)

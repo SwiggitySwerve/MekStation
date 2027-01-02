@@ -18,6 +18,7 @@ import type { IBoardSize } from '@/utils/gameplay/boardShape';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { holdStatusLines } from '@/utils/gameplay/battlearmor/swarm';
+import { boardOfBattle } from '@/utils/gameplay/boardShape';
 import { passengerStatusLines } from '@/utils/gameplay/transport/passengers';
 import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 
@@ -220,6 +221,7 @@ export function WithdrawalTrailingActions({
   // An aircraft in flight leaves by its flight orders.
   const canWithdraw =
     ownedInPlay && !withdrawing && !isInFlight(selectedUnit) && isPlayerTurn;
+  const size = boardOfBattle(interactiveSession.getSession().config);
   const menuRef = React.useRef<HTMLDivElement>(null);
   useWithdrawalMenuDock(
     menuRef,
@@ -233,6 +235,7 @@ export function WithdrawalTrailingActions({
           unitId={selectedUnit.id}
           isWithdrawing
           edge={selectedUnit.retreatTargetEdge}
+          size={size}
           onDeclareWithdrawal={() => {}}
         />
       )}
@@ -240,6 +243,7 @@ export function WithdrawalTrailingActions({
         <WithdrawDisclosure
           key={selectedUnit.id}
           unitId={selectedUnit.id}
+          size={size}
           onDeclareWithdrawal={(unitId, edge) => {
             interactiveSession.declareWithdrawal(unitId, edge);
             const state = useGameplayStore.getState();

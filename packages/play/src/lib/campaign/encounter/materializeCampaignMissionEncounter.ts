@@ -34,21 +34,17 @@ import { logger } from '@/utils/logger';
 
 import type { OwnedForceMaterializationResult } from './campaignOwnedForceMaterialization';
 import type { MissionArrivals } from './missionArrivals';
+import type { IMadeMissionMap } from './missionBoard';
 
-import { encountersOf } from '../contracts/contractBattles';
 import { enemyForceName, missionBattleTerms } from './battleOpponents';
 import { formatScenarioType } from './buildEncounterFromScenario';
 import { ownedPlayerForceUnits } from './campaignOwnedForceMaterialization';
 import {
   beginProvisionalAttempt,
   discardCreated,
-  encounterExists,
-  encounterFieldsUnits,
-  encounterWasFought,
   syncEncounterCampaignRules,
   type FetchImpl,
   type OnSilent,
-  validateExistingEncounter,
 } from './materializeCampaignMissionEncounter.api';
 import { rosterUnitsToForceUnits } from './materializeCampaignMissionEncounter.forceUnits';
 import { assertOwnedForcesCurrent } from './materializeCampaignMissionEncounter.ownedForces';
@@ -60,6 +56,7 @@ import {
   type IOpenedEncounter,
   opponentsFor,
 } from './materializeCampaignMissionEncounter.rest';
+import { reusableEncounter } from './reusableEncounter';
 
 type CampaignMissionSource = Pick<
   ICampaign,
@@ -74,6 +71,8 @@ interface MaterializeInput {
   readonly battle?: IContractBattle;
   /** The site of a battle handed over without `battle`; it gives only the map. */
   readonly site?: IContractBattle['site'];
+  /** The map the player was shown; used if it is the one of this battle. */
+  readonly map?: IMadeMissionMap;
   readonly rosterUnits: readonly IRosterUnitProjection[];
   /** Units of a solo battle that arrive later; omit to start all on the map. */
   readonly arrivals?: MissionArrivals;
@@ -177,6 +176,7 @@ export async function materializeCampaignMissionEncounter({
   missionId,
   battle,
   site,
+  map,
   rosterUnits,
   arrivals,
   ownLance = [],
@@ -257,68 +257,36 @@ export async function materializeCampaignMissionEncounter({
       ownedForces?.kind === 'materialized'
         ? ownedPlayerForceUnits(ownedForces.slots)
         : rosterUnitsToForceUnits(rosterUnits, arrivals);
-    // A battle opens its own encounter, never one that belongs to another.
-    for (const scenarioId of encountersOf(mission, battle)) {
-      if (await encounterExists(scenarioId, fetchImpl)) {
-        if (await encounterWasFought(scenarioId, fought, fetchImpl)) continue;
-        const validation = await validateExistingEncounter(
-          scenarioId,
-          fetchImpl,
-        );
-        if (!validation.valid) {
-          logger.diagnostic({
-            level: 'warn',
-            service: MATERIALIZER_LOG_SERVICE,
-            event: 'campaign_mission_encounter_reuse_rejected',
-            message:
-              'Skipped an existing campaign mission encounter that is not launch-ready.',
-            entityIds: {
-              campaignId: campaign.id,
-              missionId,
-              encounterId: scenarioId,
-            },
-            metadata: {
-              validationErrors: validation.errors,
-              validationWarnings: validation.warnings,
-            },
-          });
-          continue;
-        }
-        if (!(await encounterFieldsUnits(scenarioId, playerUnits, fetchImpl))) {
-          continue;
-        }
-        await syncEncounterCampaignRules(
-          scenarioId,
-          campaign.options,
-          fetchImpl,
-        );
-        logger.diagnostic({
-          level: 'info',
-          service: MATERIALIZER_LOG_SERVICE,
-          event: 'campaign_mission_encounter_reused',
-          message: 'Reused an existing encounter for campaign mission launch.',
-          entityIds: {
-            campaignId: campaign.id,
-            missionId,
-            encounterId: scenarioId,
-          },
-          metadata: {
-            missionScenarioIds: mission?.scenarioIds ?? [scenarioId],
-          },
-        });
-        logMissionLaunchCommitSucceeded({
-          campaign,
+    const stored = await reusableEncounter({
+      campaign,
+      missionId,
+      battle,
+      units: playerUnits,
+      fetchImpl,
+    });
+    if (stored) {
+      await syncEncounterCampaignRules(stored, campaign.options, fetchImpl);
+      const missionScenarioIds = mission?.scenarioIds ?? [stored];
+      logger.diagnostic({
+        level: 'info',
+        service: MATERIALIZER_LOG_SERVICE,
+        event: 'campaign_mission_encounter_reused',
+        message: 'Reused an existing encounter for campaign mission launch.',
+        entityIds: {
+          campaignId: campaign.id,
           missionId,
-          rosterUnits,
-          encounterId: scenarioId,
-          reused: true,
-        });
-        return {
-          encounterId: scenarioId,
-          reused: true,
-          missionScenarioIds: mission?.scenarioIds ?? [scenarioId],
-        };
-      }
+          encounterId: stored,
+        },
+        metadata: { missionScenarioIds },
+      });
+      logMissionLaunchCommitSucceeded({
+        campaign,
+        missionId,
+        rosterUnits,
+        encounterId: stored,
+        reused: true,
+      });
+      return { encounterId: stored, reused: true, missionScenarioIds };
     }
 
     const playerForce = await createAssignedForceWithUnits({
@@ -370,6 +338,7 @@ export async function materializeCampaignMissionEncounter({
       name: encounterName,
       battle,
       site,
+      map,
       // The employer's units need room on the map too.
       playerUnits: playerUnits.length + (battle?.allies?.length ?? 0),
       arrivals: playerForce.arrivals,

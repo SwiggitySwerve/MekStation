@@ -189,6 +189,14 @@ const edgeInk = (step: EdgeStep) => ({
   strokeLinecap: 'round' as const,
 });
 
+/**
+ * The box of a map, which takes its `aspectRatio` beside it. No taller than
+ * the window, so both starts are seen at once; with the key under it, short
+ * enough to leave the key in the window too.
+ */
+export const PICTURE_BOX =
+  'bg-surface-raised rounded-tag border-edge-box relative max-h-[max(16rem,calc(100dvh-26rem))] w-full overflow-hidden border @2xl:max-h-[calc(100dvh-14rem)]';
+
 /** Drawn again only when its props change: a hovered hex leaves it alone. */
 export const BattlefieldPicture = memo(function BattlefieldPicture({
   picture,
@@ -246,9 +254,7 @@ export const BattlefieldPicture = memo(function BattlefieldPicture({
 
   return (
     <div
-      // No taller than the window, so both starts are seen at once; with the
-      // key under it, short enough to leave the key in the window too.
-      className={`bg-surface-raised rounded-tag border-edge-box relative max-h-[max(16rem,calc(100dvh-26rem))] w-full overflow-hidden border @2xl:max-h-[calc(100dvh-14rem)] ${still ? '[content-visibility:auto]' : ''}`}
+      className={`${PICTURE_BOX} ${still ? '[content-visibility:auto]' : ''}`}
       data-testid="deployment-zone-svg-container"
       style={{ aspectRatio: `${width} / ${height}` }}
     >

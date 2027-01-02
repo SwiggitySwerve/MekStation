@@ -378,7 +378,7 @@ for (const [width, height, hasTouch] of [
 }
 
 /** Hexes of the battle's board, and where its two units stand on the screen. */
-const longBattle = (page: Page) =>
+const boardBattle = (page: Page) =>
   page.evaluate(() => {
     const { session } = window.__ZUSTAND_STORES__!.gameplay.getState();
     const { units, turn } = session!.currentState;
@@ -406,77 +406,248 @@ const longBattle = (page: Page) =>
     };
   });
 
-for (const [width, height, hasTouch] of [
+/** Chooses map number 4 of a shape in the setup and returns its Fight button. */
+async function chooseShapedMap(
+  page: Page,
+  phone: boolean,
+  shape: 'Long' | 'Wide' = 'Long',
+  landform: 'Valley' | 'Mountain Side' = 'Valley',
+): Promise<Locator> {
+  await page.goto('/gameplay/sandbox');
+  await page.getByRole('tab', { name: 'Generated Maps' }).click();
+  if (phone) await page.getByRole('button', { name: /^Valley, River/ }).click();
+  await page.getByLabel('Map Shape').selectOption(shape);
+  if (landform === 'Mountain Side') {
+    await page.getByRole('combobox', { name: 'Landform' }).click();
+    await page.getByRole('option', { name: landform }).click();
+    await page.getByLabel('Mountain On').selectOption('Left');
+  }
+  await expect(
+    page.getByText(
+      `The forces start ${shape === 'Long' ? 34 : 16} hexes apart.`,
+    ),
+  ).toBeVisible();
+  await page.getByLabel('Map Number').fill('4');
+  await expect(page.getByTestId('map-checks')).toHaveText(/^Playable/);
+  // The report of the map before stays while the new one is drawn.
+  const fight = page.getByRole('button', { name: 'Fight', exact: true });
+  await expect(fight).toBeEnabled();
+  return fight;
+}
+
+const WINDOWS = [
   [390, 844, true],
   [1440, 900, false],
-] as const) {
-  test.describe(`a long map at ${width} x ${height}`, () => {
+] as const;
+/** Both rectangles, the long one drawn from left to right. */
+const RECTANGLES = [
+  {
+    shape: 'Long',
+    landform: 'Valley',
+    summary: 'Valley, River, Long',
+    board: { recorded: [19, 11], drawn: 877 },
+  },
+  {
+    shape: 'Wide',
+    landform: 'Mountain Side',
+    summary: 'Mountain Side, No Water, Wide, Mountain Left',
+    board: { recorded: [10, 20], drawn: 851 },
+  },
+] as const;
+for (const { shape, landform, summary, board } of RECTANGLES)
+  for (const [width, height, hasTouch] of WINDOWS) {
+    test.describe(`a ${shape} ${landform} map at ${width} x ${height}`, () => {
+      test.use({ viewport: { width, height }, hasTouch });
+
+      test('is chosen, fought on for a turn and reset', async ({ page }) => {
+        const fight = await chooseShapedMap(page, hasTouch, shape, landform);
+        if (hasTouch)
+          await expect(
+            page.getByRole('button', { name: summary }),
+          ).toBeVisible();
+        // The picture lies as the battle will: wider than high. The map before
+        // it may show until the new one is drawn.
+        await expect
+          .poll(async () => {
+            const picture = (await page
+              .getByRole('img', { name: 'Map preview' })
+              .boundingBox())!;
+            return picture.width / picture.height;
+          })
+          .toBeGreaterThan(1.2);
+
+        await fight.click();
+        await expect(page.locator('[data-battle-root]')).toBeVisible({
+          timeout: 30_000,
+        });
+        const opened = await boardBattle(page);
+        expect(opened).toMatchObject(board);
+        expect(opened.turn).toBe(1);
+        // The player's force stands left of the enemy on a long map, and below it
+        // on a wide one.
+        const across = opened.enemy.x - opened.player.x;
+        const up = opened.player.y - opened.enemy.y;
+        const [ahead, aside] = shape === 'Long' ? [across, up] : [up, across];
+        expect(ahead).toBeGreaterThan(0);
+        expect(Math.abs(aside)).toBeLessThan(
+          shape === 'Long' ? ahead / 2 : ahead,
+        );
+
+        // A whole turn: take the first move if asked, hold the unit in place and
+        // end each step with the yellow button.
+        const steps = [
+          page.getByRole('button', { name: 'Go first', exact: true }),
+          declineActivation(page),
+          page.getByTestId('sp-advance-phase-button'),
+          // A phone keeps Hold Position behind this button.
+          page.getByTestId('compact-orders'),
+        ];
+        await expect
+          .poll(
+            async () => {
+              for (const step of steps)
+                if ((await step.isVisible()) && (await step.isEnabled())) {
+                  // It may go while the computer plays.
+                  await step.click({ timeout: 2_000 }).catch(() => {});
+                  break;
+                }
+              return (await boardBattle(page)).turn;
+            },
+            { timeout: 60_000 },
+          )
+          .toBe(2);
+
+        await sandboxAction(page, 'Reset Battle');
+        await page.getByTestId('sandbox-reset-confirm').click();
+        await expect.poll(async () => (await boardBattle(page)).turn).toBe(1);
+        const again = await boardBattle(page);
+        expect(again).toMatchObject(board);
+        expect(again.positions).toEqual(opened.positions);
+      });
+    });
+  }
+
+for (const [width, height, hasTouch] of WINDOWS) {
+  test.describe(`directions of a long map at ${width} x ${height}`, () => {
     test.use({ viewport: { width, height }, hasTouch });
 
-    test('is chosen, fought on for a turn and reset', async ({ page }) => {
-      await page.goto('/gameplay/sandbox');
-      await page.getByRole('tab', { name: 'Generated Maps' }).click();
-      if (hasTouch)
-        await page.getByRole('button', { name: /^Valley, River/ }).click();
-      await page.getByLabel('Map Shape').selectOption('Long');
-      await expect(
-        page.getByText('The forces start 34 hexes apart.'),
-      ).toBeVisible();
-      await page.getByLabel('Map Number').fill('4');
-      await expect(page.getByTestId('map-checks')).toHaveText(/^Playable/);
-      // The report of the map before stays while the new one is drawn.
-      const fight = page.getByRole('button', { name: 'Fight', exact: true });
-      await expect(fight).toBeEnabled();
-      // The picture lies as the battle will: wider than high.
-      const picture = (await page
-        .getByRole('img', { name: 'Map preview' })
-        .boundingBox())!;
-      expect(picture.width).toBeGreaterThan(picture.height * 1.2);
-
+    test('names its left edge west, and records it as south', async ({
+      page,
+    }) => {
+      const fight = await chooseShapedMap(page, hasTouch);
       await fight.click();
       await expect(page.locator('[data-battle-root]')).toBeVisible({
         timeout: 30_000,
       });
-      const opened = await longBattle(page);
-      expect(opened).toMatchObject({ recorded: [19, 11], drawn: 877 });
-      expect(opened.turn).toBe(1);
-      // The player's force stands left, the enemy right, on level ground.
-      const apart = opened.enemy.x - opened.player.x;
-      expect(apart).toBeGreaterThan(0);
-      expect(Math.abs(opened.enemy.y - opened.player.y)).toBeLessThan(
-        apart / 2,
+      // The middle of the recorded south edge lies level with the middle of
+      // the board, at its left.
+      const centre = (hex: string) =>
+        page.getByTestId(hex).evaluate((node) => {
+          const box = node.getBoundingClientRect();
+          return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        });
+      const [south, middle] = [
+        await centre('hex--9-19'),
+        await centre('hex-0-0'),
+      ];
+      expect(south.x).toBeLessThan(middle.x);
+      expect(Math.abs(south.y - middle.y)).toBeLessThan(
+        (middle.x - south.x) / 4,
       );
 
-      // A whole turn: take the first move if asked, hold the unit in place and
-      // end each step with the yellow button.
-      const steps = [
-        page.getByRole('button', { name: 'Go first', exact: true }),
-        declineActivation(page),
-        page.getByTestId('sp-advance-phase-button'),
-        // A phone keeps Hold Position behind this button.
-        page.getByTestId('compact-orders'),
-      ];
+      // Withdraw waits for the player's turn to move.
+      await page.getByTestId('sp-advance-phase-button').click();
+      const first = page.getByRole('button', { name: 'Go first', exact: true });
+      const withdraw = page.getByTestId('withdraw-disclosure-toggle');
+      const menu = page.locator('[data-battle-panel="menu"]');
       await expect
         .poll(
           async () => {
-            for (const step of steps)
-              if ((await step.isVisible()) && (await step.isEnabled())) {
-                // It may go while the computer plays.
-                await step.click({ timeout: 2_000 }).catch(() => {});
-                break;
-              }
-            return (await longBattle(page)).turn;
+            if (await first.isVisible())
+              await first.click({ timeout: 2_000 }).catch(() => {});
+            else if (!(await menu.isVisible()))
+              await battleMenu(page)
+                .click({ timeout: 2_000 })
+                .catch(() => {});
+            return withdraw.isVisible();
           },
-          { timeout: 60_000 },
+          { timeout: 30_000 },
         )
-        .toBe(2);
+        .toBe(true);
+      await withdraw.click();
+      const left = page
+        .getByTestId('withdraw-edge-picker')
+        .locator('[data-arm="left"]');
+      await expect(left).toHaveAccessibleName('West');
+      await expect(left).toHaveText('W');
+      await left.click();
+      await expect(page.getByText('Withdraw west?')).toBeVisible();
+      await page
+        .getByRole('button', { name: 'Withdraw unit toward west edge' })
+        .click();
+      await expect(page.getByTestId('withdraw-status')).toContainText(
+        'Withdrawing west',
+      );
+      const recorded = await page.evaluate(() =>
+        window
+          .__ZUSTAND_STORES__!.gameplay.getState()
+          .session!.events.filter(
+            (event) => event.type === 'withdrawal_declared',
+          )
+          .map((event) => (event.payload as { edge?: string }).edge),
+      );
+      expect(recorded).toEqual(['south']);
+      await page.getByTestId('event-log-toggle').click();
+      await expect(page.getByTestId('event-log-list')).toContainText(
+        'Withdrawing west',
+      );
+    });
 
-      await sandboxAction(page, 'Reset Battle');
-      await page.getByTestId('sandbox-reset-confirm').click();
-      await expect.poll(async () => (await longBattle(page)).turn).toBe(1);
-      const again = await longBattle(page);
-      expect(again).toMatchObject({ recorded: [19, 11], drawn: 877 });
-      expect(again.positions).toEqual(opened.positions);
+    test('names each facing by where its arrow points', async ({ page }) => {
+      const fight = await chooseShapedMap(page, hasTouch);
+      await fight.click();
+      await expect(page.locator('[data-battle-root]')).toBeVisible({
+        timeout: 30_000,
+      });
+      await page.getByTestId('sp-advance-phase-button').click();
+      const first = page.getByRole('button', { name: 'Go first', exact: true });
+      const dial = page.getByTestId('facing-picker-trigger');
+      await expect(first.or(dial).first()).toBeVisible({ timeout: 30_000 });
+      if (await first.isVisible()) await first.click();
+      await expect(dial).toBeVisible({ timeout: 30_000 });
+      if ((await dial.getAttribute('aria-expanded')) === 'false')
+        await dial.click();
+      const right = page.getByRole('button', {
+        name: 'Turn right',
+        exact: true,
+      });
+      const arrow = dial.getByTestId('facing-picker-glyph');
+      const seen: Record<string, string> = {};
+      for (let turn = 0; turn < 6; turn += 1) {
+        const facing = (await arrow.getAttribute('data-facing'))!;
+        // Clockwise screen degrees from up.
+        const angle =
+          (Number(await arrow.getAttribute('data-heading')) * Math.PI) / 180;
+        const across = Math.sin(angle);
+        const points =
+          (Math.cos(angle) > 0 ? 'N' : 'S') +
+          (Math.abs(across) < 0.3 ? '' : across > 0 ? 'E' : 'W');
+        await expect(page.getByTestId('facing-picker-selection')).toHaveText(
+          points,
+        );
+        seen[facing] = points;
+        await right.click();
+        await expect(arrow).not.toHaveAttribute('data-facing', facing);
+      }
+      // The order keeps the number of the facing.
+      expect(seen).toEqual({
+        0: 'NE',
+        1: 'SE',
+        2: 'S',
+        3: 'SW',
+        4: 'NW',
+        5: 'N',
+      });
     });
   });
 }
@@ -989,12 +1160,20 @@ test('takes a unit away and brings it back on a chosen hex', async ({
 });
 
 /** A battle on a generated map, whose panel has all seven tools. */
-async function fightOnGeneratedMap(page: Page): Promise<void> {
+async function fightOnGeneratedMap(page: Page, size?: string): Promise<void> {
   await page.goto('/gameplay/sandbox');
   await page.getByRole('tab', { name: 'Generated Maps' }).click();
   // A phone folds the field away, at this number already.
   const number = page.getByLabel('Map Number');
   await expect(number).toHaveValue('2');
+  if (size) {
+    const sizes = page.getByLabel('Size', { exact: true });
+    if (!(await sizes.isVisible()))
+      await page
+        .getByRole('button', { name: /, (Tiny|Small|Medium|Large)/ })
+        .click();
+    await sizes.selectOption({ label: size });
+  }
   await page.getByRole('button', { name: 'Fight', exact: true }).click();
   await expect(page.locator('[data-battle-root]')).toBeVisible({
     timeout: 30_000,
@@ -1281,7 +1460,7 @@ for (const [width, height, hasTouch, inARow] of [
       await bad.click();
       await expect(bad).toHaveAttribute('aria-pressed', 'true');
       await expect(
-        page.getByText(/0 good, 1 bad/).filter({ visible: true }),
+        page.getByText(/^1 bad$/).filter({ visible: true }),
       ).toBeVisible();
       // A mark moves no map.
       expect(Math.abs((await at()) - before)).toBeLessThan(1);
@@ -1304,6 +1483,8 @@ for (const [width, height, hasTouch, inARow] of [
       const opened = page.getByRole('button', { name: `Open ${name}` });
       await expect(opened).toBeFocused();
       await expect(opened).toBeInViewport();
+      // Its ring shows also after a touch.
+      await expect(opened).toHaveCSS('box-shadow', /0px 0px 0px 2px/);
       await expect(pictures).toHaveCount(24);
       // Two marked maps stand side by side.
       await pictures
@@ -1316,8 +1497,12 @@ for (const [width, height, hasTouch, inARow] of [
       const options = page
         .getByTestId('marked-maps')
         .getByRole('button', { name: 'Options: No Resets' });
-      if (hasTouch) await expect(options).toBeVisible();
-      else await expect(options).toBeHidden();
+      if (hasTouch) {
+        // Over the choice of the two maps.
+        expect((await options.boundingBox())!.y).toBeLessThan(
+          (await page.getByLabel('First Map').boundingBox())!.y,
+        );
+      } else await expect(options).toBeHidden();
       // At the top of the list, Fight on This Map stands above the bar.
       await page
         .getByTestId('marked-maps')
@@ -1479,6 +1664,152 @@ for (const [width, height, hasTouch] of [
       await page.getByRole('button', { name: 'New Map', exact: true }).click();
       await expect(result).toHaveCount(0);
       await expect(start).toBeVisible();
+    });
+  });
+}
+
+for (const [width, height, hasTouch] of [
+  [390, 844, true],
+  [1440, 900, false],
+] as const) {
+  test.describe(`a large map at ${width} x ${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch });
+
+    test('takes a click and the keyboard on hexes that were out of view', async ({
+      page,
+    }) => {
+      await fightOnGeneratedMap(page, 'Large, Radius 17');
+      const grid = page.getByTestId('hex-grid');
+      const [x, y] = [width / 2, height / 2];
+      const touch = await page.context().newCDPSession(page);
+      const send = (
+        type: 'touchStart' | 'touchMove' | 'touchEnd',
+        touchPoints: { x: number; y: number; id?: number }[],
+      ) => touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+      // Closer, so that much of the map is out of view.
+      if (hasTouch) {
+        for (let apart = 40; apart <= 120; apart += 10)
+          await send(apart === 40 ? 'touchStart' : 'touchMove', [
+            { x: x - apart, y, id: 1 },
+            { x: x + apart, y, id: 2 },
+          ]);
+        await send('touchEnd', []);
+      } else
+        for (let n = 0; n < 2; n++)
+          await page.getByRole('button', { name: 'Zoom in' }).click();
+      /** The hexes of which some part is on the screen. */
+      const inView = () =>
+        page.locator('g[data-hex][data-elevation]').evaluateAll((cells) =>
+          cells
+            .filter((cell) => {
+              const box = cell.getBoundingClientRect();
+              return (
+                box.right > 0 &&
+                box.bottom > 0 &&
+                box.left < window.innerWidth &&
+                box.top < window.innerHeight
+              );
+            })
+            .map((cell) => cell.getAttribute('data-hex')!),
+        );
+      const enemy = () =>
+        page.evaluate(() => {
+          const { session } = window.__ZUSTAND_STORES__!.gameplay.getState();
+          const { q, r } = Object.entries(session!.currentState.units).find(
+            ([id, unit]) => id.startsWith('opponent') && !unit.hasRetreated,
+          )?.[1].position ?? { q: NaN, r: NaN };
+          return `${q},${r}`;
+        });
+      /** Takes the enemy away, and gives the hexes that can have it back. */
+      const chooseHex = async (): Promise<string[]> => {
+        await openSandbox(page);
+        await page
+          .getByRole('button', { name: /^Take Away Centurion/ })
+          .click();
+        await page
+          .getByRole('button', { name: /^Choose Hex for Centurion/ })
+          .click();
+        const marks = page.getByTestId(/^arrival-hex--?\d/);
+        await expect(marks.first()).toBeAttached();
+        return marks.evaluateAll((all) =>
+          all.map((mark) => mark.dataset.testid!.replace('arrival-hex-', '')),
+        );
+      };
+
+      /** One drag of the map to the left, by finger or mouse. */
+      const drag = async (): Promise<void> => {
+        const steps = Array.from({ length: 13 }, (_, step) => ({
+          x: x + 150 - step * 25,
+          y,
+        }));
+        for (const [step, at] of steps.entries()) {
+          if (hasTouch)
+            await send(step === 0 ? 'touchStart' : 'touchMove', [at]);
+          else await page.mouse.move(at.x, at.y);
+          if (!hasTouch && step === 0) await page.mouse.down();
+        }
+        if (hasTouch) await send('touchEnd', []);
+        else await page.mouse.up();
+      };
+      /** The hex in the middle, once the map has stood still. */
+      const middle = async (): Promise<string> => {
+        let now = '';
+        await expect
+          .poll(
+            async () => {
+              const last = now;
+              now = await page.evaluate(
+                ([left, top]) =>
+                  document
+                    .elementFromPoint(left!, top!)
+                    ?.closest<SVGElement>('[data-hex]')?.dataset.hex ?? '',
+                [x, y],
+              );
+              return now !== '' && now === last;
+            },
+            { intervals: [300] },
+          )
+          .toBe(true);
+        return now;
+      };
+
+      // By pointer: drag to a hex that was out of view, and press it.
+      let open = await chooseHex();
+      let first = await inView();
+      expect(first.length).toBeLessThan(919);
+      let goal = await middle();
+      for (let n = 0; n < 8 && first.includes(goal); n++) {
+        await drag();
+        goal = await middle();
+      }
+      expect(first).not.toContain(goal);
+      expect(open).toContain(goal);
+      if (hasTouch) await page.touchscreen.tap(x, y);
+      else await page.mouse.click(x, y);
+      await expect.poll(enemy).toBe(goal);
+
+      // By keyboard: the cursor walks out of the view, and the map follows.
+      open = await chooseHex();
+      first = await inView();
+      await grid.focus();
+      const cursor = async () =>
+        /Hex (-?\d+,-?\d+)\. Elevation/.exec(
+          (await page.getByText(/^Hex -?\d+,-?\d+\. Elevation/).textContent())!,
+        )![1]!;
+      await page.keyboard.press('ArrowDown');
+      goal = await cursor();
+      for (let n = 0; n < 34; n++) {
+        if (!first.includes(goal) && open.includes(goal)) break;
+        await page.keyboard.press('ArrowDown');
+        goal = await cursor();
+      }
+      expect(first).not.toContain(goal);
+      await expect(
+        page.getByTestId('tabletop-keyboard-cursor'),
+      ).toBeInViewport();
+      expect(await inView()).toContain(goal);
+      await page.keyboard.press('Enter');
+      await expect.poll(enemy).toBe(goal);
     });
   });
 }

@@ -6,6 +6,7 @@ import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { contractPlanet } from '../campaign/contracts/contractPlanet';
 import { homeFactionCodes } from '../campaign/homeFaction';
 import {
+  hpgFactLine,
   type IPlanetFactLine,
   peopleLine,
   planetFactLines,
@@ -31,6 +32,8 @@ export interface IStarmapSystemLens {
   readonly riskLevel: StarmapRiskLevel;
   /** What its main planet is like, as far as it is recorded on that date. */
   readonly planet: readonly IPlanetFactLine[];
+  /** Its HPG station, which counts for contracts. */
+  readonly hpg: IPlanetFactLine;
   /** The year it was abandoned; absent while somebody owns it. */
   readonly abandonedSince?: number;
 }
@@ -73,8 +76,8 @@ export function buildStarmapSystemLens(
     planet: planetFactLines(
       map.planetOn(systemId, campaign.currentDate),
       contractPlanet({ systemId }, campaign.currentDate).conditions,
-      map.hpgOn(systemId, campaign.currentDate),
     ),
+    hpg: hpgFactLine(map.hpgOn(systemId, campaign.currentDate)),
     abandonedSince: map.abandonedSince(systemId, campaign.currentDate),
   };
 }
