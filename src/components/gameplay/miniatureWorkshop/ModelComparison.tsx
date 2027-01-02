@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 
-import { Button, IconButton, pressedTint } from '@/components/ui';
-import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
+import { Button, buttonClasses, pressedTint } from '@/components/ui';
 import { GameSide } from '@/types/gameplay';
 
 import type { IWorkshopItem } from './catalog';
@@ -98,7 +97,7 @@ export function ModelComparison({
     setPicked(mount && { unitId: variant.id, instanceId: mount.instanceId });
     if (mount && mountStyle(mount).internal) setShowInternals(true);
   };
-  const rotationLabel = React.useId();
+  const appearanceId = React.useId();
   const [angle, setAngle] = useState(DEFAULT_MINIATURE_ANGLE);
   const [posture, setPosture] = useState(MechPosture.Standing);
   const [tabletop, setTabletop] = useState(false);
@@ -242,9 +241,9 @@ export function ModelComparison({
         }
       }}
       className={
-        'bg-tactical-surface border-tactical-border rounded-box min-w-0 overflow-clip border [--studio-height:min(70vw,29dvh)] ' +
+        'bg-tactical-surface border-tactical-border rounded-box min-w-0 overflow-clip border [--studio-height:clamp(7rem,50dvh-14rem,24dvh)] ' +
         (pinOnPhone
-          ? 'max-sm:[&_:focus-visible]:scroll-mt-[calc(var(--studio-height)+2.5rem)]'
+          ? 'max-sm:[--studio-offset:calc(var(--studio-height)+6.5rem)] max-sm:[&_:focus-visible]:scroll-mt-[var(--studio-offset)]'
           : '')
       }
     >
@@ -259,6 +258,9 @@ export function ModelComparison({
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          <a href={'#' + appearanceId} className={buttonClasses()}>
+            Paint
+          </a>
           {base && (
             <Button
               type="button"
@@ -280,7 +282,9 @@ export function ModelComparison({
         </div>
       </div>
       <ComparisonStage
-        pinOnPhone={pinOnPhone}
+        pinnedDesign={
+          pinOnPhone ? stockDesignName(item.chassis, variant.name) : undefined
+        }
         angle={angle}
         rotate={rotate}
         reference={compare ? reference : undefined}
@@ -298,44 +302,6 @@ export function ModelComparison({
           />
         )}
       </ComparisonStage>
-      <div
-        role="group"
-        aria-labelledby={rotationLabel}
-        className="bg-surface-deep border-tactical-border flex items-center gap-2 border-b px-3 pb-1 sm:px-4 sm:pb-3"
-      >
-        <span
-          id={rotationLabel}
-          className="text-tactical-text-secondary text-sm"
-        >
-          Rotation
-        </span>
-        <IconButton
-          label="Rotate Left"
-          icon="chevron-left"
-          className="border-edge-press border"
-          onClick={() => rotate(angle - 60)}
-        />
-        <input
-          type="range"
-          className={
-            CONTROL_HEIGHT + ' min-w-0 flex-1 cursor-pointer accent-cyan-500'
-          }
-          aria-label="Rotate Models"
-          min={0}
-          max={359}
-          value={angle}
-          onChange={(e) => setAngle(e.currentTarget.valueAsNumber)}
-        />
-        <output className="text-tactical-text-secondary w-10 text-center text-sm tabular-nums">
-          {angle}°
-        </output>
-        <IconButton
-          label="Rotate Right"
-          icon="chevron-right"
-          className="border-edge-press border"
-          onClick={() => rotate(angle + 60)}
-        />
-      </div>
       <div className="space-y-2 p-3 sm:p-4">
         <StockControls
           fixed={!!fixed || (!!active && studio.loading)}
@@ -359,9 +325,11 @@ export function ModelComparison({
           <WeaponShapes designId={variant.id} fit={fit} />
         )}
         <div
+          id={appearanceId}
+          tabIndex={-1}
           role="group"
           aria-label="Appearance"
-          className="border-tactical-border space-y-2 border-t pt-2"
+          className="border-tactical-border space-y-2 border-t pt-2 max-sm:scroll-mt-[var(--studio-offset,0px)]"
         >
           <AppearanceSelect
             designId={variant.id}

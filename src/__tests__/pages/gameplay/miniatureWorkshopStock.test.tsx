@@ -16,6 +16,29 @@ const lastLoad = () => load.mock.calls.at(-1)?.[0];
 
 beforeEach(() => load.mockClear());
 
+// @spec docs/miniature-weapon-mounts.md
+it('keeps a precise catalog query and labels its one result separately from stock variants', async () => {
+  const { props } = await getStaticProps();
+  render(<MiniatureWorkshopPage {...props} />);
+  const catalog = await screen.findByRole('region', {
+    name: 'Miniature Catalog',
+  });
+  const query = within(catalog).getByRole('searchbox');
+  await act(async () =>
+    fireEvent.change(query, { target: { value: 'peacekeeper-pkp-1a' } }),
+  );
+  expect(query).toHaveValue('peacekeeper-pkp-1a');
+  expect(variant()).toHaveValue('peacekeeper-pkp-1a');
+  expect(
+    within(catalog).getByRole('heading', { name: 'Choose Model' }),
+  ).toBeVisible();
+  expect(within(catalog).getByText('1 result')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Paint' })).toHaveAttribute(
+    'href',
+    '#' + screen.getByRole('group', { name: 'Appearance' }).id,
+  );
+});
+
 it('selects the exact stock design a search names and loads only that unit', async () => {
   const { props } = await getStaticProps();
   render(<MiniatureWorkshopPage {...props} />);

@@ -19,7 +19,12 @@ import type { VoxelDetail } from '@/components/gameplay/miniatureWorkshop/loadou
 import { ErrorBoundary } from '@/components/common';
 import { getEquipmentNeedingPlacement } from '@/components/customizer/tabs/CriticalSlotsTab.placement';
 import { CreditLine } from '@/components/gameplay/miniatureAssets/CreditLine';
+import { ModelRotation } from '@/components/gameplay/miniatureWorkshop/ModelRotation';
+import { stockDesignName } from '@/components/gameplay/miniatureWorkshop/stockVariants';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { Button } from '@/components/ui/Button';
+import { Checkbox } from '@/components/ui/Checkbox';
+import { IconButton } from '@/components/ui/IconButton';
 import { usePersistedState } from '@/hooks/usePersistedState';
 import { useUnitStore } from '@/stores/useUnitStore';
 
@@ -111,6 +116,7 @@ function MiniatureInspector({
   selectedEquipmentId: string | null;
 }): React.ReactElement {
   const chassis = useUnitStore((s) => s.chassis);
+  const model = useUnitStore((s) => s.model);
   const tonnage = useUnitStore((s) => s.tonnage);
   const configuration = useUnitStore((s) => s.configuration);
   const sourceDefinition = useUnitStore((s) => s.sourceDefinition);
@@ -218,27 +224,43 @@ function MiniatureInspector({
         data-testid="customizer-model-panel"
       >
         <header className={styles.header}>
-          <div className="min-w-0">
-            <h2 id={headingId} className={styles.title}>
-              Live Model
-            </h2>
-            <p className={styles.subtitle}>
-              {chassis || 'Unnamed'} · {tonnage} t · Unsaved edits shown
+          <div className="min-w-0 flex-1">
+            <div className="text-text-theme-secondary flex flex-wrap items-baseline gap-x-2 text-xs">
+              <h2 id={headingId}>Live Model</h2>
+              <span>{tonnage} t draft</span>
+            </div>
+            <p className="text-text-theme-primary text-sm font-semibold break-words">
+              {stockDesignName(chassis || 'Unnamed', model)}
             </p>
           </div>
-          <button
-            type="button"
-            className={styles.iconButton}
+          {!collapsed && credit && (
+            <Button
+              ref={creditToggle}
+              className={styles.creditToggle}
+              aria-label="Model Credit"
+              aria-expanded={creditOpen}
+              aria-controls={creditOpen ? creditId : undefined}
+              onClick={() => setCreditOpen((value) => !value)}
+              onKeyDown={closeOnEscape}
+            >
+              Credit
+              <AppIcon
+                name={creditOpen ? 'chevron-down' : 'chevron-up'}
+                size="inline"
+              />
+            </Button>
+          )}
+          <IconButton
+            className="border-edge-press border"
             aria-expanded={!collapsed}
             aria-controls={bodyId}
-            aria-label={collapsed ? 'Expand Model' : 'Collapse Model'}
-            onClick={() => setCollapsed((value) => !value)}
-          >
-            <AppIcon
-              name={collapsed ? 'chevron-up' : 'chevron-down'}
-              size="control"
-            />
-          </button>
+            label={collapsed ? 'Expand Model' : 'Collapse Model'}
+            icon={collapsed ? 'chevron-up' : 'chevron-down'}
+            onClick={() => {
+              setCreditOpen(false);
+              setCollapsed((value) => !value);
+            }}
+          />
         </header>
         <p role="status" aria-live="polite" className={styles.notice}>
           {unassignedMessage(unassigned)}
@@ -285,88 +307,47 @@ function MiniatureInspector({
                   />
                 </Suspense>
               </ErrorBoundary>
-              {credit && (
-                <button
-                  ref={creditToggle}
-                  type="button"
-                  className={styles.creditToggle}
-                  aria-label="Model Credit"
-                  aria-expanded={creditOpen}
-                  aria-controls={creditOpen ? creditId : undefined}
-                  // Or the stage would take the press as the start of a turn.
-                  onPointerDown={(event) => event.stopPropagation()}
-                  onClick={() => setCreditOpen((value) => !value)}
-                  onKeyDown={closeOnEscape}
-                >
-                  <span>
-                    <span className={styles.creditModel}>Model </span>Credit
-                  </span>
-                  <AppIcon
-                    name={creditOpen ? 'chevron-down' : 'chevron-up'}
-                    size="control"
-                  />
-                </button>
-              )}
             </div>
-            <p className={styles.selection}>
-              {selection ?? 'Select an item in the loadout to highlight it.'}
-            </p>
             <div className={styles.controls}>
-              <div className={styles.rotateRow}>
-                <button
-                  type="button"
-                  className={styles.iconButton}
-                  aria-label="Rotate Left"
-                  onClick={() => rotate(angle - MINIATURE_ROTATE_STEP)}
-                >
-                  <AppIcon name="chevron-left" size="control" />
-                </button>
-                <input
-                  type="range"
-                  min={0}
-                  max={359}
-                  step={1}
-                  value={angle}
-                  aria-label="Model Angle"
-                  aria-valuetext={`${angle} degrees`}
-                  className={styles.slider}
-                  onChange={(event) => rotate(Number(event.target.value))}
-                />
-                <button
-                  type="button"
-                  className={styles.iconButton}
-                  aria-label="Rotate Right"
-                  onClick={() => rotate(angle + MINIATURE_ROTATE_STEP)}
-                >
-                  <AppIcon name="chevron-right" size="control" />
-                </button>
-              </div>
               <div className={styles.optionRow}>
-                <fieldset className={styles.segmented}>
-                  <legend className="sr-only">Model Detail</legend>
-                  {MINIATURE_DETAILS.map((value) => (
-                    <label key={value} className={styles.segment}>
-                      <input
-                        type="radio"
-                        name={detailName}
-                        value={value}
-                        checked={detail === value}
-                        onChange={() => setDetail(value)}
-                        className="sr-only"
-                      />
-                      <span>{value}×</span>
-                    </label>
-                  ))}
+                <fieldset className="min-w-0">
+                  <legend className="text-text-theme-secondary mb-1 text-sm">
+                    <span className="sr-only">Model </span>Detail
+                  </legend>
+                  <div className={styles.segmented}>
+                    {MINIATURE_DETAILS.map((value) => (
+                      <label key={value} className={styles.segment}>
+                        <input
+                          type="radio"
+                          name={detailName}
+                          value={value}
+                          checked={detail === value}
+                          onChange={() => setDetail(value)}
+                          className="sr-only"
+                        />
+                        <span>{value}×</span>
+                      </label>
+                    ))}
+                  </div>
                 </fieldset>
-                <label className={styles.checkbox}>
-                  <input
-                    type="checkbox"
-                    checked={showInternals}
-                    onChange={(event) => setShowInternals(event.target.checked)}
-                  />
-                  <span>Show Internals</span>
-                </label>
+                <Checkbox
+                  label="Show Internals"
+                  className={styles.checkbox}
+                  checked={showInternals}
+                  onChange={setShowInternals}
+                />
               </div>
+              <p className={styles.selection}>
+                {selection ?? 'Select a Loadout item.'}
+              </p>
+            </div>
+            <div className={styles.rotation}>
+              <ModelRotation
+                angle={angle}
+                step={MINIATURE_ROTATE_STEP}
+                label="Model Angle"
+                rotate={rotate}
+              />
             </div>
             {credit && (
               <p className={styles.credit}>

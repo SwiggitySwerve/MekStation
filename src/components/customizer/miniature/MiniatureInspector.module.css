@@ -34,10 +34,7 @@
 }
 
 .toggle:focus-visible,
-.iconButton:focus-visible,
-.segment:has(input:focus-visible),
-.checkbox:has(input:focus-visible),
-.slider:focus-visible {
+.segment:has(input:focus-visible) {
   outline: 2px solid var(--accent-primary);
   outline-offset: -2px;
 }
@@ -70,39 +67,11 @@
 
 .header {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 4px 4px 4px 12px;
-}
-
-.title {
-  color: var(--text-primary);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.subtitle {
-  overflow: hidden;
-  color: var(--text-secondary);
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.iconButton {
-  display: inline-flex;
-  height: 44px;
-  width: 44px;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: 4px;
-  color: var(--text-primary);
-}
-
-.iconButton:hover {
-  background: var(--surface-raised);
+  padding: 6px 12px;
 }
 
 .notice:empty {
@@ -118,18 +87,18 @@
 }
 
 .body {
-  display: flex;
-  min-height: 0;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0 12px 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(8.5rem, 1fr);
+  align-items: center;
+  gap: 4px 12px;
+  padding: 0 12px 6px;
 }
 
 .stage {
   position: relative;
   display: flex;
-  height: min(34vh, 240px);
-  min-height: 160px;
+  height: clamp(7.75rem, 19dvh, 12rem);
+  min-width: 0;
   align-items: center;
   justify-content: center;
   overflow: hidden;
@@ -161,35 +130,8 @@
   text-align: center;
 }
 
-/* Lies over a corner of the model, so it moves no control. */
 .creditToggle {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  gap: 4px;
-  border: 1px solid var(--edge-press);
-  border-radius: 8px;
-  background: var(--surface-base);
-  padding: 0 8px 0 12px;
-  color: var(--text-primary);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-/* The full label would lie over the model on the narrowest phones. */
-@media (max-width: 359px) {
-  .creditModel {
-    display: none;
-  }
-}
-
-.creditToggle:focus-visible {
-  outline: 2px solid var(--accent-primary);
-  outline-offset: -2px;
+  flex-shrink: 0;
 }
 
 /* No height of its own, so the opened credit takes none from the panel. */
@@ -245,42 +187,30 @@
 }
 
 .selection {
-  flex-shrink: 0;
-  overflow: hidden;
-  color: var(--text-primary);
+  overflow-wrap: anywhere;
+  color: var(--text-secondary);
   font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .controls {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  min-width: 0;
 }
 
-.rotateRow,
 .optionRow {
   display: flex;
   min-width: 0;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
+  align-items: flex-end;
+  column-gap: 12px;
 }
 
-.rotateRow {
-  flex-wrap: nowrap;
-}
-
-.slider {
-  min-height: 44px;
-  min-width: 0;
-  flex: 1 1 auto;
-  accent-color: var(--accent-primary);
+.rotation {
+  grid-column: 1 / -1;
 }
 
 .segmented {
-  display: inline-flex;
+  display: flex;
+  width: fit-content;
   margin: 0;
   border: 1px solid var(--edge-box);
   border-radius: 8px;
@@ -295,7 +225,7 @@
   align-items: center;
   justify-content: center;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
@@ -310,21 +240,21 @@
   font-weight: 600;
 }
 
-.checkbox {
-  display: inline-flex;
+.checkbox label {
   min-height: 44px;
-  align-items: center;
-  gap: 8px;
-  padding: 0 8px;
-  color: var(--text-primary);
-  font-size: 12px;
-  cursor: pointer;
 }
 
 .checkbox input {
   height: 18px;
   width: 18px;
   accent-color: var(--accent-primary);
+}
+
+/* Short phones need the last row even when the draft name wraps. */
+@media (max-width: 1023px) and (max-height: 700px) {
+  .panel {
+    max-height: 62%;
+  }
 }
 
 .panel[data-collapsed] {
@@ -341,6 +271,21 @@
     max-height: none;
     border-top: 0;
     border-left: 1px solid var(--edge-box);
+  }
+
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 12px;
+    padding-bottom: 12px;
+  }
+
+  .header {
+    padding-block: 12px;
+  }
+
+  .selection {
+    margin-top: 8px;
+    font-size: 14px;
   }
 
   .stage {

@@ -210,6 +210,26 @@ it('shows the selected item location and passes the selection to the model', asy
   expect(panel).toHaveTextContent(/Medium Laser.*Unassigned/);
 });
 
+// @spec docs/miniature-weapon-mounts.md
+it('identifies the current draft and groups its live angle with the rotation controls', async () => {
+  const store = makeStore('archangel', 'Archangel', 100);
+  store.setState({ model: 'C-ANG-OA Dominus' });
+  render(editor(store, 'overview'));
+  await userEvent.click(screen.getByRole('button', { name: 'Show Model' }));
+  await screen.findByTestId('edited-miniature');
+  const panel = screen.getByRole('region', { name: 'Live Model' });
+  expect(panel).toHaveTextContent('Archangel C-ANG-OA Dominus');
+  expect(panel).not.toHaveTextContent('Unsaved edits shown');
+  const rotation = within(panel).getByRole('group', { name: 'Rotation' });
+  const slider = within(rotation).getByRole('slider', { name: 'Model Angle' });
+  await userEvent.click(
+    within(rotation).getByRole('button', { name: 'Rotate Left' }),
+  );
+  expect(slider).toHaveAttribute('aria-valuetext', '113 degrees');
+  expect(within(rotation).getByText('113°')).toBeVisible();
+  expect(within(panel).getByText('Detail')).toBeVisible();
+});
+
 it('rotates, changes detail and exposes internals by touch or keyboard', async () => {
   const user = userEvent.setup();
   const store = makeStore('atlas', 'Atlas', 100);
@@ -296,7 +316,7 @@ it('credits the model it shows, in the panel, and nothing without one', async ()
   ).toHaveTextContent('CC BY-NC-SA 4.0 for MekStation’s changes');
 
   // On a phone the credit below the controls is out of sight, so a disclosure
-  // on the model opens it over the editor, moving no control.
+  // in the model header opens it over the editor, moving no control.
   const disclosure = within(panel).getByRole('button', {
     name: 'Model Credit',
   });

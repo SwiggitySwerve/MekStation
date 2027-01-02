@@ -1248,6 +1248,24 @@
     bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px));
   }
 }
+
+/* When the preview is docked below the editor, put notices just inside
+   the scrolling workspace, clear of the section bar and model controls. */
+@media (max-width: 1023px) {
+  .workspaceScroll {
+    anchor-name: --unit-workspace;
+  }
+
+  :global(body):has(.workbench :global([data-testid='customizer-model-panel']))
+    :global([data-testid='toast-container']) {
+    position-anchor: --unit-workspace;
+    top: calc(10rem + env(safe-area-inset-top, 0px));
+    top: calc(anchor(top, 10rem) + 8px);
+    bottom: auto;
+    max-height: 25dvh;
+    overflow-y: auto;
+  }
+}
 /* Every occupied slot shows its category or system-family hue twice: a 4px
    left bar and a background tint, so engine, gyro, actuators and each weapon
    category read at a glance. The hue comes from the colour owners

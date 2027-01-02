@@ -316,9 +316,6 @@ Waiting until the generated battlefields and the sandbox are built.
 - **The help text of "Confirm Before Closing" is wrong.** It says that closing with the setting off discards the changes, but the draft stays in the browser. _Where:_ `src/components/settings/UIBehaviorSettings.tsx`.
 - **Facing arrows cover the pieces on a phone.** On the 3D battle map the white arrows lie over the models, most over the Atlas and the Zeus. Put them on the base rim, inside the hex. Seen on 28 December 2026. _Where:_ `FrontMarker`, placed by `src/components/gameplay/tabletop/TabletopMech.tsx`.
 - **Close units lose their names.** Of four units in neighbouring hexes at 390 px one or two keep only the direction mark. _Where:_ `layoutTabletopScene` in `src/components/gameplay/tabletop/labelLayout.ts`.
-- **The customizer's model panel covers the field being edited.** On a phone the open panel cuts through it, and at 320 px no rotation control is in view. Wanted: a compact preview that keeps the active field in view. _Where:_ `.panel` in `src/components/customizer/miniature/MiniatureInspector.module.css`.
-- **The customizer turns the model with a bare slider.** The Workshop has outlined rotation arrows and shows the angle; use the same there. _Where:_ `rotateRow` in `src/components/customizer/miniature/MiniatureInspector.tsx`.
-- **The Workshop shows every view tool at once.** On a phone they fill three rows. Put the rarely used ones in a menu. _Where:_ `src/components/gameplay/miniatureWorkshop/ModelComparison.tsx`.
 
 ## Desktop app and data
 

@@ -60,17 +60,31 @@ export function StockControls(props: {
   return (
     <div className="space-y-2">
       <div className="space-y-1">
-        <label
-          htmlFor={designId}
-          className="text-text-theme-primary flex items-center justify-between gap-2 text-sm font-semibold"
-        >
-          Stock Design
-          <span className="text-text-theme-secondary font-normal tabular-nums">
-            {variants.length === 1
-              ? 'Only design'
-              : `${position} of ${variants.length}`}
-          </span>
-        </label>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label
+            htmlFor={designId}
+            className="text-text-theme-primary flex flex-wrap items-baseline gap-x-2 text-sm font-semibold"
+          >
+            Stock Design
+            <span className="text-text-theme-secondary font-normal tabular-nums">
+              {variants.length === 1
+                ? 'Only design'
+                : `${position} of ${variants.length}`}
+            </span>
+          </label>
+          <Button
+            type="button"
+            aria-pressed={props.showInternals}
+            className={pressedTint}
+            title="Show internal equipment"
+            onClick={() => props.onInternals(!props.showInternals)}
+          >
+            Internals
+            <span aria-hidden="true" className="min-w-[2ch] font-semibold">
+              {props.showInternals ? 'On' : 'Off'}
+            </span>
+          </Button>
+        </div>
         <div className="flex items-center gap-2">
           {variants.length > 1 && (
             <IconButton
@@ -104,15 +118,6 @@ export function StockControls(props: {
               onClick={() => step(1)}
             />
           )}
-          <Button
-            type="button"
-            aria-pressed={props.showInternals}
-            className={pressedTint}
-            title="Show internal equipment"
-            onClick={() => props.onInternals(!props.showInternals)}
-          >
-            Internals
-          </Button>
         </div>
         {!props.fixed && (
           <div
@@ -203,7 +208,7 @@ export function StockControls(props: {
                       onClick={() => props.onSelect(active ? undefined : mount)}
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="block font-normal break-words">
+                        <span className="block font-semibold break-words">
                           {mount.name}
                         </span>
                         <span className="text-tactical-text-secondary block">
@@ -211,7 +216,7 @@ export function StockControls(props: {
                         </span>
                       </span>
                       {inside && (
-                        <span className="text-tactical-text-secondary border-tactical-border rounded-tag shrink-0 border px-2 py-0.5 text-xs">
+                        <span className="text-tactical-text-secondary shrink-0 text-sm">
                           Internal
                         </span>
                       )}

@@ -210,7 +210,10 @@ export default function MiniatureWorkshopPage({
           aria-label="Miniature Catalog"
           className="min-w-0 scroll-mt-16 space-y-3"
         >
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <h2 className="text-tactical-text-strong text-section tracking-tight">
+            Choose Model
+          </h2>
+          <div className="flex min-w-0 flex-wrap items-center gap-2 md:pointer-fine:[&_summary]:min-h-8">
             <input
               aria-label="Find A Miniature"
               type="search"
@@ -260,14 +263,16 @@ export default function MiniatureWorkshopPage({
           <div className="flex items-center gap-2">
             <div className="text-tactical-text-secondary flex min-w-0 flex-1 flex-wrap items-baseline gap-x-4 text-sm">
               <p aria-live="polite" className="whitespace-nowrap tabular-nums">
-                {filtered.length
-                  ? page * PAGE_SIZE +
-                    1 +
-                    '–' +
-                    (page * PAGE_SIZE + visible.length) +
-                    ' of ' +
-                    filtered.length
-                  : '0 results'}
+                {filtered.length === 1
+                  ? '1 result'
+                  : filtered.length
+                    ? page * PAGE_SIZE +
+                      1 +
+                      '–' +
+                      (page * PAGE_SIZE + visible.length) +
+                      ' of ' +
+                      filtered.length
+                    : '0 results'}
               </p>
               {visible.length > 0 && filter !== 'studies' && (
                 <p>Catalog thumbnails use default colors.</p>
@@ -369,7 +374,7 @@ export default function MiniatureWorkshopPage({
                     {item.chassis}
                     {mount ? ' ' + item.variant : ' · ' + item.tonnage + ' t'}
                   </span>
-                  <span className="text-tactical-text-secondary text-xs">
+                  <span className="text-tactical-text-secondary text-sm">
                     {mount ? mount.name : item.configuration}
                     {inBattle && (
                       <span className="text-tactical-primary">

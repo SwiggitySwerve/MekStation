@@ -279,10 +279,12 @@ describe('workshop stock controls', () => {
     fireEvent.click(screen.getByText(/3 stock items/));
     const internals = screen.getByRole('button', { name: 'Internals' });
     expect(internals).toHaveAttribute('aria-pressed', 'false');
+    expect(internals).toHaveTextContent('Off');
     fireEvent.click(
       screen.getByRole('button', { name: /Guardian ECM Suite.*Internal/ }),
     );
     expect(internals).toHaveAttribute('aria-pressed', 'true');
+    expect(internals).toHaveTextContent('On');
     expect(loadouts()[0]).toMatchObject({
       showInternals: true,
       selectedInstanceId: 'mount:Center Torso:ecm:0',

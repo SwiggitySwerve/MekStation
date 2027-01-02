@@ -70,6 +70,24 @@ test('Force paint persists in the Workshop and leaves the opposing preview and p
     expect(subject.y).toBeGreaterThanOrEqual(header.y + header.height);
     expect(subject.y + subject.height).toBeLessThanOrEqual(selector.y);
     expect(subject.y + subject.height).toBeLessThanOrEqual(editor.y);
+    const rotation = viewer.getByRole('group', {
+      name: 'Rotation',
+      exact: true,
+    });
+    await expect(rotation).toBeInViewport({ ratio: 1 });
+    const turn = await rotation.boundingBox();
+    if (!turn) throw new Error('Missing phone rotation controls');
+    expect(turn.y).toBeGreaterThanOrEqual(subject.y + subject.height);
+    expect(turn.y + turn.height).toBeLessThanOrEqual(selector.y);
+    const label = await viewer
+      .getByText('Battle Miniature', { exact: true })
+      .boundingBox();
+    if (!label) throw new Error('Missing appearance label');
+    expect(turn.y + turn.height + 4).toBeLessThanOrEqual(label.y);
+    const caption = viewer
+      .locator('figcaption')
+      .getByText('Atlas AS7-D', { exact: true });
+    await expect(caption).toBeInViewport({ ratio: 1 });
     await expect(armor).toBeInViewport({ ratio: 1 });
     await expect(trim).toBeInViewport({ ratio: 1 });
     await page.screenshot({
@@ -94,6 +112,17 @@ test('Force paint persists in the Workshop and leaves the opposing preview and p
     const model = await studio.boundingBox();
     if (!focused || !model) throw new Error('Missing equipment or model');
     expect(focused.y).toBeGreaterThanOrEqual(model.y + model.height);
+    const focusTurn = await rotation.boundingBox();
+    if (!focusTurn) throw new Error('Missing rotation after focus');
+    expect(focused.y).toBeGreaterThanOrEqual(focusTurn.y + focusTurn.height);
+    await viewer.getByRole('link', { name: 'Paint', exact: true }).click();
+    const group = viewer.getByRole('group', { name: 'Appearance' });
+    await expect(group).toBeFocused();
+    await expect(appearance).toBeInViewport({ ratio: 1 });
+    const target = await appearance.boundingBox();
+    const afterJump = await rotation.boundingBox();
+    if (!target || !afterJump) throw new Error('Missing controls after Paint');
+    expect(target.y).toBeGreaterThanOrEqual(afterJump.y + afterJump.height);
   }
   await viewer.getByRole('button', { name: 'Use Team Colors' }).click();
   await expect(paint).toHaveValue('team');

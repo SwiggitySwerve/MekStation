@@ -3,9 +3,10 @@ import { expect, test } from '@playwright/test';
 import { loadStock, storedEquipment } from './helpers/customizerStock';
 
 test.use({ serviceWorkers: 'block' });
+// @spec docs/miniature-weapon-mounts.md
 test('the customizer model panel tracks rotation, edits, collapse and narrow screens without blocky fallbacks @customizer', async ({
   page,
-}) => {
+}, info) => {
   const failures: string[] = [];
   page.on('pageerror', (error) => failures.push(error.message));
   await page.setViewportSize({ width: 1440, height: 940 });
@@ -26,12 +27,19 @@ test('the customizer model panel tracks rotation, edits, collapse and narrow scr
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(toggle).toBeInViewport();
   // The credit must not push the controls off a phone's panel: it opens over
-  // the editor from a disclosure on the model.
+  // the editor from a disclosure in the panel header.
   const internals = panel.getByRole('checkbox', { name: 'Show Internals' });
   await expect(internals).toBeInViewport({ ratio: 1 });
   await panel.getByRole('button', { name: 'Collapse Model' }).click();
   await panel.getByRole('button', { name: 'Expand Model' }).click();
   const disclosure = panel.getByRole('button', { name: 'Model Credit' });
+  const stage = panel.locator('svg[data-miniature-asset]');
+  await expect(stage).toBeInViewport({ ratio: 1 });
+  const photo = await stage.boundingBox();
+  const credit = await disclosure.boundingBox();
+  if (!photo || !credit) throw new Error('Model or credit is missing');
+  expect(credit.y + credit.height).toBeLessThanOrEqual(photo.y);
+  await expect(panel.getByText('173°')).toBeInViewport({ ratio: 1 });
   const rest = await internals.boundingBox();
   await disclosure.click();
   await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
@@ -43,6 +51,25 @@ test('the customizer model panel tracks rotation, edits, collapse and narrow scr
   expect(await internals.boundingBox()).toEqual(rest);
   await disclosure.click();
   await expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect(
+    panel.getByRole('button', { name: 'Rotate Right' }),
+  ).toBeInViewport({ ratio: 1 });
+  await expect(
+    panel.getByRole('slider', { name: 'Model Angle' }),
+  ).toBeInViewport({ ratio: 1 });
+  expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  const tonnage = page.getByRole('spinbutton', {
+    name: 'Tonnage',
+    exact: true,
+  });
+  await tonnage.focus();
+  await expect(tonnage).toBeInViewport({ ratio: 1 });
+  await expect(stage).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath('model-edit-320.png') });
+  await page.setViewportSize({ width: 390, height: 844 });
   await toggle.click();
   await expect(panel).toHaveCount(0);
   expect(await storedEquipment(page, atlas)).toEqual(before);
@@ -52,4 +79,42 @@ test('the customizer model panel tracks rotation, edits, collapse and narrow scr
     ),
   ).toBe(true);
   expect(failures).toEqual([]);
+});
+
+// @spec docs/miniature-weapon-mounts.md
+test('a phone load notice leaves the open model and rotation accessible @customizer', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    localStorage.setItem('mekstation:customizer-model-open', 'true');
+  });
+  await loadStock(page, 'Archangel C-ANG-OA', 'C-ANG-OA Dominus');
+  const panel = page.getByTestId('customizer-model-panel');
+  const notice = page.getByTestId('toast-container');
+  await expect(panel).toBeVisible();
+  await expect(notice).toContainText('Archangel C-ANG-OA Dominus');
+  const bounds = await panel.boundingBox();
+  const alert = await notice.boundingBox();
+  const bar = await page.getByTestId('customizer-section-bar').boundingBox();
+  if (!bounds || !alert || !bar)
+    throw new Error('Missing panel, alert or section bar');
+  await page.screenshot({ path: info.outputPath('phone-model-loading.png') });
+  expect(alert.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  expect(alert.y + alert.height).toBeLessThanOrEqual(bounds.y);
+  await expect(notice).toBeHidden();
+  const tonnage = page.getByRole('spinbutton', {
+    name: 'Tonnage',
+    exact: true,
+  });
+  await expect(tonnage).toBeInViewport({ ratio: 1 });
+  await tonnage.focus();
+  const field = await tonnage.boundingBox();
+  const settled = await panel.boundingBox();
+  if (!field || !settled) throw new Error('Missing tonnage or panel');
+  expect(field.y + field.height).toBeLessThanOrEqual(settled.y);
+  await expect(
+    panel.getByRole('slider', { name: 'Model Angle' }),
+  ).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath('phone-model-editing.png') });
 });
