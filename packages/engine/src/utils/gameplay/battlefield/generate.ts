@@ -183,6 +183,22 @@ function hexesFromZero(draft: IBattlefieldDraft): IHexTerrain[] {
 }
 
 /**
+ * The finished hexes with each rampart named. Done last, as nothing that makes
+ * or judges a map asks for the name; works were laid on cleared ground.
+ */
+function withRamparts(
+  { works }: IBattlefieldDraft,
+  hexes: readonly IHexTerrain[],
+): IHexTerrain[] {
+  const ramparts = new Set(works?.ramparts);
+  return hexes.map((hex, i) =>
+    ramparts.has(i)
+      ? { ...hex, features: [{ type: TerrainType.Rampart, level: 1 }] }
+      : hex,
+  );
+}
+
+/**
  * The figures of a finished map. The three that compare the sides are of the
  * ground without its works: these favour their holder on purpose.
  */
@@ -298,7 +314,7 @@ export function generateBattlefield(
     ok: true,
     battlefield: {
       recipe,
-      hexes,
+      hexes: withRamparts(draft, hexes),
       figures,
       warnings: figureWarnings(figures),
       tries,
@@ -306,7 +322,6 @@ export function generateBattlefield(
       settlementDropped: dropped.has('settlement'),
       ...(draft.works && {
         works: {
-          ramparts: at(draft.works.ramparts),
           bunkers: at(draft.works.bunkers),
           gaps: at(draft.works.gaps),
         },

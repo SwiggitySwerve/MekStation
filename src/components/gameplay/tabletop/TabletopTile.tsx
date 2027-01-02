@@ -20,6 +20,7 @@ import type { ITabletopProjection } from '../HexMapDisplay/tabletopProjection';
 import { hexPath, hexToPixel } from '../HexMapDisplay/renderHelpers';
 import { projectTabletopVertex } from '../HexMapDisplay/tabletopProjection';
 import { GroundTexture } from '../terrain/GroundTexture';
+import { hasRampart, RampartBank } from '../terrain/RampartBank';
 import { roadLinkDirections } from '../terrain/TerrainCartography.model';
 import { TerrainRoadNetwork } from '../terrain/TerrainRoadNetwork';
 import { hasTrench, TrenchLine } from '../terrain/TrenchLine';
@@ -319,6 +320,7 @@ export const TabletopTile = React.memo(function TabletopTile({
           bridge={surface.bridge}
         />
       )}
+      {hasRampart(terrain?.features) && <RampartBank />}
       {hasTrench(terrain?.features) && <TrenchLine />}
       <path
         d={HEX_D}

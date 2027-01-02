@@ -25,6 +25,10 @@ const ground = (...types: TerrainType[]): IHexTerrain[] => [
 ];
 const TRENCH = ground(TerrainType.Sand, TerrainType.Trench);
 const SAND = ground(TerrainType.Sand);
+const RAMPART = ground(TerrainType.Rampart);
+const CLEAR: IHexTerrain[] = [
+  { ...RAMPART[0]!, features: [{ type: TerrainType.Clear, level: 0 }] },
+];
 
 const session = (sequencedTurns: boolean, hexTerrain?: IHexTerrain[]) =>
   createGameSession(sequencedConfig(5), [turnUnit('p1'), turnUnit('o1')], {
@@ -39,13 +43,15 @@ it.each([
   ['alternating', true, 4],
   ['six-phase', false, 3],
 ] as const)(
-  'records 5 for a trench in an %s battle and the usual version without one',
+  'records 5 for a trench or rampart in an %s battle and the usual version without one',
   (_label, sequencedTurns, usual) => {
     const version = (hexTerrain?: IHexTerrain[]) =>
       openingOf(session(sequencedTurns, hexTerrain)).payload
         .replayFidelityVersion;
     expect(version(TRENCH)).toBe(5);
+    expect(version(RAMPART)).toBe(5);
     expect(version(SAND)).toBe(usual);
+    expect(version(CLEAR)).toBe(usual);
     expect(version()).toBe(usual);
   },
 );
@@ -73,15 +79,26 @@ it.each([
         .replace(battlefield, usual)
         .replace(',{"type":"trench","level":1}', ''),
     ).toBe(text(SAND));
+    // What `builtRamparts` says is stored: level 1, and no other terrain.
+    expect(
+      text(RAMPART)
+        .replace(battlefield, usual)
+        .replace('{"type":"rampart","level":1}', '{"type":"clear","level":0}'),
+    ).toBe(text(CLEAR));
   },
 );
 
-it.each([true, false])(
-  'rebuilds the same battle from its record (alternating %s)',
-  (sequencedTurns) => {
-    const restored = cold(session(sequencedTurns, TRENCH));
+it.each([
+  [true, TRENCH],
+  [false, TRENCH],
+  [true, RAMPART],
+  [false, RAMPART],
+])(
+  'rebuilds the same battle from its record (alternating %s, %j)',
+  (sequencedTurns, works) => {
+    const restored = cold(session(sequencedTurns, works));
     expect(restored.currentState.sequencedTurns ?? false).toBe(sequencedTurns);
-    expect(openingOf(restored).payload.hexTerrain).toEqual(TRENCH);
+    expect(openingOf(restored).payload.hexTerrain).toEqual(works);
     acceptReplayStoredImage(restored.events[0]!, 'simulation-report-jsonl');
   },
 );
@@ -112,28 +129,31 @@ it('records 5 for a trench in a simulated battle too', () => {
 
 it('asks a version 4 reader to reload, and leaves it every other battle', () => {
   const reader = LIVE_TURN_RELEASE.writer;
-  const trench = session(true, TRENCH);
-  expect(isReplayLogAboveReaderMax(trench.events, reader)).toBe(true);
-  expect(() =>
-    readReplayFidelityVersion(openingOf(trench).payload, reader),
-  ).toThrow('reload-required: Reload this tab to open this match.');
+  for (const works of [TRENCH, RAMPART]) {
+    const battle = session(true, works);
+    expect(isReplayLogAboveReaderMax(battle.events, reader)).toBe(true);
+    expect(() =>
+      readReplayFidelityVersion(openingOf(battle).payload, reader),
+    ).toThrow('reload-required: Reload this tab to open this match.');
+  }
   expect(isReplayLogAboveReaderMax(session(true, SAND).events, reader)).toBe(
     false,
   );
 });
 
-it.each([3, 4] as const)('refuses a trench stamped %i', (version) => {
+it.each([3, 4] as const)('refuses field works stamped %i', (version) => {
   const { payload } = openingOf(session(version === 4, SAND));
   expect(payload.replayFidelityVersion).toBe(version);
   expect(readBattleOpening(payload)).toBe(payload);
-  expect(() => readBattleOpening({ ...payload, hexTerrain: TRENCH })).toThrow(
-    'field works require producer 5',
-  );
+  for (const hexTerrain of [TRENCH, RAMPART])
+    expect(() => readBattleOpening({ ...payload, hexTerrain })).toThrow(
+      'field works require producer 5',
+    );
 });
 
 // Versions 1 and 2 recorded neither house rules nor an order of play.
 it.each([undefined, 1, 2] as const)(
-  'refuses a trench in an old opening stamped %s, and reads sand there',
+  'refuses field works in an old opening stamped %s, and reads sand there',
   (replayFidelityVersion) => {
     const old = (hexTerrain: IHexTerrain[]): IGameCreatedPayload => ({
       ...(replayFidelityVersion && { replayFidelityVersion }),
@@ -143,9 +163,10 @@ it.each([undefined, 1, 2] as const)(
     });
     const sand = old(SAND);
     expect(readBattleOpening(sand)).toBe(sand);
-    expect(() => readBattleOpening(old(TRENCH))).toThrow(
-      'A trench requires replay producer 5.',
-    );
+    for (const works of [TRENCH, RAMPART])
+      expect(() => readBattleOpening(old(works))).toThrow(
+        'Field works require replay producer 5.',
+      );
   },
 );
 
@@ -177,5 +198,10 @@ it('introduces exactly the rules of a battlefield', () => {
     Object.keys(BATTLEFIELD_RELEASE.rules).filter(
       (name) => !Object.hasOwn(LIVE_TURN_RELEASE.rules, name),
     ),
-  ).toEqual(['infantryTrenches', 'rectangularBoards', 'infantryTunnels']);
+  ).toEqual([
+    'infantryTrenches',
+    'rectangularBoards',
+    'infantryTunnels',
+    'builtRamparts',
+  ]);
 });

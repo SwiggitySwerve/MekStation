@@ -8,6 +8,7 @@ import type { IMapChoice } from '@/types/battlefield/MapChoice';
 import { climateFactsOf } from '@/lib/starmap/climateFacts';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { TerrainPreset } from '@/types/encounter';
+import { type IHexTerrain, TerrainType } from '@/types/gameplay/TerrainTypes';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
 import { firstRecipe, readSite } from '@/utils/gameplay/battlefield/siteChoice';
 import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
@@ -283,6 +284,10 @@ it('marks the ramparts of the map in its picture', async () => {
   const works = { kind: 'ramparts', holder: 'south' } as const;
   render(<Picker first={{ recipe: { ...FIRST, works } }} />);
   await drawn();
-  const { ramparts } = mockPictured.mock.lastCall![0];
-  expect(ramparts.length).toBeGreaterThan(1);
+  const { board } = mockPictured.mock.lastCall![0];
+  expect(
+    board.hexes.filter(({ features }: IHexTerrain) =>
+      features.some(({ type }) => type === TerrainType.Rampart),
+    ).length,
+  ).toBeGreaterThan(1);
 });

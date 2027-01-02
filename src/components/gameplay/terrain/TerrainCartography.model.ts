@@ -24,6 +24,7 @@ import {
   visualKeyFor,
 } from '@/utils/terrain/terrainVisualMap';
 
+import { hasRampart } from './RampartBank';
 import { hasTrench } from './TrenchLine';
 
 /** Rooftop layouts drawn for each building class. */
@@ -198,7 +199,8 @@ export function needsIllustratedGround(
   return (
     hasRoadSurface(features) ||
     featureTextureTypes(features).length > 0 ||
-    hasTrench(features)
+    hasTrench(features) ||
+    hasRampart(features)
   );
 }
 
@@ -225,6 +227,7 @@ function featureIsFullyDrawn(feature: ITerrainFeature): boolean {
   if (FEATURE_TEXTURE_TYPE_SET.has(feature.type)) return true;
   if (ROAD_SURFACE_TYPES.has(feature.type)) return true;
   if (feature.type === TerrainType.Trench) return true;
+  if (feature.type === TerrainType.Rampart) return true;
   if (feature.type === TerrainType.Water) return feature.level <= 2;
   if (feature.type === TerrainType.Building) return feature.level <= 4;
   return visualKeyFor(feature.type, feature.level) !== null;

@@ -8,7 +8,7 @@ import {
   TERRAIN_LAYER_ORDER,
   WATER_DEPTH_COLORS,
 } from '@/constants/terrain';
-import { type IHexCoordinate, type IHexGrid } from '@/types/gameplay';
+import { type IHexGrid } from '@/types/gameplay';
 import { isBunker } from '@/types/gameplay/Bunker';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { type PreviewGround } from '@/utils/gameplay/battlefield/previewGround';
@@ -20,6 +20,7 @@ import { getPrimaryTerrainFeatureFromTerrainTag } from '@/utils/gameplay/terrain
 import { homeHeading } from './HexMapDisplay/projection';
 import { mixTabletopColor } from './tabletop/tabletopColor';
 import { tabletopDirectionForEdge } from './tabletop/TabletopTile.model';
+import { hasRampart } from './terrain/RampartBank';
 import { hasTrench } from './terrain/TrenchLine';
 
 /** A step down: 1 level, 2 (no vehicle climbs it), 3 or more (no 'Mech walks it). */
@@ -214,7 +215,6 @@ function pictureHexes(
   grid: IHexGrid,
   top: number,
   ground: PreviewGround,
-  ramparts: ReadonlySet<string>,
 ): IPictureHex[] {
   const { flat } = GROUND_COLORS[ground];
   const entrances = new Set(
@@ -225,7 +225,11 @@ function pictureHexes(
     const main =
       getPrimaryTerrainFeatureFromTerrainTag(hex.terrain)?.type ??
       TerrainType.Clear;
-    const terrain = main === TerrainType.Trench ? TerrainType.Clear : main;
+    // Both have a mark of their own and lie in clear ground.
+    const terrain =
+      main === TerrainType.Trench || main === TerrainType.Rampart
+        ? TerrainType.Clear
+        : main;
     // Depth and ice come from the whole stack: ice lies over its water.
     const depth = features.find((f) => f.type === TerrainType.Water)?.level;
     const ice = features.some((f) => f.type === TerrainType.Ice);
@@ -244,7 +248,7 @@ function pictureHexes(
       ? entrances.has(coordToKey(hex.coord))
         ? 'tunnel'
         : 'bunker'
-      : ramparts.has(coordToKey(hex.coord))
+      : hasRampart(features)
         ? 'rampart'
         : undefined;
     const mark = frozen
@@ -380,25 +384,18 @@ function keyEntries(hexes: readonly IPictureHex[], clear: string): IKeyEntry[] {
 
 /**
  * The hexes of `grid` as they are drawn, with the key and the levels present.
- * `ground` colours clear and marked hexes; it changes no hex. The grid knows a
- * rampart as height only, so the caller says where one lies.
+ * `ground` colours clear and marked hexes; it changes no hex.
  */
 export function pictureOf(
   grid: IHexGrid,
   ground: PreviewGround = 'grass',
-  ramparts: readonly IHexCoordinate[] = [],
 ): IMapPicture {
   const present = Array.from(
     new Set(Array.from(grid.hexes.values(), (hex) => hex.elevation)),
   ).sort((a, b) => a - b);
   const top = present.at(-1) ?? 0;
   const { flat } = GROUND_COLORS[ground];
-  const hexes = pictureHexes(
-    grid,
-    top,
-    ground,
-    new Set(ramparts.map(coordToKey)),
-  );
+  const hexes = pictureHexes(grid, top, ground);
   const levels = present.map((level) => ({
     level,
     fill: shaded(flat, level, top, ground),

@@ -1165,6 +1165,11 @@ it('draws the ramparts and the bunkers, and has both in the key', () => {
     hexes: [
       ...board.hexes,
       {
+        coordinate: { q: 0, r: 1 },
+        elevation: 1,
+        features: [{ type: TerrainType.Rampart, level: 1 }],
+      },
+      {
         coordinate: { q: -1, r: 0 },
         elevation: 0,
         features: [
@@ -1183,7 +1188,6 @@ it('draws the ramparts and the bunkers, and has both in the key', () => {
       size={hexagonOf(2)}
       preset={TerrainPreset.Clear}
       board={works}
-      ramparts={[{ q: 0, r: 1 }]}
     />,
   );
   const map = within(screen.getByTestId('deployment-zone-svg'));

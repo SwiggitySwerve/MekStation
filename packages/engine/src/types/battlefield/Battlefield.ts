@@ -41,12 +41,10 @@ export interface IWorksRequest {
 }
 
 /**
- * The field works on a map, each hex in one list only. Infantry trenches are in
- * none: their hexes say so themselves.
+ * The field works on a map, each hex in one list only. Ramparts and infantry
+ * trenches are in none: their hexes say so themselves.
  */
 export interface IFieldWorks {
-  /** Banks a level high, in pieces of 2 to 4 hexes. */
-  readonly ramparts: readonly IHexCoordinate[];
   readonly bunkers: readonly IHexCoordinate[];
   /** Hexes of the line left open: where a lane or road crosses, and others. */
   readonly gaps: readonly IHexCoordinate[];

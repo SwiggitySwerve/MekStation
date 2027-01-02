@@ -31,12 +31,13 @@ export const BOARD_SURROUND_RING_COUNT = 4;
 const TILE_COLUMNS = 12;
 const TILE_ROWS = 6;
 
-/** Features that are transient or may be concealed; never continued. */
+/** Features that are transient, may be concealed or were built on clear ground; never continued. */
 export const NON_CONTINUING_TERRAIN: ReadonlySet<TerrainType> =
   new Set<TerrainType>([
     TerrainType.Mines,
     TerrainType.Fire,
     TerrainType.Smoke,
+    TerrainType.Rampart,
   ]);
 
 export interface IPoint {

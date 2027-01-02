@@ -61,6 +61,12 @@ const make = (
   return result.battlefield;
 };
 
+const isRampart = ({ features }: IHexTerrain) =>
+  features.some(({ type }) => type === TerrainType.Rampart);
+/** The ramparts of a finished map, as its ground names them. */
+const rampartsIn = (hexes: readonly IHexTerrain[]) =>
+  hexes.filter(isRampart).map(({ coordinate }) => coordinate);
+
 /** Hexes held by the line, ramparts at most, gaps at least and bunkers, by radius. */
 const AMOUNTS = {
   5: { held: 4, ramparts: 1, gaps: 1, bunkers: 1 },
@@ -135,7 +141,7 @@ describe.each(SITES)('ramparts on %s', (_, site) => {
           faults: [],
         });
         // In front of the start row and on this side of the middle.
-        for (const { r } of [...works!.ramparts, ...works!.gaps])
+        for (const { r } of [...rampartsIn(hexes), ...works!.gaps])
           expect({
             at,
             r,
@@ -145,7 +151,7 @@ describe.each(SITES)('ramparts on %s', (_, site) => {
         expect(works!.gaps.length).toBeGreaterThanOrEqual(gaps);
         const board = boardOf(hexagonOf(radius));
         const pieces = piecesOf(
-          works!.ramparts.map(({ q, r }) => board.at(q, r)),
+          rampartsIn(hexes).map(({ q, r }) => board.at(q, r)),
           board,
         ).map(({ length }) => length);
         expect(pieces.length).toBeGreaterThanOrEqual(1);
@@ -367,7 +373,7 @@ it.each(
           [],
         );
         const start = needs.rows[holder];
-        for (const { r } of works?.ramparts ?? [])
+        for (const { r } of rampartsIn(hexes))
           expect(r * start > 0 && Math.abs(r) < Math.abs(start)).toBe(true);
         return works ? [] : [`${needs.rows.south} ${holder} ${seed}`];
       }),
@@ -466,7 +472,8 @@ it('leaves a way open where a lane crosses the line', () => {
 it('draws the works from their own stream', () => {
   for (const [, site] of SITES)
     for (let seed = 1; seed <= 5; seed++) {
-      const { works, tries, worksDropped } = make(site, seed, 8, 'south');
+      const map = make(site, seed, 8, 'south');
+      const { works, tries, worksDropped } = map;
       if (worksDropped) continue;
       // The try that was kept need not be the last one.
       const own = range(tries).map((k) => {
@@ -475,13 +482,17 @@ it('draws the works from their own stream', () => {
           hexes.map((i) => coordOf(draft.board, i));
         return (
           byItself && {
-            ramparts: at(byItself.ramparts),
+            // In the order of the map, where the hexes name them.
+            ramparts: at(byItself.ramparts.toSorted((a, b) => a - b)),
             bunkers: at(byItself.bunkers),
             gaps: at(byItself.gaps),
           }
         );
       });
-      expect(own).toContainEqual(works);
+      expect(own).toContainEqual({
+        ramparts: rampartsIn(map.hexes),
+        ...works,
+      });
     }
 });
 
@@ -749,15 +760,29 @@ it('warns of the ground only, not of the works', () => {
   }
 });
 
+// The second pair is the same map with clear ground in place of each rampart:
+// the mark is all that a rampart adds beside its level.
 it.each([
-  ['plain none', [1733485005, 3835078649]],
-  ['hills none', [2664946294, 1006254127]],
-  ['valley river', [1699043271, 3274298677]],
-])('lays the pinned ramparts on %s', (name, hashes) => {
+  ['plain none', [1973477816, 2695217075], [1733485005, 3835078649]],
+  ['hills none', [3012667194, 769375473], [2664946294, 1006254127]],
+  ['valley river', [3226588863, 1888514315], [1699043271, 3274298677]],
+])('lays the pinned ramparts on %s', (name, marked, unmarked) => {
   const site = SITES.find(([known]) => known === name)![1];
+  const maps = [1, 2].map((seed) => make(site, seed, 12, 'south').hexes);
+  const hash = (hexes: readonly IHexTerrain[]) =>
+    identitySeed(JSON.stringify(hexes));
+  for (const hex of maps.flat().filter(isRampart))
+    expect(hex.features).toEqual([{ type: TerrainType.Rampart, level: 1 }]);
   expect(
-    [1, 2].map((seed) =>
-      identitySeed(JSON.stringify(make(site, seed, 12, 'south').hexes)),
+    maps.map((hexes) =>
+      hash(
+        hexes.map((hex) =>
+          isRampart(hex)
+            ? { ...hex, features: [{ type: TerrainType.Clear, level: 0 }] }
+            : hex,
+        ),
+      ),
     ),
-  ).toEqual(hashes);
+  ).toEqual(unmarked);
+  expect(maps.map(hash)).toEqual(marked);
 });

@@ -79,8 +79,6 @@ export interface DeploymentZonePreviewProps {
   board?: IImportedBoard | null;
   /** A finished map, drawn as it is instead of the preset or a board. */
   made?: IHexGrid;
-  /** Hexes of the board to mark as ramparts, which it holds as height only. */
-  ramparts?: readonly IHexCoordinate[];
   /** Absent: the map only. Another function draws the start hexes again. */
   startsOn?: StartsOnMap;
   /** What the battle is about; a convoy has a road and its own start rows. */
@@ -221,7 +219,6 @@ export function DeploymentZonePreview({
   disabled,
   board,
   made,
-  ramparts,
   startsOn,
   mission: given,
   hiddenInformation,
@@ -262,10 +259,7 @@ export function DeploymentZonePreview({
       }),
     [made, boardSize, preset, mapNumber, board, mission, roadRow],
   );
-  const picture = useMemo(
-    () => pictureOf(grid, ground, ramparts),
-    [grid, ground, ramparts],
-  );
+  const picture = useMemo(() => pictureOf(grid, ground), [grid, ground]);
   const clear = GROUND_COLORS[ground].flat;
   const zones = useMemo(() => {
     const names = startNames(!!startsOn, serverStarts === 'compass', sandbox);

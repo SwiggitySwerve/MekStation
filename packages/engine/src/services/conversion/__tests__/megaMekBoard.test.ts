@@ -149,6 +149,15 @@ describe('parseMegaMekBoard', () => {
     }
   });
 
+  it('never gives a hex the mark of a rampart, which MegaMek does not have', () => {
+    const { hexes } = parse(
+      boardFile(11, 11, { '5,5': [1, 'rampart:1'], '5,6': [1, 'fortified:1'] }),
+    );
+    expect(
+      hexes.flatMap(({ features }) => features.map(({ type }) => type)),
+    ).toEqual([TerrainType.Trench]);
+  });
+
   it('plays a board on which only a trench is drawn', () => {
     const dry = parse(boardFile(11, 11, { '5,5': [0, 'fortified:1'] }));
     expect(dry.leftOut).toEqual([]);
