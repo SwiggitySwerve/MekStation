@@ -5,6 +5,40 @@ import type { IMiniatureLoadout } from './loadout/types';
 import { ModelEnlargement, useModelDrag } from './ModelEnlargement';
 import { ModelRotation } from './ModelRotation';
 
+export function useStudioClearance(pinOnPhone: boolean): {
+  frame: React.RefObject<HTMLDivElement | null>;
+  comparisonRegion: React.RefObject<HTMLElement | null>;
+} {
+  const frame = React.useRef<HTMLDivElement>(null);
+  const comparisonRegion = React.useRef<HTMLElement>(null);
+  React.useEffect(() => {
+    const panel = comparisonRegion.current;
+    const studioFrame = frame.current;
+    if (
+      !pinOnPhone ||
+      !panel ||
+      !studioFrame ||
+      typeof ResizeObserver === 'undefined'
+    )
+      return;
+    // Captions wrap as the design, font and screen width change. Leave the
+    // same clearance for keyboard focus, Paint and the stock controls.
+    const measure = () =>
+      panel.style.setProperty(
+        '--measured-studio',
+        studioFrame.offsetHeight + 'px',
+      );
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(studioFrame);
+    return () => {
+      observer.disconnect();
+      panel.style.removeProperty('--measured-studio');
+    };
+  }, [pinOnPhone]);
+  return { frame, comparisonRegion };
+}
+
 interface IComparisonPanel {
   readonly id: string;
   readonly label: string;
@@ -13,6 +47,7 @@ interface IComparisonPanel {
 
 /** The original, map and studio views share a drag surface and rotation. */
 export function ComparisonStage({
+  frameRef,
   pinnedDesign,
   loadout,
   angle,
@@ -21,6 +56,7 @@ export function ComparisonStage({
   candidate,
   children,
 }: {
+  readonly frameRef: React.Ref<HTMLDivElement>;
   /** On phones, keep a single loaded design and its controls together while scrolling. */
   readonly pinnedDesign?: string;
   readonly loadout: IMiniatureLoadout;
@@ -35,6 +71,7 @@ export function ComparisonStage({
   const panels = reference ? [reference, candidate] : [candidate];
   return (
     <div
+      ref={frameRef}
       className={
         pinnedDesign
           ? 'max-sm:not-short-screen:sticky relative max-sm:top-0 max-sm:z-10'
@@ -68,7 +105,9 @@ export function ComparisonStage({
             >
               {pinnedDesign && (
                 <span className="flex flex-wrap items-baseline justify-center gap-x-2 px-12 sm:hidden">
-                  <span>Workshop</span>
+                  <span className="border-edge-press border-r pr-2">
+                    Workshop
+                  </span>
                   <span className="text-text-theme-primary font-semibold">
                     {pinnedDesign}
                   </span>

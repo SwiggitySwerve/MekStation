@@ -1,9 +1,15 @@
 /**
  * Stock design, voxel detail and equipment inspection for the workshop model.
  */
-import React, { useId } from 'react';
+import React, { useId, useRef } from 'react';
 
-import { Button, Disclosure, IconButton, Select } from '@/components/ui';
+import {
+  Button,
+  buttonClasses,
+  Disclosure,
+  IconButton,
+  Select,
+} from '@/components/ui';
 import { CONTROL_HEIGHT, CONTROL_SQUARE } from '@/components/ui/controlSize';
 
 import type { IMiniatureMount, VoxelDetail } from './loadout/types';
@@ -27,6 +33,7 @@ const pressed =
 export { mountPlacement } from './loadout/view';
 
 export function StockControls(props: {
+  readonly appearanceId: string;
   readonly chassis: string;
   readonly variants: readonly IWorkshopVariant[];
   readonly variantId: string;
@@ -44,6 +51,7 @@ export function StockControls(props: {
   const { variants, variantId, state } = props;
   const detailName = useId();
   const designId = useId();
+  const designControls = useRef<HTMLDivElement>(null);
   const position = variants.findIndex((v) => v.id === variantId) + 1;
   const step = (direction: -1 | 1) => {
     const index =
@@ -54,7 +62,12 @@ export function StockControls(props: {
   const internal = mounts.filter((m) => mountStyle(m).internal).length;
   return (
     <div className="space-y-2">
-      <div className="flex flex-col gap-1">
+      <div
+        ref={designControls}
+        role="group"
+        aria-label="Stock design controls"
+        className="flex scroll-mt-[var(--studio-offset,0px)] flex-col gap-1"
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label
             htmlFor={designId}
@@ -67,12 +80,17 @@ export function StockControls(props: {
                 : `${position} of ${variants.length}`}
             </span>
           </label>
-          <InternalsToggle
-            enabled={props.showInternals}
-            onChange={props.onInternals}
-          />
+          <div className="flex items-center gap-2">
+            <a href={'#' + props.appearanceId} className={buttonClasses()}>
+              Paint
+            </a>
+            <InternalsToggle
+              enabled={props.showInternals}
+              onChange={props.onInternals}
+            />
+          </div>
         </div>
-        <div className="flex items-center gap-2 max-sm:order-first">
+        <div className="flex items-center gap-2">
           {variants.length > 1 && (
             <IconButton
               label="Previous Design"
@@ -170,6 +188,18 @@ export function StockControls(props: {
       )}
       {state.status === 'ready' && (
         <Disclosure
+          onOpenChange={(open) => {
+            // A pinned studio can cover the selector when the browser centers
+            // Equipment. Bring it back only if it would be behind the preview.
+            const controls = designControls.current;
+            if (!open || !controls || props.showInternals) return;
+            const offset = parseFloat(
+              getComputedStyle(controls).scrollMarginTop,
+            );
+            if (offset > 0) {
+              controls.scrollIntoView({ block: 'nearest' });
+            }
+          }}
           title={
             <>
               <span className="text-text-theme-primary font-semibold">

@@ -231,8 +231,8 @@ function MiniatureInspector({
         data-testid="customizer-model-panel"
       >
         <header className={styles.header}>
-          <div className="min-w-0 flex-1">
-            <div className="text-text-theme-secondary flex flex-wrap items-baseline gap-x-2 text-xs">
+          <div className={styles.identity}>
+            <div className="text-text-theme-secondary flex flex-wrap items-baseline gap-x-2 text-sm">
               <h2 id={headingId}>Live Model</h2>
               <span>{tonnage} t draft</span>
             </div>

@@ -262,6 +262,7 @@ describe('GlobalLoadoutTray', () => {
     for (const name of ['Cancel selection', 'Unassign Selected Equipment']) {
       expect(screen.getByRole('button', { name })).toHaveClass(
         ...CONTROL_HEIGHT.split(' '),
+        'py-0',
       );
     }
   });

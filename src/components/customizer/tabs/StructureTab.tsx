@@ -328,10 +328,10 @@ export function StructureTab({
   ];
 
   return (
-    <div className={`${cs.layout.tabContent} ${className}`}>
-      <div className={`${cs.panel.summary} @container`}>
-        <div className="flex flex-col gap-2 @[36rem]:flex-row @[36rem]:items-center @[36rem]:justify-between @[36rem]:gap-6">
-          <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm @[28rem]:flex @[28rem]:flex-wrap @[28rem]:items-center @[28rem]:gap-x-6">
+    <div className={`${cs.layout.tabContent} max-sm:space-y-2 ${className}`}>
+      <div className={`${cs.panel.summary} @container max-sm:py-1`}>
+        <div className="flex flex-col gap-1 sm:gap-2 @[36rem]:flex-row @[36rem]:items-center @[36rem]:justify-between @[36rem]:gap-6">
+          <div className="grid grid-cols-2 gap-x-3 text-sm sm:gap-y-1 @[28rem]:flex @[28rem]:flex-wrap @[28rem]:items-center @[28rem]:gap-x-6">
             {weightRows.map(([id, label, tons]) => (
               <div key={id} className={WEIGHT_ITEM}>
                 <WeightDot id={id} />
@@ -341,7 +341,7 @@ export function StructureTab({
             ))}
           </div>
           <div
-            className={`${cs.layout.statRow} border-edge-box flex-wrap gap-y-0 border-t pt-2 @[36rem]:shrink-0 @[36rem]:flex-col @[36rem]:items-end @[36rem]:border-t-0 @[36rem]:border-l @[36rem]:pt-0 @[36rem]:pl-4`}
+            className={`${cs.layout.statRow} border-edge-box flex-wrap gap-y-0 border-t pt-1 sm:pt-2 @[36rem]:shrink-0 @[36rem]:flex-col @[36rem]:items-end @[36rem]:border-t-0 @[36rem]:border-l @[36rem]:pt-0 @[36rem]:pl-4`}
             data-testid="structure-subtotal"
             title="Chassis, systems and armor only. Equipment weight is counted in the header total."
           >

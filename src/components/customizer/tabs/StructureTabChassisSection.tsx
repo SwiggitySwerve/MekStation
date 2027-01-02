@@ -69,9 +69,9 @@ export function StructureTabChassisSection({
   handleCockpitTypeChange,
 }: StructureTabChassisSectionProps): React.ReactElement {
   return (
-    <div className={`${cs.panel.main} ${STRUCTURE_CARD}`}>
+    <div className={`${cs.panel.main} ${STRUCTURE_CARD} max-sm:pt-2`}>
       {/* Same inline title + subtitle header as Mobility and Cooling. */}
-      <div className="border-edge-box mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b pb-3">
+      <div className="border-edge-box mb-1 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-b pb-1 sm:mb-3 sm:pb-3">
         <h3 className={cs.text.cardTitle}>Chassis</h3>
         <p className={`${cs.text.secondary} m-0`}>
           Core structure and drive system

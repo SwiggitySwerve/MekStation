@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 
-import { Button, buttonClasses, pressedTint } from '@/components/ui';
+import { Button, pressedTint } from '@/components/ui';
 import { GameSide } from '@/types/gameplay';
 
 import type { IWorkshopItem } from './catalog';
@@ -25,7 +25,7 @@ import { fittedBody } from '../miniatureSwaps/fittedBody';
 import { useFittedModel, useWeaponFit } from '../miniatureSwaps/useFittedModel';
 import { MechPosture } from '../tabletop/mechMesh';
 import { useMiniatureCanvas } from '../tabletop/miniatureRendering/miniatureImage';
-import { ComparisonStage } from './ComparisonStage';
+import { ComparisonStage, useStudioClearance } from './ComparisonStage';
 import { mountStyle } from './loadout/mountStyle';
 import {
   DEFAULT_MINIATURE_DETAIL,
@@ -181,6 +181,7 @@ export function ModelComparison({
   // On short screens even a loaded model must scroll away. Apply the focus
   // offset at exactly the same heights where ComparisonStage sticks.
   const pinOnPhone = !!fixed && !compare && !silhouette;
+  const { frame, comparisonRegion } = useStudioClearance(pinOnPhone);
   const rotate = (value: number) => setAngle(normalizeMiniatureAngle(value));
   const dims = { item, angle, posture, tabletop, side, silhouette, paint };
   const candidate = {
@@ -238,6 +239,7 @@ export function ModelComparison({
       };
   return (
     <section
+      ref={comparisonRegion}
       aria-label="Model Comparison"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && silhouette) {
@@ -248,7 +250,7 @@ export function ModelComparison({
       className={
         'bg-tactical-surface border-tactical-border rounded-box min-w-0 overflow-clip border [--studio-height:clamp(7rem,50dvh-14rem,24dvh)] ' +
         (pinOnPhone
-          ? 'max-sm:not-short-screen:[--studio-offset:calc(var(--studio-height)+6.5rem)] max-sm:[&_:focus-visible]:scroll-mt-[var(--studio-offset,0px)]'
+          ? 'max-sm:not-short-screen:[--studio-offset:calc(var(--measured-studio,var(--studio-height)+6rem)+0.5rem)] max-sm:[&_:focus-visible]:scroll-mt-[var(--studio-offset,0px)]'
           : '')
       }
     >
@@ -263,9 +265,6 @@ export function ModelComparison({
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <a href={'#' + appearanceId} className={buttonClasses()}>
-            Paint
-          </a>
           {base && (
             <Button
               type="button"
@@ -287,6 +286,7 @@ export function ModelComparison({
         </div>
       </div>
       <ComparisonStage
+        frameRef={frame}
         loadout={loadout}
         pinnedDesign={
           pinOnPhone ? stockDesignName(item.chassis, variant.name) : undefined
@@ -310,6 +310,7 @@ export function ModelComparison({
       </ComparisonStage>
       <div className="space-y-2 p-3 sm:p-4">
         <StockControls
+          appearanceId={appearanceId}
           fixed={!!fixed || (!!active && studio.loading)}
           chassis={item.chassis}
           variants={variants}

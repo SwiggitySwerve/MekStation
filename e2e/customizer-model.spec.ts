@@ -121,11 +121,18 @@ test.describe('touch model editing', () => {
     if (!fixBox) throw new Error('Missing Cooling shortcut');
     expect(fixBox.y).toBeGreaterThanOrEqual(alert.y + alert.height);
     expect(fixBox.height).toBeGreaterThanOrEqual(44);
-    await expect(notice).toBeHidden();
     const tonnage = page.getByRole('spinbutton', {
       name: 'Tonnage',
       exact: true,
     });
+    const firstEdit = await tonnage.boundingBox();
+    if (!firstEdit) throw new Error('Missing first field during confirmation');
+    expect(
+      firstEdit.y + firstEdit.height,
+      'Tonnage during confirmation',
+    ).toBeLessThanOrEqual(bounds.y);
+    await expect(notice).toBeVisible();
+    await expect(notice).toBeHidden();
     await expect(tonnage).toBeInViewport({ ratio: 1 });
     await tonnage.focus();
     const field = await tonnage.boundingBox();
@@ -143,6 +150,96 @@ test.describe('touch model editing', () => {
     await expect(count).toBeInViewport({ ratio: 1 });
     await expect(panel).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: info.outputPath('phone-model-cooling.png') });
+  });
+
+  // @spec src/components/gameplay/miniatureWorkshop/RULES.md
+  test('a tablet load confirmation leaves the Loadout actions clear @customizer', async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width: 820, height: 930 });
+    await page.addInitScript(() =>
+      localStorage.setItem('mekstation:customizer-model-open', 'true'),
+    );
+    await loadStock(page, 'Archangel C-ANG-OA', 'C-ANG-OA Dominus');
+    const notice = page.getByTestId('toast-container');
+    await expect(notice).toContainText('Archangel C-ANG-OA Dominus');
+    const menu = page.getByRole('button', { name: 'More loadout actions' });
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    const alert = await notice.boundingBox();
+    const editor = await page.getByTestId('customizer-workspace').boundingBox();
+    if (!alert || !editor)
+      throw new Error('Missing tablet workspace or notice');
+    await page.screenshot({ path: info.outputPath('tablet-actions.png') });
+    expect(
+      alert.x + alert.width,
+      'Notification stays in the editor',
+    ).toBeLessThanOrEqual(editor.x + editor.width);
+    expect(
+      await menu.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return el.contains(
+          document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2),
+        );
+      }),
+    ).toBe(true);
+    await expect(notice).toBeVisible();
+  });
+
+  // @spec src/components/gameplay/miniatureWorkshop/RULES.md
+  test('the model title and capacity figures stay legible on a phone @customizer', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await loadStock(page, 'Archangel C-ANG-OA', 'C-ANG-OA Dominus');
+    await page.getByTestId('customizer-model-toggle').tap();
+    const panel = page.getByTestId('customizer-model-panel');
+    await expect(panel.locator('svg[data-miniature-asset] image')).toBeVisible({
+      timeout: 30000,
+    });
+    const name = panel.getByText('Archangel C-ANG-OA Dominus', { exact: true });
+    const title = await name.evaluate((el) => ({
+      height: el.getBoundingClientRect().height,
+      line: parseFloat(getComputedStyle(el).lineHeight),
+      overflow: el.scrollWidth - el.clientWidth,
+    }));
+    expect
+      .soft(title.height, 'Full draft name on one line')
+      .toBeLessThanOrEqual(title.line + 1);
+    expect(title.overflow).toBeLessThanOrEqual(1);
+    const status = page.getByRole('region', { name: 'Unit status' });
+    const weight = status.getByTestId('unit-info-stat-weight');
+    expect
+      .soft(
+        await weight
+          .getByText('Weight', { exact: true })
+          .evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+        'Weight label',
+      )
+      .toBeGreaterThanOrEqual(14);
+    expect
+      .soft(
+        await weight
+          .getByText('100.0', { exact: true })
+          .evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+        'Weight value',
+      )
+      .toBeGreaterThanOrEqual(16);
+    for (const width of [390, 360, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      const widths = await status
+        .getByTestId(/^unit-info-stat-(weight|slots|heat)$/)
+        .evaluateAll((nodes) =>
+          nodes.map((el) => el.scrollWidth - el.clientWidth),
+        );
+      expect(widths).toHaveLength(3);
+      expect(
+        Math.max(...widths),
+        'Readout overflow at ' + width,
+      ).toBeLessThanOrEqual(1);
+      expect(
+        await panel.evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBeLessThanOrEqual(1);
+    }
   });
 
   // @spec src/components/gameplay/miniatureWorkshop/RULES.md
@@ -185,6 +282,25 @@ test.describe('touch model editing', () => {
     ).toBeLessThanOrEqual(1);
     await page.screenshot({ path: info.outputPath('landscape-live-edit.png') });
   });
+});
+
+// @spec src/components/gameplay/miniatureWorkshop/RULES.md
+test('a desktop weapon placement retains compact mouse controls @customizer', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loadStock(page, 'Archangel C-ANG-OA', 'C-ANG-OA Dominus');
+  await page.getByTestId('customizer-model-toggle').click();
+  await page
+    .getByRole('button', { name: /^Select Heavy PPC.* in Left Arm$/ })
+    .click();
+  const control = page.getByRole('button', {
+    name: 'Unassign Selected Equipment',
+  });
+  await expect(control).toBeInViewport({ ratio: 1 });
+  expect(
+    await control.evaluate((el) => el.getBoundingClientRect().height),
+  ).toBe(32);
 });
 
 // @spec src/components/gameplay/miniatureWorkshop/RULES.md

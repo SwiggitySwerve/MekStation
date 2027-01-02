@@ -75,6 +75,31 @@
   padding: 6px 12px;
 }
 
+.identity {
+  min-width: 0;
+  flex: 1;
+}
+
+/* Give the draft name the full line under the action row. A copy can
+   retain its original designation on a separate line. */
+@media (max-width: 639px) and (min-height: 501px) {
+  .panel:not([data-collapsed]) .header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+    row-gap: 0;
+    padding-block: 2px 4px;
+  }
+
+  .panel:not([data-collapsed]) .identity {
+    display: contents;
+  }
+
+  .identity > p {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+}
+
 .inspection:empty,
 .notice:empty {
   display: none;

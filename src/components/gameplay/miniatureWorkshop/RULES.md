@@ -2,6 +2,8 @@
 
 ## Inspecting the preview
 
+Opening **Equipment** on a phone keeps the stock design selector, its arrows and **Paint** clear of the pinned model. Choosing Paint takes the player to Appearance for that design. In the Customizer, keep the draft name and the capacity figures legible while inspecting a model. A load confirmation must leave the editor controls reachable.
+
 **Enlarge Model** opens a larger view of the loaded studio model with the same equipment, angle and selection. Rotate it there and close it to continue at that angle. Comparison and silhouette views keep their own layouts. On short screens the Workshop preview scrolls away so it cannot cover the active controls. In the Customizer, the header uses the live draft name, including a copy or a rename. The original designation remains visible when it differs.
 
 The Workshop and Customizer mark a selected fitted weapon at its connection point. The ring follows the current projection, including a point on the far side. A pending edit can keep the previous picture, but only a completed fit supplies markers and omission notices. A missing file gets a separate explanation. Map views and silhouettes stay unmarked.

@@ -162,6 +162,26 @@ describe('workshop stock controls', () => {
     ).toBeInTheDocument();
   });
 
+  // @spec src/components/gameplay/miniatureWorkshop/RULES.md
+  it('keeps Paint with the stock selector and its arrows, apart from comparisons', async () => {
+    setup();
+    await screen.findByText(/3 items/);
+    const controls = within(
+      screen.getByRole('group', { name: 'Stock design controls' }),
+    );
+    expect(
+      controls.getByRole('combobox', { name: 'Stock variant' }),
+    ).toBeVisible();
+    expect(controls.getByRole('button', { name: 'Next Design' })).toBeVisible();
+    expect(controls.getByRole('link', { name: 'Paint' })).toHaveAttribute(
+      'href',
+      '#' + screen.getByRole('group', { name: 'Appearance' }).id,
+    );
+    expect(
+      controls.queryByRole('button', { name: 'Compare Current Map' }),
+    ).toBeNull();
+  });
+
   it('steps through the same stock ids in both directions and wraps at the ends', async () => {
     const onVariant = jest.fn();
     render(
