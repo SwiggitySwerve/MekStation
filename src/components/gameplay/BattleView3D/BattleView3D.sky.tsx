@@ -13,23 +13,13 @@ import {
   type ILandBeyond,
 } from '../HexMapDisplay/HexMapDisplay.boardSurroundLand';
 import { tabletopChannels } from '../tabletop/tabletopColor';
-import { ORBIT_FOV } from './battleView3d.model';
 import {
   BEYOND_DISTANCE,
   beyondUniforms,
-  HORIZON,
+  BACKDROP,
   type IHorizon,
 } from './beyondMaterial';
 import { skyLine } from './skyLine';
-
-const screenColour = (colour: string): number[] =>
-  tabletopChannels(colour).map((channel) => channel / 255);
-
-/** Uniforms the land and the sky share, so that they meet in one colour. */
-export const horizonOf = (sky: IClimateSky): IHorizon => ({
-  horizonRows: { value: new THREE.Vector2(2, 3) },
-  horizonColour: { value: screenColour(sky.horizon) },
-});
 
 const vertexShader = `
   uniform mat4 fromScreen;
@@ -44,15 +34,12 @@ const vertexShader = `
 `;
 
 const fragmentShader = `
-  uniform vec3 beyondHaze;
-  uniform vec3 middle;
-  uniform vec3 top;
   uniform float stars;
   uniform float floorY;
   uniform vec3 eye;
   varying vec2 vScreen;
   varying vec3 vFar;
-  ${HORIZON}
+  ${BACKDROP}
   ${BEYOND_DISTANCE}
 
   float hash(vec2 at) {
@@ -69,28 +56,25 @@ const fragmentShader = `
 
   void main() {
     vec3 ray = normalize(vFar - eye);
-    // Degrees above the line where the land ends.
-    float above = (vScreen.y - horizonRows.y) * ${(ORBIT_FOV / 2).toFixed(1)};
-    vec3 colour;
-    if (above > 0.0) {
-      colour = mix(horizonColour, middle, 1.0 - exp(-above / 3.5));
-      colour = mix(colour, top, smoothstep(2.0, 24.0, above));
-      if (stars > 0.0) {
-        vec2 at = vec2(atan(ray.x, ray.z), asin(ray.y)) * 55.0;
-        vec2 cell = floor(at);
-        float seed = hash(cell);
-        vec2 spot = 0.2 + 0.6 * vec2(hash(cell + 7.0), hash(cell + 19.0));
-        float size = 0.03 + 0.05 * hash(cell + 31.0);
-        colour += step(0.93, seed) * smoothstep(1.0, 4.0, above)
-          * (1.0 - smoothstep(size * 0.4, size, distance(fract(at), spot)))
-          * (0.35 + 0.5 * hash(cell + 43.0));
-      }
-    } else {
+    vec3 colour = backdrop(vScreen.y);
+    float above = aboveHorizon(vScreen.y);
+    float along = (floorY - eye.y) / ray.y;
+    if (above > 0.0 && stars > 0.0) {
+      vec2 at = vec2(atan(ray.x, ray.z), asin(ray.y)) * 55.0;
+      vec2 cell = floor(at);
+      float seed = hash(cell);
+      vec2 spot = 0.2 + 0.6 * vec2(hash(cell + 7.0), hash(cell + 19.0));
+      float size = 0.03 + 0.05 * hash(cell + 31.0);
+      colour += step(0.93, seed) * smoothstep(1.0, 4.0, above)
+        * (1.0 - smoothstep(size * 0.4, size, distance(fract(at), spot)))
+        * (0.35 + 0.5 * hash(cell + 43.0));
+    } else if (above <= 0.0 && along > 0.0) {
       // The land goes on without detail: broad, faint patches of its tone.
-      vec2 at = eye.xz + ray.xz * (floorY - eye.y) / min(ray.y, -0.001);
+      vec2 at = eye.xz + ray.xz * along;
       float tone = patches(at / 17.0) * 0.65 + patches(at / 6.0) * 0.35 - 0.5;
-      tone *= smoothstep(0.0, 12.0, beyondFar(at) - ${(LAND_REACH + 7).toFixed(1)});
-      colour = underHorizon(beyondHaze * (1.0 + 0.16 * tone), vScreen.y);
+      tone *= smoothstep(0.0, 12.0, beyondFar(at) - ${(LAND_REACH + 7).toFixed(1)})
+        * (1.0 - smoothstep(horizonRows.x, horizonRows.y, vScreen.y));
+      colour *= 1.0 + 0.16 * tone;
     }
     gl_FragColor = vec4(colour, 1.0);
   }
@@ -118,21 +102,25 @@ export function Sky({
         fragmentShader,
         uniforms: {
           ...beyondUniforms(beyond, horizon),
-          middle: { value: screenColour(sky.middle) },
-          top: { value: screenColour(sky.top) },
-          stars: { value: sky.stars ? 1 : 0 },
+          stars: { value: 0 },
           floorY: { value: 0 },
           eye: { value: new THREE.Vector3() },
           fromScreen: { value: new THREE.Matrix4() },
         },
         depthWrite: false,
       }),
-    [sky, beyond, horizon],
+    [beyond, horizon],
   );
+  useLayoutEffect(() => () => material.dispose(), [material]);
   useLayoutEffect(() => {
+    const write = (into: THREE.Vector3, colour: string) =>
+      into.fromArray(tabletopChannels(colour)).divideScalar(255);
+    write(horizon.horizonColour.value, sky.horizon);
+    write(horizon.skyMiddle.value, sky.middle);
+    write(horizon.skyTop.value, sky.top);
+    material.uniforms.stars.value = sky.stars ? 1 : 0;
     invalidate();
-    return () => material.dispose();
-  }, [material, invalidate]);
+  }, [sky, horizon, material, invalidate]);
   useFrame(({ camera }) => {
     camera.updateMatrixWorld();
     const { from, end, floor } = skyLine(camera, beyond.supports, landEnds);

@@ -103,6 +103,30 @@ describe('the sky under recorded conditions', () => {
   it('stays black without air', () => {
     for (const { value: light } of LIGHT_OPTIONS)
       expect(skyOf('airless', { light })).toBe(CLIMATE_SKY.airless);
+    for (const { sets } of WEATHER_OPTIONS)
+      expect(skyOf('airless', { atmosphere: 'vacuum', ...sets })).toBe(
+        CLIMATE_SKY.airless,
+      );
+  });
+
+  it('shows the sand that blows in a trace of air, and no other weather', () => {
+    for (const { value, sets } of WEATHER_OPTIONS) {
+      const sky = skyOf('airless', { atmosphere: 'trace', ...sets });
+      if (value !== 'blowing_sand') {
+        expect(sky).toBe(CLIMATE_SKY.airless);
+        continue;
+      }
+      const [r, , b] = tabletopChannels(sky.top);
+      expect(r - b).toBeGreaterThan(40);
+      expect(sky.stars).toBeUndefined();
+    }
+    const night = skyOf('airless', {
+      atmosphere: 'trace',
+      blowingSand: true,
+      light: 'moonless',
+    });
+    expect(bright(night.horizon)).toBeLessThan(80);
+    expect(night.stars).toBeUndefined();
   });
 
   it('is the same object for the same sky', () => {

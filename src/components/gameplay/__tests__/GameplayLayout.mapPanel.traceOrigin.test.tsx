@@ -11,8 +11,10 @@ import type { GameplayLayoutControls } from '@/components/gameplay/GameplayLayou
 import type { IGameEvent, IGameSession, IUnitToken } from '@/types/gameplay';
 
 import { GameplayMapPanel } from '@/components/gameplay/GameplayLayout.mapPanel';
+import { skyOf } from '@/components/gameplay/terrain/climateSky';
 import {
   Facing,
+  GameEventType,
   GamePhase,
   GameSide,
   MovementType,
@@ -140,6 +142,16 @@ function panel(
 
 beforeEach(() => {
   sceneProps.current = null;
+});
+
+it('hands the 3D scene the sky of the recorded light', async () => {
+  const opening = {
+    type: GameEventType.GameCreated,
+    payload: { config: { environmentalConditions: { light: 'dusk' } } },
+  } as unknown as IGameEvent;
+  render(panel(true, [], [opening]));
+  await screen.findByTestId('scene-stub');
+  expect(sceneProps.current?.sky).toBe(skyOf('temperate', { light: 'dusk' }));
 });
 
 describe.each([

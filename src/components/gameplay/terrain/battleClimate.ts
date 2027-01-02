@@ -22,19 +22,23 @@ export function groundClimate(
   for (const { features } of terrain)
     for (const { type } of features) count[type] = (count[type] ?? 0) + 1;
   const dry = Math.max(1, hexes - (count.water ?? 0));
-  /** Whether so many percent of the dry ground has it. */
-  const has = (type: `${TerrainType}`, percent: number): boolean =>
-    (count[type as TerrainType] ?? 0) * 100 >= percent * dry;
-  const bare = !has('light_woods', 0.1) && !has('heavy_woods', 0.1);
+  /** How many percent of the dry ground have it. */
+  const share = (type: `${TerrainType}`): number =>
+    ((count[type as TerrainType] ?? 0) * 100) / dry;
+  const sand = share('sand');
+  const rough = share('rough');
+  const woods = share('light_woods') + share('heavy_woods');
 
-  if (has('jungle', 5)) return 'tropical';
-  if (has('snow', 30)) return 'frozen';
-  if (has('snow', 8)) return 'cold';
-  if (has('swamp', 3)) return 'wet';
-  if (has('rough', 15) && has('sand', 10) && bare) return 'scorched';
-  if (has('sand', 18)) return 'desert';
-  if (has('sand', 4) && has('rough', 6)) return 'dry';
-  if (has('rough', 12) && has('rubble', 1.5)) return 'volcanic';
+  if (share('jungle') >= 5) return 'tropical';
+  if (share('snow') >= 30) return 'frozen';
+  if (share('snow') >= 8) return 'cold';
+  if (share('swamp') >= 3) return 'wet';
+  if (rough >= 11 && share('rubble') >= 1.5) return 'volcanic';
+  // Every coast has sand, and an island much of it. The woods tell them apart.
+  if (woods >= 10) return 'temperate';
+  if (rough >= 15 && sand >= 10 && woods < 0.1) return 'scorched';
+  if (sand >= 30 || (sand >= 8 && woods < 2)) return 'desert';
+  if (sand >= 3 && rough >= 5) return 'dry';
   return 'temperate';
 }
 

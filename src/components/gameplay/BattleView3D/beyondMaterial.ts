@@ -8,9 +8,11 @@ import {
   LAND_DIRECTIONS,
   LAND_HAZE_BEND,
   LAND_REACH,
+  landHaze,
   type ILandBeyond,
 } from '../HexMapDisplay/HexMapDisplay.boardSurroundLand';
 import { tabletopChannels } from '../tabletop/tabletopColor';
+import { ORBIT_FOV } from './battleView3d.model';
 
 const glsl = (value: number): string => value.toFixed(6);
 
@@ -39,45 +41,68 @@ export const BEYOND_VERTEX = `
   #endif
 `;
 
-/** What the land and the sky share. `horizonRows` are the heights on the screen
- * (-1 to 1) where the fade into the sky begins and where the land ends. By the
- * screen and not by the ground, so that land above or below its surroundings
- * shows no shape of its own in the fade. */
+/** What the land and the sky share, for as long as the view is open. Every
+ * frame writes the rows, and a new sky writes its colours. */
 export interface IHorizon {
+  /** The heights on the screen (-1 to 1) where the ground begins to fade into
+   * the sky and where the sky begins. */
   readonly horizonRows: { readonly value: THREE.Vector2 };
-  readonly horizonColour: { readonly value: readonly number[] };
+  readonly horizonColour: { readonly value: THREE.Vector3 };
+  readonly skyMiddle: { readonly value: THREE.Vector3 };
+  readonly skyTop: { readonly value: THREE.Vector3 };
 }
 
-/** Ground toward the end of the land turns into the lowest colour of the sky. */
-export const HORIZON = `
+export const makeHorizon = (): IHorizon => ({
+  horizonRows: { value: new THREE.Vector2(2, 3) },
+  horizonColour: { value: new THREE.Vector3() },
+  skyMiddle: { value: new THREE.Vector3() },
+  skyTop: { value: new THREE.Vector3() },
+});
+
+/** What lies behind everything at a height on the screen: the lost ground, and
+ * the sky over it. The land turns into just this with its distance, so its end
+ * shows no shape, and land nearby keeps its own colours on any row. */
+export const BACKDROP = `
+  uniform vec3 beyondHaze;
   uniform vec2 horizonRows;
   uniform vec3 horizonColour;
-  float horizonShare(float row) {
-    return smoothstep(horizonRows.x, horizonRows.y, row);
+  uniform vec3 skyMiddle;
+  uniform vec3 skyTop;
+  /** Degrees above the line where the sky begins. */
+  float aboveHorizon(float row) {
+    return (row - horizonRows.y) * ${(ORBIT_FOV / 2).toFixed(1)};
   }
-  vec3 underHorizon(vec3 colour, float row) {
-    return mix(colour, horizonColour, horizonShare(row));
+  vec3 backdrop(float row) {
+    float above = aboveHorizon(row);
+    if (above <= 0.0)
+      return mix(beyondHaze, horizonColour,
+        smoothstep(horizonRows.x, horizonRows.y, row));
+    return mix(
+      mix(horizonColour, skyMiddle, 1.0 - exp(-above / 3.5)),
+      skyTop, smoothstep(2.0, 24.0, above));
   }
 `;
 
 export const BEYOND_FRAGMENT = `
   #ifdef BEYOND
-    uniform vec3 beyondHaze;
     varying float vBeyond;
     varying vec2 vRow;
-    ${HORIZON}
+    ${BACKDROP}
   #endif
 `;
 
-/** `landTone`, in the colours of the screen as on the Tabletop. */
+const shadeAt = (distance: number): string => glsl(landHaze(distance));
+
+/** `landTone`, in the colours of the screen as on the Tabletop, with what lies
+ * behind it as its haze. Toward the line of the sky land further out is lost
+ * sooner, so that the sky begins level; land near the edge never is. */
 export const BEYOND_TONE = `
   #ifdef BEYOND
-    // Past the line only the sky shows, without the outline of the last ring.
     float row = vRow.x / vRow.y;
-    if (horizonShare(row) > 0.998) discard;
-    gl_FragColor.rgb = underHorizon(
-      mix(gl_FragColor.rgb * ${glsl(LAND_DIM)}, beyondHaze, vBeyond),
-      row);
+    float lost = smoothstep(horizonRows.x, horizonRows.y, row)
+      * smoothstep(${shadeAt(2)}, ${shadeAt(14)}, vBeyond);
+    gl_FragColor.rgb = mix(backdrop(row), gl_FragColor.rgb * ${glsl(LAND_DIM)},
+      (1.0 - vBeyond) * (1.0 - lost));
   #endif
 `;
 

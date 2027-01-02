@@ -81,7 +81,8 @@ export function LandBeyond({
     if (ground.instanceColor) ground.instanceColor.needsUpdate = true;
     ground.computeBoundingSphere();
     invalidate();
-  }, [blocks, land, invalidate]);
+    // New materials make a new mesh, whose places are not written yet.
+  }, [blocks, land, materials, invalidate]);
 
   return (
     <group>
@@ -99,8 +100,11 @@ export function LandBeyond({
           hover(null);
         }}
       />
-      <BattlefieldRoads board={land} fade={fade} />
-      <LandScenery land={land} fade={fade} />
+      {/* Three keeps a material's first shader, so a new haze needs new ones. */}
+      <React.Fragment key={land.beyond.haze}>
+        <BattlefieldRoads board={land} fade={fade} />
+        <LandScenery land={land} fade={fade} />
+      </React.Fragment>
       <EdgeLine board={board} />
     </group>
   );

@@ -4,7 +4,7 @@ import type { IHexTerrain } from '@/types/gameplay';
 
 import { type IBoardSize, boardHexes } from '@/utils/gameplay/boardShape';
 
-import { ORBIT_FOV } from '../battleView3d.model';
+import { MAX_POLAR, ORBIT_FOV } from '../battleView3d.model';
 import { buildBoard3D, hexToWorld, landEnd } from '../boardGeometry';
 import { skyLine } from '../skyLine';
 
@@ -20,14 +20,19 @@ const boardOf = (size: IBoardSize, north = 0) =>
     ),
   );
 
-function cameraAt(azimuth: number, tilt: number, radius = 60) {
+function cameraAt(
+  azimuth: number,
+  tilt: number,
+  radius = 60,
+  at = { x: 0, y: 0, z: 0 },
+) {
   const camera = new THREE.PerspectiveCamera(ORBIT_FOV, 1.6, 0.5, 600);
   camera.position.set(
-    radius * Math.sin(tilt) * Math.sin(azimuth),
-    radius * Math.cos(tilt),
-    radius * Math.sin(tilt) * Math.cos(azimuth),
+    at.x + radius * Math.sin(tilt) * Math.sin(azimuth),
+    at.y + radius * Math.cos(tilt),
+    at.z + radius * Math.sin(tilt) * Math.cos(azimuth),
   );
-  camera.lookAt(0, 0, 0);
+  camera.lookAt(at.x, at.y, at.z);
   camera.updateMatrixWorld();
   return camera;
 }
@@ -56,6 +61,38 @@ describe('where the sky begins', () => {
         expect(from).toBeGreaterThan(highest);
         expect(end).toBeGreaterThan(from);
       }
+  });
+
+  it.each([
+    ['one hill', (q: number, r: number) => (q > 3 && r < 0 ? 12 : 0)],
+    ['a slope', (_q: number, r: number) => Math.round((10 - r) * 0.8)],
+    ['a flank', (q: number, r: number) => Math.max(0, 2 * q + r)],
+    ['a pit', (q: number, r: number) => (Math.abs(q) + Math.abs(r)) >> 1],
+  ])('fades upward and never in a line from anywhere over %s', (_, level) => {
+    const board = buildBoard3D(
+      0,
+      boardHexes({ radius: 10, halfWidth: 14 }).map((coordinate) => ({
+        coordinate,
+        elevation: level(coordinate.q, coordinate.r),
+        features: [],
+      })),
+    );
+    const landEnds = landEnd(board);
+    let below = 0;
+    let least = Infinity;
+    for (const { world, topY } of board.hexes.filter((_hex, i) => i % 23 === 0))
+      for (const y of [0, topY])
+        for (const turn of TURNS)
+          for (const tilt of [0.25, 0.6, 0.9, 1.2, MAX_POLAR])
+            for (const far of [6, 15, 40, 120]) {
+              const camera = cameraAt(turn, tilt, far, { ...world, y });
+              const line = skyLine(camera, board.beyond.supports, landEnds);
+              if (line.floor > camera.position.y) below++;
+              least = Math.min(least, line.end - line.from);
+            }
+    expect(least).toBeGreaterThan(0.05);
+    // The cameras that once turned the fade round are among them.
+    expect(below).toBeGreaterThan(20);
   });
 
   it('is in the opening picture of a desktop, and not in one from above', () => {

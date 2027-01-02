@@ -1,4 +1,4 @@
-import type { SiteClimate } from '@/types/battlefield/SiteProfile';
+import type { Landform, SiteClimate } from '@/types/battlefield/SiteProfile';
 import type { IEnvironmentalConditions } from '@/types/gameplay';
 
 import { TerrainPreset } from '@/types/encounter';
@@ -16,9 +16,13 @@ import { battleClimate } from '../battleClimate';
 
 const RADIUS = 8;
 /** The ground as the opening of a battle records it. */
-function recordedGround(climate: SiteClimate, seed: number) {
+function recordedGround(
+  climate: SiteClimate,
+  seed: number,
+  landform: Landform = 'hills',
+) {
   const made = generateBattlefield({
-    site: siteProfile(undefined, seed, { climate, landform: 'hills' }, RADIUS),
+    site: siteProfile(undefined, seed, { climate, landform }, RADIUS),
     seed,
     radius: RADIUS,
   });
@@ -55,6 +59,24 @@ describe('the climate of a battle', () => {
     expect(battleClimate(opening(ground, { atmosphere: 'thin' }))).toBe(
       climate,
     );
+  });
+
+  it.each<[SiteClimate, Landform]>([
+    ['temperate', 'islands'],
+    ['wet', 'islands'],
+    ['tropical', 'islands'],
+    ['dry', 'islands'],
+    ['cold', 'islands'],
+    ['volcanic', 'islands'],
+    ['temperate', 'coast'],
+    ['dry', 'coast'],
+    ['desert', 'coast'],
+    ['scorched', 'coast'],
+  ])('takes no beach of a %s map with %s for a desert', (climate, landform) => {
+    for (const seed of [7101, 7102, 7103])
+      expect(
+        battleClimate(opening(recordedGround(climate, seed, landform))),
+      ).toBe(climate);
   });
 
   it('takes the air from the conditions alone', () => {

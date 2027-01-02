@@ -65,11 +65,12 @@ import { BattlefieldRoads } from './BattleView3D.roads';
 import { MovementBandLayer, MovementRouteLayer } from './BattleView3D.routes';
 import { BattlefieldScenery } from './BattleView3D.scenery';
 import { renderedMiniatureId } from './BattleView3D.sculpts';
-import { horizonOf, Sky } from './BattleView3D.sky';
+import { Sky } from './BattleView3D.sky';
 import { GROUND_MESH_NAME, Terrain } from './BattleView3D.terrain';
 import { ToldContactLayer3D } from './BattleView3D.told';
 import { TrackOrbitLabels } from './BattleView3D.trackLabels';
 import { Units } from './BattleView3D.units';
+import { makeHorizon } from './beyondMaterial';
 import { landEnd } from './boardGeometry';
 
 /**
@@ -279,7 +280,7 @@ export default function BattleView3DScene({
     () => buildBoard3D(radius, hexTerrain),
     [radius, hexTerrain],
   );
-  const horizon = useMemo(() => horizonOf(sky), [sky]);
+  const [horizon] = React.useState(makeHorizon);
   const landEnds = useMemo(() => landEnd(board), [board]);
   const viewer = useBattleViewer(viewerSide);
   const tokens3d = useMemo(

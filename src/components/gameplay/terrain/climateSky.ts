@@ -6,6 +6,7 @@ import type {
 } from '@/types/gameplay/EnvironmentalConditions';
 
 import {
+  battleConditions,
   type BattleWeather,
   chosenLight,
   chosenWeather,
@@ -100,10 +101,11 @@ export function skyOf(
   climate: SiteClimate,
   conditions: Partial<IEnvironmentalConditions> = {},
 ): IClimateSky {
-  // Without air there is no weather, and the sky is black by day.
-  if (climate === 'airless') return CLIMATE_SKY.airless;
+  // Which weather an air can carry: none in vacuum, but sand in a trace of it.
+  const weather = chosenWeather(battleConditions(conditions));
+  // The sky is black by day where there is no air or hardly any.
+  if (climate === 'airless' && weather === 'clear') return CLIMATE_SKY.airless;
   const light = chosenLight(conditions.light ?? 'daylight');
-  const weather = chosenWeather(conditions);
   const key = `${climate} ${light} ${weather}`;
   const known = made.get(key);
   if (known) return known;
