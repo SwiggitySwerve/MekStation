@@ -92,6 +92,11 @@ it('stands a block on each near hex and fewer, wider ones further out', () => {
       expect(far.some(reach)).toBe(true);
     }
   });
+  // None of them stands above a near hex that it reaches under.
+  for (const wide of far)
+    for (const hex of near.values())
+      if (Math.hypot(wide.x - hex.x, wide.z - hex.z) < wide.size - 1)
+        expect(wide.top).toBeLessThan(hex.top);
   const hexes = land.beyond.cells.filter(({ ring }) => ring > 6).length;
   expect(far.length).toBeLessThan(hexes / 4);
 });

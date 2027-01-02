@@ -31,6 +31,7 @@
 
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
+import sharp from 'sharp';
 
 import { closeBattleRoster, openBattleRoster } from './helpers/battleRail';
 import {
@@ -565,6 +566,71 @@ async function amberPixels(page: Page, { x, y }: Point): Promise<number> {
         amber++;
     return amber;
   }, shot.toString('base64'));
+}
+
+/** How light the open ground is on both sides of the line where play ends, and
+ * how much the light differs in the last rings of the land. */
+async function lightAroundEdge(page: Page) {
+  const places = await page.evaluate(() => {
+    const view = window.__MEKSTATION_BATTLE_VIEW_3D__!;
+    const canvas = document.querySelector(
+      '[data-testid="battle-view-3d-canvas"] canvas',
+    );
+    const at = (q: number, r: number) => {
+      const point = view.projectHex(q, r);
+      return point && document.elementFromPoint(point.x, point.y) === canvas
+        ? point
+        : null;
+    };
+    const onBoard = (q: number, r: number) => {
+      const point = at(q, r);
+      const hit = point && view.pickHex(point.x, point.y);
+      return hit?.q === q && hit?.r === r;
+    };
+    const around = Array.from({ length: 81 * 81 }, (_, i) => {
+      const [q, r] = [(i % 81) - 40, Math.floor(i / 81) - 40];
+      return {
+        q,
+        r,
+        ring: Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)),
+      };
+    });
+    const radius = Math.max(
+      ...around.filter(({ q, r }) => onBoard(q, r)).map(({ ring }) => ring),
+    );
+    const pairs = [];
+    const far = [];
+    for (const { q, r, ring } of around) {
+      if (ring === radius) {
+        // The hex straight outside, past the corner or the side it lies at.
+        const out = 1 + 1 / radius;
+        const inside = at(q, r);
+        const outside = at(Math.round(q * out), Math.round(r * out));
+        if (inside && outside) pairs.push({ inside, outside });
+      }
+      if (ring > radius + 13 && ring <= radius + 16) {
+        const point = at(q, r);
+        if (point) far.push(point);
+      }
+    }
+    return { pairs, far };
+  });
+  expect(places.pairs.length).toBeGreaterThan(20);
+  expect(places.far.length).toBeGreaterThan(20);
+  const { data, info } = await sharp(await page.screenshot())
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const light = ({ x, y }: { x: number; y: number }) => {
+    const from = info.channels * (Math.round(x) + Math.round(y) * info.width);
+    return (data[from] + data[from + 1] + data[from + 2]) / 3;
+  };
+  const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
+  const far = places.far.map(light);
+  return {
+    inside: sum(places.pairs.map(({ inside }) => light(inside))),
+    outside: sum(places.pairs.map(({ outside }) => light(outside))),
+    farSpread: Math.max(...far) - Math.min(...far),
+  };
 }
 
 test.describe('opt-in 3D battle view @game @battle-view', () => {
@@ -1800,5 +1866,15 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
       attackType: 'kick',
     });
     await expect(page.getByTestId('battle-view-3d')).toBeVisible();
+
+    // Past the line the land is darker at once, and far out it is one haze.
+    await closeBattlePanel(page);
+    await page.mouse.move(720, 500);
+    for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 400);
+    await page.mouse.move(0, 0);
+    await settle(page);
+    const light = await lightAroundEdge(page);
+    expect(light.outside / light.inside).toBeLessThan(0.85);
+    expect(light.farSpread).toBeLessThan(6);
   });
 });
