@@ -15,10 +15,9 @@ import { classifyLOS } from '@/utils/overlays/losClassifier';
 import type { IMapLosContext } from '../HexMapDisplay/HexMapDisplay.hoverLos';
 
 import {
-  overlayHexCenter,
+  overlayHexPath,
   useOverlayTabletopProjection,
 } from '../HexMapDisplay/Overlays.tabletopAnchor';
-import { hexPath } from '../HexMapDisplay/renderHelpers';
 import { useMapFillStrengths } from '../HexMapDisplay/useMapFillStrengths';
 import { areaBoundary } from './areaBoundary';
 
@@ -104,14 +103,13 @@ export const LineOfSightArea = React.memo(function LineOfSightArea({
       </defs>
 
       {visible.map(({ key, hex, state, distance }) => {
-        const center = overlayHexCenter(projection, hex);
         const clear = state === 'clear';
         return (
           <path
             key={key}
             data-testid={`sight-hex-${key}`}
             data-sight={state}
-            d={hexPath(center.x, center.y)}
+            d={overlayHexPath(projection, hex)}
             role="img"
             aria-label={`${state} sight at ${key}`}
             fill={clear ? MAP_SIGHT_PAINT.fill : `url(#${pattern})`}

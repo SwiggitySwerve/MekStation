@@ -34,8 +34,11 @@ export const PANEL_TITLES = {
   sandbox: 'Sandbox',
 } as const;
 export type BattlePanel = keyof typeof PANEL_TITLES;
-export const COMPACT_MAP_GROUPS = ['View', 'Terrain', 'Targeting'] as const;
+const COMPACT_MAP_GROUPS = ['View', 'Terrain', 'Targeting'] as const;
 export type MapSection = (typeof COMPACT_MAP_GROUPS)[number];
+/** The map's groups of buttons, in their order. The 3D view has no terrain layers. */
+export const mapGroups = (orbit: boolean): readonly MapSection[] =>
+  COMPACT_MAP_GROUPS.filter((name) => !orbit || name !== 'Terrain');
 
 export interface IBattleSurface extends IBattleShots {
   /** Only the sides of disclosed map labels, never hidden contacts. */

@@ -9,13 +9,15 @@
  * element is emitted there, unless a flat board lies turned.
  */
 
-import React from 'react';
+import React, { createContext, useContext } from 'react';
 
 import type { IHexCoordinate } from '@/types/gameplay';
 
+import { HEX_SIZE } from '@/constants/hexMap';
+
 import type { ITabletopProjection } from './tabletopProjection';
 
-import { hexToPixel } from './renderHelpers';
+import { hexPath, hexPoints, hexToPixel, outlinePath } from './renderHelpers';
 import {
   useFlatProjection,
   useTabletopProjection,
@@ -34,14 +36,30 @@ export interface IOverlayPoint {
 export type ITabletopOverlayProjection = Pick<
   ITabletopProjection,
   'center' | 'screen' | 'rotationStep' | 'upright'
-> & { /** Seen from straight above. */ readonly flat?: true };
+> & {
+  /** Seen from straight above. */
+  readonly flat?: true;
+  /**
+   * In the 3D view, whose perspective no transform of the parent can give: a
+   * point of the ground, `offset` from the middle of the hex on the flat map.
+   */
+  readonly ground?: (
+    hex: IHexCoordinate,
+    offset: IOverlayPoint,
+  ) => IOverlayPoint;
+};
+
+/** The 3D view draws its marks in the camera of this, before every other. */
+export const OrbitProjectionContext =
+  createContext<ITabletopOverlayProjection | null>(null);
 
 const LOCAL_ORIGIN: IOverlayPoint = { x: 0, y: 0 };
 
-/** The tabletop projection, that of a flat board that lies turned, or `null`. */
+/** The projection of the 3D view, the tabletop projection, that of a flat board that lies turned, or `null`. */
 export function useOverlayTabletopProjection(): ITabletopOverlayProjection | null {
   const flat = useFlatProjection();
-  return useTabletopProjection() ?? flat;
+  const tabletop = useTabletopProjection();
+  return useContext(OrbitProjectionContext) ?? tabletop ?? flat;
 }
 
 /** Lifted cell centre in tabletop mode; the flat hex centre otherwise. */
@@ -50,6 +68,30 @@ export function overlayHexCenter(
   hex: IHexCoordinate,
 ): IOverlayPoint {
   return projection ? projection.center(hex) : hexToPixel(hex);
+}
+
+/** A point of the ground, `offset` from the middle of its hex. */
+export function overlayGroundPoint(
+  projection: ITabletopOverlayProjection | null,
+  hex: IHexCoordinate,
+  offset: IOverlayPoint,
+): IOverlayPoint {
+  if (projection?.ground) return projection.ground(hex, offset);
+  const { x, y } = overlayHexCenter(projection, hex);
+  return { x: x + offset.x, y: y + offset.y };
+}
+
+/** The outline of a hex as it lies on the ground. */
+export function overlayHexPath(
+  projection: ITabletopOverlayProjection | null,
+  hex: IHexCoordinate,
+  size = HEX_SIZE,
+): string {
+  const { ground } = projection ?? {};
+  if (ground)
+    return `${outlinePath(hexPoints(0, 0, size).map((p) => ground(hex, p)))}Z`;
+  const { x, y } = overlayHexCenter(projection, hex);
+  return hexPath(x, y, size);
 }
 
 /** Midpoint of two overlay anchors (valid because the parent map is affine). */

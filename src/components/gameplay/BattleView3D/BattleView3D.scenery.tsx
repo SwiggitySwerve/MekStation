@@ -11,6 +11,7 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { IBoard3D, IToken3D } from './battleView3d.model';
 
+import { RAMPART_BANK } from '../terrain/RampartBank';
 import {
   OrbitShape,
   sceneryBatches,
@@ -27,6 +28,20 @@ function pitchedRoof(peak: number): THREE.BufferGeometry {
   return new THREE.ExtrudeGeometry(end, { depth: 1, bevelEnabled: false })
     .translate(0, 0, -0.5)
     .rotateY(Math.PI / 2);
+}
+
+/** The outline of a rampart's bank, filled to a solid of one unit each way. */
+function bankSolid(): THREE.BufferGeometry {
+  const outline = new THREE.Shape(
+    RAMPART_BANK.map(([x, y]) => new THREE.Vector2(x, y)),
+  );
+  const solid = new THREE.ExtrudeGeometry(outline, {
+    depth: 1,
+    bevelEnabled: false,
+  }).rotateX(Math.PI / 2);
+  solid.computeBoundingBox();
+  const size = solid.boundingBox!.getSize(new THREE.Vector3());
+  return solid.center().scale(1 / size.x, 1 / size.y, 1 / size.z);
 }
 
 const geometry: Record<OrbitShape, THREE.BufferGeometry> = {
@@ -46,6 +61,7 @@ const geometry: Record<OrbitShape, THREE.BufferGeometry> = {
     Math.PI / 4,
   ),
   [OrbitShape.Shed]: pitchedRoof(0.5),
+  [OrbitShape.Bank]: bankSolid(),
 };
 
 const UP = new THREE.Vector3(0, 1, 0);

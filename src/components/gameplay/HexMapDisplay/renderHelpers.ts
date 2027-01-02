@@ -53,6 +53,32 @@ export function formatSvgCoordinate(value: number): string {
   return `${Math.round(value * 1000) / 1000}`;
 }
 
+/** The corners of a hex, from the right one on clockwise on the map. */
+export function hexPoints(
+  cx: number,
+  cy: number,
+  size: number,
+  corners = 6,
+  first = 0,
+): { x: number; y: number }[] {
+  return Array.from({ length: corners }, (_, i) => {
+    const angleRad = (Math.PI / 180) * 60 * ((i + first) % 6);
+    return {
+      x: cx + size * Math.cos(angleRad),
+      y: cy + size * Math.sin(angleRad),
+    };
+  });
+}
+
+/** An open path through the points. */
+export function outlinePath(
+  points: readonly { readonly x: number; readonly y: number }[],
+): string {
+  return `M${points
+    .map(({ x, y }) => `${formatSvgCoordinate(x)},${formatSvgCoordinate(y)}`)
+    .join('L')}`;
+}
+
 /**
  * Generate the tile perimeter, or its complete viewer-facing sides: three, or
  * the two of a hex that stands on a point. The parent rotates the ground before
@@ -65,18 +91,17 @@ export function hexPath(
   size = HEX_SIZE,
   frontHalfAt?: MapIsometricRotationStep,
 ): string {
-  const full = frontHalfAt === undefined;
-  const points: string[] = [];
-  const corners = full ? 6 : Number.isInteger(frontHalfAt) ? 4 : 3;
-  const first = full ? 0 : 6 - Math.floor(frontHalfAt);
-  for (let i = 0; i < corners; i++) {
-    const angleDeg = 60 * ((i + first) % 6);
-    const angleRad = (Math.PI / 180) * angleDeg;
-    const x = cx + size * Math.cos(angleRad);
-    const y = cy + size * Math.sin(angleRad);
-    points.push(`${formatSvgCoordinate(x)},${formatSvgCoordinate(y)}`);
-  }
-  return `M${points.join('L')}${full ? 'Z' : ''}`;
+  if (frontHalfAt === undefined)
+    return `${outlinePath(hexPoints(cx, cy, size))}Z`;
+  return outlinePath(
+    hexPoints(
+      cx,
+      cy,
+      size,
+      Number.isInteger(frontHalfAt) ? 4 : 3,
+      6 - Math.floor(frontHalfAt),
+    ),
+  );
 }
 
 // =============================================================================

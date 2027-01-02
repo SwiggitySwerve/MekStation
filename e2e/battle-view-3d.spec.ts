@@ -2,8 +2,8 @@
  * Opt-in 3D battle view (D-3d, roadmap 2.7.3).
  *
  * The playable SVG Tabletop board is the primary battle view (with the flat
- * and legacy isometric views beside it); Orbit is the opt-in WebGL
- * inspection. Opens a battle, turns on Orbit, waits for the rendered-frame
+ * and legacy isometric views beside it); Orbit is the opt-in WebGL view,
+ * which draws the same ground and marks and takes the same orders. Opens a battle, turns on Orbit, waits for the rendered-frame
  * signal the view exposes (`data-frame-rendered`, never fps), selects a unit
  * by clicking next to it on the WebGL canvas and checks the selection matches
  * what clicking the same unit on the SVG board does, locks a target and
@@ -540,6 +540,31 @@ async function blockedOrbitCameraButtons(
   });
 }
 
+/** Trench and rampart are amber, as on the Tabletop. Counts such pixels round a point. */
+async function amberPixels(page: Page, { x, y }: Point): Promise<number> {
+  const shot = await page.screenshot({
+    clip: { x: x - 20, y: y - 14, width: 40, height: 28 },
+  });
+  return page.evaluate(async (png) => {
+    const bytes = Uint8Array.from(atob(png), (char) => char.charCodeAt(0));
+    const picture = await createImageBitmap(new Blob([bytes]));
+    const canvas = new OffscreenCanvas(picture.width, picture.height);
+    const pen = canvas.getContext('2d')!;
+    pen.drawImage(picture, 0, 0);
+    const { data } = pen.getImageData(0, 0, picture.width, picture.height);
+    let amber = 0;
+    for (let i = 0; i < data.length; i += 4)
+      if (
+        data[i] > 190 &&
+        data[i + 1] > 90 &&
+        data[i + 1] < 190 &&
+        data[i + 2] < 70
+      )
+        amber++;
+    return amber;
+  }, shot.toString('base64'));
+}
+
 test.describe('opt-in 3D battle view @game @battle-view', () => {
   test.beforeEach(async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -620,7 +645,7 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
       await expect(page.getByTestId(testId), testId).toHaveCount(0);
     }
     await expect(page.getByTestId('battle-view-3d-overlay-hint')).toHaveText(
-      'Orbit shows movement. Tabletop adds attack overlays.',
+      'Orbit shows every order and mark. Tabletop adds terrain layers.',
     );
     await expect(toggle).toHaveAccessibleName('Orbit 3D inspection');
     await expect(toggle).toHaveText('Orbit');
@@ -630,11 +655,11 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     await expect(host).toHaveAttribute('role', 'region');
     await expect(host).toHaveAttribute(
       'aria-label',
-      /Choose Back to Tabletop for keyboard hex selection and attack overlays/,
+      '3D battle map, camera heading 0 degrees',
     );
     await expect(host).toHaveAttribute(
-      'aria-roledescription',
-      'Orbit 3D inspection',
+      'aria-description',
+      /Arrow keys explore hexes/,
     );
 
     const probe = await page.evaluate(() => {
@@ -660,7 +685,7 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     await expectCentred(page, 'battle-view-3d-rotate-left', 'svg');
     await expectCentred(page, 'battle-view-3d-rotate-right', 'svg');
 
-    // Right-drag orbits, so the canvas swallows the context menu.
+    // Right-drag slides the board, so the canvas swallows the context menu.
     const menuBlocked = await page.evaluate(() => {
       const canvas = document.querySelector(
         '[data-testid="battle-view-3d"] canvas',
@@ -1206,12 +1231,12 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
       timeout: 30_000,
     });
     // The flyout now holds only the Orbit toggle, its (icon-only) overlay
-    // hint and Back to Tabletop; the Terrain and Targeting groups fold away.
+    // hint and Back to Tabletop; the Terrain group folds away.
     await expect(page.getByTestId('battle-view-3d-overlay-hint')).toHaveText(
-      'Orbit shows movement. Tabletop adds attack overlays.',
+      'Orbit shows every order and mark. Tabletop adds terrain layers.',
     );
     await expect(page.getByTestId('compact-terrain')).toHaveCount(0);
-    await expect(page.getByTestId('compact-targeting')).toHaveCount(0);
+    await expect(page.getByTestId('compact-targeting')).toBeVisible();
     await expect(
       viewTools
         .getByTestId('zoom-controls')
@@ -1487,15 +1512,15 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     await mapTools(page, 'View');
     expect(await coveredMapControls(page)).toEqual([]);
     await toggle.click();
-    // Orbit keeps the toggle and Back to Tabletop in the flyout; the other
-    // map groups fold away.
+    // Orbit keeps the toggle and Back to Tabletop in the flyout; the Terrain
+    // group folds away.
     const orbitToggle = options
       .getByTestId('zoom-controls')
       .getByTestId('battle-view-3d-toggle');
     await expect(orbitToggle).toHaveAttribute('aria-pressed', 'true');
     await expect(projection).toHaveCount(0);
     await expect(page.getByTestId('compact-terrain')).toHaveCount(0);
-    await expect(page.getByTestId('compact-targeting')).toHaveCount(0);
+    await expect(page.getByTestId('compact-targeting')).toBeVisible();
     await expect(page.getByTestId('battle-view-3d')).toHaveAttribute(
       'data-frame-rendered',
       'true',
@@ -1531,4 +1556,124 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     await expect(rotateRight).toBeVisible();
     expect(await coveredMapControls(page)).toEqual([]);
   });
+
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
+    test(`draws trench, rampart, mines and tunnel entrances, and takes orders by keyboard and menu at ${viewport.width}x${viewport.height}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(viewport);
+      await page.goto('/gameplay/sandbox');
+      await page.getByLabel('Terrain').selectOption('river-tunnel');
+      await page.getByRole('button', { name: 'Fight', exact: true }).click();
+      await expect(page.getByTestId('sp-advance-phase-button')).toBeVisible({
+        timeout: 30_000,
+      });
+      await beginPlayerMovement(page);
+
+      await mapTools(page, 'View');
+      await page.getByTestId('battle-view-3d-toggle').click();
+      const host = page.getByTestId('battle-view-3d');
+      await expect(host).toHaveAttribute('data-frame-rendered', 'true', {
+        timeout: 30_000,
+      });
+      await closeBattlePanel(page);
+
+      // Only generated maps have works and only this one has a tunnel, so the
+      // works are laid by the battle's own record of changed ground.
+      const works = [
+        { hex: { q: 0, r: 2 }, type: 'trench' },
+        { hex: { q: 1, r: 1 }, type: 'rampart' },
+      ];
+      const at = async (q: number, r: number) => {
+        const point = await page.evaluate(
+          ([q, r]) => window.__MEKSTATION_BATTLE_VIEW_3D__!.projectHex(q, r),
+          [q, r] as const,
+        );
+        if (!point) throw new Error(`hex ${q},${r} is outside the picture`);
+        return point;
+      };
+      const amber = () =>
+        Promise.all(
+          works.map(async ({ hex }) =>
+            amberPixels(page, await at(hex.q, hex.r)),
+          ),
+        );
+      expect(await amber()).toEqual([0, 0]);
+      const lay = () =>
+        page.evaluate((works) => {
+          const store = window.__ZUSTAND_STORES__!.gameplay;
+          const session = store.getState().session!;
+          const mine = { damagePerLeg: 6, density: 10, hidden: true };
+          store.setState({
+            session: {
+              ...session,
+              currentState: {
+                ...session.currentState,
+                terrainOverrides: Object.fromEntries(
+                  works.map(({ hex, type }) => [
+                    `${hex.q},${hex.r}`,
+                    { hex, terrain: type, elevation: 0 },
+                  ]),
+                ),
+                minefields: {
+                  '-1,3': { ...mine, detectedBySides: ['player'] },
+                  '-1,2': { ...mine, detectedBySides: ['opponent'] },
+                },
+              },
+            } as typeof session,
+          });
+        }, works);
+      await lay();
+      for (const index of [0, 1])
+        await expect
+          .poll(async () => (await amber())[index], {
+            message: works[index].type,
+          })
+          .toBeGreaterThan(40);
+
+      // The signs stand on their hexes, and the enemy's own mines stay secret.
+      const marks = page.getByTestId('battle-view-3d-marks');
+      await expect(marks.getByTestId('map-mine--1,3')).toBeVisible();
+      await expect(page.getByTestId('map-mine--1,2')).toHaveCount(0);
+      const entrance = marks.getByTestId('map-tunnel--2,5');
+      await expect(entrance).toBeVisible();
+      const sign = (await entrance.boundingBox())!;
+      const foot = await at(-2, 5);
+      expect(Math.abs(sign.x + sign.width / 2 - foot.x)).toBeLessThan(4);
+
+      // The orders menu of a hex, and back to the map.
+      const trench = await at(0, 2);
+      await page.mouse.click(trench.x, trench.y, { button: 'right' });
+      const center = page.getByRole('menuitem', { name: 'Center Here' });
+      await expect(center).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(center).toHaveCount(0);
+
+      // Plot and give a move with the keyboard alone.
+      const mover = (await selectedUnitId(page))!;
+      await host.focus();
+      await page.keyboard.press('ArrowUp');
+      await expect(marks.getByTestId('tabletop-keyboard-cursor')).toBeVisible();
+      await page.keyboard.press('Enter');
+      await expect.poll(() => composedWaypoint(page)).toEqual({ q: -2, r: 4 });
+      // A phone folds the speeds away.
+      if (viewport.width < 720)
+        await page.getByTestId('compact-orders').press('Enter');
+      await page.getByTestId('budget-option-walk').press('Enter');
+      const lockIn = page.getByTestId('movement-lock-in-btn');
+      await expect(lockIn).toBeEnabled();
+      await lockIn.press('Enter');
+      await expect
+        .poll(() =>
+          page.evaluate(
+            (id) => window.__MEKSTATION_BATTLE_VIEW_3D__?.unitHex(id),
+            mover,
+          ),
+        )
+        .toEqual({ q: -2, r: 4 });
+    });
+  }
 });

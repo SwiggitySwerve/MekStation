@@ -66,7 +66,11 @@ export function useLayerAvailability(
   );
 }
 
-/** Objective markers and sensor rings, each gated by its layer, then mines, tunnels and pins. */
+/**
+ * Objective markers and sensor rings, each gated by its layer, then mines,
+ * tunnels and pins. `orbit`: for the 3D view, which draws pins itself and has no
+ * sensor rings.
+ */
 export function OptionalLayers({
   layerState,
   objectives,
@@ -78,7 +82,9 @@ export function OptionalLayers({
   size,
   spectator,
   hexTerrain,
+  orbit = false,
 }: {
+  readonly orbit?: boolean;
   readonly layerState: IMapLayerStateById;
   readonly objectives: ObjectiveMarkers | undefined;
   readonly tokens: readonly IUnitToken[];
@@ -104,7 +110,7 @@ export function OptionalLayers({
           spectator={spectator}
         />
       )}
-      {layerState.sensors.visible && (
+      {layerState.sensors.visible && !orbit && (
         <SensorRingsLayer orderedTokens={orderedTokens} />
       )}
       <MapFireLayer hexTerrain={hexTerrain} />
@@ -113,7 +119,7 @@ export function OptionalLayers({
         side={spectator ? undefined : friendlySide}
       />
       <MapTunnelsLayer hexTerrain={hexTerrain} />
-      <MapPinsLayer />
+      {!orbit && <MapPinsLayer />}
     </>
   );
 }

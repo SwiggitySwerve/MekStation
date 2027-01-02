@@ -237,7 +237,8 @@ function MapToolbar({
   const showLayerNames = names && !compact;
   const layersId = useId();
 
-  if (boardOverridden) {
+  // The 3D view draws the targeting layers too, and no others.
+  if (boardOverridden && group !== 'Targeting') {
     return (
       <div data-map-toolbar onFocusCapture={rememberFocus}>
         <OverriddenBoardControls
@@ -308,7 +309,11 @@ function MapToolbar({
           data-layer-names={showLayerNames ? 'shown' : 'hidden'}
         >
           {availableLayerToggles(layerAvailability)
-            .filter((spec) => !group || spec.group === group)
+            .filter(
+              (spec) =>
+                (!group || spec.group === group) &&
+                (!boardOverridden || spec.layerId !== 'sensors'),
+            )
             .map((spec) => (
               <LayerToggle
                 key={spec.testId}

@@ -368,7 +368,7 @@ export function GameplayMapPanel({
   const liesAfterFall =
     selectedUnit?.movingOnAfterFall !== undefined && selectedUnit.prone;
   const view3d = controls.view3d;
-  const { orbitZoom } = controls;
+  const { orbitCamera } = controls;
   const view3dToggleRef = useRef<HTMLButtonElement>(null);
   // Orbit unmounts on context loss. Its toggle may have moved back into
   // the closed flyout, so restore focus after the map controls remount.
@@ -444,13 +444,14 @@ export function GameplayMapPanel({
             pressed: view3d.enabled,
             onToggle: view3d.toggle,
             buttonRef: view3dToggleRef,
-            zoomBy: (factor) => orbitZoom?.current?.(factor),
+            zoomBy: (factor) => orbitCamera?.current?.zoomBy(factor),
           }}
           boardOverride={
             view3d.active
-              ? ({ validTargetUnitIds }) => (
+              ? (shared) => (
                   <BattleView3D
-                    zoomRef={orbitZoom}
+                    {...shared}
+                    cameraRef={orbitCamera}
                     viewerSide={watching ? null : playerSide}
                     fitFormation={surface?.phone}
                     // This board knows hexagons alone and adds every hex that has
@@ -465,7 +466,6 @@ export function GameplayMapPanel({
                     routeTotal={waypoints?.routeTotal}
                     firstWaypoint={waypoints?.legs[0]?.to.hex}
                     traces={traces}
-                    validTargetUnitIds={validTargetUnitIds}
                     onHexClick={onHexClick}
                     onHexHover={onHexHover}
                     onTokenClick={onTokenClick}
@@ -478,9 +478,12 @@ export function GameplayMapPanel({
           }
           svgOverlayChildren={
             <>
-              <MovementBands cells={bands} traces={traces} />
+              {/* The 3D view has its own ground for these two. */}
+              {!view3d.active && (
+                <MovementBands cells={bands} traces={traces} />
+              )}
               <BattleAimLine />
-              <MovementTraces traces={traces} />
+              {!view3d.active && <MovementTraces traces={traces} />}
               <RunwayObstacleMark session={session} unit={selectedUnit} />
               {/* Almost every hex takes a pick from outside: its outlines lie
                 under the units and their names. */}
@@ -507,7 +510,9 @@ export function GameplayMapPanel({
                 session={session}
                 playerSide={watching ? null : playerSide}
               />
-              <ToldContactsLayer fogView={session.currentState.fogView} />
+              {!view3d.active && (
+                <ToldContactsLayer fogView={session.currentState.fogView} />
+              )}
               <BattleShotMarkers mapId={session.id} tokens={mapTokens} />
               <MovementCheckMarkers
                 budget={budget}

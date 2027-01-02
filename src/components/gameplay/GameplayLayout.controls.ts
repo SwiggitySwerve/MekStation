@@ -8,6 +8,7 @@ import { useGameplayHotkeys } from '@/hooks/useGameplayHotkeys';
 
 import type { IArrivalPick } from './ArrivalOrders';
 import type { BattleView3dMode } from './BattleView3D';
+import type { IOrbitCamera } from './BattleView3D/BattleView3D.types';
 import type { IBattleLayoutToggle } from './compactBattle/BattleLayoutToggle';
 import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 
@@ -22,6 +23,9 @@ const MAP_ACTIONS = [
   'setShowFiringArcOverlay',
   'setShowLOSOverlay',
 ] as const satisfies readonly (keyof MapInteractionState)[];
+
+const noToggle = (): void => undefined;
+type Camera = Pick<MapInteractionState, 'panBy' | 'zoomBy' | 'centerOn'>;
 
 /** What the page asks of the map. The camera itself stays with the map. */
 export type MapActions = Pick<
@@ -70,10 +74,11 @@ export interface GameplayLayoutControls {
   readonly camera: ReturnType<typeof useCameraControls>;
   /** Opt-in 3D view state; while active the SVG board is hidden. */
   readonly view3d: BattleView3dMode;
-  readonly orbitZoom?: React.RefObject<((factor: number) => void) | null>;
+  /** The camera of the 3D view while it is open. */
+  readonly orbitCamera?: React.RefObject<IOrbitCamera | null>;
   /** Where the player's reinforcements are to arrive. */
   readonly arrival?: IArrivalPick;
-  /** Units `centerOnUnit` can show; none before the map is ready or in 3D. */
+  /** Units `centerOnUnit` can show; none before the map is ready. */
   readonly locatedUnitIds: ReadonlySet<string>;
   /** Centers the map on the hex the viewer knows this unit at. */
   readonly centerOnUnit: (unitId: string) => void;
@@ -109,20 +114,21 @@ export function useGameplayLayoutControls({
   const minimapVisible = minimap[mode];
   const [helpOpen, setHelpOpen] = useState<boolean>(false);
 
-  const orbitZoom = useRef<((factor: number) => void) | null>(null);
-  const orbit = useMemo(
+  const orbitCamera = useRef<IOrbitCamera | null>(null);
+  const orbit = useMemo<Camera>(
     () => ({
-      ...noopInteraction,
-      zoomBy: (factor: number) => orbitZoom.current?.(factor),
+      zoomBy: (factor) => orbitCamera.current?.zoomBy(factor),
+      panBy: (dx, dy) => orbitCamera.current?.panBy(dx, dy),
+      centerOn: (hex) => orbitCamera.current?.centerOn(hex),
     }),
     [],
   );
-  const orbitCamera = useCameraControls(orbit);
-  const camera = useCameraControls(mapInteraction ?? noopInteraction);
   const view3d = useBattleView3dMode();
-  // While 3D replaces the SVG board, its camera is hidden: nothing may pan,
-  // zoom or recentre it out of sight.
-  const svgBoardVisible = !view3d.active;
+  // While 3D replaces the SVG board, its camera is hidden: whoever pans, zooms
+  // or centres the map moves the camera of the 3D view.
+  const shownCamera: Camera | null =
+    mapInteraction && view3d.active ? orbit : mapInteraction;
+  const camera = useCameraControls(shownCamera ?? noopInteraction);
   const toggleArcs = useCallback(() => {
     mapInteraction?.setShowFiringArcOverlay((visible) => !visible);
   }, [mapInteraction]);
@@ -156,7 +162,7 @@ export function useGameplayLayoutControls({
     },
     [onHexClick],
   );
-  const canCenter = svgBoardVisible && mapInteraction !== null;
+  const canCenter = shownCamera !== null;
   const knownHexes = useMemo(
     () =>
       new Map(
@@ -174,12 +180,12 @@ export function useGameplayLayoutControls({
     [knownHexes],
   );
   // A stable callback: the event log renders again when it changes.
-  const board = useRef({ knownHexes, mapInteraction });
-  board.current = { knownHexes, mapInteraction };
+  const board = useRef({ knownHexes, shownCamera });
+  board.current = { knownHexes, shownCamera };
   const centerOnUnit = useCallback((unitId: string) => {
     const hex = board.current.knownHexes.get(unitId);
     if (hex)
-      board.current.mapInteraction?.centerOn(hex, {
+      board.current.shownCamera?.centerOn(hex, {
         animate: true,
         bumpLowZoom: true,
       });
@@ -193,7 +199,7 @@ export function useGameplayLayoutControls({
     const hexes = [...(arrivalHexes.current ?? [])].sort((a, b) => a.q - b.q);
     const middle = hexes[Math.floor(hexes.length / 2)];
     if (middle && canCenter)
-      board.current.mapInteraction?.centerOn(middle, {
+      board.current.shownCamera?.centerOn(middle, {
         animate: true,
         bumpLowZoom: false,
       });
@@ -201,7 +207,7 @@ export function useGameplayLayoutControls({
   const show = picking?.show;
   useEffect(() => {
     if (show && canCenter)
-      board.current.mapInteraction?.centerOn(show, {
+      board.current.shownCamera?.centerOn(show, {
         animate: true,
         bumpLowZoom: false,
       });
@@ -219,15 +225,14 @@ export function useGameplayLayoutControls({
   useGameplayHotkeys({
     camera,
     selectedUnitHex: viewerKnownTokenPosition(selectedToken),
-    onToggleMinimap: handleToggleMinimap,
+    // The 3D view has no minimap.
+    onToggleMinimap: view3d.active ? noToggle : handleToggleMinimap,
     onToggleArcs: toggleArcs,
     onToggleLOS: toggleLOS,
     onToggleHelp: handleToggleHelp,
     onEscape: handleCloseHelp,
     modalOpen: helpOpen,
     enabled: mapInteraction !== null,
-    boardHotkeysEnabled: svgBoardVisible,
-    orbit: view3d.active ? orbitCamera : undefined,
   });
 
   const handleMinimapCenterAt = useCallback(
@@ -248,7 +253,7 @@ export function useGameplayLayoutControls({
     arrival,
     battleLayout,
     view3d,
-    orbitZoom,
+    orbitCamera,
     locatedUnitIds,
     centerOnUnit,
     minimapVisible,

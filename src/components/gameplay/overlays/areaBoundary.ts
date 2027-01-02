@@ -8,8 +8,10 @@ import { coordToKey, hexEquals, hexNeighbors } from '@/utils/gameplay/hexMath';
 
 import type { ITabletopOverlayProjection } from '../HexMapDisplay/Overlays.tabletopAnchor';
 
-import { overlayHexCenter } from '../HexMapDisplay/Overlays.tabletopAnchor';
+import { overlayGroundPoint } from '../HexMapDisplay/Overlays.tabletopAnchor';
 import { sharedSide } from '../turnSequence/movementBandMarks';
+
+const MIDDLE = { x: 0, y: 0 };
 
 export function areaBoundary(
   included: readonly IHexCoordinate[],
@@ -18,10 +20,11 @@ export function areaBoundary(
 ): string {
   const edges: string[] = [];
   for (const hex of included) {
-    const center = overlayHexCenter(projection, hex);
     for (const neighbor of hexNeighbors(hex)) {
       if (!outside.has(coordToKey(neighbor))) continue;
-      const [a, b] = sharedSide(hex, neighbor, center, 0.97);
+      const [a, b] = sharedSide(hex, neighbor, MIDDLE, 0.97).map((point) =>
+        overlayGroundPoint(projection, hex, point),
+      );
       edges.push(
         `M${a.x.toFixed(2)} ${a.y.toFixed(2)}L${b.x.toFixed(2)} ${b.y.toFixed(2)}`,
       );

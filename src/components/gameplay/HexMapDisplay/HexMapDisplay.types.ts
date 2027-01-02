@@ -28,7 +28,12 @@ import type { WaypointLayerProps } from '../overlays/WaypointLayer';
 import type { IMovementTrace } from '../turnSequence/movementTraceModel';
 import type { IOverlayLayerAvailability } from './HexMapDisplay.optionalLayers';
 import type { MapInteractionState } from './useMapInteraction';
-import type { IMapMenuRequest } from './useMapMenuTrigger';
+import type {
+  IMapMenuRequest,
+  MapMenuTriggerProps,
+  MapPick,
+} from './useMapMenuTrigger';
+import type { IBoardCursor } from './useTabletopCursor';
 
 /** Opt-in "3D View" toggle shown in the map controls when provided. */
 export interface MapView3dToggleState {
@@ -47,6 +52,18 @@ export interface MapBoardOverrideContext {
    * off and each token's own flag applies.
    */
   readonly validTargetUnitIds: ReadonlySet<string> | undefined;
+  /**
+   * The marks of this board that the other one does not draw itself, to be
+   * shown in its own camera (`OrbitProjectionContext`). The covered board leaves
+   * them out meanwhile.
+   */
+  readonly marks: ReactNode;
+  /** The keyboard cursor over the hexes. */
+  readonly cursor: IBoardCursor;
+  /** Opens the orders menu, for the element the other board fills. */
+  readonly menuTrigger: MapMenuTriggerProps;
+  /** The other board tells here what lies under a point. */
+  readonly pickRef: React.RefObject<MapPick | null>;
 }
 
 export interface HexMapDisplayProps {
@@ -136,9 +153,9 @@ export interface MapControlsProps {
   readonly onToggleDetails: () => void;
   readonly view3dToggle?: MapView3dToggleState;
   /**
-   * Another board (the Orbit 3D inspection) replaces the SVG board on
-   * screen. Every control here except the Orbit toggle acts on the hidden
-   * SVG board, so only the toggle, a hint and a way back to Tabletop render.
+   * Another board (Orbit) replaces the SVG board on screen. It shares the
+   * targeting layers; besides those, only the Orbit toggle, a hint and a way
+   * back to Tabletop render, as the other controls act on the hidden board.
    */
   readonly boardOverridden?: boolean;
 }

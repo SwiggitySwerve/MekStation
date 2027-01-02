@@ -116,18 +116,50 @@ describe('BattleView3D', () => {
     ]);
   });
 
-  it('is a labelled Orbit inspection region that points screen-reader users back to Tabletop', async () => {
-    renderView();
+  it('is a labelled map that tells how its keys work, as the Tabletop does', async () => {
+    const cursor = {
+      help: (step: number) => `Arrow keys explore hexes from ${step}.`,
+      press: jest.fn(() => true),
+      reset: jest.fn(),
+    };
+    renderView({ cursor });
     await screen.findByTestId('scene-stub');
     const region = screen.getByRole('region');
     expect(region).toBe(screen.getByTestId('battle-view-3d'));
     expect(region).toHaveAccessibleName(
-      'Orbit 3D inspection, camera heading 0 degrees. Press Q or E to rotate the camera. Choose Back to Tabletop for keyboard hex selection and attack overlays.',
+      '3D battle map, camera heading 0 degrees',
     );
+    expect(region).toHaveAttribute('aria-roledescription', '3D battle map');
     expect(region).toHaveAttribute(
-      'aria-roledescription',
-      'Orbit 3D inspection',
+      'aria-description',
+      'Arrow keys explore hexes from 0.',
     );
+  });
+
+  it('hands the keys to the cursor in its own heading, and keeps Q and E', async () => {
+    const cursor = {
+      help: () => '',
+      press: jest.fn<boolean, [unknown, { readonly step: number }]>(() => true),
+      reset: jest.fn(),
+    };
+    renderView({ cursor });
+    await screen.findByTestId('scene-stub');
+    const region = screen.getByRole('region');
+    fireEvent.keyDown(region, { key: 'e' });
+    expect(cursor.press).not.toHaveBeenCalled();
+    fireEvent.keyDown(region, { key: 'ArrowUp' });
+    expect(cursor.press).toHaveBeenCalledTimes(1);
+    expect(cursor.press.mock.calls[0][1].step).toBe(1);
+    // The pointer takes over, and so does a control outside the map. The orders
+    // menu goes back to the cursor.
+    fireEvent.pointerDown(region);
+    expect(cursor.reset).toHaveBeenCalledTimes(1);
+    const menu = document.createElement('div');
+    menu.dataset.mapMenu = '';
+    fireEvent.blur(region, { relatedTarget: menu });
+    expect(cursor.reset).toHaveBeenCalledTimes(1);
+    fireEvent.blur(region, { relatedTarget: document.body });
+    expect(cursor.reset).toHaveBeenCalledTimes(2);
   });
 
   it('names its camera controls after Orbit', async () => {

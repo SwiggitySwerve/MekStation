@@ -18,11 +18,7 @@ import { turnStage, turnInstruction } from '../turnSequence/turnPresentation';
 import { BattleGoal } from './BattleGoal';
 import { HostedTurn } from './BattleOrderLabels';
 import { battleStyles as styles } from './battleStyles';
-import {
-  BattleOutlet,
-  COMPACT_MAP_GROUPS,
-  useBattleSurface,
-} from './BattleSurface';
+import { BattleOutlet, mapGroups, useBattleSurface } from './BattleSurface';
 import {
   BattleMessage,
   BattleRow,
@@ -103,31 +99,24 @@ function MapTools({ view, panel, show }: IBattlePanelControls) {
           <AppIcon name="settings" className="size-5" />
         </button>
       )}
-      {COMPACT_MAP_GROUPS.map(
-        (name) =>
-          (!view.controls.view3d.active || name === 'View') && (
-            <button
-              key={name}
-              type="button"
-              data-map-fit-inset={!phone || undefined}
-              data-testid={
-                name === 'View'
-                  ? 'compact-map'
-                  : 'compact-' + name.toLowerCase()
-              }
-              data-map-panel-trigger={
-                !phone && name === 'View' ? true : undefined
-              }
-              title={name === 'View' ? 'Map' : name}
-              aria-label={name === 'View' ? 'Map' : name}
-              aria-expanded={panel === 'map' && section === name}
-              aria-controls="compact-battle-panel"
-              onClick={(event) => show('map', event.currentTarget, name)}
-            >
-              {toolIcons[name]}
-            </button>
-          ),
-      )}
+      {mapGroups(view.controls.view3d.active).map((name) => (
+        <button
+          key={name}
+          type="button"
+          data-map-fit-inset={!phone || undefined}
+          data-testid={
+            name === 'View' ? 'compact-map' : 'compact-' + name.toLowerCase()
+          }
+          data-map-panel-trigger={!phone && name === 'View' ? true : undefined}
+          title={name === 'View' ? 'Map' : name}
+          aria-label={name === 'View' ? 'Map' : name}
+          aria-expanded={panel === 'map' && section === name}
+          aria-controls="compact-battle-panel"
+          onClick={(event) => show('map', event.currentTarget, name)}
+        >
+          {toolIcons[name]}
+        </button>
+      ))}
     </>
   );
   return phone ? (
@@ -378,10 +367,7 @@ export function BattleTopControls({
         >
           {/* The phone's order menu covers it, and asks for the hex itself. */}
           {view.controls.arrival && panel !== 'equipment' && (
-            <ArrivalPickPrompt
-              arrival={view.controls.arrival}
-              marked={!view.controls.view3d.active}
-            />
+            <ArrivalPickPrompt arrival={view.controls.arrival} />
           )}
           {view.serverBattle?.notice}
           {finished && !view.serverBattle?.result && (
