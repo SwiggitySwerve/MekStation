@@ -183,6 +183,22 @@ jobs:
           name: web-2
           path: .jest-result-cache
 
+      - name: Keep the third web results
+        if: steps.repeat.outputs.repeat == 'true'
+        continue-on-error: true
+        uses: ./.github/actions/keep-jest-results
+        with:
+          name: web-3
+          path: .jest-result-cache
+
+      - name: Keep the fourth web results
+        if: steps.repeat.outputs.repeat == 'true'
+        continue-on-error: true
+        uses: ./.github/actions/keep-jest-results
+        with:
+          name: web-4
+          path: .jest-result-cache
+
       - name: Keep the play results
         if: steps.repeat.outputs.repeat == 'true'
         continue-on-error: true
@@ -694,18 +710,18 @@ jobs:
     steps: *package-test-steps
 
   web-tests:
-    name: Web Tests (${{ matrix.shard }}/2)
+    name: Web Tests (${{ matrix.shard }}/4)
     needs: detect-changes
     if: needs.detect-changes.outputs.web == 'true' && needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
       TEST_PACKAGE: web
-      SHARDS: 2
+      SHARDS: 4
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     steps: *package-test-steps
 
   # The play package's tests, with the engine's simulation tests (under two
