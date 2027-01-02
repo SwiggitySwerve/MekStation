@@ -146,11 +146,13 @@ export function useFittedModel(
   return {
     ...other,
     armed,
+    loading: other.loading || (!!plan && last?.attempt !== attempt),
     retry: (): void => {
       forgetMissingWeapons();
       if (body) retryFitter(body.asset.id);
       setAttempt((n) => n + 1);
-      other.retry();
+      // Keep a good print visible while its weapons are retried.
+      if (other.failed) other.retry();
     },
   };
 }

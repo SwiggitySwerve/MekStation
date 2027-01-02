@@ -49,7 +49,8 @@ interface IComparisonPanel {
 export function ComparisonStage({
   frameRef,
   notice,
-  pinnedDesign,
+  design,
+  loaded,
   loadout,
   angle,
   rotate,
@@ -59,8 +60,9 @@ export function ComparisonStage({
 }: {
   readonly frameRef: React.Ref<HTMLDivElement>;
   readonly notice?: React.ReactNode;
-  /** On phones, keep a single loaded design and its controls together while scrolling. */
-  readonly pinnedDesign?: string;
+  /** Only a single studio view offers enlargement. */
+  readonly design?: string;
+  readonly loaded: boolean;
   readonly loadout: IMiniatureLoadout;
   readonly angle: number;
   readonly rotate: (value: number) => void;
@@ -71,6 +73,7 @@ export function ComparisonStage({
   const rotation = { angle, rotate, step: 60 };
   const drag = useModelDrag(angle, rotate);
   const panels = reference ? [reference, candidate] : [candidate];
+  const pinnedDesign = loaded ? design : undefined;
   return (
     <div
       ref={frameRef}
@@ -103,10 +106,10 @@ export function ComparisonStage({
               {panel.model}
             </div>
             <figcaption
-              className={`text-tactical-text-secondary mt-1 max-w-full text-center text-sm break-words ${reference ? '' : 'order-first sm:order-last'}`}
+              className={`text-tactical-text-secondary mt-1 max-w-full text-center text-sm break-words ${reference ? '' : 'order-first sm:order-last'} ${pinnedDesign ? 'max-sm:max-w-[calc(100%-6rem)]' : ''}`}
             >
               {pinnedDesign && (
-                <span className="flex flex-wrap items-baseline justify-center gap-x-2 px-12 sm:hidden">
+                <span className="flex flex-wrap items-baseline justify-center gap-x-2 sm:hidden">
                   <span className="border-edge-press border-r pr-2">
                     Workshop
                   </span>
@@ -123,10 +126,12 @@ export function ComparisonStage({
         ))}
         {children}
       </div>
-      {pinnedDesign && (
+      {design && (
         <div className="absolute top-1 right-1 sm:top-3 sm:right-3">
           <ModelEnlargement
-            title={pinnedDesign}
+            key={design}
+            title={design}
+            available={loaded}
             notice={notice}
             loadout={loadout}
             {...rotation}

@@ -409,6 +409,45 @@ it('says so when the weapon models are missing, and tries again when asked', asy
 describe('enlarged Workshop model', () => {
   useNativeDialogStub();
 
+  // @spec src/components/gameplay/miniatureWorkshop/RULES.md
+  it('keeps the dialog while Automatic waits for a retried stock record', async () => {
+    let resolveStock!: (guns: readonly IMiniatureMount[]) => void;
+    const loadStock = jest
+      .fn()
+      .mockRejectedValueOnce(Error('missing stock'))
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveStock = resolve;
+          }),
+      );
+    render(
+      <ModelComparison item={item} variantId={design} loadStock={loadStock} />,
+    );
+    const opener = await screen.findByRole('button', { name: 'Enlarge Model' });
+    opener.focus();
+    fireEvent.click(opener);
+    const dialog = screen.getByRole('dialog');
+    const modal = within(dialog);
+    expect(modal.getByRole('alert')).toHaveTextContent(
+      'Stock weapons cannot be verified.',
+    );
+    const retry = modal.getByRole('button', { name: 'Retry' });
+    retry.focus();
+    fireEvent.click(retry);
+    expect(screen.getByRole('dialog')).toBe(dialog);
+    expect(modal.getByText('Loading stock equipment…')).toBeVisible();
+    expect(modal.getByRole('group', { name: 'Model controls' })).toHaveFocus();
+    expect(loadWeapon).not.toHaveBeenCalled();
+    await act(async () => resolveStock(GUNS));
+    await screen.findByRole('group', { name: 'Weapon Shapes' });
+    expect(screen.getByRole('dialog')).toBe(dialog);
+    expect(modal.queryByRole('alert')).toBeNull();
+    expect(modal.getByRole('group', { name: 'Model controls' })).toHaveFocus();
+    fireEvent.click(modal.getByRole('button', { name: 'Close dialog' }));
+    expect(opener).toHaveFocus();
+  });
+
   it('carries the missing weapons warning and retry into the dialog', async () => {
     jest.mocked(loadWeapon).mockRejectedValue(Error('gone'));
     compare();
@@ -416,16 +455,21 @@ describe('enlarged Workshop model', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Enlarge Model' }),
     );
-    const modal = within(screen.getByRole('dialog'));
+    const dialog = screen.getByRole('dialog');
+    const modal = within(dialog);
     expect(modal.getByRole('alert')).toHaveTextContent(
       'Weapon models unavailable. The body is shown without them.',
     );
     jest
       .mocked(loadWeapon)
       .mockImplementation(async ({ id }) => weaponSurfaces(id));
-    fireEvent.click(modal.getByRole('button', { name: 'Retry Weapons' }));
+    const retry = modal.getByRole('button', { name: 'Retry Weapons' });
+    retry.focus();
+    fireEvent.click(retry);
     await screen.findByRole('group', { name: 'Weapon Shapes' });
     expect(screen.queryAllByRole('alert')).toHaveLength(0);
+    expect(screen.getByRole('dialog')).toBe(dialog);
+    expect(dialog.contains(document.activeElement)).toBe(true);
   });
 });
 

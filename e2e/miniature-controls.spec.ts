@@ -88,7 +88,9 @@ test('enlargement keeps the failed weapon warning and recovers in the Workshop @
   const message = 'Weapon models unavailable. The body is shown without them.';
   await expect(panel.getByText(message)).toBeVisible({ timeout: 30000 });
   expect(blocked).toBeGreaterThan(0);
-  await panel.getByRole('button', { name: 'Enlarge Model' }).tap();
+  const opener = panel.getByRole('button', { name: 'Enlarge Model' });
+  await opener.focus();
+  await opener.press('Enter');
   const modal = page.getByRole('dialog');
   await expect(
     modal.locator('svg[data-sculpt="candidate"] image'),
@@ -98,20 +100,51 @@ test('enlargement keeps the failed weapon warning and recovers in the Workshop @
   await expect(warning).toHaveText(new RegExp('Weapon models unavailable'));
   await expect(warning.getByText(message)).toBeInViewport({ ratio: 1 });
   await page.unroute(weapons);
-  const recovered = page.waitForResponse(
-    (response) => weapons.test(response.url()) && response.ok(),
-  );
-  await modal.getByRole('button', { name: 'Retry Weapons' }).tap();
-  await recovered;
-  await expect(page.getByText(message)).toHaveCount(0, { timeout: 30000 });
+  const retry = modal.getByRole('button', { name: 'Retry Weapons' });
+  const angle = modal.getByRole('slider');
+  await modal.getByRole('button', { name: 'Rotate Right' }).press('Enter');
+  const rotated = await angle.inputValue();
+  for (const succeed of [false, true]) {
+    let resume!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    await page.route(weapons, async (route) => {
+      await pending;
+      if (succeed) await route.continue();
+      else await route.fulfill({ status: 503 });
+    });
+    const request = page.waitForRequest(weapons);
+    try {
+      await retry.press('Enter');
+      await request;
+      await expect(modal).toBeVisible();
+      await expect(modal.getByRole('status')).toBeVisible();
+      await expect(modal.locator(':focus')).toHaveCount(1);
+    } finally {
+      resume();
+    }
+    if (succeed) {
+      await expect(page.getByText(message)).toHaveCount(0, { timeout: 30000 });
+    } else {
+      await expect(retry).toBeVisible();
+      await expect(warning).toContainText(message);
+    }
+    await expect(modal.getByRole('status')).toHaveCount(0);
+    await expect(modal.locator(':focus')).toHaveCount(1);
+    await expect(angle).toHaveValue(rotated);
+    await page.unroute(weapons);
+  }
+  await expect(
+    modal.locator('svg[data-sculpt="candidate"] image'),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(modal).toHaveCount(0);
+  await expect(opener).toBeFocused();
   await expect(
     panel.getByRole('group', { name: 'Weapon Shapes' }),
   ).toBeVisible();
-  if (await modal.isVisible())
-    await modal.getByRole('button', { name: 'Close dialog' }).tap();
-  await expect(
-    panel.getByRole('button', { name: 'Enlarge Model' }),
-  ).toBeVisible();
+  await expect(panel.getByRole('slider')).toHaveValue(rotated);
 });
 
 for (const surface of ['Workshop', 'Customizer'] as const) {

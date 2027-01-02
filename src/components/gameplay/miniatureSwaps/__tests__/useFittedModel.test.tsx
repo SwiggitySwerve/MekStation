@@ -187,6 +187,34 @@ it('shows the bare body, with a warning, when a weapon cannot be loaded', async 
   );
 });
 
+it('keeps the loaded print and reports pending weapon retries until they settle', async () => {
+  jest.mocked(loadWeapon).mockRejectedValueOnce(Error('offline'));
+  const { result } = show({ guns: arm('ppc') });
+  await waitFor(() => expect(result.current.parts).toBeDefined());
+  const print = result.current.parts;
+  expect(result.current.armed).toBe(false);
+  expect(result.current.loading).toBe(false);
+  for (const recover of [false, true]) {
+    let finish!: () => void;
+    jest.mocked(loadWeapon).mockImplementationOnce(
+      ({ id }) =>
+        new Promise((resolve, reject) => {
+          finish = () =>
+            recover ? resolve(weaponSurfaces(id)) : reject(Error('offline'));
+        }),
+    );
+    act(() => result.current.retry());
+    expect(result.current.parts).toBe(print);
+    expect(result.current.loading).toBe(true);
+    expect(result.current.armed).toBe(false);
+    expect(loadModel).toHaveBeenCalledTimes(1);
+    await act(async () => finish());
+    expect(result.current.loading).toBe(false);
+    expect(result.current.armed).toBe(recover);
+  }
+  expect(drawnWeapons(result.current.parts)).toBe(PPC);
+});
+
 it('reports a body which cannot be loaded, and loads all again on retry', async () => {
   jest.mocked(loadAssetSurfaces).mockRejectedValueOnce(Error('gone'));
   jest.mocked(loadModel).mockRejectedValueOnce(Error('gone'));

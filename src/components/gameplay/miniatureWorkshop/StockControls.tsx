@@ -3,13 +3,7 @@
  */
 import React, { useId, useRef } from 'react';
 
-import {
-  Button,
-  buttonClasses,
-  Disclosure,
-  IconButton,
-  Select,
-} from '@/components/ui';
+import { buttonClasses, Disclosure, IconButton, Select } from '@/components/ui';
 import { CONTROL_HEIGHT, CONTROL_SQUARE } from '@/components/ui/controlSize';
 
 import type { IMiniatureMount, VoxelDetail } from './loadout/types';
@@ -39,7 +33,7 @@ export function StockControls(props: {
   readonly variantId: string;
   readonly onVariant: (id: string) => void;
   readonly state: StockLoadState;
-  readonly retry: () => void;
+  readonly notice: React.ReactNode;
   readonly detail: VoxelDetail;
   readonly fixed?: boolean;
   readonly onDetail: (detail: VoxelDetail) => void;
@@ -161,25 +155,7 @@ export function StockControls(props: {
           </div>
         )}
       </div>
-      {state.status === 'loading' && (
-        <p role="status" className="text-tactical-text-secondary text-sm">
-          Loading stock equipment…
-        </p>
-      )}
-      {state.status === 'error' && (
-        <div
-          role="alert"
-          className="text-text-theme-primary border-warning flex flex-wrap items-center gap-2 border-l-2 pl-3 text-sm"
-        >
-          <span className="min-w-0 flex-1">
-            Stock equipment could not be loaded. Stock weapons cannot be
-            verified.
-          </span>
-          <Button type="button" onClick={props.retry}>
-            Retry
-          </Button>
-        </div>
-      )}
+      {props.notice}
       {state.status === 'ready' && props.showInternals && (
         <InternalEquipment
           equipment={mounts}

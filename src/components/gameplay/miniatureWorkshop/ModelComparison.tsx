@@ -33,6 +33,7 @@ import {
   normalizeMiniatureAngle,
 } from './loadout/view';
 import { MapSizeSample } from './MapSizeSample';
+import { ModelNotice, StockNotice } from './ModelNotices';
 import { Sculpt } from './Sculpt';
 import { StockControls } from './StockControls';
 import {
@@ -170,36 +171,20 @@ export function ModelComparison({
     equipment,
     item.tonnage,
   );
-  // Files which did not load leave a body without the weapons it should have.
-  const unarmed =
-    fit === null || fit?.weapons.length
-      ? [studio, ...(onMap ? [board] : [])].filter((m) => !m.armed)
-      : [];
-  const models = [studio, board, original];
-  const broken = models.filter((m) => m.failed);
-  const failureNotice = broken.length + unarmed.length > 0 && (
-    <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
-      <span>
-        {original.failed
-          ? 'Original model unavailable.'
-          : broken.length
-            ? '3D model unavailable.'
-            : 'Weapon models unavailable. The body is shown without them.'}
-      </span>
-      <Button
-        type="button"
-        onClick={() => {
-          for (const model of new Set([...broken, ...unarmed])) model.retry();
-        }}
-      >
-        {broken.length ? 'Retry Model' : 'Retry Weapons'}
-      </Button>
-    </div>
+  const stockNotice = <StockNotice state={stock} retry={retry} />;
+  const modelNotice = (
+    <ModelNotice
+      studio={studio}
+      board={onMap ? board : undefined}
+      original={original}
+      fit={fit}
+    />
   );
   const fixed = studio.parts;
   // On short screens even a loaded model must scroll away. Apply the focus
   // offset at exactly the same heights where ComparisonStage sticks.
-  const pinOnPhone = !!fixed && !compare && !silhouette;
+  const singleDesign = !!active && !compare && !silhouette;
+  const pinOnPhone = !!fixed && singleDesign;
   const { frame, comparisonRegion } = useStudioClearance(pinOnPhone);
   const rotate = (value: number) => setAngle(normalizeMiniatureAngle(value));
   const dims = { item, angle, posture, tabletop, side, silhouette, paint };
@@ -306,10 +291,16 @@ export function ModelComparison({
       </div>
       <ComparisonStage
         frameRef={frame}
-        notice={failureNotice}
+        notice={
+          <>
+            {stockNotice}
+            {modelNotice}
+          </>
+        }
         loadout={loadout}
-        pinnedDesign={
-          pinOnPhone ? stockDesignName(item.chassis, variant.name) : undefined
+        loaded={!!fixed}
+        design={
+          singleDesign ? stockDesignName(item.chassis, variant.name) : undefined
         }
         angle={angle}
         rotate={rotate}
@@ -340,7 +331,7 @@ export function ModelComparison({
             onVariant?.(id);
           }}
           state={stock}
-          retry={retry}
+          notice={stockNotice}
           detail={detail}
           onDetail={setDetail}
           showInternals={showInternals}
@@ -393,12 +384,7 @@ export function ModelComparison({
             setPicked(undefined);
           }}
         />
-        {fixed && models.some((m) => m.loading) && (
-          <p role="status" className="text-tactical-text-secondary text-xs">
-            Loading 3D model…
-          </p>
-        )}
-        {failureNotice}
+        {modelNotice}
         {asset && <ModelSource asset={asset} designId={variant.id} />}
       </div>
     </section>

@@ -72,18 +72,30 @@ export function useModelDrag(
  */
 export function ModelEnlargement({
   title,
+  available = true,
   children,
   loadout,
   notice,
   ...rotation
 }: IRotation & {
   readonly title: string;
+  readonly available?: boolean;
   readonly children: React.ReactNode;
   readonly loadout: IMiniatureLoadout;
   readonly notice?: React.ReactNode;
-}): React.ReactElement {
-  const [open, setOpen] = useState(false);
+}): React.ReactElement | null {
+  const [open, setOpen] = useState<boolean>();
+  const controls = useRef<HTMLDivElement>(null);
+  // Removing a focused Retry button leaves focus on the document. Keep it
+  // with the controls, without changing focus if the user has already moved.
+  React.useLayoutEffect(() => {
+    if (open && document.activeElement === document.body)
+      controls.current?.focus();
+  }, [open, notice]);
   const drag = useModelDrag(rotation.angle, rotation.rotate);
+  // Until the first opening, offer zoom only for a loaded picture. After
+  // that, keep the opener for focus return even during a stock reload.
+  if (!available && open === undefined) return null;
   const selected = loadout.equipment.find(
     (item) => item.instanceId === loadout.selectedInstanceId,
   );
@@ -93,11 +105,12 @@ export function ModelEnlargement({
         label="Enlarge Model"
         icon="zoom-in"
         aria-haspopup="dialog"
-        className="bg-surface-deep border-edge-press border"
-        onClick={() => setOpen(true)}
+        aria-disabled={!available}
+        className="bg-surface-deep border-edge-press border aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+        onClick={() => available && setOpen(true)}
       />
       <Dialog
-        isOpen={open}
+        isOpen={!!open}
         title={title}
         subtitle={selected ? 'Selected · ' + mountLabel(selected) : undefined}
         className={`max-w-3xl ${styles.enlargement}`}
@@ -110,7 +123,13 @@ export function ModelEnlargement({
         >
           {children}
         </div>
-        <div className={`${styles.controls} space-y-2`}>
+        <div
+          ref={controls}
+          role="group"
+          aria-label="Model controls"
+          tabIndex={-1}
+          className={`${styles.controls} space-y-2`}
+        >
           {notice}
           <ModelRotation
             {...rotation}

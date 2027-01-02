@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
+import { useNativeDialogStub } from '@/components/multiplayer/__tests__/nativeDialog.test-support';
 import { workshopEntries } from '@/pages-modules/gameplay/miniatureWorkshopCatalog';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
@@ -119,6 +120,7 @@ function setup(load = jest.fn(async (id: string) => mounts[id] ?? [])) {
 }
 
 describe('workshop stock controls', () => {
+  useNativeDialogStub();
   // One fixed model for every design. Automatic draws each design's weapons,
   // which weaponShapes.test.tsx covers.
   beforeEach(() =>
@@ -413,6 +415,40 @@ describe('workshop stock controls', () => {
     );
     expect(load).toHaveBeenCalledTimes(2);
     expect(ids(loadouts()[0])).toHaveLength(3);
+  });
+
+  // @spec src/components/gameplay/miniatureWorkshop/RULES.md
+  it('keeps stock verification and retry inside the enlarged model', async () => {
+    const load = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockRejectedValueOnce(new Error('still offline'))
+      .mockImplementation(async (id: string) => mounts[id]);
+    setup(load);
+    await screen.findByRole('alert');
+    const opener = screen.getByRole('button', { name: 'Enlarge Model' });
+    opener.focus();
+    fireEvent.click(opener);
+    const dialog = screen.getByRole('dialog');
+    const modal = within(dialog);
+    for (const attempt of [2, 3]) {
+      expect(modal.getByRole('alert')).toHaveTextContent(
+        'Stock weapons cannot be verified.',
+      );
+      expect(loadouts().map(ids)).toEqual([[], []]);
+      const retry = modal.getByRole('button', { name: 'Retry' });
+      retry.focus();
+      await act(async () => fireEvent.click(retry));
+      expect(load).toHaveBeenCalledTimes(attempt);
+      expect(load).toHaveBeenLastCalledWith('marauder-mad-3r');
+      expect(screen.getByRole('dialog')).toBe(dialog);
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    }
+    expect(screen.queryAllByRole('alert')).toHaveLength(0);
+    const expected = mounts['marauder-mad-3r'].map((mount) => mount.instanceId);
+    expect(loadouts().map(ids)).toEqual([expected, expected]);
+    fireEvent.click(modal.getByRole('button', { name: 'Close dialog' }));
+    expect(opener).toHaveFocus();
   });
 
   it('labels the model as an interpretation of the stock record', async () => {

@@ -5,6 +5,7 @@
 import React from 'react';
 
 import { Button, pressedTint } from '@/components/ui';
+import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
 
 import type { IMiniatureMount } from './loadout/types';
 
@@ -114,7 +115,12 @@ export function WeaponOmissions({
   if (!items.length) return null;
   return (
     <details className="border-warning border-l-2 pl-2 text-sm">
-      <summary className="text-warning min-h-8 cursor-pointer py-1.5 font-semibold max-sm:min-h-11 max-sm:py-3">
+      <summary
+        className={
+          CONTROL_HEIGHT +
+          ' text-warning cursor-pointer py-3 font-semibold md:pointer-fine:py-1'
+        }
+      >
         {items.length} {items.length === 1 ? 'weapon' : 'weapons'} missing from
         preview
       </summary>
