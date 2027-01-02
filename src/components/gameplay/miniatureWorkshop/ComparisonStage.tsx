@@ -8,12 +8,14 @@ interface IComparisonPanel {
 
 /** The original, map and studio views share a drag surface and rotation. */
 export function ComparisonStage({
+  pinOnPhone,
   angle,
   rotate,
   reference,
   candidate,
   children,
 }: {
+  readonly pinOnPhone: boolean;
   readonly angle: number;
   readonly rotate: (value: number) => void;
   readonly reference?: IComparisonPanel;
@@ -26,10 +28,11 @@ export function ComparisonStage({
   const panels = reference ? [reference, candidate] : [candidate];
   return (
     <div
-      className={
-        'border-tactical-border bg-surface-deep grid cursor-grab touch-pan-y border-t px-1 select-none active:cursor-grabbing ' +
-        (reference ? 'grid-cols-2 pb-3' : 'grid-cols-1 pb-1 sm:pb-3')
-      }
+      className={[
+        'border-tactical-border bg-surface-deep grid cursor-grab touch-pan-y border-t px-1 select-none active:cursor-grabbing',
+        reference ? 'grid-cols-2 pb-3' : 'grid-cols-1 pb-1 sm:pb-3',
+        pinOnPhone ? 'max-sm:sticky max-sm:top-0 max-sm:z-10' : '',
+      ].join(' ')}
       onPointerDown={(event) => {
         if (event.button !== 0) return;
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -61,7 +64,7 @@ export function ComparisonStage({
             className={
               (reference
                 ? 'h-[clamp(10rem,39vw,21rem)]'
-                : 'h-[min(70vw,29dvh)]') +
+                : 'h-[var(--studio-height)]') +
               ' w-full sm:h-[clamp(15rem,34vw,24rem)] lg:h-[clamp(15rem,39vh,26rem)]'
             }
           >

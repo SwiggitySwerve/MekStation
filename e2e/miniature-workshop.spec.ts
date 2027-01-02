@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { createHash } from 'node:crypto';
 
+// @spec docs/miniature-weapon-mounts.md
 test('Force paint persists in the Workshop and leaves the opposing preview and print alone @game', async ({
   page,
 }, info) => {
@@ -63,9 +64,11 @@ test('Force paint persists in the Workshop and leaves the opposing preview and p
     const header = await page.getByTestId('app-top-bar').boundingBox();
     const subject = await studio.boundingBox();
     const editor = await paint.boundingBox();
-    if (!header || !subject || !editor)
+    const selector = await appearance.boundingBox();
+    if (!header || !subject || !editor || !selector)
       throw new Error('Workshop layout is missing');
     expect(subject.y).toBeGreaterThanOrEqual(header.y + header.height);
+    expect(subject.y + subject.height).toBeLessThanOrEqual(selector.y);
     expect(subject.y + subject.height).toBeLessThanOrEqual(editor.y);
     await expect(armor).toBeInViewport({ ratio: 1 });
     await expect(trim).toBeInViewport({ ratio: 1 });
@@ -76,6 +79,21 @@ test('Force paint persists in the Workshop and leaves the opposing preview and p
           : 'paint-workshop-390.png',
       ),
     });
+
+    // Tabbing back from paint must bring the controls above it into view.
+    await paint.focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(appearance).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    const equipment = viewer
+      .locator('summary')
+      .filter({ hasText: 'Equipment' });
+    await expect(equipment).toBeFocused();
+    await expect(equipment).toBeInViewport({ ratio: 1 });
+    const focused = await equipment.boundingBox();
+    const model = await studio.boundingBox();
+    if (!focused || !model) throw new Error('Missing equipment or model');
+    expect(focused.y).toBeGreaterThanOrEqual(model.y + model.height);
   }
   await viewer.getByRole('button', { name: 'Use Team Colors' }).click();
   await expect(paint).toHaveValue('team');

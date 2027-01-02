@@ -32,6 +32,9 @@ test.use({
       '--use-gl=angle',
       '--use-angle=swiftshader',
       '--enable-unsafe-swiftshader',
+      // Keep SwiftShader for Orbit. Rasterizing the 2D terrain through it
+      // can block the first Tabletop PNG readback for the entire model wait.
+      '--disable-gpu-rasterization',
     ],
   },
 });

@@ -131,6 +131,9 @@ export function ModelComparison({
   const forcePaint = useMiniaturePaint();
   const paint = side === GameSide.Player ? forcePaint : undefined;
   const [silhouette, setSilhouette] = useState(false);
+  // On a phone keep one model in sight while editing. Multiple views need
+  // the whole scroll area. Leave room under the pinned model for focus.
+  const pinOnPhone = !compare && !silhouette;
   // A stock version without its own print is drawn as in battle: its guns on
   // the bare body. Without its record there is only the print.
   const live =
@@ -238,7 +241,12 @@ export function ModelComparison({
           setSilhouette(false);
         }
       }}
-      className="bg-tactical-surface border-tactical-border rounded-box min-w-0 overflow-hidden border"
+      className={
+        'bg-tactical-surface border-tactical-border rounded-box min-w-0 overflow-clip border [--studio-height:min(70vw,29dvh)] ' +
+        (pinOnPhone
+          ? 'max-sm:[&_:focus-visible]:scroll-mt-[calc(var(--studio-height)+2.5rem)]'
+          : '')
+      }
     >
       <div className="flex flex-wrap items-center justify-between gap-2 p-3 sm:px-4 sm:py-4">
         <div>
@@ -272,6 +280,7 @@ export function ModelComparison({
         </div>
       </div>
       <ComparisonStage
+        pinOnPhone={pinOnPhone}
         angle={angle}
         rotate={rotate}
         reference={compare ? reference : undefined}
