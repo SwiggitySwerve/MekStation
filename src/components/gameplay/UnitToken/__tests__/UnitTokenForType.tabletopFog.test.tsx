@@ -48,6 +48,7 @@ const projection: ITabletopProjection = {
   center: liftedCenter,
   screen: liftedCenter,
   contains: () => true,
+  groundLookup: () => new Map(),
   baseClearance: () => 26.33,
 };
 

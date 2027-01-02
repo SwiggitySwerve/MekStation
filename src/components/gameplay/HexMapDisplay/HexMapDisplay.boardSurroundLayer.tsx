@@ -20,6 +20,7 @@ import {
   variantCountFor,
 } from '../terrain/TerrainCartography.model';
 import {
+  BOARD_SURROUND_BACKDROP,
   boardBoundaryLoops,
   boardSurroundCells,
   boardSurroundCoverRect,
@@ -35,9 +36,6 @@ import { TabletopSurround } from './HexMapDisplay.boardSurroundTabletopLayer';
 
 const ART_SIZE = 80;
 const ART_HALF = ART_SIZE / 2;
-
-/** Darkest tone of the surround; also the container backdrop. */
-export const BOARD_SURROUND_BACKDROP = '#111613';
 
 const BORDER = {
   shadow: { color: '#000000', width: 72, opacity: 0.6, blur: 12 },
@@ -243,10 +241,10 @@ export interface BoardSurroundLayerProps {
   readonly viewBox: string;
   /**
    * The tabletop projection when the camera is in tabletop mode. Replaces
-   * the traced border and glow with a quiet landscape and pit fills.
+   * the tiled field and the traced border with the land beyond the edge.
    */
   readonly tabletop?: ITabletopSurroundProjection | null;
-  /** Draws standing scenery (e.g. `TabletopScenery`) on a safe apron cell. */
+  /** Draws standing scenery (e.g. `TabletopScenery`) on the land near the edge. */
   readonly renderScenery?: (
     request: IBoardSurroundSceneryRequest,
   ) => React.ReactNode;
@@ -285,11 +283,9 @@ export const BoardSurroundLayer = React.memo(function BoardSurroundLayer({
   if (tabletop) {
     return (
       <TabletopSurround
-        uid={uid}
         hexes={hexes}
         terrainLookup={terrainLookup}
         cover={cover}
-        pathData={pathData}
         projection={tabletop}
         renderScenery={renderScenery}
       />

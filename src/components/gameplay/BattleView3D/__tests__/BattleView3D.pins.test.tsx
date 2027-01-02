@@ -20,10 +20,13 @@ import type { IFogContact, IFogViewState } from '@/types/gameplay/FogView';
 import { Facing, TerrainType } from '@/types/gameplay';
 
 import type { IMapPin } from '../../HexMapDisplay/MapPins';
+import type { MapPick } from '../../HexMapDisplay/useMapMenuTrigger';
 
 import { makeToken } from '../../HexMapDisplay/__tests__/mapFixtures.test-helpers';
+import { EDGE_LINE } from '../../HexMapDisplay/HexMapDisplay.boardSurroundLand';
 import { MapPinsContext } from '../../HexMapDisplay/MapPins';
 import { orbitMapBounds } from '../../overlays/orbitMapBounds';
+import { LAND_MESH_NAME } from '../BattleView3D.beyond';
 import { LEVEL_HEIGHT, hexToWorld } from '../battleView3d.model';
 import BattleView3DScene from '../BattleView3D.scene';
 
@@ -297,4 +300,160 @@ it('marks the hex of a unit the game master showed until it is found', async () 
 
   act(() => rerender(view([], { shown: { ...found, seen: true } })));
   await waitFor(() => expect(mark('shown')).toBeUndefined());
+});
+
+describe('the land past the edge', () => {
+  const land = () => mockDrawn.scene?.getObjectByName(LAND_MESH_NAME);
+  const openScene = async (
+    props: Partial<React.ComponentProps<typeof BattleView3DScene>> = {},
+  ) => {
+    const pick = React.createRef<MapPick>();
+    const onHexClick = jest.fn();
+    const view3d = render(
+      <BattleView3DScene
+        radius={2}
+        hexTerrain={[hill, lake]}
+        tokens={[]}
+        headingStep={0}
+        reducedMotion
+        onHeadingChange={jest.fn()}
+        onFrame={jest.fn()}
+        onContextLost={jest.fn()}
+        onHexClick={onHexClick}
+        pickRef={pick}
+        {...props}
+      />,
+    );
+    await waitFor(() => expect(land()).toBeDefined());
+    const canvas = view3d.container.querySelector('canvas')!;
+    canvas.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 800, height: 600 }) as DOMRect;
+    await waitFor(() => expect(pick.current?.(400, 300)).toBeTruthy());
+    return { ...view3d, canvas, onHexClick, pick: pick.current! };
+  };
+
+  /** Every 25 pixels of the canvas. */
+  const places = Array.from({ length: 31 }, (_, i) => 25 + i * 25).flatMap(
+    (x) => Array.from({ length: 23 }, (_, i) => [x, 25 + i * 25] as const),
+  );
+  const send = (
+    canvas: HTMLCanvasElement,
+    [x, y]: readonly [number, number],
+    ...types: readonly string[]
+  ) => {
+    for (const type of types) {
+      const event = new MouseEvent(type, { bubbles: true });
+      Object.defineProperties(event, {
+        offsetX: { value: x },
+        offsetY: { value: y },
+      });
+      fireEvent(canvas, event);
+    }
+  };
+  const CLICK = ['pointerdown', 'pointerup', 'click'];
+
+  it('takes no click and no hover, though hexes lie hidden behind it', async () => {
+    const onHexHover = jest.fn();
+    const { canvas, onHexClick, pick } = await openScene({ onHexHover });
+    const off = places.filter(([x, y]) => !pick(x, y));
+    const on = places.filter(([x, y]) => pick(x, y));
+    expect(on.length).toBeGreaterThan(50);
+    expect(off.length).toBeGreaterThan(100);
+    send(canvas, on[0], ...CLICK);
+    expect(onHexClick).toHaveBeenCalledTimes(1);
+    for (const place of off) send(canvas, place, ...CLICK);
+    expect(onHexClick).toHaveBeenCalledTimes(1);
+
+    send(canvas, on[0], 'pointermove');
+    expect(onHexHover).toHaveBeenLastCalledWith(pick(...on[0])!.hex);
+    for (const place of off) {
+      send(canvas, place, 'pointermove');
+      expect(onHexHover).toHaveBeenLastCalledWith(null);
+    }
+  });
+
+  it('is never taken for a unit', async () => {
+    // As many units as the land has hexes round the board, all on one hex.
+    const tokens = Array.from({ length: 42 }, (_, i) =>
+      makeToken({ unitId: `unit-${i}`, position: { q: 0, r: 0 } }),
+    );
+    const { pick } = await openScene({ tokens });
+    const units = places.filter(([x, y]) => pick(x, y)?.unitId);
+    expect(units.length).toBeGreaterThan(0);
+    for (const [x, y] of units) {
+      expect(Math.abs(x - 400)).toBeLessThan(130);
+      expect(Math.abs(y - 300)).toBeLessThan(150);
+    }
+  });
+
+  it('draws in few calls, without shadows, and only its ground is there for the pointer', async () => {
+    await openScene();
+    const group = land()!.parent!;
+    const rays = new THREE.Raycaster(
+      new THREE.Vector3(8, 30, 0),
+      new THREE.Vector3(0, -1, 0),
+    );
+    group.updateWorldMatrix(true, true);
+    const hit = rays.intersectObject(group, true);
+    expect(new Set(hit.map(({ object }) => object.name))).toEqual(
+      new Set([LAND_MESH_NAME]),
+    );
+    let drawnMeshes = 0;
+    group.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      drawnMeshes++;
+      expect([object.castShadow, object.receiveShadow]).toEqual([false, false]);
+    });
+    expect(drawnMeshes).toBeLessThan(16);
+  });
+
+  it('draws the line where play ends, and gives everything back', async () => {
+    const { unmount } = await openScene();
+    const lines: THREE.Mesh[] = [];
+    land()!.parent!.traverse((object) => {
+      if (object.name === 'battle-view-3d-edge' && object instanceof THREE.Mesh)
+        lines.push(object);
+    });
+    expect(
+      lines.map(({ material }) => {
+        const { color, linewidth } = material as unknown as {
+          color: THREE.Color;
+          linewidth: number;
+        };
+        return { colour: `#${color.getHexString()}`, width: linewidth };
+      }),
+    ).toEqual(EDGE_LINE);
+    const ground = (land() as THREE.InstancedMesh)
+      .material as THREE.ShaderMaterial;
+    const freed = jest.fn();
+    for (const held of [
+      ground,
+      ground.uniforms.groundMap.value as THREE.Texture,
+      ...lines.flatMap(({ geometry, material }) => [
+        geometry,
+        material as THREE.Material,
+      ]),
+    ])
+      (held as THREE.EventDispatcher<{ dispose: object }>).addEventListener(
+        'dispose',
+        () => freed(held),
+      );
+    unmount();
+    // One geometry serves both lines.
+    await waitFor(() =>
+      expect(new Set(freed.mock.calls.map(([held]) => held)).size).toBe(5),
+    );
+  });
+
+  it('fades into the colour behind it', async () => {
+    await openScene();
+    const { beyondHaze } = (
+      (land() as THREE.InstancedMesh).material as THREE.ShaderMaterial
+    ).uniforms;
+    const behind = mockDrawn.scene!.background as THREE.Color;
+    const [r, g, b] = (beyondHaze.value as number[]).map((c) =>
+      Math.round(c * 255),
+    );
+    expect(behind.getHex()).toBe((r << 16) + (g << 8) + b);
+  });
 });

@@ -5,9 +5,18 @@
  */
 import * as THREE from 'three';
 
+import type { ILandBeyond } from '../HexMapDisplay/HexMapDisplay.boardSurroundLand';
 import type { IGroundTexture } from './groundTexture';
 
+import {
+  BEYOND_FRAGMENT,
+  BEYOND_TONE,
+  BEYOND_VERTEX,
+  beyondUniforms,
+} from './beyondMaterial';
+
 const vertexShader = `
+  ${BEYOND_VERTEX}
   varying vec3 vPoint;
   varying vec3 vNormal;
   varying float vLip;
@@ -22,6 +31,9 @@ const vertexShader = `
     #ifdef USE_INSTANCING_COLOR
       vTint = instanceColor;
     #endif
+    #ifdef BEYOND
+      vBeyond = beyondShade(vPoint.xz);
+    #endif
     gl_Position = projectionMatrix * modelViewMatrix * point;
   }
 `;
@@ -34,6 +46,7 @@ const fragmentShader = `
   varying vec3 vNormal;
   varying float vLip;
   varying vec3 vTint;
+  ${BEYOND_FRAGMENT}
 
   void main() {
     vec4 ink = texture2D(groundMap, (vPoint.xz - bounds.xy) * bounds.zw);
@@ -49,8 +62,10 @@ const fragmentShader = `
       vec3 earth = vec3(0.25, 0.155, 0.086) * (sun + grain);
       colour = mix(colour * sun, earth, smoothstep(0.015, 0.09, vLip));
     }
-    gl_FragColor = vec4(colour * vTint, opacity);
+    colour *= vTint;
+    gl_FragColor = vec4(colour, opacity);
     #include <colorspace_fragment>
+    ${BEYOND_TONE}
   }
 `;
 
@@ -60,7 +75,10 @@ interface IGroundMaterials {
   readonly map: THREE.DataTexture;
 }
 
-export function groundMaterials(image: IGroundTexture): IGroundMaterials {
+export function groundMaterials(
+  image: IGroundTexture,
+  beyond?: ILandBeyond,
+): IGroundMaterials {
   const { data, width, height, x, z, scale } = image;
   const map = new THREE.DataTexture(data, width, height);
   map.colorSpace = THREE.SRGBColorSpace;
@@ -78,7 +96,9 @@ export function groundMaterials(image: IGroundTexture): IGroundMaterials {
         groundMap: { value: map },
         bounds: { value: bounds },
         opacity: { value: opacity },
+        ...(beyond && beyondUniforms(beyond)),
       },
+      defines: beyond ? { BEYOND: '' } : {},
       transparent: opacity < 1,
       depthWrite: opacity === 1,
     });

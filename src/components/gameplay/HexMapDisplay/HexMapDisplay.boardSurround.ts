@@ -24,6 +24,9 @@ import { resolveTerrainStack } from '../terrain/TerrainArtLayer.model';
 import { projectMapPoint } from './projection';
 import { hexToPixel } from './renderHelpers';
 
+/** Darkest tone of the surround; also the container backdrop. */
+export const BOARD_SURROUND_BACKDROP = '#111613';
+
 /** Rings of cell-by-cell continuation before the tiled field takes over. */
 export const BOARD_SURROUND_RING_COUNT = 4;
 

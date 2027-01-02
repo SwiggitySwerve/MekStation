@@ -1,7 +1,7 @@
 /**
  * Tests: one tabletop tile. Walls appear only on camera-facing edges to
- * lower ground at every heading, the real board edge gets a dark-and-gold
- * rim, water gets a shore, roads connect, all art except walls ignores
+ * lower ground at every heading, the real board edge gets the line
+ * where play ends, water gets a shore, roads connect, all art except walls ignores
  * the pointer, and the shared defs mount once.
  * @spec docs/features/playing-a-battle.md
  */
@@ -15,6 +15,7 @@ import type {
   MapIsometricRotationStep,
 } from '@/types/gameplay';
 
+import { EDGE_LINE } from '@/components/gameplay/HexMapDisplay/HexMapDisplay.boardSurroundLand';
 import {
   generateHexesInRadius,
   hexPath,
@@ -153,24 +154,25 @@ describe('TabletopTile', () => {
       expect(flat.queryByTestId('tabletop-cast-shadow')).toBeNull();
     },
   );
-  it('gives the real board edge a gold-and-dark rim with plinth walls', () => {
+  it('draws the line where play ends on the real board edge, and no cliff there', () => {
     const edgeHex = { q: 0, r: 2 };
     const rows = lookup(terrain(0, 2, 1), terrain(0, 0, -1));
-    const { getByTestId, container } = renderTile(edgeHex, rows, 0);
+    const { getByTestId } = renderTile(edgeHex, rows, 0);
     const tile = getByTestId('tabletop-tile-0-2');
-    expect(tile.getAttribute('data-tabletop-rim')).not.toBe('');
-    expect(getByTestId('tabletop-tile-rim')).toBeInTheDocument();
-    const rimWalls = container.querySelectorAll('[data-wall-kind="rim"]');
-    expect(rimWalls.length).toBeGreaterThan(0);
-    // Plinth reaches one level below the lowest top plus the plinth depth.
-    const projection = createTabletopProjection(hexes, rows, 0);
-    const expected = projection.lift(edgeHex) - projection.lift(origin) + 9;
-    for (const wall of Array.from(rimWalls)) {
-      expect(Number(wall.getAttribute('data-wall-drop'))).toBeCloseTo(
-        expected,
-        2,
-      );
-    }
+    expect(tile.getAttribute('data-tabletop-rim')).toBe('0,1,2');
+    const lines = Array.from(getByTestId('tabletop-tile-rim').children);
+    expect(lines.map((line) => line.getAttribute('stroke'))).toEqual(
+      EDGE_LINE.map(({ colour }) => colour),
+    );
+    // Of one width on the screen at every zoom, light within its dark border.
+    for (const line of lines)
+      expect(line).toHaveAttribute('vector-effect', 'non-scaling-stroke');
+    const [border, core] = lines.map((l) =>
+      Number(l.getAttribute('stroke-width')),
+    );
+    expect(core).toBeLessThan(border);
+    // The land goes on at the height of the edge: no face toward south.
+    expect(tile.getAttribute('data-tabletop-walls')).not.toMatch(/1/);
   });
 
   it('keeps the edge trim off an interior hex', () => {

@@ -10,9 +10,13 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 import { getPrimaryTerrainFeature } from '@/utils/gameplay/terrainMovementCost';
 import { isHeldAboveWater } from '@/utils/gameplay/waterDepth';
 
+import {
+  groundWithLand,
+  landBeyond,
+  type ILandBeyond,
+} from '../HexMapDisplay/HexMapDisplay.boardSurroundLand';
 import { generateHexesInRadius } from '../HexMapDisplay/renderHelpers';
 import { canopyDensity } from '../tabletop/sceneryModel';
-import { tabletopChannels, tabletopHex } from '../tabletop/tabletopColor';
 import { tabletopShoreEdges } from '../tabletop/TabletopTile.model';
 import {
   tabletopSurfaceFor,
@@ -68,6 +72,8 @@ export interface IBoard3D {
   readonly floorY: number;
   /** Distance from the board centre to the furthest hex centre. */
   readonly extent: number;
+  /** What goes on past the edge: drawn, never played on. */
+  readonly beyond: ILandBeyond;
 }
 
 /** Elevation at the surface, independent of the thickness of the water mesh. */
@@ -97,17 +103,6 @@ export function terrainColour(terrain: IHexTerrain | undefined): string {
     .fill;
 }
 
-/** Carry the board's palette into the space outside the playable hexes. */
-export function boardGroundColour(board: IBoard3D): string {
-  if (!board.hexes.length) return terrainColour(undefined);
-  const channels = [0, 0, 0];
-  for (const { surface } of board.hexes) {
-    const rgb = tabletopChannels(surface.fill);
-    for (let i = 0; i < 3; i++) channels[i] += rgb[i];
-  }
-  return tabletopHex(channels.map((c) => c / board.hexes.length));
-}
-
 /** Three trees for each level of woods or jungle. */
 const TREES_PER_LEVEL = 3;
 
@@ -132,39 +127,22 @@ export function buildBoard3D(
     if (!coords.has(key)) coords.set(key, terrain.coordinate);
   });
 
+  // The ground past the edge decides where a shore or a road ends.
+  const playable = [...coords.values()];
+  const beyond = landBeyond(playable, terrainByKey);
+  const ground = groundWithLand(playable, terrainByKey);
   const hexes: IBoardHex3D[] = [];
   let minTop = 0;
   let extent = 0;
-  coords.forEach((coordinate, key) => {
-    const terrain = terrainByKey.get(key);
-    const feature = getPrimaryTerrainFeature(terrain);
-    const elevation = terrain?.elevation ?? 0;
-    const terrainType = feature?.type ?? TerrainType.Clear;
-    const surface = tabletopSurfaceFor(coordinate, terrain);
-    const features = terrain?.features ?? [];
-    const depth = isHeldAboveWater(features)
-      ? 0
-      : (features.find((f) => f.type === TerrainType.Water)?.level ?? 0);
-    const topY = (elevation - depth) * LEVEL_HEIGHT;
-    const world = hexToWorld(coordinate);
-    minTop = Math.min(minTop, topY);
-    extent = Math.max(extent, Math.hypot(world.x, world.z));
-    hexes.push({
+  coords.forEach((coordinate) => {
+    const hex = boardHex3D(
       coordinate,
-      key,
-      world,
-      topY,
-      colour: surface.fill,
-      terrainType,
-      terrain,
-      surface,
-      links: surface.road
-        ? routedDirections(roadLinkDirections(coordinate, terrainByKey))
-        : [],
-      shores: surface.water ? tabletopShoreEdges(coordinate, terrainByKey) : [],
-      waterSurfaceY: surface.water ? elevation * LEVEL_HEIGHT : null,
-      treeCount: canopyDensity(features) * TREES_PER_LEVEL,
-    });
+      terrainByKey.get(coordToKey(coordinate)),
+      ground,
+    );
+    minTop = Math.min(minTop, hex.topY);
+    extent = Math.max(extent, Math.hypot(hex.world.x, hex.world.z));
+    hexes.push(hex);
   });
 
   const byKey = new Map(hexes.map((hex) => [hex.key, hex]));
@@ -173,5 +151,63 @@ export function buildBoard3D(
     byKey,
     floorY: minTop - PRISM_FLOOR_LEVELS * LEVEL_HEIGHT,
     extent,
+    beyond,
   };
+}
+
+/** One hex as the 3D view draws it. */
+function boardHex3D(
+  coordinate: IHexCoordinate,
+  terrain: IHexTerrain | undefined,
+  ground: ReadonlyMap<string, IHexTerrain>,
+): IBoardHex3D {
+  const feature = getPrimaryTerrainFeature(terrain);
+  const elevation = terrain?.elevation ?? 0;
+  const surface = tabletopSurfaceFor(coordinate, terrain);
+  const features = terrain?.features ?? [];
+  const depth = isHeldAboveWater(features)
+    ? 0
+    : (features.find((f) => f.type === TerrainType.Water)?.level ?? 0);
+  return {
+    coordinate,
+    key: coordToKey(coordinate),
+    world: hexToWorld(coordinate),
+    topY: (elevation - depth) * LEVEL_HEIGHT,
+    colour: surface.fill,
+    terrainType: feature?.type ?? TerrainType.Clear,
+    terrain,
+    surface,
+    links: surface.road
+      ? routedDirections(roadLinkDirections(coordinate, ground))
+      : [],
+    shores: surface.water ? tabletopShoreEdges(coordinate, ground) : [],
+    waterSurfaceY: surface.water ? elevation * LEVEL_HEIGHT : null,
+    treeCount: canopyDensity(features) * TREES_PER_LEVEL,
+  };
+}
+
+const landBoards = new WeakMap<ILandBeyond, IBoard3D>();
+
+/** The land past the edge as a board of its own, so that the same paint, roads
+ * and trees draw it. Its `byKey` also knows the hexes of the board. Smoke or
+ * mines make a new board before the same land, which then stays as drawn. */
+export function landBoard3D(board: IBoard3D): IBoard3D {
+  const { beyond } = board;
+  const known = landBoards.get(beyond);
+  if (known) return known;
+  const ground = new Map(beyond.terrain);
+  for (const { key, terrain } of board.hexes)
+    if (terrain) ground.set(key, terrain);
+  const hexes = beyond.cells.map((cell) =>
+    boardHex3D({ q: cell.q, r: cell.r }, cell.terrain, ground),
+  );
+  const byKey = new Map(board.byKey);
+  let floorY = board.floorY;
+  for (const hex of hexes) {
+    byKey.set(hex.key, hex);
+    floorY = Math.min(floorY, hex.topY - LEVEL_HEIGHT);
+  }
+  const land = { ...board, hexes, byKey, floorY };
+  landBoards.set(beyond, land);
+  return land;
 }
