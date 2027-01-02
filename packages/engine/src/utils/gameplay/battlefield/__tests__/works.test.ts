@@ -3,6 +3,7 @@ import type { IBattlefield, MapSide } from '@/types/battlefield/Battlefield';
 import type { ISiteProfile, Landform } from '@/types/battlefield/SiteProfile';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
+import { isBunker } from '@/types/gameplay/Bunker';
 import { type IHexTerrain, TerrainType } from '@/types/gameplay/TerrainTypes';
 import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
@@ -16,7 +17,6 @@ import {
 } from '@/utils/gameplay/mapRadii';
 import { createGridFromHexTerrain } from '@/utils/gameplay/sessionTerrain';
 import { getTargetCoverInfo } from '@/utils/gameplay/terrainCover';
-import { isBunker } from '@/utils/terrain/bunker';
 
 import { boardOf, coordOf } from '../board';
 import { startRowsOf } from '../crossing';
@@ -29,14 +29,19 @@ import { joinRows, openLanes } from '../lanes';
 import { mixSeed } from '../mixSeed';
 import { worksRefusal } from '../pairs';
 import { readRecipe, recipeText } from '../recipe';
+import { newWork } from '../settlement/site';
 import { layWorks } from '../works';
 import { findLine, frontOf, mayBuild } from '../worksLine';
 import { TRIAL_SITES } from './trialSites';
 
 type HexagonRadius = (typeof SUPPORTED_MAP_RADII)[number];
 
+const bare = (landform: Landform) =>
+  ({ landform, settlement: 'none' }) as const;
 const SITES = Object.entries(TRIAL_SITES)
-  .filter(([landform]) => !worksRefusal(landform as Landform, hexagonOf(8)))
+  .filter(
+    ([landform]) => !worksRefusal(bare(landform as Landform), hexagonOf(8)),
+  )
   .flatMap(([landform, waters]) =>
     Object.entries(waters).map(
       ([water, site]) => [`${landform} ${water}`, site] as const,
@@ -60,6 +65,12 @@ const make = (
     throw new Error(`seed ${seed}: ${JSON.stringify(result.faults)}`);
   return result.battlefield;
 };
+
+const isRampart = ({ features }: IHexTerrain) =>
+  features.some(({ type }) => type === TerrainType.Rampart);
+/** The ramparts of a finished map, as its ground names them. */
+const rampartsIn = (hexes: readonly IHexTerrain[]) =>
+  hexes.filter(isRampart).map(({ coordinate }) => coordinate);
 
 /** Hexes held by the line, ramparts at most, gaps at least and bunkers, by radius. */
 const AMOUNTS = {
@@ -103,7 +114,7 @@ const laid = (
   const level = Int16Array.from(draft.level);
   const woods = Uint8Array.from(draft.woods);
   const works = layWorks(
-    draft,
+    newWork(draft, new SeededRandom(0)),
     ramparts(holder),
     new SeededRandom(mixSeed(mixSeed(seed, k), 0x3a7)),
   );
@@ -118,7 +129,7 @@ describe.each(SITES)('ramparts on %s', (_, site) => {
   it.each(SUPPORTED_MAP_RADII)(
     'keeps every guarantee and lies before its holder, radius %i',
     (radius) => {
-      if (worksRefusal(site.landform, hexagonOf(radius))) return;
+      if (worksRefusal(site, hexagonOf(radius))) return;
       const { ramparts: most, gaps, bunkers } = AMOUNTS[radius];
       const { north, south } = boardOf(hexagonOf(radius)).rows;
       const seeds = radius > 8 ? 12 : 40;
@@ -135,7 +146,7 @@ describe.each(SITES)('ramparts on %s', (_, site) => {
           faults: [],
         });
         // In front of the start row and on this side of the middle.
-        for (const { r } of [...works!.ramparts, ...works!.gaps])
+        for (const { r } of [...rampartsIn(hexes), ...works!.gaps])
           expect({
             at,
             r,
@@ -145,7 +156,7 @@ describe.each(SITES)('ramparts on %s', (_, site) => {
         expect(works!.gaps.length).toBeGreaterThanOrEqual(gaps);
         const board = boardOf(hexagonOf(radius));
         const pieces = piecesOf(
-          works!.ramparts.map(({ q, r }) => board.at(q, r)),
+          rampartsIn(hexes).map(({ q, r }) => board.at(q, r)),
           board,
         ).map(({ length }) => length);
         expect(pieces.length).toBeGreaterThanOrEqual(1);
@@ -367,7 +378,7 @@ it.each(
           [],
         );
         const start = needs.rows[holder];
-        for (const { r } of works?.ramparts ?? [])
+        for (const { r } of rampartsIn(hexes))
           expect(r * start > 0 && Math.abs(r) < Math.abs(start)).toBe(true);
         return works ? [] : [`${needs.rows.south} ${holder} ${seed}`];
       }),
@@ -411,7 +422,7 @@ const lineOn = (site: ISiteProfile, seed: number, radius: HexagonRadius) => {
   );
   openLanes(draft);
   joinRows(draft);
-  const front = frontOf(draft, sideOf(seed));
+  const front = frontOf(newWork(draft, new SeededRandom(0)), sideOf(seed));
   const line = findLine(
     front,
     new SeededRandom(mixSeed(mixSeed(seed, 0), 0x3a7)),
@@ -466,7 +477,8 @@ it('leaves a way open where a lane crosses the line', () => {
 it('draws the works from their own stream', () => {
   for (const [, site] of SITES)
     for (let seed = 1; seed <= 5; seed++) {
-      const { works, tries, worksDropped } = make(site, seed, 8, 'south');
+      const map = make(site, seed, 8, 'south');
+      const { works, tries, worksDropped } = map;
       if (worksDropped) continue;
       // The try that was kept need not be the last one.
       const own = range(tries).map((k) => {
@@ -475,13 +487,17 @@ it('draws the works from their own stream', () => {
           hexes.map((i) => coordOf(draft.board, i));
         return (
           byItself && {
-            ramparts: at(byItself.ramparts),
+            // In the order of the map, where the hexes name them.
+            ramparts: at(byItself.ramparts.toSorted((a, b) => a - b)),
             bunkers: at(byItself.bunkers),
             gaps: at(byItself.gaps),
           }
         );
       });
-      expect(own).toContainEqual(works);
+      expect(own).toContainEqual({
+        ramparts: rampartsIn(map.hexes),
+        ...works,
+      });
     }
 });
 
@@ -686,7 +702,7 @@ describe('the recipe', () => {
         water,
       };
       const asked = { site, seed: 1, radius, works: ramparts('south') };
-      expect(worksRefusal(landform, hexagonOf(radius))).toBe(text);
+      expect(worksRefusal(bare(landform), hexagonOf(radius))).toBe(text);
       expect(generateBattlefield(asked)).toMatchObject({
         ok: false,
         faults: [{ guarantee: 'board_format', text }],
@@ -708,7 +724,7 @@ describe('the recipe', () => {
     const site = TRIAL_SITES.valley!.river!;
     const long = { site, seed: 1, ...RECTANGLE_SIZES.long };
     const asked = { ...long, works: ramparts('south') };
-    expect(worksRefusal('valley', RECTANGLE_SIZES.long)).toBe(text);
+    expect(worksRefusal(bare('valley'), RECTANGLE_SIZES.long)).toBe(text);
     expect(generateBattlefield(asked)).toMatchObject({
       ok: false,
       faults: [{ guarantee: 'board_format', text }],
@@ -721,11 +737,11 @@ describe('the recipe', () => {
 
   it('are laid on plains of every size, on larger hills and valleys', () => {
     for (const radius of SUPPORTED_MAP_RADII) {
-      expect(worksRefusal('plain', hexagonOf(radius))).toBeUndefined();
+      expect(worksRefusal(bare('plain'), hexagonOf(radius))).toBeUndefined();
       for (const landform of ['hills', 'valley'] as const)
-        expect(worksRefusal(landform, hexagonOf(radius)) === undefined).toBe(
-          radius >= 8,
-        );
+        expect(
+          worksRefusal(bare(landform), hexagonOf(radius)) === undefined,
+        ).toBe(radius >= 8);
     }
   });
 });
@@ -749,15 +765,29 @@ it('warns of the ground only, not of the works', () => {
   }
 });
 
+// The second pair is the same map with clear ground in place of each rampart:
+// the mark is all that a rampart adds beside its level.
 it.each([
-  ['plain none', [1733485005, 3835078649]],
-  ['hills none', [2664946294, 1006254127]],
-  ['valley river', [1699043271, 3274298677]],
-])('lays the pinned ramparts on %s', (name, hashes) => {
+  ['plain none', [1973477816, 2695217075], [1733485005, 3835078649]],
+  ['hills none', [3012667194, 769375473], [2664946294, 1006254127]],
+  ['valley river', [3226588863, 1888514315], [1699043271, 3274298677]],
+])('lays the pinned ramparts on %s', (name, marked, unmarked) => {
   const site = SITES.find(([known]) => known === name)![1];
+  const maps = [1, 2].map((seed) => make(site, seed, 12, 'south').hexes);
+  const hash = (hexes: readonly IHexTerrain[]) =>
+    identitySeed(JSON.stringify(hexes));
+  for (const hex of maps.flat().filter(isRampart))
+    expect(hex.features).toEqual([{ type: TerrainType.Rampart, level: 1 }]);
   expect(
-    [1, 2].map((seed) =>
-      identitySeed(JSON.stringify(make(site, seed, 12, 'south').hexes)),
+    maps.map((hexes) =>
+      hash(
+        hexes.map((hex) =>
+          isRampart(hex)
+            ? { ...hex, features: [{ type: TerrainType.Clear, level: 0 }] }
+            : hex,
+        ),
+      ),
     ),
-  ).toEqual(hashes);
+  ).toEqual(unmarked);
+  expect(maps.map(hash)).toEqual(marked);
 });

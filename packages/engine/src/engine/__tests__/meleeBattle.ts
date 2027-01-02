@@ -61,10 +61,12 @@ export function playerKick({ session }: MeleeBattle) {
 }
 
 /** What the computer does in the attacker's place: battle, then simulator. */
-export function computerAttacks({ session, attacker }: MeleeBattle) {
+export function computerAttacks(
+  { session, attacker }: MeleeBattle,
+  grid = createRecoveredGridFromSession(session.getSession()),
+) {
   const live = session.getSession();
   const { units } = live.currentState;
-  const grid = createRecoveredGridFromSession(live);
   const botPlayer = new BotPlayer(new SeededRandom(1));
   const choice = chooseAIPhysicalAttack({
     session: live,

@@ -30,17 +30,21 @@ export interface IBattlefieldSize {
 /** The side of a map's two that starts in the rows below 0, or above. */
 export type MapSide = 'north' | 'south';
 
+/** The field works a map can be asked for; bunkers come with both. */
+export const WORKS_KINDS = ['ramparts', 'ramparts_and_trenches'] as const;
+
 /** Field works a map is asked to have. */
 export interface IWorksRequest {
-  readonly kind: 'ramparts';
+  readonly kind: (typeof WORKS_KINDS)[number];
   /** The side that starts behind them. */
   readonly holder: MapSide;
 }
 
-/** The field works on a map, each hex in one list only. */
+/**
+ * The field works on a map, each hex in one list only. Ramparts and infantry
+ * trenches are in none: their hexes say so themselves.
+ */
 export interface IFieldWorks {
-  /** Banks a level high, in pieces of 2 to 4 hexes. */
-  readonly ramparts: readonly IHexCoordinate[];
   readonly bunkers: readonly IHexCoordinate[];
   /** Hexes of the line left open: where a lane or road crosses, and others. */
   readonly gaps: readonly IHexCoordinate[];
@@ -94,13 +98,15 @@ export interface IBattlefieldRecipe extends IBattlefieldRequest {
 
 /**
  * What a map must have before anybody sees it. In the order they are checked.
- * `ridge` is asked of mountains only, `works` of a map asked to have them.
+ * `ridge` is asked of mountains only, `settlement` of a site with one, `works` of
+ * a map asked to have them.
  */
 export const GUARANTEES = [
   'works',
   'water',
   'ridge',
   'buildings',
+  'settlement',
   'start_room',
   'walker_routes',
   'tracked_route',
@@ -192,14 +198,16 @@ export interface IBattlefield {
   readonly warnings: readonly FigureWarning[];
   /** Attempts used, those with what was left out counted too. */
   readonly tries: number;
-  /** No even map came in the tries, so this is the first playable one. */
+  /** One side has more height, woods or water than is allowed; no try was better. */
   readonly uneven: boolean;
-  /** The town did not fit, so the ground stands without it. */
+  /** The settlement did not fit, so the ground stands without it. */
   readonly settlementDropped: boolean;
   /** The works laid; absent when none were asked for or they were dropped. */
   readonly works?: IFieldWorks;
   /** The works did not fit, so the ground stands without them. Else absent. */
   readonly worksDropped?: true;
+  /** The ramparts were laid, but no trench asked for with them fitted. Else absent. */
+  readonly trenchesDropped?: true;
 }
 
 export type BattlefieldResult =

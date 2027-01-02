@@ -118,7 +118,11 @@ it.each([
     (radius) => ['plain', 'none', radius, 'south'] as const,
   ),
   ...SUPPORTED_MAP_RADII.filter(
-    (radius) => !worksRefusal('hills', hexagonOf(radius)),
+    (radius) =>
+      !worksRefusal(
+        { landform: 'hills', settlement: 'none' },
+        hexagonOf(radius),
+      ),
   ).map((radius) => ['hills', 'lake', radius, 'north'] as const),
 ])(
   'starts whole forces of 12 on open ground: %s %s, radius %i, ramparts %s',

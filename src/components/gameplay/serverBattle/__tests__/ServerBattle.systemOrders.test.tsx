@@ -11,6 +11,10 @@ import type { ICampaignBattle } from '@/lib/campaign/battle/campaignBattle';
 
 import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurface';
 import {
+  toMoveOf,
+  tunnelBattle,
+} from '@/engine/__tests__/tunnelBattle.test-helpers';
+import {
   opponentId,
   playerId,
 } from '@/lib/campaign/battle/__tests__/campaignBattleFixture';
@@ -375,6 +379,43 @@ it('sends the supercharger order from the board of an online battle', async () =
     expect.objectContaining({
       type: 'activateMovementEnhancement',
       payload: { unitId: playerId, enhancement: 'Supercharger' },
+    }),
+  );
+});
+
+it('sends the exit of a tunnel from the board of an online battle', async () => {
+  const { battle, exits, units } = tunnelBattle();
+  toMoveOf(battle);
+  const session = battle.getSession();
+  const onSendGameIntent = jest.fn(() => true);
+  render(
+    <NetworkedGameSurface
+      fitViewport
+      mirrorSession={session}
+      mirrorEvents={session.events}
+      verifiedLocalSide={GameSide.Player}
+      playerId="seat"
+      seats={[]}
+      status="ready"
+      pausedInfo={null}
+      closedInfo={null}
+      intentError={null}
+      onClearIntentError={jest.fn()}
+      onSendGameIntent={onSendGameIntent}
+      playerAdapted={units}
+    />,
+  );
+  const enter = { name: 'Enter Tunnel' };
+  await userEvent.click(screen.getByRole('button', enter));
+  // The only exit is chosen; nothing is sent before the player confirms it.
+  expect(screen.getByRole('radio')).toBeChecked();
+  expect(onSendGameIntent).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', enter));
+  expect(onSendGameIntent).toHaveBeenCalledTimes(1);
+  expect(onSendGameIntent).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: 'enterTunnel',
+      payload: { unitId: 'mole', exit: exits[0] },
     }),
   );
 });

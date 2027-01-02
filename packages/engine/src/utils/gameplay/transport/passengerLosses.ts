@@ -22,6 +22,7 @@ import { FiringArc, GameEventType, MovementType } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import type { D6Roller } from '../diceTypes';
+import type { IStandField } from '../movement/standRoom';
 
 import { selectSlotFromLocation } from '../criticalHitResolution/selection';
 import { createEventBase } from '../gameEvents/base';
@@ -38,10 +39,10 @@ import { movementModeForPath } from '../movement/mode';
 import { isLargeSupportTank } from '../movement/stacking';
 import { resolveNativeMeleeHitEvents } from '../nativeAttackHitEvents';
 import { directionFromAdjacent } from '../physicalAttacks/displacementValidationCore';
-import { getOffRefusal, type ICargoField } from './cargoOrder';
+import { getOffRefusal } from './cargoOrder';
 import { passengersOf } from './passengers';
 
-type IScene = Pick<ICargoField, 'grid' | 'movementByUnit'> & {
+type IScene = Pick<IStandField, 'grid' | 'movementByUnit'> & {
   readonly d6Roller: D6Roller;
 };
 

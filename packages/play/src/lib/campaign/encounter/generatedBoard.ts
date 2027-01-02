@@ -28,7 +28,10 @@ export { GENERATOR_VERSION, originOf };
 const NUMBERS = 4;
 
 /** The recipe of its origin holds the number really used. */
-export type IGeneratedBoard = IStoredMap;
+export interface IGeneratedBoard extends IStoredMap {
+  /** The site's settlement did not fit, so the map has none. */
+  readonly settlementDropped?: true;
+}
 
 /** Whether `board` is, hex for hex, a map `generatedBoard` made of this site. */
 export function isMapOfSite(
@@ -70,7 +73,12 @@ export function generatedBoard({
       { site, seed: (seed + next) >>> 0, radius },
       needs,
     );
-    if (made.ok) return storedMapOf(made.battlefield);
+    if (!made.ok) continue;
+    const { battlefield } = made;
+    return {
+      ...storedMapOf(battlefield),
+      ...(battlefield.settlementDropped && { settlementDropped: true }),
+    };
   }
   return undefined;
 }

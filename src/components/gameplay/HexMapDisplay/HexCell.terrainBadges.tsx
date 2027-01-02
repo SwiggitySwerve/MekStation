@@ -81,6 +81,8 @@ const TERRAIN_BADGES_BY_TYPE: Readonly<Record<string, string>> = {
   mines: 'MIN',
   fire: 'FIR',
   smoke: 'SMK',
+  trench: 'TRN',
+  rampart: 'RMP',
 };
 
 interface TerrainElevationProjectionMetadata {

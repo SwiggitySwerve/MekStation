@@ -25,6 +25,8 @@ import {
 } from '@/utils/terrain/terrainVisualMap';
 
 import { mixTabletopColor } from '../tabletop/tabletopColor';
+import { hasRampart } from './RampartBank';
+import { hasTrench } from './TrenchLine';
 
 /** Rooftop layouts drawn for each building class. */
 export const BUILDING_VARIANT_COUNT = 3;
@@ -195,7 +197,12 @@ export function featureTextureSymbolId(type: TerrainType): string {
 export function needsIllustratedGround(
   features: readonly ITerrainFeature[] | undefined,
 ): boolean {
-  return hasRoadSurface(features) || featureTextureTypes(features).length > 0;
+  return (
+    hasRoadSurface(features) ||
+    featureTextureTypes(features).length > 0 ||
+    hasTrench(features) ||
+    hasRampart(features)
+  );
 }
 
 /** Sunlit ground, the wash of every level up to this one. */
@@ -270,6 +277,8 @@ export function reliefFor(
 function featureIsFullyDrawn(feature: ITerrainFeature): boolean {
   if (FEATURE_TEXTURE_TYPE_SET.has(feature.type)) return true;
   if (ROAD_SURFACE_TYPES.has(feature.type)) return true;
+  if (feature.type === TerrainType.Trench) return true;
+  if (feature.type === TerrainType.Rampart) return true;
   if (feature.type === TerrainType.Water) return feature.level <= 2;
   if (feature.type === TerrainType.Building) return feature.level <= 4;
   return visualKeyFor(feature.type, feature.level) !== null;

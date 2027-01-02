@@ -32,7 +32,10 @@ import { MissionReadinessPanel } from '../../../components/campaign/missionLaunc
 import { ArrivalNotes, arrivalSummary, chanceFacts } from './ArrivalNotes';
 import { battleFacts, battleGround } from './missionContractDisplay';
 import { groundWords, MissionGroundControl } from './MissionGroundControl';
-import { MissionHiddenControl } from './MissionHiddenControl';
+import {
+  MissionHiddenControl,
+  MissionHiddenWords,
+} from './MissionHiddenControl';
 import {
   type MissionGround,
   missionMap,
@@ -428,7 +431,9 @@ export function CoopMissionLaunchSurface({
             />
           )}
           {children}
-          {!guest && (
+          {guest ? (
+            <MissionHiddenWords hidden={battleOpen ? '' : hidden} />
+          ) : (
             <MissionHiddenControl
               hidden={hidden}
               disabled={isLaunching}

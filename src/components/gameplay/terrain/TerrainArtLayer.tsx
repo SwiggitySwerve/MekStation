@@ -5,7 +5,7 @@
  * 1. Elevation shading
  * 2. Shared ground colour, then base terrain art
  * 3. Feature textures (fields, sand, swamp, ...) and roads
- * 4. Secondary terrain art (woods, buildings, rubble)
+ * 4. Secondary terrain art (woods, buildings, rubble), then a trench over it
  * 5. Elevation relief wash
  * 6. Contour edges on elevation transitions
  * 7. Pale inner print edge
@@ -41,6 +41,7 @@ import {
   surfaceKindFor,
 } from '../tabletop/TabletopTile.surface';
 import { GroundTexture } from './GroundTexture';
+import { hasRampart, RampartBank } from './RampartBank';
 import {
   TerrainBaseLayer,
   TerrainContourLines,
@@ -58,6 +59,7 @@ import {
   roadLinkDirections,
 } from './TerrainCartography.model';
 import { TerrainRoadNetwork } from './TerrainRoadNetwork';
+import { hasTrench, TrenchLine } from './TrenchLine';
 
 export interface TerrainArtLayerProps {
   /** The hex being rendered. */
@@ -189,6 +191,9 @@ export const TerrainArtLayer = React.memo(function TerrainArtLayer({
         />
       )}
       <TerrainSecondaryLayer hex={hex} x={x} y={y} stack={stack} />
+      {hasRampart(terrain?.features) && <RampartBank x={x} y={y} />}
+      {/* Over the roofs, which from above would hide most of the line. */}
+      {hasTrench(terrain?.features) && <TrenchLine x={x} y={y} />}
       <TerrainReliefWash
         hex={hex}
         pathD={pathD}

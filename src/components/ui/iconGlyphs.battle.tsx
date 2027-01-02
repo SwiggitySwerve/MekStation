@@ -158,6 +158,9 @@ export const battleGlyphs = {
       <rect x="10" y="5" width="4" height="3" />
     </g>
   ),
+  tunnel: <path d="M3 21V11a9 9 0 0118 0v10zM8 21v-8a4 4 0 018 0v8" />,
+  'tunnel-in': <path d="M3 21V11a9 9 0 0118 0v10M12 8v12m-4-4 4 4 4-4" />,
+  'tunnel-out': <path d="M3 21V11a9 9 0 0118 0v10M12 21V9m-4 4 4-4 4 4" />,
   jam: <path d="M2 7h11v5H8l-1.5 6H3l1.2-6H2V7ZM16 6.5l6 6m0-6-6 6" />,
   shock: <path d="M2 4v16M22 4v16M4 12h4l2-6 4 12 2-6h4" />,
   hand: (

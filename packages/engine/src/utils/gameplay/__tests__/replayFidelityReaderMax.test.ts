@@ -21,7 +21,7 @@ const stamped = (version: unknown) => [
 
 describe('stored-log reader maximum', () => {
   it('this build declares its reader maximum on the wire', () => {
-    expect(REPLAY_FIDELITY_READER_MAX_QUERY).toBe('replayFidelityReaderMax=4');
+    expect(REPLAY_FIDELITY_READER_MAX_QUERY).toBe('replayFidelityReaderMax=5');
   });
 
   it.each([
@@ -29,6 +29,7 @@ describe('stored-log reader maximum', () => {
     ['1', 1],
     ['3', 3],
     ['4', 4],
+    ['5', 5],
   ])('parses %j as %s', (value, expected) => {
     expect(parseReplayFidelityReaderMax(value)).toBe(expected);
   });
@@ -58,7 +59,7 @@ describe('log version accessor', () => {
   });
 
   it('reads a stamp up to the maximum and refuses above it', () => {
-    for (const version of [2, 3, 4]) {
+    for (const version of [2, 3, 4, 5]) {
       expect(readLogReplayFidelityVersion(stamped(version))).toBe(version);
       expect(() =>
         readLogReplayFidelityVersion(stamped(version), version - 1),
@@ -84,7 +85,7 @@ describe('route gate predicate', () => {
     expect(isReplayLogAboveReaderMax(unstamped, 1)).toBe(false);
   });
 
-  it.each([1, 2, 3, 4])(
+  it.each([1, 2, 3, 4, 5])(
     'refuses a stamp above max %i whatever malformed stamp precedes or follows it',
     (max) => {
       const malformed = stamped('x');

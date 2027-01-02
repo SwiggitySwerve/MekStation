@@ -8,27 +8,30 @@ import {
   TERRAIN_LAYER_ORDER,
   WATER_DEPTH_COLORS,
 } from '@/constants/terrain';
-import { type IHexCoordinate, type IHexGrid } from '@/types/gameplay';
+import { type IHexGrid } from '@/types/gameplay';
+import { isBunker } from '@/types/gameplay/Bunker';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { type PreviewGround } from '@/utils/gameplay/battlefield/previewGround';
 import { sizeOfGrid } from '@/utils/gameplay/boardShape';
 import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 import { getPrimaryTerrainFeatureFromTerrainTag } from '@/utils/gameplay/terrainMovementCost';
-import { isBunker } from '@/utils/terrain/bunker';
 
 import { homeHeading } from './HexMapDisplay/projection';
 import { mixTabletopColor } from './tabletop/tabletopColor';
 import { tabletopDirectionForEdge } from './tabletop/TabletopTile.model';
+import { hasRampart } from './terrain/RampartBank';
+import { hasTrench } from './terrain/TrenchLine';
 
 /** A step down: 1 level, 2 (no vehicle climbs it), 3 or more (no 'Mech walks it). */
 export type EdgeStep = 1 | 2 | 3;
 
 /** Field works, drawn with a mark of their own. */
-export type WorksPart = 'rampart' | 'bunker';
+export type WorksPart = 'rampart' | 'bunker' | 'tunnel';
 const WORKS_LABELS: Readonly<Record<WorksPart, string>> = {
   rampart: 'Rampart',
   bunker: 'Bunker',
+  tunnel: 'Tunnel Entrance',
 };
 
 export interface IPictureHex {
@@ -42,6 +45,8 @@ export interface IPictureHex {
   readonly ice: boolean;
   /** Drawn as ice: nothing stands on the ice. Fill, name and key read this. */
   readonly frozen: boolean;
+  /** A trench is dug here too; its mark is drawn under that of the hex. */
+  readonly trench?: true;
   /** Water of depth 0 with nothing over it. */
   readonly ford: boolean;
   /** The ground a small mark names, where the fill shows the height only. */
@@ -124,6 +129,7 @@ const MARKED_GROUND: ReadonlySet<TerrainType> = new Set([
   TerrainType.Snow,
   TerrainType.Mines,
   TerrainType.Smoke,
+  TerrainType.Trench,
 ]);
 
 const EDGE_LABELS: Readonly<Record<EdgeStep, string>> = {
@@ -187,8 +193,15 @@ function terrainLabel(terrain: TerrainType): string {
   return terrain.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-/** The ground of a hex as words, with the depth of its water. */
+/** The ground of a hex as words, with the depth of its water and its trench. */
 export function hexName(hex: IPictureHex): string {
+  if (!hex.trench) return groundName(hex);
+  return hex.terrain === TerrainType.Clear && !hex.frozen && !hex.works
+    ? terrainLabel(TerrainType.Trench)
+    : `${groundName(hex)}, ${terrainLabel(TerrainType.Trench)}`;
+}
+
+function groundName(hex: IPictureHex): string {
   if (hex.works) return WORKS_LABELS[hex.works];
   if (icedWater(hex)) return `Ice over Water, Depth ${hex.depth}`;
   if (hex.frozen) return terrainLabel(TerrainType.Ice);
@@ -202,14 +215,21 @@ function pictureHexes(
   grid: IHexGrid,
   top: number,
   ground: PreviewGround,
-  ramparts: ReadonlySet<string>,
 ): IPictureHex[] {
   const { flat } = GROUND_COLORS[ground];
+  const entrances = new Set(
+    grid.tunnels?.flatMap((tunnel) => tunnel.entrances.map(coordToKey)),
+  );
   return Array.from(grid.hexes.values(), (hex) => {
     const features = terrainFeaturesFromString(hex.terrain);
-    const terrain =
+    const main =
       getPrimaryTerrainFeatureFromTerrainTag(hex.terrain)?.type ??
       TerrainType.Clear;
+    // Both have a mark of their own and lie in clear ground.
+    const terrain =
+      main === TerrainType.Trench || main === TerrainType.Rampart
+        ? TerrainType.Clear
+        : main;
     // Depth and ice come from the whole stack: ice lies over its water.
     const depth = features.find((f) => f.type === TerrainType.Water)?.level;
     const ice = features.some((f) => f.type === TerrainType.Ice);
@@ -225,8 +245,10 @@ function pictureHexes(
     // Woods and buildings above ice are drawn as themselves.
     const frozen = ice && TERRAIN_LAYER_ORDER[terrain] <= 1;
     const works = features.some(isBunker)
-      ? 'bunker'
-      : ramparts.has(coordToKey(hex.coord))
+      ? entrances.has(coordToKey(hex.coord))
+        ? 'tunnel'
+        : 'bunker'
+      : hasRampart(features)
         ? 'rampart'
         : undefined;
     const mark = frozen
@@ -257,6 +279,8 @@ function pictureHexes(
       depth,
       ice,
       frozen,
+      // Absent without one, so that such a picture is the one it always was.
+      ...(hasTrench(features) && { trench: true as const }),
       ford: water && depth === 0,
       // Works say what the hex is, so nothing lies under their mark.
       mark: works ? undefined : mark,
@@ -282,9 +306,10 @@ function keyEntries(hexes: readonly IPictureHex[], clear: string): IKeyEntry[] {
   });
   const entries = Object.values(TerrainType).flatMap((type) => {
     // A frozen hex is keyed as ice, whatever lies in it.
-    const here = hexes.filter(
-      (hex) =>
-        !hex.works && (hex.frozen ? TerrainType.Ice : hex.terrain) === type,
+    const here = hexes.filter((hex) =>
+      type === TerrainType.Trench
+        ? hex.trench
+        : !hex.works && (hex.frozen ? TerrainType.Ice : hex.terrain) === type,
     );
     if (type === TerrainType.Water) {
       // Depths of 3 and more are drawn alike and keyed once.
@@ -332,7 +357,7 @@ function keyEntries(hexes: readonly IPictureHex[], clear: string): IKeyEntry[] {
       ),
     );
   }
-  for (const works of ['rampart', 'bunker'] as const) {
+  for (const works of ['rampart', 'bunker', 'tunnel'] as const) {
     if (!hexes.some((hex) => hex.works === works)) continue;
     entries.push({
       id: `works-${works}`,
@@ -359,25 +384,18 @@ function keyEntries(hexes: readonly IPictureHex[], clear: string): IKeyEntry[] {
 
 /**
  * The hexes of `grid` as they are drawn, with the key and the levels present.
- * `ground` colours clear and marked hexes; it changes no hex. The grid knows a
- * rampart as height only, so the caller says where one lies.
+ * `ground` colours clear and marked hexes; it changes no hex.
  */
 export function pictureOf(
   grid: IHexGrid,
   ground: PreviewGround = 'grass',
-  ramparts: readonly IHexCoordinate[] = [],
 ): IMapPicture {
   const present = Array.from(
     new Set(Array.from(grid.hexes.values(), (hex) => hex.elevation)),
   ).sort((a, b) => a - b);
   const top = present.at(-1) ?? 0;
   const { flat } = GROUND_COLORS[ground];
-  const hexes = pictureHexes(
-    grid,
-    top,
-    ground,
-    new Set(ramparts.map(coordToKey)),
-  );
+  const hexes = pictureHexes(grid, top, ground);
   const levels = present.map((level) => ({
     level,
     fill: shaded(flat, level, top, ground),

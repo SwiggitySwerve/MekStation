@@ -12,7 +12,7 @@ import type {
 
 import { HEX_SIZE } from '@/constants/hexMap';
 import { GameSide, TerrainType } from '@/types/gameplay';
-import { bunkerAt } from '@/utils/terrain/bunker';
+import { bunkerAt } from '@/types/gameplay/Bunker';
 
 import { makeToken } from '../../HexMapDisplay/__tests__/mapFixtures.test-helpers';
 import {

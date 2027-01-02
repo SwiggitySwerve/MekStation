@@ -7,8 +7,8 @@
 import type { IHexTerrain, ITerrainFeature } from '@/types/gameplay';
 
 import { TerrainType } from '@/types/gameplay';
+import { isBunker } from '@/types/gameplay/Bunker';
 import { foliageLevel } from '@/utils/gameplay/foliage';
-import { isBunker } from '@/utils/terrain/bunker';
 
 import { populateScenery } from './sceneryPopulate';
 import { createSceneryRandom, type ISceneryRandom } from './sceneryRandom';

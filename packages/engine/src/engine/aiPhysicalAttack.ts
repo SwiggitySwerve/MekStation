@@ -17,6 +17,7 @@ import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks';
 
 import { GameEventType } from '@/types/gameplay';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
+import { shelterFromMelee } from '@/utils/gameplay/buildingShelter';
 import { isHeldInGrapple } from '@/utils/gameplay/chainWhipHold';
 import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
 import { declarePhysicalAttack } from '@/utils/gameplay/gameSessionPhysical';
@@ -223,6 +224,7 @@ export function shouldAIDodge(
       // Platoons and squads have no melee attack to dodge.
       !isSmallUnit(enemy) &&
       isAdjacentEnemy(unit, enemy) &&
+      !(input.grid && shelterFromMelee(input.grid, enemy, unit) === 'closed') &&
       (isActivationComplete(enemy)
         ? physicalAttackDeclarationsForTurn(events, state.turn, enemy.id).some(
             ({ targetId }) => targetId === unit.id,

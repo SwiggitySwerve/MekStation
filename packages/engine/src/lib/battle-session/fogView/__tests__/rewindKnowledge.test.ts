@@ -292,6 +292,52 @@ describe('a secret order', () => {
   });
 });
 
+describe('the exit of a tunnel', () => {
+  const SEEN = { q: 0, r: 4 };
+  const UNSEEN = { q: 0, r: -8 };
+  const went = (events: readonly IGameEvent[], exit: object) =>
+    then(
+      then(events, GameEventType.UnitWentBelow, {
+        unitId: 'red-2',
+        tunnelId: 'north',
+        entrance: { q: -3, r: -5 },
+      }),
+      GameEventType.TunnelExitChosen,
+      { unitId: 'red-2', exit, due: 2 },
+    );
+  const came = (events: readonly IGameEvent[], position: object) =>
+    then(events, GameEventType.UnitCameUp, {
+      unitId: 'red-2',
+      position,
+      facing: 3,
+    });
+  const secret = {
+    kind: 'arrival',
+    unitId: 'red-2',
+    hex: SEEN,
+    given: { sequence: 3, turn: 1, phase: GamePhase.WeaponAttack },
+  };
+
+  it('is named for the side that saw the unit come up since', () => {
+    const trip = came(went(OPENING, SEEN), SEEN);
+    expect(learned(BLUE, trip, 3).secrets).toEqual([secret]);
+    // Before the order there was nothing to know.
+    expect(learned(BLUE, trip, 1).secrets).toEqual([]);
+    expect(learned(RED, trip, 3).secrets).toEqual([]);
+  });
+
+  it('is not named for a side that did not see it', () => {
+    const trip = came(went(OPENING, UNSEEN), UNSEEN);
+    expect(learned(BLUE, trip, 3).secrets).toEqual([]);
+  });
+
+  it('is no secret any more once the unit came up by then', () => {
+    const first = came(went(OPENING, SEEN), SEEN);
+    const again = came(went(first, SEEN), SEEN);
+    expect(learned(BLUE, again, first.length - 1).secrets).toEqual([]);
+  });
+});
+
 describe('a hidden minefield', () => {
   const HEX = { q: 2, r: 5 };
   const FIELD = {

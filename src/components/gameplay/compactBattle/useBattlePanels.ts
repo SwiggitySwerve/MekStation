@@ -37,6 +37,7 @@ export interface IBattlePanels {
   readonly setMap: BattlePanelHost;
   readonly setTools: BattlePanelHost;
   readonly setEquipment: BattlePanelHost;
+  readonly setShortcut: BattlePanelHost;
   readonly setShotDetails: BattlePanelHost;
   readonly setMenu: BattlePanelHost;
   readonly setFacing: BattlePanelHost;
@@ -103,6 +104,7 @@ export function useBattlePanels(
   const phone = !!view.phoneLayout;
   const [tools, setTools] = useState<HTMLDivElement | null>(null);
   const [equipment, setEquipment] = useState<HTMLDivElement | null>(null);
+  const [shortcut, setShortcut] = useState<HTMLDivElement | null>(null);
   const [shotDetails, setShotDetails] = useState<HTMLDivElement | null>(null);
   const [map, setMap] = useState<HTMLDivElement | null>(null);
   const [mapSection, setMapSection] = useState<MapSection>('View');
@@ -375,6 +377,7 @@ export function useBattlePanels(
       phone,
       tools,
       equipment,
+      shortcut,
       shotDetails,
       showPanel: show,
       panelOpener: opener,
@@ -413,6 +416,7 @@ export function useBattlePanels(
     setMap,
     setTools,
     setEquipment,
+    setShortcut,
     setShotDetails,
     setMenu,
     setFacing,

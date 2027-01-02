@@ -3,9 +3,11 @@ import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
 import { ROAD_LEVEL_GRAVEL } from '@/utils/gameplay/movement/terrainRules';
 
+import type { ISettlementWork } from './settlement/site';
+
 import { nearestTo, ROW_HEIGHT, withoutLoops } from './board';
-import { isDrivable, roadWork } from './convoyWay';
-import { type IBattlefieldDraft, between, range } from './draft';
+import { isDrivable } from './convoyWay';
+import { between, range } from './draft';
 import { isClimb } from './pairs';
 import { grade, layRoad, route } from './settlement/roads';
 import { smooth } from './slopes';
@@ -23,7 +25,8 @@ const BEND_EVERY = 8;
  * one level for each hex at most. Returns what says, on the map as it then is,
  * whether wheels can take every step of it both ways.
  */
-export function layClimbRoad(draft: IBattlefieldDraft): () => boolean {
+export function layClimbRoad(work: ISettlementWork): () => boolean {
+  const { draft } = work;
   const { board, random } = draft;
   const { rows, halfLong, halfWide } = board;
   const long = rows.south - rows.north;
@@ -42,7 +45,6 @@ export function layClimbRoad(draft: IBattlefieldDraft): () => boolean {
       open,
     ),
   );
-  const work = roadWork(draft, stops[0]!);
   const edge = (row: number) => (i: number) =>
     board.r[i] === row ? 0 : Infinity;
   const legs = [
@@ -65,5 +67,6 @@ export function layClimbRoad(draft: IBattlefieldDraft): () => boolean {
     grade(work);
     smooth(draft);
   }
-  return () => legs.every(({ length }) => length > 0) && isDrivable(work);
+  return () =>
+    legs.every(({ length }) => length > 0) && isDrivable(draft, work.links);
 }

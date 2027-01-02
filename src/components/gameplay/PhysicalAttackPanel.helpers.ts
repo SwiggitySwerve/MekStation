@@ -80,7 +80,7 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
   TargetPushingAnotherMek: 'Target is pushing another unit',
   AttackerTargetOfDisplacementAttack: 'Attacker is already being displaced',
   TargetAirborne: 'Target is airborne',
-  TargetInsideBuilding: 'Target is inside another building',
+  TargetInsideBuilding: 'Target is inside a building',
   InvalidPhysicalTarget: 'Target cannot be attacked physically',
   TargetBuilding: 'Cannot push buildings or fuel tanks',
   SelfTarget: 'Cannot target self',

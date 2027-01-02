@@ -1,6 +1,7 @@
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 import type { IC3NetworkState } from '@/utils/gameplay/c3Network';
 
+import { MEKSTATION_TUNNELS } from '@/types/battlefield/Tunnel';
 import {
   GameEventType,
   GamePhase,
@@ -16,12 +17,12 @@ import {
   type IRepresentedGroundObjectState,
   type IRepresentedMinefieldState,
 } from '@/types/gameplay';
-import {
-  LIVE_TURN_RELEASE,
-  RECORDED_BATTLE_RELEASE,
-} from '@/types/gameplay/ReplayFidelityVersion';
 
-import { readBattleOpening, battleConfigForRecording } from '../battleOpening';
+import {
+  readBattleOpening,
+  battleConfigForRecording,
+  openingStamp,
+} from '../battleOpening';
 import { searchlightOpening } from '../searchlights';
 import { withStartHexes } from '../startHexes';
 import { badAirOpening } from '../thinAir';
@@ -38,6 +39,7 @@ interface ICreateGameCreatedEventInput {
   readonly objectives?: Record<string, IObjectiveMarker>;
   readonly mission?: IGameCreatedPayload['mission'];
   readonly hexTerrain?: readonly IHexTerrain[];
+  readonly tunnels?: IGameCreatedPayload['tunnels'];
   readonly c3Network?: IC3NetworkState;
   readonly groundObjects?: Record<string, IRepresentedGroundObjectState>;
   readonly minefields?: Readonly<Record<string, IRepresentedMinefieldState>>;
@@ -54,14 +56,20 @@ interface ICreateGameCreatedEventInput {
 export function createGameCreatedEvent(
   input: ICreateGameCreatedEventInput,
 ): IGameEvent {
+  const config = battleConfigForRecording(input.config, input.gameId);
+  const tunnels =
+    input.tunnels?.length && config.optionalRules.includes(MEKSTATION_TUNNELS)
+      ? { tunnels: input.tunnels }
+      : {};
   const opening: IGameCreatedPayload = {
-    replayFidelityVersion: input.sequencedTurns
-      ? LIVE_TURN_RELEASE.writer
-      : RECORDED_BATTLE_RELEASE.writer,
-    ...(input.sequencedTurns
-      ? { turnSequence: 'alternating' as const }
-      : { meleeDamageOnce: true as const }),
-    config: battleConfigForRecording(input.config, input.gameId),
+    ...openingStamp({
+      config,
+      hexTerrain: input.hexTerrain,
+      ...tunnels,
+      sequencedTurns: input.sequencedTurns ?? false,
+    }),
+    ...(input.sequencedTurns ? {} : { meleeDamageOnce: true as const }),
+    config,
     units: input.units,
     ...searchlightOpening(input.config),
     ...badAirOpening(input.config),
@@ -75,6 +83,7 @@ export function createGameCreatedEvent(
     ...(input.hexTerrain !== undefined && input.hexTerrain.length > 0
       ? { hexTerrain: input.hexTerrain }
       : {}),
+    ...tunnels,
     ...(input.objectives !== undefined &&
     Object.keys(input.objectives).length > 0
       ? { objectives: input.objectives }

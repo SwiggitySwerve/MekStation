@@ -51,6 +51,8 @@ it('starts a new match once the contract counts the last one', async () => {
   const first = await launch(request);
   // The next battle has its own ground; nobody may read the old one there.
   expect(entry.getHostChoices('mission-1').ground).toBeUndefined();
+  // So the host's next word is news to the players, even an empty one.
+  expect(entry.setHostChoices('mission-1', {})).toBe(true);
   expect(await launch(request)).toBe(first);
 
   const contract = createContract({

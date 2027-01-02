@@ -1,9 +1,16 @@
 /** What the ground panel says where there is no map to show, and why. */
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 
 import { galateaSite } from '@/lib/campaign/encounter/__tests__/contractSite.test-helpers';
+import { generatedBoard } from '@/lib/campaign/encounter/generatedBoard';
 import {
   type IMissionBoard,
   mapQuestion,
@@ -69,6 +76,27 @@ it('names no ground to a guest once the battle has its own map', async () => {
   expect(panel).toHaveTextContent('The map comes with the battle.');
   expect(panel).not.toHaveTextContent(/Tropical|Plain|River/);
   expect(screen.queryByTestId('map-size')).toBeNull();
+});
+
+it('says when the town is missing on the map drawn, and only there', async () => {
+  const site = await galateaSite();
+  const dropped = 'The town did not fit, so the map has no buildings.';
+  const { board, origin } = generatedBoard({
+    site: site.profile,
+    seed: site.seed,
+    radius: 8,
+  })!;
+  const drawn = {
+    shown: { board, origin, dropped },
+    drawing: false,
+    broke: false,
+    retry: jest.fn(),
+  };
+  await show({ drawn });
+  expect(screen.getByText(dropped)).toBeVisible();
+  cleanup();
+  await show({ drawn, hostGround: 'Light Woods' });
+  expect(screen.queryByText(dropped)).toBeNull();
 });
 
 it('says why a climate cannot be and reads the star map again', async () => {

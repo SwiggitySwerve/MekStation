@@ -71,9 +71,12 @@ export interface IDraftWorks extends ILaidWorks {
   readonly before: readonly IHexTerrain[];
 }
 
-/** The hexes of field works by index. */
+/**
+ * The hexes of field works by index, and every hex of the line they stand on.
+ * `ramparts` are banks a level high, in pieces of 2 to 4 hexes.
+ */
 export type ILaidWorks = {
-  readonly [part in keyof IFieldWorks]: readonly number[];
+  readonly [part in keyof IFieldWorks | 'ramparts' | 'way']: readonly number[];
 };
 
 /** What is laid on a hex on top of the ground: road, bridge, building, fuel tank. */

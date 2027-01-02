@@ -194,6 +194,7 @@ export function registryForHost(
     getParticipationRecords: () => [],
     getHostChoices: () => ({}),
     setHostChoices: () => false,
+    forgetHostChoices: () => undefined,
     advanceRevision: () => undefined,
     setActiveBranch: () => undefined,
     hasReconciledBattle: () => false,

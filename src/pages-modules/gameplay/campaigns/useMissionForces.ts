@@ -41,8 +41,16 @@ export type MissionForcePick = Pick<
 >;
 
 const COMMAND_HQ: MissionForcePick = { choice: 'command-hq' };
+const keyOf = ({
+  ground,
+  climate,
+  hidden,
+  battleId,
+  later,
+}: MissionHostChoices) =>
+  JSON.stringify([ground, climate, hidden, battleId, later]);
 /** The key of the choices when the host has made none. */
-const NO_CHOICES = JSON.stringify([undefined, undefined]);
+const NO_CHOICES = keyOf({});
 
 /**
  * The host starts with the main force, or the first that has units and none
@@ -117,7 +125,7 @@ export function useMissionForces(
   );
   const choicesRef = useRef(choices);
   choicesRef.current = choices;
-  const choicesKey = JSON.stringify([choices.ground, choices.later]);
+  const choicesKey = keyOf(choices);
   const choicesKeyRef = useRef(choicesKey);
   choicesKeyRef.current = choicesKey;
   const sentChoicesRef = useRef(NO_CHOICES);
@@ -238,10 +246,15 @@ export function useMissionForces(
           sendAskedForOthers();
           // The answer to a pick sent before the connection dropped may be lost,
           // and a server that restarted has forgotten the choices. Sent now, it
-          // waits and goes out right behind the rejoin.
+          // waits and goes out right behind the rejoin. A guest asks in any case:
+          // the host can have chosen something else meanwhile.
           const offReconnecting = transport.onReconnecting?.((dropped) => {
             if (!dropped) return;
-            if (askedRef.current || choicesKeyRef.current !== NO_CHOICES)
+            if (
+              seat.role === 'guest' ||
+              askedRef.current ||
+              choicesKeyRef.current !== NO_CHOICES
+            )
               sendOwnPick();
             sendAskedForOthers();
           });
@@ -314,6 +327,9 @@ export function useMissionForces(
               playerId: message.playerId,
               role: message.role,
               ground: message.ground,
+              climate: message.climate,
+              hidden: message.hidden,
+              battleId: message.battleId,
               later: message.later,
               ...pick,
             });

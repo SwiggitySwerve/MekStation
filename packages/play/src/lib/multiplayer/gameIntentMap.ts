@@ -46,6 +46,7 @@ import {
   UnitOrderIntentSchema,
   FlyIntentSchema,
   ArrivalHexIntentSchema,
+  EnterTunnelIntentSchema,
   C3NetworkIntentSchema,
   DeclareResultIntentSchema,
   HostedConcedeIntentSchema,
@@ -144,6 +145,11 @@ export interface IChooseC3NetworkPayload {
 export interface IChooseArrivalHexPayload {
   readonly unitId: string;
   readonly hex: IHexCoordinate | null;
+}
+
+export interface IEnterTunnelPayload {
+  readonly unitId: string;
+  readonly exit: IHexCoordinate;
 }
 
 export interface ISwitchStealthArmorPayload {
@@ -392,6 +398,13 @@ export function gmCorrectionIntent(
   return { type: 'gmCorrection', payload, authorPeerId };
 }
 
+export function enterTunnelIntent(
+  authorPeerId: string,
+  payload: IEnterTunnelPayload,
+): IGameIntent {
+  return { type: 'enterTunnel', payload, authorPeerId };
+}
+
 // Server-wire translation
 
 /**
@@ -436,6 +449,7 @@ const SERVER_INTENT_MAPPERS: Partial<
   fly: parsedAs('Fly', FlyIntentSchema),
   chooseC3Network: parsedAs('ChooseC3Network', C3NetworkIntentSchema),
   chooseArrivalHex: parsedAs('ChooseArrivalHex', ArrivalHexIntentSchema),
+  enterTunnel: parsedAs('EnterTunnel', EnterTunnelIntentSchema),
   declareAttack: parsedAs('Attack', AttackIntentSchema),
   declareHexAttack: parsedAs('HexAttack', HexAttackIntentSchema),
   strafe: parsedAs('Strafe', StrafeIntentSchema),

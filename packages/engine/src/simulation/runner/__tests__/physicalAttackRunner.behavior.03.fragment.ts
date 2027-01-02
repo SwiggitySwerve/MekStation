@@ -70,12 +70,6 @@ it.each<{
     },
   },
   {
-    name: 'rejects injected physical declarations against targets inside another building before side effects',
-    attackType: 'kick',
-    location: 'TargetInsideBuilding',
-    options: { target: { occupiedBuildingId: 'building-east' } },
-  },
-  {
     name: 'rejects injected physical declarations against airborne targets before side effects',
     attackType: 'kick',
     location: 'TargetAirborne',

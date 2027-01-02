@@ -2,6 +2,7 @@
  * Game session lifecycle event payloads
  */
 
+import type { ITunnel } from '@/types/battlefield/Tunnel';
 import type { IBattleMission } from '@/types/scenario/BattleMission';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 import type { IC3NetworkState } from '@/utils/gameplay/c3Network';
@@ -57,8 +58,12 @@ export interface IEncounterMeta {
 export interface IGameCreatedPayload {
   /** Producer-rules version; absent historical values read as 1 without backfill. */
   readonly replayFidelityVersion?: ReplayFidelityVersion;
-  /** Required by producer 4. A version edit alone cannot opt an older save in. */
-  readonly turnSequence?: 'alternating';
+  /**
+   * The order of play. Producer 4 requires `alternating` and producer 5 either
+   * name; a producer 3 battle has six phases and cannot carry it. A version
+   * edit alone cannot opt an older save in.
+   */
+  readonly turnSequence?: 'alternating' | 'six-phase';
   /**
    * The producer resolves each declaration as it makes it: its log holds no
    * PhaseChanged and no lock event, and movement heat arrives with the Heat
@@ -110,6 +115,8 @@ export interface IGameCreatedPayload {
    * clear maps so legacy/event-light sessions keep their compact seed.
    */
   readonly hexTerrain?: readonly IHexTerrain[];
+  /** Only in a battle with the rule `mekstation_tunnels` on a map that has some. */
+  readonly tunnels?: readonly ITunnel[];
   /**
    * Explicit session-authored C3/C3i network snapshot. Carried on the seed
    * event so replay/deriveState can reconstruct authored network formation

@@ -2,6 +2,9 @@ import type { AppIconName } from '@/components/ui/AppIcon';
 import type {
   IBlueShieldCheckedPayload,
   IArrivalHexChosenPayload,
+  ITunnelExitChosenPayload,
+  IUnitCameUpPayload,
+  IUnitWentBelowPayload,
   IC3NetworkChosenPayload,
   ICoolingFlawCheckedPayload,
   IDesignatorMarkerAppliedPayload,
@@ -431,6 +434,37 @@ function buildRow(
         actor,
         text: 'C3',
         target: unit(peerId),
+      };
+    }
+    case GameEventType.UnitWentBelow: {
+      const { entrance } = event.payload as Partial<IUnitWentBelowPayload>;
+      if (!entrance) return undefined;
+      return {
+        icon: 'status',
+        sign: 'tunnel-in',
+        actor,
+        text: `${entrance.q},${entrance.r}`,
+      };
+    }
+    case GameEventType.TunnelExitChosen: {
+      const { exit, due } = event.payload as Partial<ITunnelExitChosenPayload>;
+      if (!exit) return undefined;
+      return {
+        icon: 'status',
+        sign: 'location',
+        actor,
+        text: `Up at ${exit.q},${exit.r}`,
+        result: `End of Round ${due}`,
+      };
+    }
+    case GameEventType.UnitCameUp: {
+      const { position } = event.payload as Partial<IUnitCameUpPayload>;
+      if (!position) return undefined;
+      return {
+        icon: 'status',
+        sign: 'tunnel-out',
+        actor,
+        text: `${position.q},${position.r}`,
       };
     }
     case GameEventType.ArrivalHexChosen: {

@@ -12,9 +12,9 @@ import type {
   IWorksRequest,
 } from '@/types/battlefield/Battlefield';
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
-import type { IHexTerrain } from '@/types/gameplay/TerrainTypes';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
+import { type IHexTerrain, TerrainType } from '@/types/gameplay/TerrainTypes';
 import { sizeOf, storedSize } from '@/utils/gameplay/boardShape';
 
 import { boardOf, coordOf } from './board';
@@ -42,10 +42,12 @@ import { guaranteeFaults } from './guarantees';
 import { joinRows, openLanes } from './lanes';
 import { mixSeed } from './mixSeed';
 import { canMake, isClimb, sizeRefusal, worksRefusal } from './pairs';
+import { layOutSettlement } from './settlement';
+import { type ISettlementWork, newWork } from './settlement/site';
 import { ridgeFaults } from './shapes/mountains';
 import { clearRocks } from './slopes';
 import { isLake, waterFaults } from './water';
-import { layWorks } from './works';
+import { digTrenches, layWorks } from './works';
 
 export { GENERATOR_VERSION };
 
@@ -60,9 +62,20 @@ export interface ITry {
   faults(): readonly IGuaranteeFault[];
   /**
    * Asked of a try without faults: how much too much the forces see of each
-   * other where they start, 0 where that is fine.
+   * other where they start, 0 where that is fine and 1 at most.
    */
-  exposed?(): number;
+  readonly exposed?: () => number;
+  /**
+   * Whether the finished map favours one side, asked once it has no fault. Only
+   * a town asks: it can stand in one side's way.
+   */
+  readonly lopsided?: () => boolean;
+  /**
+   * Digs the trenches asked for. Called on the try that was taken, so that the
+   * trees they clear cannot change which one that is: its other works lie as
+   * without trenches.
+   */
+  readonly dig?: () => void;
 }
 
 /**
@@ -76,7 +89,13 @@ const TRIES = 8;
 /** And with works, as small hills with a dry bed have room for them in one try of six. */
 const WORKS_TRIES = 24;
 
-/** How much a try is to be avoided: ice on a start row before unevenness. */
+/** The step of `mixSeed` for the stream of a settlement. */
+const SETTLEMENT = 0x5e7;
+
+/**
+ * How much a try is to be avoided before it is finished: ice on a start row
+ * before unevenness. A lopsided town adds as much as unevenness.
+ */
 const drawbacks = ({ iced, uneven }: ITry): number =>
   (iced ? 2 : 0) + (uneven ? 1 : 0);
 
@@ -91,35 +110,39 @@ export function pickTry(
   // Uneven and iced starts are preferences and no conditions: as a condition 105 of 25,065
   // measured seeds had no map, as a preference 6 had none, all of them coast at
   // radius 5, which is not offered.
-  let kept: { readonly found: ITry; readonly exposed: number } | undefined;
+  let kept: { readonly attempt: ITry; readonly toAvoid: number } | undefined;
   let last: readonly IGuaranteeFault[] = [];
   for (let k = 0; k < most; k++) {
     const attempt = makeTry(k);
     // Only a try with less to be avoided can still win over the kept one.
-    const less = kept ? drawbacks(kept.found) - drawbacks(attempt) : 1;
-    if (less < 0 || (less === 0 && !kept?.exposed)) continue;
+    if (kept && drawbacks(attempt) >= kept.toAvoid) continue;
     last = attempt.faults();
     if (last.length > 0) continue;
-    const exposed = attempt.exposed?.() ?? 0;
-    if (drawbacks(attempt) + exposed === 0)
-      return { found: attempt, tries: k + 1, last };
-    if (less > 0 || exposed < kept!.exposed) kept = { found: attempt, exposed };
+    const toAvoid =
+      drawbacks(attempt) +
+      (attempt.lopsided?.() ? 1 : 0) +
+      (attempt.exposed?.() ?? 0);
+    if (toAvoid === 0) return { found: attempt, tries: k + 1, last };
+    if (!kept || toAvoid < kept.toAvoid) kept = { attempt, toAvoid };
   }
-  return { ...(kept && { found: kept.found }), tries: most, last };
+  return { ...(kept && { found: kept.attempt }), tries: most, last };
 }
 
 /** The step of a try's seed that makes the random stream of its works. */
 const WORKS_STREAM = 0x3a7;
+/** And that of its trenches. */
+const TRENCH_STREAM = 0x7d1;
 
 /** Lays the works of a try, or says that they do not fit. */
 function worksFaults(
-  draft: IBattlefieldDraft,
+  work: ISettlementWork,
   works: IWorksRequest | undefined,
   random: () => SeededRandom,
 ): readonly IGuaranteeFault[] {
   if (!works) return [];
+  const { draft } = work;
   const before = hexesOf(draft);
-  const laid = layWorks(draft, works, random());
+  const laid = layWorks(work, works, random());
   if (!laid)
     return [{ guarantee: 'works', text: 'There is no room for the ramparts.' }];
   draft.works = { ...laid, before };
@@ -136,6 +159,9 @@ function tryOf(
   const size = sizeOf(request);
   const random = new SeededRandom(mixSeed(seed, k));
   const draft = makeGround(site, size, random, rows);
+  const stream = (step: number) =>
+    new SeededRandom(mixSeed(mixSeed(seed, k), step));
+  let work: ISettlementWork | undefined;
   return {
     draft,
     uneven: uneven(draft) > 1,
@@ -147,17 +173,17 @@ function tryOf(
       joinRows(draft);
       // A lane through the walls may leave a hex of them standing alone.
       if (draft.walls && size.halfWidth !== undefined) clearRocks(draft, 3);
+      // Roads and houses draw from their own stream and share one network.
+      work = newWork(draft, stream(SETTLEMENT));
       const drivable = convoy
-        ? layConvoyRoad(draft, convoy)
-        : hasClimbRoad(draft.site) && layClimbRoad(draft);
+        ? layConvoyRoad(work, convoy)
+        : hasClimbRoad(draft.site) && layClimbRoad(work);
       // And one through a slope, or its road, a smaller rock.
       if (isClimb(draft.site)) clearRocks(draft, 2);
-      const unfit = worksFaults(
-        draft,
-        works,
-        () => new SeededRandom(mixSeed(mixSeed(seed, k), WORKS_STREAM)),
-      );
-      if (unfit.length > 0) return unfit;
+      const place = layOutSettlement(work);
+      const unfit = worksFaults(work, works, () => stream(WORKS_STREAM));
+      if (unfit.length > 0) return [...place, ...unfit];
+      // Levelling a road can cut a bank below its water, so this comes after.
       const water = Array.from(new Set(waterFaults(draft)), (what) => ({
         guarantee: 'water' as const,
         text: `The water breaks a rule of nature: ${what}.`,
@@ -178,6 +204,7 @@ function tryOf(
             ];
       return [
         ...water,
+        ...place,
         ...(dry
           ? [
               {
@@ -197,6 +224,15 @@ function tryOf(
         const share = startsInSight(ground);
         return share < MOST_IN_SIGHT ? 0 : share;
       },
+    }),
+    dig: () => {
+      if (work && draft.works && works?.kind === 'ramparts_and_trenches')
+        digTrenches(work, draft.works, works, stream(TRENCH_STREAM));
+    },
+    ...(site.settlement !== 'none' && {
+      lopsided: () =>
+        figureWarnings(figuresOf(draft, hexesOf(draft), draft.board.rows))
+          .length > 0,
     }),
   };
 }
@@ -226,6 +262,22 @@ const turned = (hexes: IHexTerrain[], { high }: ISiteProfile): IHexTerrain[] =>
         }))
         .reverse()
     : hexes;
+
+/**
+ * The finished hexes with each rampart named. Done last, as nothing that makes
+ * or judges a map asks for the name; works were laid on cleared ground.
+ */
+function withRamparts(
+  { works }: IBattlefieldDraft,
+  hexes: readonly IHexTerrain[],
+): IHexTerrain[] {
+  const ramparts = new Set(works?.ramparts);
+  return hexes.map((hex, i) =>
+    ramparts.has(i)
+      ? { ...hex, features: [{ type: TerrainType.Rampart, level: 1 }] }
+      : hex,
+  );
+}
 
 /**
  * The figures of a finished map. The three that compare the sides are of the
@@ -291,7 +343,7 @@ export function generateBattlefield(
   };
   const refusal = canMake(site.landform)
     ? (sizeRefusal(size, site, needs.convoy !== undefined) ??
-      (works && worksRefusal(site.landform, size)))
+      (works && worksRefusal(site, size)))
     : `No ${site.landform} map can be made yet.`;
   if (refusal !== undefined)
     return {
@@ -328,19 +380,26 @@ export function generateBattlefield(
   }
   if (!picked.found) return { ok: false, recipe, faults: picked.last };
 
+  picked.found.dig?.();
   const { draft, uneven } = picked.found;
   const hexes = turned(hexesFromZero(draft), site);
   const figures = {
     ...figuresOf(draft, hexes, needs.rows),
     ...(isClimb(site) && climbFigures(hexes, size, needs.rows)),
   };
+  const undug =
+    draft.works !== undefined &&
+    works?.kind === 'ramparts_and_trenches' &&
+    !hexes.some(({ features }) =>
+      features.some(({ type }) => type === TerrainType.Trench),
+    );
   const at = (hexesOfPart: readonly number[]) =>
     hexesOfPart.map((i) => coordOf(draft.board, i));
   return {
     ok: true,
     battlefield: {
       recipe,
-      hexes,
+      hexes: withRamparts(draft, hexes),
       figures,
       // Of a climb the height is the point of the map and told as such.
       warnings: figureWarnings(figures).filter(
@@ -351,12 +410,12 @@ export function generateBattlefield(
       settlementDropped: dropped.has('settlement'),
       ...(draft.works && {
         works: {
-          ramparts: at(draft.works.ramparts),
           bunkers: at(draft.works.bunkers),
           gaps: at(draft.works.gaps),
         },
       }),
       ...(dropped.has('works') && { worksDropped: true as const }),
+      ...(undug && { trenchesDropped: true as const }),
     },
   };
 }

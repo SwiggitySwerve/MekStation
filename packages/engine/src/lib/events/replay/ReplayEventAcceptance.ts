@@ -3,6 +3,7 @@ import type { IGameCreatedPayload, IGameEvent } from '@/types/gameplay';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { isGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import {
+  BATTLEFIELD_RELEASE,
   LIVE_TURN_RELEASE,
   RECORDED_BATTLE_RELEASE,
   isReplayFidelityRuleEnabled,
@@ -68,10 +69,18 @@ const recordedRegistry = recordedOpeningRegistry(
   RECORDED_BATTLE_RELEASE.writer,
 );
 const liveRegistry = recordedOpeningRegistry(LIVE_TURN_RELEASE.writer);
+const battlefieldRegistry = recordedOpeningRegistry(BATTLEFIELD_RELEASE.writer);
 export function replayRegistryForOpening(
   payload: unknown,
 ): ReplaySchemaRegistry {
   const version = readReplayFidelityVersion(payload);
+  if (
+    isReplayFidelityRuleEnabled(
+      version,
+      BATTLEFIELD_RELEASE.rules.infantryTrenches,
+    )
+  )
+    return battlefieldRegistry;
   if (
     isReplayFidelityRuleEnabled(version, LIVE_TURN_RELEASE.rules.sequencedTurns)
   )

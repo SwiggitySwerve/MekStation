@@ -71,9 +71,10 @@ export function readBattleDeployment(input: IGameCreatedPayload): {
 }
 
 /**
- * Producer 4 (sequencedTurns) openings only: the occupancy of each unit
+ * Openings of alternating turns only (`sequencedTurns`: producer 4, or 5 in that
+ * order): the occupancy of each unit
  * when at least one starts as a grounded DropShip, else undefined so the
- * producer 1-3 placement and every single-hex group stay unchanged. The
+ * placement of six-phase battles and every single-hex group stay unchanged. The
  * identity comes from the unit's own initial state, read by the movement
  * occupancy owner.
  */

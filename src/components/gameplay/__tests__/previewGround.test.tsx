@@ -21,7 +21,10 @@ import { DeploymentZonePreview } from '../DeploymentZonePreview';
 
 const GROUNDS = ['grass', 'sand', 'snow', 'rock'] as const;
 
-/** Every terrain on every level from -3 to 4, one row for each level. */
+/**
+ * Every terrain on every level from -3 to 4, one row for each level. The trench
+ * and the rampart are left out: they came after the picture below was pinned.
+ */
 const board: IImportedBoard = {
   name: 'Every ground',
   radius: 12,
@@ -30,13 +33,17 @@ const board: IImportedBoard = {
   hexesOutside: 0,
   leftOut: [],
   simplified: [],
-  hexes: Object.values(TerrainType).flatMap((type, at) =>
-    Array.from({ length: 8 }, (_, row) => ({
-      coordinate: { q: at - 10, r: row - 4 },
-      elevation: row - 3,
-      features: [{ type, level: 1 }],
-    })),
-  ),
+  hexes: Object.values(TerrainType)
+    .filter(
+      (type) => type !== TerrainType.Trench && type !== TerrainType.Rampart,
+    )
+    .flatMap((type, at) =>
+      Array.from({ length: 8 }, (_, row) => ({
+        coordinate: { q: at - 10, r: row - 4 },
+        elevation: row - 3,
+        features: [{ type, level: 1 }],
+      })),
+    ),
 };
 const grid = createEncounterGrid({
   radius: 12,

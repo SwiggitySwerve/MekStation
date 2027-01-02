@@ -19,7 +19,11 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
-import type { IMovementIntentState, PostureActionType } from '@/types/gameplay';
+import type {
+  IMovementIntentState,
+  PostureActionType,
+  TacticalActionHandler,
+} from '@/types/gameplay';
 
 import {
   intentToMovementDeclaration,
@@ -47,6 +51,7 @@ import {
   postureActionForKey,
 } from '../help/tacticalShortcuts';
 import { ShakeOffSwarmOrder } from '../ShakeOffSwarmOrder';
+import { TunnelOrder } from '../TunnelOrder';
 import { BudgetResolver } from './BudgetResolver';
 import {
   draftRefusalText,
@@ -79,6 +84,8 @@ function lockInHint(
 
 export interface MovementIntentComposerProps {
   readonly context: IMovementComposerContext;
+  /** Takes the orders of a battle that a server runs. */
+  readonly onAction?: TacticalActionHandler;
 }
 
 // The draft lives in memory only, so it is "kept", not "saved". No engine
@@ -94,6 +101,7 @@ interface IDeclinedLockIn {
 
 export function MovementIntentComposer({
   context,
+  onAction,
 }: MovementIntentComposerProps): React.ReactElement | null {
   const surface = useBattleSurface();
   const remote = !!surface?.serverMode;
@@ -107,6 +115,7 @@ export function MovementIntentComposer({
     (state) => state.removeIntentItem,
   );
   const lockIn = useGameplaySelector((state) => state.lockIn);
+  const handleAction = useGameplaySelector((state) => state.handleAction);
   const commitComposedMovement = useGameplaySelector(
     (state) => state.commitComposedMovement,
   );
@@ -379,6 +388,17 @@ export function MovementIntentComposer({
       )}
       {/* The board shows these with the order sheet closed too. */}
       {cargoOrders}
+      {session && unit && (
+        <TunnelOrder
+          session={session}
+          unitId={unit.id}
+          capability={capability}
+          disabled={blocked}
+          onEnter={(hex) =>
+            (onAction ?? handleAction)('enter-tunnel', { unitId: unit.id, hex })
+          }
+        />
+      )}
       <BattleOutlet into="posture">
         <div className="min-w-0">
           <PosturePalette

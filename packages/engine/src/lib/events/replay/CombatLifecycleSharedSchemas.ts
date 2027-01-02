@@ -41,7 +41,10 @@ import { FOG_DETAILS } from '@/types/gameplay/FogView';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { RangeBracket } from '@/types/gameplay/HexGridInterfaces';
 import { recordedHouseRulesSchema } from '@/types/gameplay/HouseRules';
-import { TerrainType } from '@/types/gameplay/TerrainTypeDefinitions';
+import {
+  hasFieldWorks,
+  TerrainType,
+} from '@/types/gameplay/TerrainTypeDefinitions';
 import { MECH_CREW_TYPES } from '@/types/pilot/MechCrewType';
 import { SPA_UNIT_TYPES } from '@/types/pilot/SPADesignation';
 import { BATTLE_MISSION_KINDS } from '@/types/scenario/BattleMission';
@@ -90,6 +93,7 @@ const terrainFeatureSchema = z
   })
   .strict();
 
+/** Every kind of ground, as producer 5 records it. */
 export const hexTerrainSchema = z
   .object({
     coordinate: hexCoordinateSchema,
@@ -97,6 +101,22 @@ export const hexTerrainSchema = z
     features: z.array(terrainFeatureSchema),
   })
   .strict();
+
+/** A tunnel for infantry (ITunnel); where it may lie is checked apart. */
+export const tunnelSchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    size: z.literal('hatch'),
+    entrances: z.array(hexCoordinateSchema).min(2),
+  })
+  .strict();
+
+/** Ground as producers 1 to 4 record it: they know no field works. */
+export const groundWithoutFieldWorksSchema = hexTerrainSchema.refine(
+  (hex) => !hasFieldWorks([hex]),
+  'field works require producer 5',
+);
 
 // Environmental conditions (IEnvironmentalConditions)
 

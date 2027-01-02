@@ -31,6 +31,7 @@ import {
   rollChainWhipHold,
 } from '@/utils/gameplay/physicalAttacks/chainWhip';
 import { withHeadHitEdge } from '@/utils/gameplay/physicalAttacks/resolution';
+import { withBuildingsAsDeclared } from '@/utils/gameplay/physicalAttacks/terrain';
 import {
   allowedInPhysicalWindow,
   canFightEarly,
@@ -268,7 +269,8 @@ function logBlow(
  * Why a declared blow cannot land any more, if it cannot. A blow by a unit
  * that an earlier one destroyed or dropped still lands as declared
  * (TWGameManager.java:12233-12240). One whose target is gone does not, nor
- * one that an earlier blow moved out of reach, nor a charge or Death From
+ * one that an earlier blow moved out of reach (being shoved into a building is
+ * not that, `withBuildingsAsDeclared`), nor a charge or Death From
  * Above by a unit now prone, as in `resolvePhysicalAttackDeclaration`.
  */
 function voidReason(
@@ -290,15 +292,21 @@ function voidReason(
     !(charging && unit.prone)
   )
     return undefined;
+  const { attackInput } = buildPhysicalAttackInput({
+    state: options.currentState,
+    grid: options.grid,
+    unit,
+    selection: { ...selection, target },
+    optionalRules: options.optionalRules,
+    limbsUsedThisTurn,
+  });
   return calculatePhysicalToHit(
-    buildPhysicalAttackInput({
-      state: options.currentState,
-      grid: options.grid,
-      unit,
-      selection: { ...selection, target },
-      optionalRules: options.optionalRules,
-      limbsUsedThisTurn,
-    }).attackInput,
+    withBuildingsAsDeclared(
+      attackInput,
+      options.grid,
+      declaration.attacker,
+      selection.target,
+    ),
   ).restrictionReasonCode;
 }
 

@@ -36,6 +36,7 @@ import {
   FlyIntentSchema,
   WithdrawIntentSchema,
   ArrivalHexIntentSchema,
+  EnterTunnelIntentSchema,
   C3NetworkIntentSchema,
 } from '@/types/multiplayer/Protocol';
 import { chooseArrivalHex } from '@/utils/gameplay/arrivalHex';
@@ -88,6 +89,8 @@ export const campaignActionSchema = z.discriminatedUnion('kind', [
   EjectIntentSchema.strict(),
   C3NetworkIntentSchema.strict(),
   ArrivalHexIntentSchema.strict(),
+  // No campaign map has tunnels; the engine refuses it there, with the reason.
+  EnterTunnelIntentSchema.strict(),
   ActivateMovementEnhancementIntentSchema.strict(),
   // The engine refuses an order the unit may not give.
   ChangeAltitudeIntentSchema.strict(),
