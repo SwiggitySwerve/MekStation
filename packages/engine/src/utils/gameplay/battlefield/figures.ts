@@ -55,6 +55,10 @@ const perMove = (value: (move: GroundMove) => number): PerMove =>
     GROUND_MOVES.map((move) => [move, value(move)]),
   ) as PerMove;
 
+/** What the cheapest way to one of the hexes `to` costs. */
+const cheapest = (paid: Float64Array, to: readonly number[]): number =>
+  to.reduce((least, i) => Math.min(least, paid[i]!), Infinity);
+
 /**
  * The cheapest way across of each way of moving, taken from the worse side, and
  * the largest share by which one side's walk to the middle rows is longer,
@@ -84,8 +88,6 @@ function crossings({ board, moves }: ICrossingGround) {
       walkDifference = share;
       walkBehind = fromNorth > fromSouth ? 'north' : 'south';
     }
-    const cheapest = (paid: Float64Array, to: readonly number[]) =>
-      to.reduce((least, i) => Math.min(least, paid[i]!), Infinity);
     return Math.max(
       cheapest(north, starts.south),
       cheapest(south, starts.north),
@@ -191,7 +193,7 @@ function sight(ground: ICrossingGround) {
 }
 
 /** Share of the pairs of opposing hexes a walker may start in with sight. */
-function startsInSight({ board, grid, moves }: ICrossingGround): number {
+export function startsInSight({ board, grid, moves }: ICrossingGround): number {
   const { north, south } = moves.walk.starts;
   let seen = 0;
   for (const from of north)
@@ -237,3 +239,32 @@ export const figureWarnings = (figures: IBattlefieldFigures): FigureWarning[] =>
   (Object.keys(FIGURE_WARNINGS) as FigureWarning[]).filter(
     (name) => figures[name] > FIGURE_WARNINGS[name],
   );
+
+/**
+ * Of a climb the levels from the lower start row to the higher one, by the
+ * middle hex of each in order of height, and what the cheapest way up costs.
+ */
+export function climbFigures(
+  hexes: readonly IHexTerrain[],
+  size: IBoardSize,
+  rows?: StartRows,
+): Pick<IBattlefieldFigures, 'startRise' | 'wayUp'> {
+  const ground = crossingGround(hexes, size, rows);
+  const { board, elevation, moves } = ground;
+  const middle = (row: number): number => {
+    const levels = Array.from(elevation)
+      .filter((_, i) => board.r[i] === row)
+      .toSorted((a, b) => a - b);
+    return levels[levels.length >> 1]!;
+  };
+  const rise = middle(ground.rows.north) - middle(ground.rows.south);
+  const [foot, top] =
+    rise < 0 ? (['north', 'south'] as const) : (['south', 'north'] as const);
+  return {
+    startRise: Math.abs(rise),
+    wayUp: perMove((move) => {
+      const { steps, starts } = moves[move];
+      return cheapest(spread(board, steps, starts[foot]), starts[top]);
+    }),
+  };
+}

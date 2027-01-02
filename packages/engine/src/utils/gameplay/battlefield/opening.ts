@@ -3,7 +3,7 @@
  * shown beside the map. Unlike `figures.ts` it reads the units chosen, and it
  * changes no map.
  */
-import type { MapSide } from '@/types/battlefield/Battlefield';
+import type { IBattlefield, MapSide } from '@/types/battlefield/Battlefield';
 import type { IGameCreatedPayload } from '@/types/gameplay';
 
 import { GameSide } from '@/types/gameplay';
@@ -18,6 +18,8 @@ import {
 } from '@/utils/gameplay/lineOfSight.occupied';
 import { unitSightLevel } from '@/utils/gameplay/movement/stacking';
 import { openingGrid } from '@/utils/gameplay/sessionTerrain';
+
+import { isClimb } from './pairs';
 
 /** A gap in mean height of more than this many levels is warned about. */
 export const OPENING_HEIGHT_LIMIT = 2;
@@ -96,3 +98,15 @@ export function openingFigures(
     pairs: south.length * north.length,
   };
 }
+
+/**
+ * Whether one side starts so much lower that the player is warned. Not on a
+ * climb, where that is the point of the map.
+ */
+export const isHeightWarned = (
+  opening: IOpeningFigures | undefined,
+  battlefield: Pick<IBattlefield, 'recipe'> | undefined,
+): opening is IOpeningFigures & { readonly lower: MapSide } =>
+  opening?.lower !== undefined &&
+  opening.heightGap > OPENING_HEIGHT_LIMIT &&
+  !(battlefield && isClimb(battlefield.recipe.site));

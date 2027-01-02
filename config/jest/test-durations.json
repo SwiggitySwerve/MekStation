@@ -2753,6 +2753,7 @@
   "packages/engine/src/utils/gameplay/battlefield/__tests__/mountainSide.test.ts": 123000,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/gorge.test.ts": 108000,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/greatMaps.test.ts": 36000,
+  "packages/engine/src/utils/gameplay/battlefield/__tests__/mountainClimb.test.ts": 60000,
   "src/pages-modules/gameplay/sandbox/__tests__/mapPictureOf.test.ts": 1000,
   "packages/engine/src/utils/gameplay/battlefield/__tests__/climateLandforms.test.ts": 100000,
   "packages/engine/src/utils/gameplay/__tests__/battlemechPhysicalCombat.behavior.test.ts": 3980,

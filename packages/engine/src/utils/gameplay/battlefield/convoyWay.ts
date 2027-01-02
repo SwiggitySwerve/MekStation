@@ -11,7 +11,7 @@ import type { ISettlementWork } from './settlement/site';
 
 import { boardOf, type IBattlefieldBoard, nearestTo } from './board';
 import { rowOfSide, stepsOn } from './crossing';
-import { hexesOf, range } from './draft';
+import { type IBattlefieldDraft, hexesOf, range } from './draft';
 import { grade, layRoad, ROAD_LEVEL_PAVED, route } from './settlement/roads';
 
 /** Says whether wheels may take the step from a hex to its neighbour. */
@@ -58,6 +58,15 @@ export function hasConvoyRoad(
   return Array.from(reached).some((i) => board.r[i] === far);
 }
 
+/** Whether wheels can take every step of the roads laid, both ways. */
+export function isDrivable(
+  draft: IBattlefieldDraft,
+  links: ISettlementWork['links'],
+): boolean {
+  const taken = wheelsTake(hexesOf(draft), draft.board);
+  return links.every(([a, b]) => taken(a, b) && taken(b, a));
+}
+
 /**
  * Lays a paved road along the whole row the trucks start on and from its middle
  * to the far edge, with a bridge over every water hex, and grades it. It is the
@@ -86,9 +95,5 @@ export function layConvoyRoad(
   grade(work);
   const own = [...work.links];
 
-  return () => {
-    if (way.length === 0) return false;
-    const taken = wheelsTake(hexesOf(draft), board);
-    return own.every(([a, b]) => taken(a, b) && taken(b, a));
-  };
+  return () => way.length > 0 && isDrivable(draft, own);
 }

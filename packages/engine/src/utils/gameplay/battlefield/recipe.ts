@@ -58,6 +58,13 @@ export const battlefieldRecipeSchema: z.ZodType<IBattlefieldRecipe> = z
     toldAs(
       'This map code names the usual direction or floor of its canyon. A code leaves out what is usual.',
     ),
+  )
+  .refine(
+    ({ site: { high, climbHeight, climbRoad } }) =>
+      high !== 'north' && climbHeight !== 'high' && climbRoad !== 'on',
+    toldAs(
+      'This map code names the usual side, height or road of its mountain climb. A code leaves out what is usual.',
+    ),
   );
 
 const PREFIX = 'mekmap1-';

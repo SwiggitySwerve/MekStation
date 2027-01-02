@@ -55,6 +55,11 @@ export interface IBattlefieldDraft {
   ridge?: IRidge;
   /** Set by the canyon only: the ground has cliffs that are to stay. */
   walls?: boolean;
+  /**
+   * Set by a mountain climb: how much less than elsewhere trees are wanted on a
+   * hex, in place of what its level alone would say.
+   */
+  bare?: (i: number) => number;
   /** Set where field works were laid. */
   works?: IDraftWorks;
   /** Roads and buildings, laid after the ground is finished. */
