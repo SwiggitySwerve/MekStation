@@ -178,8 +178,8 @@ export function ModelComparison({
   const models = [studio, board, original];
   const broken = models.filter((m) => m.failed);
   const fixed = studio.parts;
-  // Keep a single model in view while editing on a phone. Let a loading or
-  // unavailable preview scroll away so the controls and retry stay accessible.
+  // On short screens even a loaded model must scroll away. Apply the focus
+  // offset at exactly the same heights where ComparisonStage sticks.
   const pinOnPhone = !!fixed && !compare && !silhouette;
   const rotate = (value: number) => setAngle(normalizeMiniatureAngle(value));
   const dims = { item, angle, posture, tabletop, side, silhouette, paint };
@@ -248,7 +248,7 @@ export function ModelComparison({
       className={
         'bg-tactical-surface border-tactical-border rounded-box min-w-0 overflow-clip border [--studio-height:clamp(7rem,50dvh-14rem,24dvh)] ' +
         (pinOnPhone
-          ? 'max-sm:[--studio-offset:calc(var(--studio-height)+6.5rem)] max-sm:[&_:focus-visible]:scroll-mt-[var(--studio-offset)]'
+          ? 'max-sm:not-short-screen:[--studio-offset:calc(var(--studio-height)+6.5rem)] max-sm:[&_:focus-visible]:scroll-mt-[var(--studio-offset,0px)]'
           : '')
       }
     >

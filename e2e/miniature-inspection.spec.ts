@@ -159,6 +159,11 @@ for (const { search, variant, body, copy, missing } of [
         timeout: 30_000,
       });
       const saved = await storedEquipment(page);
+      const draftName = await page
+        .getByRole('tab', { selected: true, name: /\(Copy\)$/ })
+        .getAttribute('aria-label');
+      expect(draftName).toBeTruthy();
+      await expect(panel.getByText(draftName!, { exact: true })).toBeVisible();
       expect(saved.map((w) => w.equipmentId)).toEqual(
         before.map((w) => w.equipmentId),
       );

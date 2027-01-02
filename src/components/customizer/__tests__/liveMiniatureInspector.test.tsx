@@ -232,6 +232,34 @@ it('identifies the current draft and groups its live angle with the rotation con
   ).toBeVisible();
 });
 
+// @spec src/components/gameplay/miniatureWorkshop/RULES.md
+it('tracks the live draft name and keeps the source designation for a renamed unit', async () => {
+  const store = makeStore('dasher', 'Dasher II', 40);
+  store.setState({ model: '3', name: 'Dasher II 3 (Copy)' });
+  render(editor(store, 'overview'));
+  await userEvent.click(screen.getByRole('button', { name: 'Show Model' }));
+  await screen.findByTestId('edited-miniature');
+  const panel = screen.getByRole('region', { name: 'Live Model' });
+  expect(within(panel).getByText('Dasher II 3 (Copy)')).toBeVisible();
+  expect(within(panel).queryByText('Dasher II 3')).toBeNull();
+  act(() => store.getState().setName('Ice Scout'));
+  expect(within(panel).getByText('Ice Scout')).toBeVisible();
+  expect(within(panel).getByText('Dasher II 3')).toBeVisible();
+  expect(panel).not.toHaveTextContent('(Copy)');
+  expect(lastProps().chassis).toBe('Dasher II');
+});
+
+// @spec src/components/gameplay/miniatureWorkshop/RULES.md
+it('uses the editor name without an Unknown model when no draft name is set', async () => {
+  const store = makeStore('arcas', 'Arcas', 65);
+  store.setState({ name: '', model: 'Unknown' });
+  render(editor(store, 'overview'));
+  await userEvent.click(screen.getByRole('button', { name: 'Show Model' }));
+  const panel = screen.getByRole('region', { name: 'Live Model' });
+  expect(within(panel).getByText('Arcas')).toBeVisible();
+  expect(panel).not.toHaveTextContent('Unknown');
+});
+
 it('rotates, changes detail and exposes internals by touch or keyboard', async () => {
   const user = userEvent.setup();
   const store = makeStore('atlas', 'Atlas', 100);

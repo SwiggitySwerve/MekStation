@@ -20,13 +20,13 @@ import { ErrorBoundary } from '@/components/common';
 import { getEquipmentNeedingPlacement } from '@/components/customizer/tabs/CriticalSlotsTab.placement';
 import { CreditLine } from '@/components/gameplay/miniatureAssets/CreditLine';
 import { ModelRotation } from '@/components/gameplay/miniatureWorkshop/ModelRotation';
-import { stockDesignName } from '@/components/gameplay/miniatureWorkshop/stockVariants';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { IconButton } from '@/components/ui/IconButton';
 import { usePersistedState } from '@/hooks/usePersistedState';
 import { useUnitStore } from '@/stores/useUnitStore';
+import { composeUnitName } from '@/utils/unit/composeUnitName';
 
 import { loadEditedMiniature } from './loadEditedMiniature';
 import styles from './MiniatureInspector.module.css';
@@ -117,6 +117,9 @@ function MiniatureInspector({
 }): React.ReactElement {
   const chassis = useUnitStore((s) => s.chassis);
   const model = useUnitStore((s) => s.model);
+  const name = useUnitStore((s) => s.name);
+  const designation = composeUnitName(chassis || 'Unnamed', model);
+  const draftName = name?.trim() && name !== chassis ? name : designation;
   const tonnage = useUnitStore((s) => s.tonnage);
   const configuration = useUnitStore((s) => s.configuration);
   const sourceDefinition = useUnitStore((s) => s.sourceDefinition);
@@ -232,8 +235,13 @@ function MiniatureInspector({
               <span>{tonnage} t draft</span>
             </div>
             <p className="text-text-theme-primary text-sm font-semibold break-words">
-              {stockDesignName(chassis || 'Unnamed', model)}
+              {draftName}
             </p>
+            {chassis && !draftName.includes(designation) && (
+              <p className="text-text-theme-secondary text-sm break-words">
+                {designation}
+              </p>
+            )}
           </div>
           {!collapsed && credit && (
             <Button

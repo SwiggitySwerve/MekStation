@@ -68,12 +68,7 @@ test('workshop loads the selected STL conversion and can recover a missing file 
   await expect(unavailable).toBeVisible();
   await retry.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   await expect(retry).toBeInViewport({ ratio: 1 });
-  const placeholder = await unavailable.boundingBox();
-  const rotation = await viewer
-    .getByRole('group', { name: 'Rotation', exact: true })
-    .boundingBox();
-  if (!placeholder || !rotation) throw new Error('Missing preview or rotation');
-  expect(placeholder.y + placeholder.height).toBeLessThanOrEqual(rotation.y);
+  await expect(unavailable).not.toBeInViewport();
   await page.screenshot({ path: info.outputPath('unavailable-phone.png') });
   await page.unroute(url);
   await retry.click();

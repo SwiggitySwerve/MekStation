@@ -61,7 +61,7 @@ On the Banshee BNC-3M, choosing **Short Chest Collar** for the left torso PPC cl
 
 We also tried 145,528 pairs of replacements on 51 designs. This test took the same single replacement list, changed the equipment IDs of two weapons in one section facing the same way, and kept the rest of the loadout. We selected 70 section and facing combinations on 53 new bodies where fitting had changed the available positions. Only designs with two eligible weapons in the same group contributed pairs.
 
-The fitter assigned every weapon in 145,034 cases. It could not place one weapon in each of the other 494 cases. The Workshop offers housing choices for stock designs. The Customizer uses the default housings and does not list weapons that lack a position in its preview. An omitted weapon stays in the loadout.
+The fitter assigned every weapon in 145,034 cases. It could not place one weapon in each of the other 494 cases. The Workshop offers housing choices for stock designs. The Customizer uses the default housings. Its preview lists assigned weapons that lack a position, including after an edit. Each omitted weapon stays in the loadout.
 
 During the two-weapon review we added 204 spare positions. They recovered 3,281 of the complete cases and changed placements or housing choices in 36 other complete cases. They left stock layouts and single replacements unchanged.
 

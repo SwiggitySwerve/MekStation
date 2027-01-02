@@ -118,7 +118,11 @@ export function ForcePaint({
           <Select
             id={id}
             ref={select}
-            className={compact ? undefined : 'scroll-mt-48 sm:scroll-mt-0'}
+            className={
+              compact
+                ? undefined
+                : 'short-screen:scroll-mt-0 scroll-mt-48 sm:scroll-mt-0'
+            }
             variant="compact"
             aria-describedby={note}
             value={paint.kind === 'faction' ? paint.code : paint.kind}

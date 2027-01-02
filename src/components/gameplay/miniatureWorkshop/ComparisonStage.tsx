@@ -32,7 +32,9 @@ export function ComparisonStage({
   return (
     <div
       className={
-        pinnedDesign ? 'max-sm:sticky max-sm:top-0 max-sm:z-10' : undefined
+        pinnedDesign
+          ? 'max-sm:not-short-screen:sticky max-sm:top-0 max-sm:z-10'
+          : undefined
       }
     >
       <div
