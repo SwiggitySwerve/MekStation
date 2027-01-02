@@ -12,6 +12,7 @@ import type {
   IWorksRequest,
 } from '@/types/battlefield/Battlefield';
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
+import type { MissionSide } from '@/types/scenario/BattleMission';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { type IHexTerrain, TerrainType } from '@/types/gameplay/TerrainTypes';
@@ -176,7 +177,7 @@ function tryOf(
       // Roads and houses draw from their own stream and share one network.
       work = newWork(draft, stream(SETTLEMENT));
       const drivable = convoy
-        ? layConvoyRoad(work, convoy)
+        ? layConvoyRoad(work, sideBeforeTurn(convoy, site))
         : hasClimbRoad(draft.site) && layClimbRoad(work);
       // And one through a slope, or its road, a smaller rock.
       if (isClimb(draft.site)) clearRocks(draft, 2);
@@ -262,6 +263,13 @@ const turned = (hexes: IHexTerrain[], { high }: ISiteProfile): IHexTerrain[] =>
         }))
         .reverse()
     : hexes;
+
+/** The side whose start row holds a row of the draft once the map is turned. */
+const sideBeforeTurn = (
+  side: MissionSide,
+  { high }: ISiteProfile,
+): MissionSide =>
+  high !== 'south' ? side : side === 'player' ? 'opponent' : 'player';
 
 /**
  * The finished hexes with each rampart named. Done last, as nothing that makes

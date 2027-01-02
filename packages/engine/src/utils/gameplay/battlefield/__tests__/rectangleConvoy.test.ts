@@ -1,4 +1,5 @@
 /** A convoy's road on the long and wide maps, in the generator and when stored. */
+import type { Landform } from '@/types/battlefield/SiteProfile';
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 
 import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
@@ -21,13 +22,15 @@ const LANDFORMS = [
   'canyon',
   'mountain_side',
   'mountain_climb',
+  'mountain_climb from the top',
 ] as const;
 const SEEDS = Array.from({ length: 2 }, (_, n) => n + 1);
 
 describe.each(Object.entries(RECTANGLE_SIZES))(
   'a convoy on a generated %s map',
   (_, size) => {
-    it.each(LANDFORMS)('drives its road over a %s', (landform) => {
+    it.each(LANDFORMS)('drives its road over a %s', (name) => {
+      const landform = name.split(' ')[0] as Landform;
       const failed: unknown[] = [];
       for (const seed of SEEDS) {
         const attacker = seed % 2 === 0 ? 'player' : 'opponent';
@@ -36,6 +39,8 @@ describe.each(Object.entries(RECTANGLE_SIZES))(
         const row = needs.rows![attacker === 'player' ? 'south' : 'north'];
         const site = {
           ...siteProfile(undefined, seed, { landform }, size),
+          // The finished map is turned round, and its road with it.
+          ...(name !== landform && { high: 'south' as const }),
           settlement: 'none' as const,
         };
         const made = generateBattlefield({ site, seed, ...size }, needs);
