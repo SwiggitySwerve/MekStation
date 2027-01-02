@@ -33,7 +33,10 @@ import type {
   IOrbitCamera,
 } from './BattleView3D.types';
 
-import { useNamedBoard } from '../HexMapDisplay/BoardDirections';
+import {
+  useNamedBoard,
+  useTurnFromHome,
+} from '../HexMapDisplay/BoardDirections';
 import { formatIsometricRotationDegrees } from '../HexMapDisplay/HexMapDisplay.projectionControls';
 import {
   homeHeading,
@@ -151,9 +154,7 @@ export function BattleView3D({
     [rotate, cursor, headingStep],
   );
 
-  const degrees = formatIsometricRotationDegrees(
-    normalizeRotationStep(headingStep - home),
-  );
+  const degrees = formatIsometricRotationDegrees(useTurnFromHome(headingStep));
 
   return (
     <div

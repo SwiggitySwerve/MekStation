@@ -16,12 +16,15 @@ import type {
 
 import { liftClear, rectsOverlap } from '../tabletop/labelReserve';
 import { rectInside } from '../tabletop/labelSlots';
-import { useOverlayTabletopProjection } from './Overlays.tabletopAnchor';
+import {
+  useOverlayTabletopProjection,
+  useUnitShift,
+} from './Overlays.tabletopAnchor';
 import { hexToPixel } from './renderHelpers';
 import {
   TabletopFootprintsContext,
+  useHexStacks,
   useTabletopScale,
-  useTabletopSpacing,
 } from './TabletopContext';
 
 export const CHIP_HEIGHT = 18;
@@ -119,7 +122,8 @@ export function useShotPlacement(occupied: readonly IHexCoordinate[] = []): {
 } {
   const projection = useOverlayTabletopProjection();
   const scale = useTabletopScale();
-  const spacing = useTabletopSpacing();
+  const unitShift = useUnitShift();
+  const stacks = useHexStacks();
   const scene = useContext(TabletopFootprintsContext);
   const screen = projection?.screen ?? hexToPixel;
   // In the flat view there are no tabletop plates or measured silhouettes.
@@ -200,26 +204,37 @@ export function useShotPlacement(occupied: readonly IHexCoordinate[] = []): {
   // own sights, clear of heading arrows, other numbers and the preview.
   function placeNumber(hex: IHexCoordinate, id: string, width: number) {
     const p = screen(hex);
-    const shift = (spacing.get(id) ?? 0) * scale;
+    const shift = unitShift(hex, id);
     const radius = shotReticleRadius(scale);
     const side = radius + width / 2 + 1;
     const avoid = [...obstacles, ...placed];
+    // With no measured figure to keep clear of, a number could still stand
+    // nearer to another unit of the hex than to its own.
+    const others = scene
+      ? []
+      : stacks
+          .flatMap(({ unitIds }) => (unitIds.includes(id) ? unitIds : []))
+          .filter((unitId) => unitId !== id)
+          .map((unitId) => unitShift(hex, unitId));
     for (const y of [-radius / 4, 0, -radius, radius / 2]) {
-      for (const x of [shift - side, shift + side]) {
+      for (const x of [shift.x - side, shift.x + side]) {
         const rect = {
           x: p.x * scale + x - width / 2,
-          y: p.y * scale + y - 7,
+          y: p.y * scale + shift.y + y - 7,
           width,
           height: 14,
         };
         if (scene?.viewport && !rectInside(rect, scene.viewport)) continue;
+        const own = Math.hypot(x - shift.x, y);
+        if (others.some((at) => Math.hypot(x - at.x, shift.y + y - at.y) < own))
+          continue;
         if (avoid.some((r) => rectsOverlap(rect, r))) continue;
         placed.push(rect);
-        return { x, y };
+        return { x, y: shift.y + y };
       }
     }
     const gap = nearbyGap(
-      { x: p.x * scale + shift, y: p.y * scale },
+      { x: p.x * scale + shift.x, y: p.y * scale + shift.y },
       width,
       avoid,
       scene?.viewport,

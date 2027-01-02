@@ -472,22 +472,31 @@ function HexMapBoard(
             </g>
           </BoardSvg>
         </div>
-        {boardOverride?.({
-          validTargetUnitIds: combatProjectionValidTargetUnitIds,
-          marks: (
-            <>
-              {sightLayers}
-              {props.svgOverlayChildren}
-              <OrbitReadings hexTerrain={props.hexTerrain} tokens={tokens} />
-              {optionalLayers}
-              {cursor.mark}
-              {props.foregroundSvgChildren}
-            </>
-          ),
-          cursor,
-          menuTrigger: overrideMenuTrigger,
-          pickRef,
-        })}
+        {boardOverride && (
+          <div ref={board.overrideRef} className="contents">
+            {boardOverride({
+              validTargetUnitIds: combatProjectionValidTargetUnitIds,
+              marks: (
+                <>
+                  {sightLayers}
+                  {props.svgOverlayChildren}
+                  <OrbitReadings
+                    hexTerrain={props.hexTerrain}
+                    tokens={tokens}
+                  />
+                  {optionalLayers}
+                  {cursor.mark}
+                  {props.foregroundSvgChildren}
+                </>
+              ),
+              cursor,
+              menuTrigger: overrideMenuTrigger,
+              pickRef,
+              onHexHover: board.handleHexHover,
+              onHexClick: board.handleHexClick,
+            })}
+          </div>
+        )}
 
         <div className="sr-only" aria-live="polite">
           {screenShake.liveMessage}

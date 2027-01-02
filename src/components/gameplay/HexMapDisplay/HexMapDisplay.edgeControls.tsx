@@ -11,6 +11,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import type { MapControlsProps } from './HexMapDisplay.types';
 
 import { battleWindowClass } from '../compactBattle/BattleWindow';
+import { useTurnFromHome } from './BoardDirections';
 import { controlButtonClass } from './HexMapDisplay.controlParts';
 import styles from './HexMapDisplay.desktopControls.module.css';
 import {
@@ -150,6 +151,7 @@ export function EdgeMapControls({
   readonly showLayers: boolean;
   readonly setShowLayers: (show: boolean) => void;
 }): React.ReactElement {
+  const turn = useTurnFromHome(interaction.isometricRotationStep);
   const [viewOpen, setViewOpen] = useState(false);
   const clusterRef = useRef<HTMLDivElement>(null);
   const viewToggleRef = useRef<HTMLButtonElement>(null);
@@ -224,7 +226,7 @@ export function EdgeMapControls({
   const mode = interaction.projectionMode;
   const showRotation = canTurnCamera(mode);
   const headingDegrees = showRotation
-    ? formatIsometricRotationDegrees(interaction.isometricRotationStep)
+    ? formatIsometricRotationDegrees(turn)
     : undefined;
   const room = mapHeight > 0 ? `${mapHeight - CLUSTER_EDGES_PX}px` : undefined;
 

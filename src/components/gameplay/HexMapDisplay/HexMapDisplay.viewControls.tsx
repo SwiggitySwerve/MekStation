@@ -13,7 +13,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import type { MapView3dToggleState } from './HexMapDisplay.types';
 import type { MapInteractionState } from './useMapInteraction';
 
-import { useNamedBoard } from './BoardDirections';
+import { useTurnFromHome } from './BoardDirections';
 import { controlButtonClass } from './HexMapDisplay.controlParts';
 import {
   cameraRotationName,
@@ -24,22 +24,18 @@ import {
   legacyProjectionToggleTarget,
   projectionModeControlAttributes,
 } from './HexMapDisplay.projectionControls';
-import {
-  homeHeading,
-  isIsometricProjection,
-  normalizeRotationStep,
-} from './projection';
+import { isIsometricProjection } from './projection';
 
-/** The needle points to what the names of the board call north. */
+/**
+ * The needle points to what the names of the board call north; `step` is the
+ * turn from how the board opens.
+ */
 function CompassNeedle({
   step,
 }: {
   readonly step: MapIsometricRotationStep;
 }): React.ReactElement {
-  const size = useNamedBoard();
-  const degrees = formatIsometricRotationDegrees(
-    normalizeRotationStep(step - (size ? homeHeading(size) : 0)),
-  );
+  const degrees = formatIsometricRotationDegrees(step);
   return (
     <span data-testid="tabletop-compass" data-compass-degrees={degrees}>
       <AppIcon
@@ -145,7 +141,7 @@ export function CameraRotationControls({
   const tabletop = mode === 'tabletop';
   const camera = cameraRotationName(mode);
   const cameraTitle = tabletop ? 'Tabletop' : 'Isometric';
-  const step = interaction.isometricRotationStep;
+  const step = useTurnFromHome(interaction.isometricRotationStep);
   const degrees = formatIsometricRotationDegrees(step);
   return (
     <div
