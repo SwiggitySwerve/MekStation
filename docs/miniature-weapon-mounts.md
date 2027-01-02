@@ -207,8 +207,9 @@ The preparation tool SHALL fit removable sections and weapon attachment frames t
 
 #### Scenario: Different limb configurations
 
-- **WHEN** a biped, quad, QuadVee or tripod is prepared
+- **WHEN** a biped, quad, QuadVee, tripod or walking LAM is prepared
 - **THEN** the candidate SHALL use its actual limb locations, retain the appropriate arm and leg chains and avoid phantom arms on quads
+- **AND** a walking LAM SHALL retain its LAM configuration and use its two leg chains and actual arm actuators. This covers the walking miniature only.
 - **AND** rigid sources SHALL keep their motion group and rear positions SHALL face the rear
 
 #### Scenario: A stock weapon appears fused into the hull
@@ -667,6 +668,7 @@ The bodies which MekStation models itself have no guns. Their weapons are models
 
 - **When.** Automatic shows an unarmed body with points together with the design's weapons. A model the player chose is shown as it is, so the body chosen by hand has no guns. [One rule](../src/components/gameplay/miniatureSwaps/fittedBody.ts) serves the Workshop, the customizer and both battle views.
 - **Loading.** The points grow with every body, so the game [loads only those of the bodies it draws](../src/components/gameplay/miniatureSwaps/fitter.ts), each once. The shapes and the code which uses them come with the first such body. A page which only names a miniature loads none of this. It reads the [list of bodies with points](../src/components/gameplay/miniatureSwaps/armedBodies.json), which has to name the bodies of the manifest in the same order, as the list of files does. If the points of a body do not load, that body shows no guns, as with a missing weapon file, and the others keep theirs.
+- **Customizer armor.** The [preview](../src/components/gameplay/miniatureWorkshop/editorBody.ts) uses the original stock design's Automatic body when the canonical BattleMech ID is unique and the live chassis, weight and configuration still match. Renaming a design preserves that identity. Duplicate clears it. A missing or incompatible identity uses the current frame's representative body. A frame without a match shows the unavailable notice. The unsaved loadout supplies the weapons in every case.
 - **Which weapons.** Only those of the loadout, each in its own location and facing. The customizer follows the unsaved loadout. In battle the loadout is the weapon list the viewer was shown. Without that list there is no model, and the stock record never adds a weapon. The Workshop names the weapons which have no place on the body.
 - **All or none.** If the file of one weapon is missing or damaged, the design shows what it shows without these weapons: the bare body. A warning goes to the log, and the Workshop says so and offers **Retry Weapons**. A file which is not there is asked for once, until a retry or until the desktop app has fetched its models.
 - **Fitting order.** Larger weapons get first choice of a point. The [usual frontal area](../src/components/gameplay/miniatureSwaps/weaponFaces.ts) of a style is the median of its shapes’ frontal areas, taking the higher middle area for an even count. The Small Pulse Laser uses its full-size sidecar model as the size reference when available. The fitter tries full-size lasers first and uses compact deck or cheek housings when they allow more weapons to fit. Players can still choose a compact shape on a full-size port if it clears the other weapons.

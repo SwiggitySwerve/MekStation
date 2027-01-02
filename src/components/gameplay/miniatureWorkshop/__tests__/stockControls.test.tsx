@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
+import { useNativeDialogStub } from '@/components/multiplayer/__tests__/nativeDialog.test-support';
 import { workshopEntries } from '@/pages-modules/gameplay/miniatureWorkshopCatalog';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
@@ -119,6 +120,7 @@ function setup(load = jest.fn(async (id: string) => mounts[id] ?? [])) {
 }
 
 describe('workshop stock controls', () => {
+  useNativeDialogStub();
   // One fixed model for every design. Automatic draws each design's weapons,
   // which weaponShapes.test.tsx covers.
   beforeEach(() =>
@@ -162,6 +164,26 @@ describe('workshop stock controls', () => {
     ).toBeInTheDocument();
   });
 
+  // @spec src/components/gameplay/miniatureWorkshop/RULES.md
+  it('keeps Paint with the stock selector and its arrows, apart from comparisons', async () => {
+    setup();
+    await screen.findByText(/3 items/);
+    const controls = within(
+      screen.getByRole('group', { name: 'Stock design controls' }),
+    );
+    expect(
+      controls.getByRole('combobox', { name: 'Stock variant' }),
+    ).toBeVisible();
+    expect(controls.getByRole('button', { name: 'Next Design' })).toBeVisible();
+    expect(controls.getByRole('link', { name: 'Paint' })).toHaveAttribute(
+      'href',
+      '#' + screen.getByRole('group', { name: 'Appearance' }).id,
+    );
+    expect(
+      controls.queryByRole('button', { name: 'Compare Current Map' }),
+    ).toBeNull();
+  });
+
   it('steps through the same stock ids in both directions and wraps at the ends', async () => {
     const onVariant = jest.fn();
     render(
@@ -195,7 +217,7 @@ describe('workshop stock controls', () => {
 
   it('lists every stock design of the body by exact id', async () => {
     setup();
-    await screen.findByText(/3 stock items/);
+    await screen.findByText(/3 items/);
     const select = screen.getByRole('combobox', { name: 'Stock variant' });
     const options = within(select).getAllByRole(
       'option',
@@ -209,6 +231,9 @@ describe('workshop stock controls', () => {
       [...marauder.variantIds!].sort(),
     );
     expect(select).toHaveValue('marauder-mad-3r');
+    const chosen = within(select).getByRole('option', { selected: true });
+    expect(chosen).toHaveTextContent(/^MAD-3R$/);
+    expect(chosen).toHaveAccessibleName('Marauder MAD-3R');
     expect(
       screen.getByRole('heading', { level: 2 }).parentElement,
     ).toHaveTextContent('MAD-3R');
@@ -216,7 +241,7 @@ describe('workshop stock controls', () => {
 
   it('distinguishes preview rotation and groups appearance choices apart from stock gear', async () => {
     setup();
-    await screen.findByText(/3 stock items/);
+    await screen.findByText(/3 items/);
     expect(
       screen.getByRole('slider', { name: 'Rotate Models' }),
     ).not.toHaveClass('accent-tactical-primary');
@@ -259,7 +284,7 @@ describe('workshop stock controls', () => {
   it('names each item with its location and highlights the chosen one', async () => {
     setup();
     await act(async () => undefined);
-    fireEvent.click(screen.getByText(/3 stock items · 1 internal/));
+    fireEvent.click(screen.getByText(/3 items · 1 internal/));
     const list = screen.getByRole('list', { name: 'Stock equipment' });
     expect(
       within(list).getByRole('button', { name: /AC\/5.*Right Torso · Rear/ }),
@@ -273,20 +298,65 @@ describe('workshop stock controls', () => {
     expect(loadouts()[0]?.selectedInstanceId).toBeUndefined();
   });
 
+  it('counts identical internals together only at the same location and keeps the current item', async () => {
+    const ecm = mounts['marauder-mad-3r'][2];
+    const items = [
+      ecm,
+      { ...ecm, instanceId: 'second' },
+      { ...ecm, instanceId: 'third', location: MechLocation.LEFT_TORSO },
+    ];
+    setup(
+      jest.fn(
+        async (id: string): Promise<readonly IMiniatureMount[]> =>
+          id === 'marauder-mad-3r' ? items : [],
+      ),
+    );
+    await act(async () => undefined);
+    fireEvent.click(screen.getByText(/3 items/));
+    fireEvent.click(
+      screen.getAllByRole('button', {
+        name: /Guardian ECM Suite.*Internal/,
+      })[1],
+    );
+    const list = screen.getByRole('list', { name: 'Internal equipment' });
+    expect(screen.getByText('Internal equipment · 3')).toBeVisible();
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows.map((row) => row.textContent)).toEqual([
+      '2 × Guardian ECM Suite · Center Torso',
+      'Guardian ECM Suite · Left Torso',
+    ]);
+    expect(rows[0]).toHaveAttribute('aria-current', 'true');
+    expect(rows[1]).not.toHaveAttribute('aria-current');
+  });
+
   it('opens the internals to show an internal item that is chosen', async () => {
     setup();
     await act(async () => undefined);
-    fireEvent.click(screen.getByText(/3 stock items/));
+    fireEvent.click(screen.getByText(/3 items/));
     const internals = screen.getByRole('button', { name: 'Internals' });
     expect(internals).toHaveAttribute('aria-pressed', 'false');
+    expect(internals).toHaveTextContent('Off');
     fireEvent.click(
       screen.getByRole('button', { name: /Guardian ECM Suite.*Internal/ }),
     );
     expect(internals).toHaveAttribute('aria-pressed', 'true');
+    expect(internals).toHaveTextContent('On');
     expect(loadouts()[0]).toMatchObject({
       showInternals: true,
       selectedInstanceId: 'mount:Center Torso:ecm:0',
     });
+    const inside = screen.getByRole('list', { name: 'Internal equipment' });
+    expect(inside).toHaveTextContent('Guardian ECM Suite · Center Torso');
+    expect(inside).not.toHaveTextContent('PPC');
+    expect(within(inside).getByRole('listitem')).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    fireEvent.click(internals);
+    expect(
+      screen.queryByRole('list', { name: 'Internal equipment' }),
+    ).toBeNull();
+    expect(screen.getByRole('list', { name: 'Stock equipment' })).toBeVisible();
   });
 
   it('reports a design choice and never shows the previous parts while the next loads', async () => {
@@ -345,6 +415,40 @@ describe('workshop stock controls', () => {
     );
     expect(load).toHaveBeenCalledTimes(2);
     expect(ids(loadouts()[0])).toHaveLength(3);
+  });
+
+  // @spec src/components/gameplay/miniatureWorkshop/RULES.md
+  it('keeps stock verification and retry inside the enlarged model', async () => {
+    const load = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockRejectedValueOnce(new Error('still offline'))
+      .mockImplementation(async (id: string) => mounts[id]);
+    setup(load);
+    await screen.findByRole('alert');
+    const opener = screen.getByRole('button', { name: 'Enlarge Model' });
+    opener.focus();
+    fireEvent.click(opener);
+    const dialog = screen.getByRole('dialog');
+    const modal = within(dialog);
+    for (const attempt of [2, 3]) {
+      expect(modal.getByRole('alert')).toHaveTextContent(
+        'Stock weapons cannot be verified.',
+      );
+      expect(loadouts().map(ids)).toEqual([[], []]);
+      const retry = modal.getByRole('button', { name: 'Retry' });
+      retry.focus();
+      await act(async () => fireEvent.click(retry));
+      expect(load).toHaveBeenCalledTimes(attempt);
+      expect(load).toHaveBeenLastCalledWith('marauder-mad-3r');
+      expect(screen.getByRole('dialog')).toBe(dialog);
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    }
+    expect(screen.queryAllByRole('alert')).toHaveLength(0);
+    const expected = mounts['marauder-mad-3r'].map((mount) => mount.instanceId);
+    expect(loadouts().map(ids)).toEqual([expected, expected]);
+    fireEvent.click(modal.getByRole('button', { name: 'Close dialog' }));
+    expect(opener).toHaveFocus();
   });
 
   it('labels the model as an interpretation of the stock record', async () => {

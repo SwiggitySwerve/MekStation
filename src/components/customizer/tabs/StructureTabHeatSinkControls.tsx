@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
 import { Select } from '@/components/ui/Input';
 import { Stepper } from '@/components/ui/Stepper';
 import { formatTons } from '@/utils/formatting';
@@ -175,10 +176,11 @@ export function HeatSinkStats({
       data-testid="structure-heat-sink-stats"
     >
       <span className="inline-flex items-baseline gap-1">
+        <span className={cs.text.secondary}>Dissipates</span>
         <span className={`text-sm font-semibold tabular-nums ${cs.text.value}`}>
           {calculations.totalHeatDissipation}
         </span>
-        <span className={cs.text.secondary}>dissipation</span>
+        <span className={cs.text.secondary}>heat</span>
       </span>
     </p>
   );
@@ -214,7 +216,8 @@ function BaseChassisHeatSinkControl({
             type="button"
             onClick={() => onChange(-1)}
             disabled={readOnly}
-            className={`border-edge-press rounded-control min-h-11 border px-3 py-1 text-sm font-normal ${
+            aria-pressed={baseChassisHeatSinks === -1}
+            className={`${CONTROL_HEIGHT} border-edge-press rounded-control border px-3 py-1 text-sm font-normal ${
               baseChassisHeatSinks === -1
                 ? 'bg-accent text-on-accent'
                 : 'bg-surface-deep text-text-theme-muted hover:bg-surface-raised'

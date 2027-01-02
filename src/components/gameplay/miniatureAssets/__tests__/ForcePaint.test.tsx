@@ -87,6 +87,7 @@ it('matches Workshop picker heights and keeps the paint field clear of the previ
     CONTROL_HEIGHT,
     'scroll-mt-48',
     'sm:scroll-mt-0',
+    'short-screen:scroll-mt-0',
   );
   const miniature = screen.getByRole('combobox', { name: 'Battle Miniature' });
   expect(miniature).toHaveClass(CONTROL_HEIGHT);

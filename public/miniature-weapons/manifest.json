@@ -8058,6 +8058,9 @@
   ],
   "bodies": [
     {
+      "id": "agrotera-original"
+    },
+    {
       "id": "akuma-original"
     },
     {
@@ -8065,6 +8068,12 @@
     },
     {
       "id": "alfar-original"
+    },
+    {
+      "id": "alpha-wolf-original"
+    },
+    {
+      "id": "amarok-original"
     },
     {
       "id": "annihilator-original"
@@ -8091,6 +8100,12 @@
       "id": "arana-original"
     },
     {
+      "id": "arbalest-original"
+    },
+    {
+      "id": "arbiter-original"
+    },
+    {
       "id": "arcas-original"
     },
     {
@@ -8107,6 +8122,9 @@
     },
     {
       "id": "arctic-fox-original"
+    },
+    {
+      "id": "arctic-wolf-ii-original"
     },
     {
       "id": "arctic-wolf-original"
@@ -8128,6 +8146,9 @@
     },
     {
       "id": "atlas-ii-original"
+    },
+    {
+      "id": "atlas-iii-original"
     },
     {
       "id": "atlas-original"
@@ -8160,6 +8181,9 @@
       "id": "banshee-original"
     },
     {
+      "id": "banzai-original"
+    },
+    {
       "id": "barghest-original"
     },
     {
@@ -8169,16 +8193,25 @@
       "id": "battle-hawk-original"
     },
     {
+      "id": "battle-tripod-original"
+    },
+    {
       "id": "battleaxe-original"
     },
     {
       "id": "battlemaster-original"
     },
     {
+      "id": "bear-cub-original"
+    },
+    {
       "id": "behemoth-original"
     },
     {
       "id": "bellerophon-original"
+    },
+    {
+      "id": "beowulf-iic-original"
     },
     {
       "id": "beowulf-original"
@@ -8196,6 +8229,9 @@
       "id": "black-hawk-original"
     },
     {
+      "id": "black-hawk-standard-original"
+    },
+    {
       "id": "black-knight-original"
     },
     {
@@ -8211,10 +8247,19 @@
       "id": "blackjack-original"
     },
     {
+      "id": "blade-original"
+    },
+    {
+      "id": "blade-small-l3r3-original"
+    },
+    {
       "id": "blitzkrieg-original"
     },
     {
       "id": "blood-kite-original"
+    },
+    {
+      "id": "blood-reaper-original"
     },
     {
       "id": "bloodhound-original"
@@ -8235,6 +8280,9 @@
       "id": "bowman-original"
     },
     {
+      "id": "brahma-original"
+    },
+    {
       "id": "brigand-original"
     },
     {
@@ -8250,19 +8298,40 @@
       "id": "burrock-original"
     },
     {
+      "id": "burrower-original"
+    },
+    {
       "id": "bushwacker-original"
     },
     {
       "id": "buster-original"
     },
     {
+      "id": "butcherbird-original"
+    },
+    {
+      "id": "cadaver-original"
+    },
+    {
       "id": "caesar-original"
+    },
+    {
+      "id": "calliope-original"
     },
     {
       "id": "canis-original"
     },
     {
       "id": "carbine-original"
+    },
+    {
+      "id": "carrion-crow-l4r4-original"
+    },
+    {
+      "id": "carrion-crow-original"
+    },
+    {
+      "id": "carronade-original"
     },
     {
       "id": "cataphract-original"
@@ -8274,7 +8343,19 @@
       "id": "catapult-original"
     },
     {
+      "id": "cattlemaster-original"
+    },
+    {
+      "id": "cattlemaster-standard-original"
+    },
+    {
       "id": "cauldron-born-original"
+    },
+    {
+      "id": "cave-lion-original"
+    },
+    {
+      "id": "cazador-original"
     },
     {
       "id": "celerity-original"
@@ -8286,10 +8367,16 @@
       "id": "centurion-original"
     },
     {
+      "id": "cephalus-original"
+    },
+    {
       "id": "cerberus-original"
     },
     {
       "id": "cestus-original"
+    },
+    {
+      "id": "chaffee-original"
     },
     {
       "id": "chameleon-original"
@@ -8325,6 +8412,9 @@
       "id": "commando-original"
     },
     {
+      "id": "copper-original"
+    },
+    {
       "id": "copperhead-original"
     },
     {
@@ -8344,6 +8434,9 @@
     },
     {
       "id": "crab-original"
+    },
+    {
+      "id": "cricket-original"
     },
     {
       "id": "crimson-hawk-l3r3-original"
@@ -8370,13 +8463,25 @@
       "id": "crosscut-original"
     },
     {
+      "id": "crucible-original"
+    },
+    {
       "id": "crusader-original"
     },
     {
       "id": "cudgel-original"
     },
     {
+      "id": "cuirass-original"
+    },
+    {
       "id": "cyclops-original"
+    },
+    {
+      "id": "cygnus-l3r3-original"
+    },
+    {
+      "id": "cygnus-original"
     },
     {
       "id": "cyllaros-original"
@@ -8406,10 +8511,40 @@
       "id": "dart-original"
     },
     {
+      "id": "dasher-ii-l3r3-original"
+    },
+    {
+      "id": "dasher-ii-l4r3-original"
+    },
+    {
+      "id": "dasher-ii-original"
+    },
+    {
       "id": "dasher-original"
     },
     {
+      "id": "deep-lord-original"
+    },
+    {
+      "id": "deep-lord-standard-l3r4-original"
+    },
+    {
       "id": "defiance-original"
+    },
+    {
+      "id": "deimos-original"
+    },
+    {
+      "id": "demeter-original"
+    },
+    {
+      "id": "demeter-standard-l3r3-original"
+    },
+    {
+      "id": "demolitionmech-original"
+    },
+    {
+      "id": "demolitionmech-standard-original"
     },
     {
       "id": "dervish-original"
@@ -8448,7 +8583,43 @@
       "id": "dig-lord-standard-original"
     },
     {
+      "id": "diomede-l3r3-original"
+    },
+    {
+      "id": "diomede-l3r4-original"
+    },
+    {
+      "id": "diomede-original"
+    },
+    {
+      "id": "dola-original"
+    },
+    {
+      "id": "dola-standard-original"
+    },
+    {
+      "id": "doloire-l2r2-original"
+    },
+    {
+      "id": "doloire-l4r2-original"
+    },
+    {
+      "id": "doloire-l4r4-original"
+    },
+    {
+      "id": "doloire-original"
+    },
+    {
+      "id": "dominator-original"
+    },
+    {
+      "id": "doom-courser-original"
+    },
+    {
       "id": "dragon-fire-original"
+    },
+    {
+      "id": "dragon-ii-original"
     },
     {
       "id": "dragon-original"
@@ -8469,6 +8640,15 @@
       "id": "eagle-original"
     },
     {
+      "id": "ebony-original"
+    },
+    {
+      "id": "ebony-standard-original"
+    },
+    {
+      "id": "eidolon-original"
+    },
+    {
       "id": "eisenfaust-original"
     },
     {
@@ -8487,13 +8667,31 @@
       "id": "epimetheus-original"
     },
     {
+      "id": "eris-l4r2-original"
+    },
+    {
+      "id": "eris-original"
+    },
+    {
       "id": "excalibur-original"
     },
     {
       "id": "exhumer-original"
     },
     {
+      "id": "exo-original"
+    },
+    {
+      "id": "exo-standard-original"
+    },
+    {
       "id": "exterminator-original"
+    },
+    {
+      "id": "eyleuka-original"
+    },
+    {
+      "id": "eyleuka-small-original"
     },
     {
       "id": "eyrie-original"
@@ -8509,6 +8707,9 @@
     },
     {
       "id": "falconer-original"
+    },
+    {
+      "id": "fennec-original"
     },
     {
       "id": "fenris-original"
@@ -8535,6 +8736,15 @@
       "id": "firestarter-original"
     },
     {
+      "id": "firestorm-original"
+    },
+    {
+      "id": "flamberge-l2r2-original"
+    },
+    {
+      "id": "flamberge-original"
+    },
+    {
       "id": "flashfire-original"
     },
     {
@@ -8547,7 +8757,19 @@
       "id": "flea-original"
     },
     {
+      "id": "forestrymech-original"
+    },
+    {
       "id": "fox-original"
+    },
+    {
+      "id": "fujin-original"
+    },
+    {
+      "id": "fwltur-industrial-original"
+    },
+    {
+      "id": "fwltur-original"
     },
     {
       "id": "galahad-50t-original"
@@ -8574,6 +8796,18 @@
       "id": "gauntlet-original"
     },
     {
+      "id": "gauss-buster-original"
+    },
+    {
+      "id": "gestalt-original"
+    },
+    {
+      "id": "ghost-l4r3-original"
+    },
+    {
+      "id": "ghost-original"
+    },
+    {
       "id": "gladiator-b-original"
     },
     {
@@ -8586,7 +8820,13 @@
       "id": "goliath-original"
     },
     {
+      "id": "goshawk-ii-original"
+    },
+    {
       "id": "goshawk-original"
+    },
+    {
+      "id": "gotterdammerung-original"
     },
     {
       "id": "grand-crusader-ii-original"
@@ -8602,6 +8842,9 @@
     },
     {
       "id": "grasshopper-original"
+    },
+    {
+      "id": "gravedigger-original"
     },
     {
       "id": "great-turtle-original"
@@ -8643,7 +8886,19 @@
       "id": "grizzly-original"
     },
     {
+      "id": "grommet-original"
+    },
+    {
       "id": "grotesque-mongrel-original"
+    },
+    {
+      "id": "ground-pounder-original"
+    },
+    {
+      "id": "ground-pounder-standard-original"
+    },
+    {
+      "id": "guard-original"
     },
     {
       "id": "guillotine-iic-original"
@@ -8652,13 +8907,28 @@
       "id": "guillotine-original"
     },
     {
+      "id": "gulon-original"
+    },
+    {
+      "id": "gulon-standard-original"
+    },
+    {
       "id": "gun-original"
     },
     {
       "id": "gunslinger-original"
     },
     {
+      "id": "gunsmith-original"
+    },
+    {
       "id": "gurkha-original"
+    },
+    {
+      "id": "gyrfalcon-original"
+    },
+    {
+      "id": "gyrfalcon-small-original"
     },
     {
       "id": "ha-otoko-original"
@@ -8673,13 +8943,31 @@
       "id": "hammerhands-original"
     },
     {
+      "id": "hammerhead-original"
+    },
+    {
       "id": "hankyu-original"
     },
     {
       "id": "harpagos-original"
     },
     {
+      "id": "harvester-30t-original"
+    },
+    {
+      "id": "harvester-40t-original"
+    },
+    {
+      "id": "harvester-40t-standard-l3r3-original"
+    },
+    {
+      "id": "harvester-ant-25t-original"
+    },
+    {
       "id": "harvester-ant-original"
+    },
+    {
+      "id": "harvester-tripod-original"
     },
     {
       "id": "hatamoto-chi-original"
@@ -8712,16 +9000,34 @@
       "id": "hauptmann-original"
     },
     {
+      "id": "havoc-original"
+    },
+    {
+      "id": "hawkwolf-original"
+    },
+    {
+      "id": "hawkwolf-standard-l2r2-original"
+    },
+    {
+      "id": "heavy-forester-original"
+    },
+    {
       "id": "heavy-lifter-original"
     },
     {
       "id": "hector-original"
     },
     {
+      "id": "hel-original"
+    },
+    {
       "id": "helepolis-original"
     },
     {
       "id": "helios-original"
+    },
+    {
+      "id": "hellcat-original"
     },
     {
       "id": "hellfire-original"
@@ -8757,6 +9063,9 @@
       "id": "hermit-crab-original"
     },
     {
+      "id": "hierofalcon-original"
+    },
+    {
       "id": "highlander-iic-original"
     },
     {
@@ -8772,6 +9081,9 @@
       "id": "hollander-ii-original"
     },
     {
+      "id": "hollander-iii-original"
+    },
+    {
       "id": "hollander-original"
     },
     {
@@ -8779,6 +9091,9 @@
     },
     {
       "id": "hornet-original"
+    },
+    {
+      "id": "hound-original"
     },
     {
       "id": "hunchback-iic-original"
@@ -8811,7 +9126,19 @@
       "id": "imp-original"
     },
     {
+      "id": "incubus-ii-original"
+    },
+    {
+      "id": "inferno-original"
+    },
+    {
       "id": "initiate-original"
+    },
+    {
+      "id": "inquisitor-ii-l4r4-original"
+    },
+    {
+      "id": "inquisitor-ii-original"
     },
     {
       "id": "inquisitor-original"
@@ -8820,10 +9147,31 @@
       "id": "iron-cheetah-original"
     },
     {
+      "id": "jabberwocky-original"
+    },
+    {
+      "id": "jabberwocky-standard-original"
+    },
+    {
       "id": "jackal-original"
     },
     {
+      "id": "jackalope-original"
+    },
+    {
+      "id": "jackalope-small-original"
+    },
+    {
       "id": "jackrabbit-original"
+    },
+    {
+      "id": "jade-hawk-l4r4-original"
+    },
+    {
+      "id": "jade-hawk-original"
+    },
+    {
+      "id": "jade-phoenix-original"
     },
     {
       "id": "jagermech-70t-original"
@@ -8853,6 +9201,9 @@
       "id": "juggernaut-original"
     },
     {
+      "id": "juliano-original"
+    },
+    {
       "id": "jupiter-l3r3-original"
     },
     {
@@ -8860,6 +9211,15 @@
     },
     {
       "id": "kabuto-original"
+    },
+    {
+      "id": "karhu-l2r2-original"
+    },
+    {
+      "id": "karhu-l3r4-original"
+    },
+    {
+      "id": "karhu-original"
     },
     {
       "id": "katana-crockett-original"
@@ -8877,10 +9237,19 @@
       "id": "kintaro-original"
     },
     {
+      "id": "kiso-original"
+    },
+    {
+      "id": "kodiak-ii-original"
+    },
+    {
       "id": "kodiak-original"
     },
     {
       "id": "komodo-original"
+    },
+    {
+      "id": "kontio-original"
     },
     {
       "id": "koschei-original"
@@ -8889,10 +9258,22 @@
       "id": "koshi-original"
     },
     {
+      "id": "koshi-standard-original"
+    },
+    {
       "id": "koto-original"
     },
     {
       "id": "kraken-original"
+    },
+    {
+      "id": "kraken-xr-original"
+    },
+    {
+      "id": "kuma-l4r4-original"
+    },
+    {
+      "id": "kuma-original"
     },
     {
       "id": "kyudo-original"
@@ -8908,6 +9289,12 @@
     },
     {
       "id": "legacy-original"
+    },
+    {
+      "id": "legionnaire-original"
+    },
+    {
+      "id": "legionnaire-torso-mounted-original"
     },
     {
       "id": "liberator-original"
@@ -8937,6 +9324,12 @@
       "id": "locust-original"
     },
     {
+      "id": "loki-mk-ii-hel-original"
+    },
+    {
+      "id": "loki-mk-ii-original"
+    },
+    {
       "id": "loki-original"
     },
     {
@@ -8947,6 +9340,9 @@
     },
     {
       "id": "lu-wei-bing-original"
+    },
+    {
+      "id": "lumberjack-60t-original"
     },
     {
       "id": "lumberjack-original"
@@ -8967,6 +9363,12 @@
       "id": "mad-cat-mk-ii-original"
     },
     {
+      "id": "mad-cat-mk-iv-original"
+    },
+    {
+      "id": "mad-cat-mk-iv-pr-original"
+    },
+    {
       "id": "mad-cat-original"
     },
     {
@@ -8985,6 +9387,9 @@
       "id": "malak-original"
     },
     {
+      "id": "malice-105t-original"
+    },
+    {
       "id": "malice-original"
     },
     {
@@ -8992,6 +9397,9 @@
     },
     {
       "id": "mandrill-original"
+    },
+    {
+      "id": "mangonel-original"
     },
     {
       "id": "mantis-original"
@@ -9006,6 +9414,9 @@
       "id": "marauder-original"
     },
     {
+      "id": "marco-original"
+    },
+    {
       "id": "marshal-original"
     },
     {
@@ -9013,6 +9424,9 @@
     },
     {
       "id": "masauwu-original"
+    },
+    {
+      "id": "mastodon-original"
     },
     {
       "id": "matador-original"
@@ -9036,13 +9450,34 @@
       "id": "minsk-original"
     },
     {
+      "id": "mjolnir-l4r3-original"
+    },
+    {
+      "id": "mjolnir-original"
+    },
+    {
       "id": "mongoose-ii-original"
     },
     {
       "id": "mongoose-original"
     },
     {
+      "id": "mongrel-original"
+    },
+    {
       "id": "morpheus-original"
+    },
+    {
+      "id": "morrigan-original"
+    },
+    {
+      "id": "mortis-original"
+    },
+    {
+      "id": "muckraker-original"
+    },
+    {
+      "id": "muckraker-standard-original"
     },
     {
       "id": "naga-ii-original"
@@ -9073,6 +9508,9 @@
     },
     {
       "id": "night-hawk-original"
+    },
+    {
+      "id": "night-stalker-original"
     },
     {
       "id": "night-wolf-original"
@@ -9114,10 +9552,25 @@
       "id": "omega-original"
     },
     {
+      "id": "omen-original"
+    },
+    {
       "id": "omni-corvis-original"
     },
     {
+      "id": "omnimarauder-original"
+    },
+    {
+      "id": "onager-original"
+    },
+    {
       "id": "onslaught-original"
+    },
+    {
+      "id": "opossum-original"
+    },
+    {
+      "id": "orca-original"
     },
     {
       "id": "orion-iic-original"
@@ -9133,6 +9586,15 @@
     },
     {
       "id": "osprey-original"
+    },
+    {
+      "id": "osteon-l4r2-original"
+    },
+    {
+      "id": "osteon-l4r4-original"
+    },
+    {
+      "id": "osteon-original"
     },
     {
       "id": "ostroc-original"
@@ -9153,16 +9615,79 @@
       "id": "owens-original"
     },
     {
+      "id": "pacifier-original"
+    },
+    {
+      "id": "pack-hunter-ii-original"
+    },
+    {
       "id": "pack-hunter-original"
     },
     {
       "id": "paladin-original"
     },
     {
+      "id": "pandarus-l4r4-original"
+    },
+    {
+      "id": "pandarus-original"
+    },
+    {
       "id": "panther-original"
     },
     {
+      "id": "parash-original"
+    },
+    {
+      "id": "parash-standard-original"
+    },
+    {
+      "id": "pariah-septicemia-l2r2-original"
+    },
+    {
+      "id": "pariah-septicemia-l3r3-original"
+    },
+    {
+      "id": "pariah-septicemia-original"
+    },
+    {
+      "id": "pathfinder-original"
+    },
+    {
+      "id": "patriot-l2r3-original"
+    },
+    {
+      "id": "patriot-original"
+    },
+    {
+      "id": "patron-industrial-original"
+    },
+    {
+      "id": "patron-original"
+    },
+    {
+      "id": "patron-standard-original"
+    },
+    {
+      "id": "peacekeeper-25t-original"
+    },
+    {
+      "id": "peacekeeper-95t-original"
+    },
+    {
+      "id": "peacemaker-original"
+    },
+    {
+      "id": "pendragon-original"
+    },
+    {
       "id": "penetrator-original"
+    },
+    {
+      "id": "penthesilea-l3r3-original"
+    },
+    {
+      "id": "penthesilea-original"
     },
     {
       "id": "peregrine-original"
@@ -9174,7 +9699,19 @@
       "id": "phantom-original"
     },
     {
+      "id": "phoenix-hawk-hammer-hawk-original"
+    },
+    {
       "id": "phoenix-hawk-iic-original"
+    },
+    {
+      "id": "phoenix-hawk-l-fenikkusu-taka-original"
+    },
+    {
+      "id": "phoenix-hawk-lam-mk-i-original"
+    },
+    {
+      "id": "phoenix-hawk-lam-original"
     },
     {
       "id": "phoenix-hawk-original"
@@ -9192,7 +9729,19 @@
       "id": "piranha-original"
     },
     {
+      "id": "pompier-original"
+    },
+    {
+      "id": "pompier-standard-l4r4-original"
+    },
+    {
+      "id": "pompier-standard-original"
+    },
+    {
       "id": "porcupine-original"
+    },
+    {
+      "id": "poseidon-original"
     },
     {
       "id": "pouncer-original"
@@ -9202,6 +9751,18 @@
     },
     {
       "id": "predator-original"
+    },
+    {
+      "id": "prefect-l2r3-original"
+    },
+    {
+      "id": "prefect-l3r4-original"
+    },
+    {
+      "id": "prefect-original"
+    },
+    {
+      "id": "prefect-small-l2r2-original"
     },
     {
       "id": "preta-l3r3-original"
@@ -9216,13 +9777,25 @@
       "id": "preta-original"
     },
     {
+      "id": "prey-seeker-original"
+    },
+    {
       "id": "prometheus-original"
+    },
+    {
+      "id": "prowler-original"
     },
     {
       "id": "pulverizer-original"
     },
     {
       "id": "puma-original"
+    },
+    {
+      "id": "pwwka-original"
+    },
+    {
+      "id": "quasimodo-original"
     },
     {
       "id": "quasit-original"
@@ -9232,6 +9805,18 @@
     },
     {
       "id": "rabid-coyote-original"
+    },
+    {
+      "id": "raider-l4r4-original"
+    },
+    {
+      "id": "raider-mk-ii-l4r4-original"
+    },
+    {
+      "id": "raider-mk-ii-original"
+    },
+    {
+      "id": "raider-original"
     },
     {
       "id": "raijin-ii-original"
@@ -9246,13 +9831,28 @@
       "id": "rampage-original"
     },
     {
+      "id": "raptor-ii-original"
+    },
+    {
       "id": "raptor-original"
+    },
+    {
+      "id": "rattlesnake-ii-original"
     },
     {
       "id": "rattlesnake-original"
     },
     {
+      "id": "raven-ii-original"
+    },
+    {
       "id": "raven-original"
+    },
+    {
+      "id": "raven-x-original"
+    },
+    {
+      "id": "rawhide-original"
     },
     {
       "id": "razorback-original"
@@ -9265,6 +9865,21 @@
     },
     {
       "id": "redback-original"
+    },
+    {
+      "id": "regent-l3r3-original"
+    },
+    {
+      "id": "regent-l4r2-original"
+    },
+    {
+      "id": "regent-l4r4-original"
+    },
+    {
+      "id": "regent-original"
+    },
+    {
+      "id": "reptar-original"
     },
     {
       "id": "revenant-original"
@@ -9291,13 +9906,58 @@
       "id": "rifleman-original"
     },
     {
+      "id": "rime-otter-l2r4-original"
+    },
+    {
+      "id": "rime-otter-l4r4-original"
+    },
+    {
+      "id": "rime-otter-original"
+    },
+    {
+      "id": "roadrunner-original"
+    },
+    {
+      "id": "rock-hound-original"
+    },
+    {
       "id": "rokurokubi-original"
     },
     {
       "id": "ronin-original"
     },
     {
+      "id": "rook-original"
+    },
+    {
+      "id": "rook-standard-original"
+    },
+    {
       "id": "roughneck-original"
+    },
+    {
+      "id": "ryoken-ii-original"
+    },
+    {
+      "id": "ryoken-iii-l2r2-original"
+    },
+    {
+      "id": "ryoken-iii-original"
+    },
+    {
+      "id": "ryoken-iii-xp-l2r3-original"
+    },
+    {
+      "id": "ryoken-iii-xp-l2r4-original"
+    },
+    {
+      "id": "ryoken-iii-xp-l3r4-original"
+    },
+    {
+      "id": "ryoken-iii-xp-l4r4-original"
+    },
+    {
+      "id": "ryoken-iii-xp-original"
     },
     {
       "id": "ryoken-original"
@@ -9307,6 +9967,15 @@
     },
     {
       "id": "salamander-original"
+    },
+    {
+      "id": "sarath-original"
+    },
+    {
+      "id": "sarissa-industrial-original"
+    },
+    {
+      "id": "sarissa-original"
     },
     {
       "id": "sasquatch-original"
@@ -9324,7 +9993,19 @@
       "id": "scavenger-original"
     },
     {
+      "id": "schwerer-gustav-original"
+    },
+    {
       "id": "scorpion-original"
+    },
+    {
+      "id": "scourge-original"
+    },
+    {
+      "id": "scout-tripod-original"
+    },
+    {
+      "id": "screamer-lam-original"
     },
     {
       "id": "scylla-original"
@@ -9348,6 +10029,9 @@
       "id": "sha-yu-original"
     },
     {
+      "id": "shadow-cat-ii-original"
+    },
+    {
       "id": "shadow-cat-iii-original"
     },
     {
@@ -9358,6 +10042,9 @@
     },
     {
       "id": "shadow-hawk-iic-original"
+    },
+    {
+      "id": "shadow-hawk-lam-original"
     },
     {
       "id": "shadow-hawk-original"
@@ -9384,6 +10071,9 @@
       "id": "shugenja-original"
     },
     {
+      "id": "shugosha-original"
+    },
+    {
       "id": "sidewinder-original"
     },
     {
@@ -9393,16 +10083,31 @@
       "id": "sirocco-original"
     },
     {
+      "id": "slagmaiden-original"
+    },
+    {
       "id": "sling-original"
     },
     {
       "id": "snake-original"
     },
     {
+      "id": "snow-fox-omni-original"
+    },
+    {
       "id": "snow-fox-original"
     },
     {
+      "id": "sojourner-original"
+    },
+    {
+      "id": "sokuryou-original"
+    },
+    {
       "id": "solitaire-original"
+    },
+    {
+      "id": "space-hound-original"
     },
     {
       "id": "spartan-original"
@@ -9414,13 +10119,22 @@
       "id": "spector-original"
     },
     {
+      "id": "sphinx-original"
+    },
+    {
       "id": "spider-original"
+    },
+    {
+      "id": "spindrift-aquatic-securitymech-original"
     },
     {
       "id": "spirit-original"
     },
     {
       "id": "spirit-walker-original"
+    },
+    {
+      "id": "st-florian-original"
     },
     {
       "id": "stag-ii-original"
@@ -9432,13 +10146,28 @@
       "id": "stalker-75t-original"
     },
     {
+      "id": "stalker-ii-original"
+    },
+    {
       "id": "stalker-original"
+    },
+    {
+      "id": "stalking-spider-ii-original"
     },
     {
       "id": "stalking-spider-original"
     },
     {
       "id": "star-adder-original"
+    },
+    {
+      "id": "star-crusader-l2r2-original"
+    },
+    {
+      "id": "star-crusader-original"
+    },
+    {
+      "id": "star-python-original"
     },
     {
       "id": "starhawk-original"
@@ -9451,6 +10180,15 @@
     },
     {
       "id": "stiletto-original"
+    },
+    {
+      "id": "stinger-iic-original"
+    },
+    {
+      "id": "stinger-lam-mk-i-original"
+    },
+    {
+      "id": "stinger-lam-original"
     },
     {
       "id": "stinger-original"
@@ -9474,10 +10212,16 @@
       "id": "striker-original"
     },
     {
+      "id": "strongarm-original"
+    },
+    {
       "id": "suburbanmech-original"
     },
     {
       "id": "sun-bear-original"
+    },
+    {
+      "id": "sun-cobra-original"
     },
     {
       "id": "sun-spider-original"
@@ -9513,7 +10257,22 @@
       "id": "tarantula-original"
     },
     {
+      "id": "targe-original"
+    },
+    {
+      "id": "temax-cat-ninjabolt-original"
+    },
+    {
       "id": "tempest-original"
+    },
+    {
+      "id": "templar-iii-command-console-original"
+    },
+    {
+      "id": "templar-iii-l4r4-original"
+    },
+    {
+      "id": "templar-iii-original"
     },
     {
       "id": "templar-original"
@@ -9528,10 +10287,19 @@
       "id": "thanatos-original"
     },
     {
+      "id": "thor-ii-l3r3-original"
+    },
+    {
+      "id": "thor-ii-original"
+    },
+    {
       "id": "thor-original"
     },
     {
       "id": "thorn-original"
+    },
+    {
+      "id": "thresher-mk-ii-original"
     },
     {
       "id": "thresher-original"
@@ -9570,6 +10338,15 @@
       "id": "ti-ts-ang-original"
     },
     {
+      "id": "tian-zong-original"
+    },
+    {
+      "id": "tian-zong-small-original"
+    },
+    {
+      "id": "tiburon-original"
+    },
+    {
       "id": "titan-ii-original"
     },
     {
@@ -9577,6 +10354,9 @@
     },
     {
       "id": "tolva-original"
+    },
+    {
+      "id": "tomahawk-ii-original"
     },
     {
       "id": "tomahawk-original"
@@ -9592,6 +10372,9 @@
     },
     {
       "id": "trebuchet-original"
+    },
+    {
+      "id": "triskelion-original"
     },
     {
       "id": "trooper-original"
@@ -9615,7 +10398,19 @@
       "id": "uraeus-original"
     },
     {
+      "id": "urbanknight-original"
+    },
+    {
+      "id": "urbanmaster-original"
+    },
+    {
       "id": "urbanmech-iic-original"
+    },
+    {
+      "id": "urbanmech-lam-original"
+    },
+    {
+      "id": "urbanmech-lam-standard-original"
     },
     {
       "id": "urbanmech-original"
@@ -9624,13 +10419,34 @@
       "id": "ursa-original"
     },
     {
+      "id": "ursus-ii-original"
+    },
+    {
       "id": "ursus-original"
     },
     {
       "id": "uziel-original"
     },
     {
+      "id": "valiant-l3r2-original"
+    },
+    {
+      "id": "valiant-original"
+    },
+    {
+      "id": "valiant-small-original"
+    },
+    {
       "id": "valkyrie-original"
+    },
+    {
+      "id": "vampyr-original"
+    },
+    {
+      "id": "vandal-l2r4-original"
+    },
+    {
+      "id": "vandal-original"
     },
     {
       "id": "vanquisher-original"
@@ -9645,10 +10461,16 @@
       "id": "victor-original"
     },
     {
+      "id": "viking-iic-original"
+    },
+    {
       "id": "viking-original"
     },
     {
       "id": "vindicator-original"
+    },
+    {
+      "id": "violator-original"
     },
     {
       "id": "viper-75t-original"
@@ -9672,10 +10494,31 @@
       "id": "vulcan-original"
     },
     {
+      "id": "vulpes-l3r3-original"
+    },
+    {
+      "id": "vulpes-original"
+    },
+    {
+      "id": "vulture-mk-iii-original"
+    },
+    {
+      "id": "vulture-mk-iv-original"
+    },
+    {
       "id": "vulture-original"
     },
     {
       "id": "wakazashi-original"
+    },
+    {
+      "id": "waneta-original"
+    },
+    {
+      "id": "war-crow-l4r4-original"
+    },
+    {
+      "id": "war-crow-original"
     },
     {
       "id": "war-dog-original"
@@ -9685,6 +10528,21 @@
     },
     {
       "id": "warhammer-original"
+    },
+    {
+      "id": "warlord-75t-original"
+    },
+    {
+      "id": "warlord-80t-original"
+    },
+    {
+      "id": "warwolf-original"
+    },
+    {
+      "id": "wasp-lam-mk-i-original"
+    },
+    {
+      "id": "wasp-lam-original"
     },
     {
       "id": "wasp-original"
@@ -9699,16 +10557,28 @@
       "id": "wendigo-vp-original"
     },
     {
+      "id": "wendigo-xr-original"
+    },
+    {
       "id": "werewolf-original"
     },
     {
       "id": "white-flame-original"
     },
     {
+      "id": "white-raven-original"
+    },
+    {
       "id": "whitworth-original"
     },
     {
+      "id": "wight-original"
+    },
+    {
       "id": "wildfire-original"
+    },
+    {
+      "id": "wing-wraith-original"
     },
     {
       "id": "wolf-trap-tora-original"
@@ -9732,6 +10602,12 @@
       "id": "wraith-original"
     },
     {
+      "id": "wulfen-l3r4-original"
+    },
+    {
+      "id": "wulfen-original"
+    },
+    {
       "id": "wyvern-iic-original"
     },
     {
@@ -9739,6 +10615,9 @@
     },
     {
       "id": "xanthos-original"
+    },
+    {
+      "id": "yao-lien-original"
     },
     {
       "id": "yeoman-original"
@@ -9751,6 +10630,9 @@
     },
     {
       "id": "yu-huang-original"
+    },
+    {
+      "id": "yurei-original"
     },
     {
       "id": "zeus-original"

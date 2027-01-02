@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 
-import { Button, IconButton, pressedTint } from '@/components/ui';
-import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
+import { Button, pressedTint } from '@/components/ui';
 import { GameSide } from '@/types/gameplay';
 
 import type { IWorkshopItem } from './catalog';
@@ -26,7 +25,7 @@ import { fittedBody } from '../miniatureSwaps/fittedBody';
 import { useFittedModel, useWeaponFit } from '../miniatureSwaps/useFittedModel';
 import { MechPosture } from '../tabletop/mechMesh';
 import { useMiniatureCanvas } from '../tabletop/miniatureRendering/miniatureImage';
-import { ComparisonStage } from './ComparisonStage';
+import { ComparisonStage, useStudioClearance } from './ComparisonStage';
 import { mountStyle } from './loadout/mountStyle';
 import {
   DEFAULT_MINIATURE_DETAIL,
@@ -34,6 +33,7 @@ import {
   normalizeMiniatureAngle,
 } from './loadout/view';
 import { MapSizeSample } from './MapSizeSample';
+import { ModelNotice, StockNotice } from './ModelNotices';
 import { Sculpt } from './Sculpt';
 import { StockControls } from './StockControls';
 import {
@@ -98,7 +98,7 @@ export function ModelComparison({
     setPicked(mount && { unitId: variant.id, instanceId: mount.instanceId });
     if (mount && mountStyle(mount).internal) setShowInternals(true);
   };
-  const rotationLabel = React.useId();
+  const appearanceId = React.useId();
   const [angle, setAngle] = useState(DEFAULT_MINIATURE_ANGLE);
   const [posture, setPosture] = useState(MechPosture.Standing);
   const [tabletop, setTabletop] = useState(false);
@@ -171,14 +171,21 @@ export function ModelComparison({
     equipment,
     item.tonnage,
   );
-  // Files which did not load leave a body without the weapons it should have.
-  const unarmed =
-    fit === null || fit?.weapons.length
-      ? [studio, ...(onMap ? [board] : [])].filter((m) => !m.armed)
-      : [];
-  const models = [studio, board, original];
-  const broken = models.filter((m) => m.failed);
+  const stockNotice = <StockNotice state={stock} retry={retry} />;
+  const modelNotice = (
+    <ModelNotice
+      studio={studio}
+      board={onMap ? board : undefined}
+      original={original}
+      fit={fit}
+    />
+  );
   const fixed = studio.parts;
+  // On short screens even a loaded model must scroll away. Apply the focus
+  // offset at exactly the same heights where ComparisonStage sticks.
+  const singleDesign = !!active && !compare && !silhouette;
+  const pinOnPhone = !!fixed && singleDesign;
+  const { frame, comparisonRegion } = useStudioClearance(pinOnPhone);
   const rotate = (value: number) => setAngle(normalizeMiniatureAngle(value));
   const dims = { item, angle, posture, tabletop, side, silhouette, paint };
   const candidate = {
@@ -191,7 +198,12 @@ export function ModelComparison({
           ? 'Studio'
           : 'Studio · Drag To Rotate',
     model: fixed ? (
-      <Sculpt {...dims} loadout={loadout} fixed={fixed} />
+      <Sculpt
+        {...dims}
+        loadout={loadout}
+        fixed={fixed}
+        drawnFit={studio.drawnFit}
+      />
     ) : (
       <div
         role="status"
@@ -231,6 +243,7 @@ export function ModelComparison({
       };
   return (
     <section
+      ref={comparisonRegion}
       aria-label="Model Comparison"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && silhouette) {
@@ -238,7 +251,12 @@ export function ModelComparison({
           setSilhouette(false);
         }
       }}
-      className="bg-tactical-surface border-tactical-border rounded-box min-w-0 overflow-hidden border"
+      className={
+        'bg-tactical-surface border-tactical-border rounded-box min-w-0 overflow-clip border [--studio-height:clamp(7rem,50dvh-14rem,24dvh)] ' +
+        (pinOnPhone
+          ? 'max-sm:not-short-screen:[--studio-offset:calc(var(--measured-studio,var(--studio-height)+6rem)+0.5rem)] max-sm:[&_:focus-visible]:scroll-mt-[var(--studio-offset,0px)]'
+          : '')
+      }
     >
       <div className="flex flex-wrap items-center justify-between gap-2 p-3 sm:px-4 sm:py-4">
         <div>
@@ -272,6 +290,18 @@ export function ModelComparison({
         </div>
       </div>
       <ComparisonStage
+        frameRef={frame}
+        notice={
+          <>
+            {stockNotice}
+            {modelNotice}
+          </>
+        }
+        loadout={loadout}
+        loaded={!!fixed}
+        design={
+          singleDesign ? stockDesignName(item.chassis, variant.name) : undefined
+        }
         angle={angle}
         rotate={rotate}
         reference={compare ? reference : undefined}
@@ -289,46 +319,9 @@ export function ModelComparison({
           />
         )}
       </ComparisonStage>
-      <div
-        role="group"
-        aria-labelledby={rotationLabel}
-        className="bg-surface-deep border-tactical-border flex items-center gap-2 border-b px-3 pb-1 sm:px-4 sm:pb-3"
-      >
-        <span
-          id={rotationLabel}
-          className="text-tactical-text-secondary text-sm"
-        >
-          Rotation
-        </span>
-        <IconButton
-          label="Rotate Left"
-          icon="chevron-left"
-          className="border-edge-press border"
-          onClick={() => rotate(angle - 60)}
-        />
-        <input
-          type="range"
-          className={
-            CONTROL_HEIGHT + ' min-w-0 flex-1 cursor-pointer accent-cyan-500'
-          }
-          aria-label="Rotate Models"
-          min={0}
-          max={359}
-          value={angle}
-          onChange={(e) => setAngle(e.currentTarget.valueAsNumber)}
-        />
-        <output className="text-tactical-text-secondary w-10 text-center text-sm tabular-nums">
-          {angle}°
-        </output>
-        <IconButton
-          label="Rotate Right"
-          icon="chevron-right"
-          className="border-edge-press border"
-          onClick={() => rotate(angle + 60)}
-        />
-      </div>
       <div className="space-y-2 p-3 sm:p-4">
         <StockControls
+          appearanceId={appearanceId}
           fixed={!!fixed || (!!active && studio.loading)}
           chassis={item.chassis}
           variants={variants}
@@ -338,7 +331,7 @@ export function ModelComparison({
             onVariant?.(id);
           }}
           state={stock}
-          retry={retry}
+          notice={stockNotice}
           detail={detail}
           onDetail={setDetail}
           showInternals={showInternals}
@@ -347,12 +340,18 @@ export function ModelComparison({
           onSelect={select}
         />
         {fit && studio.armed && (
-          <WeaponShapes designId={variant.id} fit={fit} />
+          <WeaponShapes
+            designId={variant.id}
+            fit={fit}
+            pending={!studio.drawnFit}
+          />
         )}
         <div
+          id={appearanceId}
+          tabIndex={-1}
           role="group"
           aria-label="Appearance"
-          className="border-tactical-border space-y-2 border-t pt-2"
+          className="border-tactical-border space-y-2 border-t pt-2 max-sm:scroll-mt-[var(--studio-offset,0px)]"
         >
           <AppearanceSelect
             designId={variant.id}
@@ -385,34 +384,7 @@ export function ModelComparison({
             setPicked(undefined);
           }}
         />
-        {fixed && models.some((m) => m.loading) && (
-          <p role="status" className="text-tactical-text-secondary text-xs">
-            Loading 3D model…
-          </p>
-        )}
-        {broken.length + unarmed.length > 0 && (
-          <div
-            role="alert"
-            className="flex flex-wrap items-center gap-2 text-sm"
-          >
-            <span>
-              {original.failed
-                ? 'Original model unavailable.'
-                : broken.length
-                  ? '3D model unavailable.'
-                  : 'Weapon models unavailable. The body is shown without them.'}
-            </span>
-            <Button
-              type="button"
-              onClick={() => {
-                for (const model of new Set([...broken, ...unarmed]))
-                  model.retry();
-              }}
-            >
-              {broken.length ? 'Retry Model' : 'Retry Weapons'}
-            </Button>
-          </div>
-        )}
+        {modelNotice}
         {asset && <ModelSource asset={asset} designId={variant.id} />}
       </div>
     </section>

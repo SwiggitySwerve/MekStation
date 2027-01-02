@@ -14,12 +14,13 @@ import {
   resetWeaponShapes,
   setWeaponShape,
 } from '../miniatureAssets/preferences';
-import { mountPlacement } from './StockControls';
+import { WeaponOmissions } from './EquipmentInspection';
+import { mountLabel } from './loadout/view';
 
 /** Name and place, numbered where a place holds the same weapon twice. */
 function weaponLabels(weapons: readonly IFittedWeapon[]): readonly string[] {
   const plain = ({ mount }: IFittedWeapon, number = '') =>
-    mount.name + number + ' · ' + mountPlacement(mount);
+    mountLabel(mount, number);
   const all = weapons.map((w) => plain(w));
   return weapons.map((w, i) => {
     const twins = all.filter((label) => label === all[i]).length;
@@ -31,15 +32,19 @@ function weaponLabels(weapons: readonly IFittedWeapon[]): readonly string[] {
 export function WeaponShapes({
   designId,
   fit,
+  pending = false,
 }: {
   readonly designId: string;
   readonly fit: IWeaponFit;
+  /** Keep choices available during a swap. Only the loaded model can report omissions. */
+  readonly pending?: boolean;
 }): React.ReactElement | null {
   const title = useId();
   const fixedHint = useId();
   const heading = useRef<HTMLHeadingElement>(null);
-  const { weapons, leftOff } = fit;
-  if (!weapons.length) return null;
+  const { weapons } = fit;
+  const leftOff = pending ? [] : fit.leftOff;
+  if (!weapons.length) return <WeaponOmissions items={leftOff} />;
   const rear = weapons.filter(({ mount }) => mount.isRearMounted);
   const rearLocations = [
     ...new Set(rear.map(({ mount }) => mount.location).filter(Boolean)),
@@ -113,11 +118,7 @@ export function WeaponShapes({
           />
         ))}
       </div>
-      {leftOff.length > 0 && (
-        <p className="text-text-theme-secondary text-sm">
-          Not Shown On This Model: {leftOff.map((m) => m.name).join(', ')}.
-        </p>
-      )}
+      <WeaponOmissions items={leftOff} />
     </div>
   );
 }

@@ -258,6 +258,8 @@ export interface IGroundPart {
 export interface IGroundModel {
   readonly camera: V3;
   readonly toScreen: (g: V3) => [number, number];
+  /** A model-space landmark in the body's untwisted frame. */
+  readonly projectPoint: (point: Vec3) => [number, number];
   /** Local basis for curved surfaces. Directions omit the offset of a prone pose. */
   readonly axesOf: (part: IMechPart) => readonly [V3, V3, V3];
   readonly parts: readonly IGroundPart[];
@@ -359,6 +361,8 @@ export function placeOnGround(
   return {
     camera,
     toScreen,
+    projectPoint: (point) =>
+      toScreen(toGround(posture([...point]), lowerBasis)),
     axesOf(part) {
       const axis = (v: V3) =>
         toGround(posture(orient(v, part)), partBasis(part), true);

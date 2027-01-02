@@ -6,7 +6,10 @@ import { ErrorBoundary } from '@/components/common';
 import { CampaignRefitCommandBar } from '@/components/customizer/campaign/CampaignRefitCommandBar';
 import { ResponsiveLoadoutTray } from '@/components/customizer/equipment/ResponsiveLoadoutTray';
 import { BrowserDraftStatus } from '@/components/customizer/shared/BrowserDraftStatus';
-import { addStatusNotesToTabCounts } from '@/components/customizer/shared/buildStatusSummary';
+import {
+  addStatusNotesToTabCounts,
+  getBuildStatusSummary,
+} from '@/components/customizer/shared/buildStatusSummary';
 import { TabIssueNotice } from '@/components/customizer/shared/TabIssueNotice';
 import {
   getTabIssueNotice,
@@ -237,11 +240,11 @@ export function UnitEditorWithRouting({
     () => getStatusNotes(heatGenerated, heatDissipation, heatGeneration),
     [heatGenerated, heatDissipation, heatGeneration],
   );
-  const tabIssueCounts = useMemo(
+  const counts = useMemo(
     () => addStatusNotesToTabCounts(validationNav.errorsByTab, statusNotes),
     [validationNav.errorsByTab, statusNotes],
   );
-  const tabIssueTitles = useMemo(
+  const titles = useMemo(
     () => getTabIssueTitles(validation.result, statusNotes),
     [validation.result, statusNotes],
   );
@@ -257,13 +260,20 @@ export function UnitEditorWithRouting({
     activeTabId === 'preview' ||
     placementBannerShowing
       ? null
-      : getTabIssueNotice(
-          tabIssueCounts[activeTabId],
-          tabIssueTitles[activeTabId],
-        );
+      : getTabIssueNotice(counts[activeTabId], titles[activeTabId]);
   const showAllIssues = useCallback(
     () => setStatusPanelRequest((value) => value + 1),
     [],
+  );
+  const headline = getBuildStatusSummary(validation, statusNotes).headlineNote;
+  const inlineFix = !!(isModelOpen && headline && tabIssueNotice?.hintTarget);
+  const tabNotice = tabIssueNotice && (
+    <TabIssueNotice
+      notice={tabIssueNotice}
+      compact={inlineFix}
+      onShowAll={showAllIssues}
+      statusRowIssue={headline?.label}
+    />
   );
   const validationProps = {
     validation,
@@ -307,8 +317,8 @@ export function UnitEditorWithRouting({
             tabs={DEFAULT_CUSTOMIZER_TABS}
             activeTab={activeTabId}
             onTabChange={handleTabChange}
-            validationCounts={tabIssueCounts}
-            issueTitles={tabIssueTitles}
+            validationCounts={counts}
+            issueTitles={titles}
             className="min-w-0 flex-1"
           />
           <div ref={setToolbarTarget} className="flex shrink-0 items-center" />
@@ -357,19 +367,7 @@ export function UnitEditorWithRouting({
                 onReview={showAllIssues}
               />
             )}
-            {tabIssueNotice && (
-              <TabIssueNotice
-                notice={tabIssueNotice}
-                onShowAll={showAllIssues}
-                statusRowIssue={
-                  validation.errorCount === 0 &&
-                  validation.warningCount === 0 &&
-                  statusNotes.length === 1
-                    ? statusNotes[0].label
-                    : undefined
-                }
-              />
-            )}
+            {!inlineFix && tabNotice}
             <MiniatureWorkspaceSplit
               open={isModelOpen}
               selectedEquipmentId={selectedEquipmentId}
@@ -378,6 +376,7 @@ export function UnitEditorWithRouting({
                 className={`${workbenchStyles.workspaceScroll} min-h-0 min-w-0 flex-1 overflow-auto`}
                 data-testid="customizer-workspace"
               >
+                {inlineFix && tabNotice}
                 <MechBuildContext.Provider value={build}>
                   <UnitEditorWithRoutingTabContent
                     activeTabId={activeTabId}

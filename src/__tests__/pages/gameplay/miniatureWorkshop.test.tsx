@@ -127,6 +127,13 @@ it('uses shared mouse and touch sizes for the studio and catalog controls', asyn
   await waitForEquipment();
   fireEvent.click(screen.getByText('View'));
   fireEvent.click(screen.getByText('More Filters'));
+  const search = screen.getByRole('searchbox', { name: 'Find A Miniature' });
+  expect(screen.getByLabelText('Find A Miniature')).toBe(search);
+  expect(search).toHaveClass(CONTROL_HEIGHT, 'py-0');
+  expect(screen.getByRole('combobox', { name: 'Body Type' })).toHaveClass(
+    CONTROL_HEIGHT,
+    'py-0',
+  );
   for (const name of [
     'Compare Current Map',
     'Internals',
@@ -216,11 +223,15 @@ it('finds exact homonyms across layouts, paginates, and clears empty results', a
   await waitForEquipment();
 });
 
-it('shows clean unavailable notice instead of blocky fallback for a chassis without an artist model', async () => {
+it('shows clean unavailable notice for a stock variant absent from the gallery', async () => {
   const { props } = await getStaticProps();
+  // Retain a real Workshop reference and simulate an unlisted variant.
+  const item = props.entries.find((entry) => entry.id === 'pwwka-s-pw-1lam')!;
   render(
     <MiniatureWorkshopPage
-      entries={props.entries.filter((item) => item.id === 'pwwka-s-pw-1lam')}
+      entries={[
+        { ...item, variants: ['X1'], variantIds: ['unlisted-fixture-x1'] },
+      ]}
     />,
   );
   const comparison = await screen.findByRole('region', {

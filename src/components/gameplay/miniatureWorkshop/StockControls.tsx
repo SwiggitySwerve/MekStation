@@ -1,23 +1,21 @@
 /**
  * Stock design, voxel detail and equipment inspection for the workshop model.
  */
-import React, { useId } from 'react';
+import React, { useId, useRef } from 'react';
 
-import {
-  Button,
-  Disclosure,
-  IconButton,
-  pressedTint,
-  Select,
-} from '@/components/ui';
+import { buttonClasses, Disclosure, IconButton, Select } from '@/components/ui';
 import { CONTROL_HEIGHT, CONTROL_SQUARE } from '@/components/ui/controlSize';
 
 import type { IMiniatureMount, VoxelDetail } from './loadout/types';
 import type { StockLoadState } from './stockLoadout';
 import type { IWorkshopVariant } from './stockVariants';
 
+import { InternalEquipment, InternalsToggle } from './EquipmentInspection';
 import { mountStyle } from './loadout/mountStyle';
-import { MINIATURE_DETAILS as VOXEL_DETAILS } from './loadout/view';
+import {
+  MINIATURE_DETAILS as VOXEL_DETAILS,
+  mountPlacement,
+} from './loadout/view';
 import { stockDesignName } from './stockVariants';
 
 const control =
@@ -26,18 +24,16 @@ const control =
 const pressed =
   'aria-pressed:border-tactical-primary aria-pressed:bg-tactical-primary/10 aria-pressed:text-tactical-primary';
 
-export function mountPlacement(mount: IMiniatureMount): string {
-  const where = mount.location ?? 'Unassigned';
-  return mount.isRearMounted ? where + ' · Rear' : where;
-}
+export { mountPlacement } from './loadout/view';
 
 export function StockControls(props: {
+  readonly appearanceId: string;
   readonly chassis: string;
   readonly variants: readonly IWorkshopVariant[];
   readonly variantId: string;
   readonly onVariant: (id: string) => void;
   readonly state: StockLoadState;
-  readonly retry: () => void;
+  readonly notice: React.ReactNode;
   readonly detail: VoxelDetail;
   readonly fixed?: boolean;
   readonly onDetail: (detail: VoxelDetail) => void;
@@ -49,6 +45,7 @@ export function StockControls(props: {
   const { variants, variantId, state } = props;
   const detailName = useId();
   const designId = useId();
+  const designControls = useRef<HTMLDivElement>(null);
   const position = variants.findIndex((v) => v.id === variantId) + 1;
   const step = (direction: -1 | 1) => {
     const index =
@@ -59,18 +56,34 @@ export function StockControls(props: {
   const internal = mounts.filter((m) => mountStyle(m).internal).length;
   return (
     <div className="space-y-2">
-      <div className="space-y-1">
-        <label
-          htmlFor={designId}
-          className="text-text-theme-primary flex items-center justify-between gap-2 text-sm font-semibold"
-        >
-          Stock Design
-          <span className="text-text-theme-secondary font-normal tabular-nums">
-            {variants.length === 1
-              ? 'Only design'
-              : `${position} of ${variants.length}`}
-          </span>
-        </label>
+      <div
+        ref={designControls}
+        role="group"
+        aria-label="Stock design controls"
+        className="flex scroll-mt-[var(--studio-offset,0px)] flex-col gap-1"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label
+            htmlFor={designId}
+            className="text-text-theme-primary flex flex-wrap items-baseline gap-x-2 text-sm font-semibold"
+          >
+            Stock Design
+            <span className="text-text-theme-secondary font-normal tabular-nums">
+              {variants.length === 1
+                ? 'Only design'
+                : `${position} of ${variants.length}`}
+            </span>
+          </label>
+          <div className="flex items-center gap-2">
+            <a href={'#' + props.appearanceId} className={buttonClasses()}>
+              Paint
+            </a>
+            <InternalsToggle
+              enabled={props.showInternals}
+              onChange={props.onInternals}
+            />
+          </div>
+        </div>
         <div className="flex items-center gap-2">
           {variants.length > 1 && (
             <IconButton
@@ -90,8 +103,12 @@ export function StockControls(props: {
               onChange={(e) => props.onVariant(e.currentTarget.value)}
             >
               {variants.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {stockDesignName(props.chassis, v.name)}
+                <option
+                  key={v.id}
+                  value={v.id}
+                  aria-label={stockDesignName(props.chassis, v.name)}
+                >
+                  {v.name || props.chassis}
                 </option>
               ))}
             </Select>
@@ -104,15 +121,6 @@ export function StockControls(props: {
               onClick={() => step(1)}
             />
           )}
-          <Button
-            type="button"
-            aria-pressed={props.showInternals}
-            className={pressedTint}
-            title="Show internal equipment"
-            onClick={() => props.onInternals(!props.showInternals)}
-          >
-            Internals
-          </Button>
         </div>
         {!props.fixed && (
           <div
@@ -147,34 +155,34 @@ export function StockControls(props: {
           </div>
         )}
       </div>
-      {state.status === 'loading' && (
-        <p role="status" className="text-tactical-text-secondary text-sm">
-          Loading stock equipment…
-        </p>
-      )}
-      {state.status === 'error' && (
-        <div
-          role="alert"
-          className="text-text-theme-primary border-warning flex flex-wrap items-center gap-2 border-l-2 pl-3 text-sm"
-        >
-          <span className="min-w-0 flex-1">
-            Stock equipment could not be loaded. Stock weapons cannot be
-            verified.
-          </span>
-          <Button type="button" onClick={props.retry}>
-            Retry
-          </Button>
-        </div>
+      {props.notice}
+      {state.status === 'ready' && props.showInternals && (
+        <InternalEquipment
+          equipment={mounts}
+          selected={props.selectedInstanceId}
+        />
       )}
       {state.status === 'ready' && (
         <Disclosure
+          onOpenChange={(open) => {
+            // A pinned studio can cover the selector when the browser centers
+            // Equipment. Bring it back only if it would be behind the preview.
+            const controls = designControls.current;
+            if (!open || !controls || props.showInternals) return;
+            const offset = parseFloat(
+              getComputedStyle(controls).scrollMarginTop,
+            );
+            if (offset > 0) {
+              controls.scrollIntoView({ block: 'nearest' });
+            }
+          }}
           title={
             <>
               <span className="text-text-theme-primary font-semibold">
                 Equipment
               </span>
               <span className="flex-1 text-right">
-                {mounts.length} stock {mounts.length === 1 ? 'item' : 'items'}
+                {mounts.length} {mounts.length === 1 ? 'item' : 'items'}
                 {internal ? ' · ' + internal + ' internal' : ''}
               </span>
             </>
@@ -203,7 +211,7 @@ export function StockControls(props: {
                       onClick={() => props.onSelect(active ? undefined : mount)}
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="block font-normal break-words">
+                        <span className="block font-semibold break-words">
                           {mount.name}
                         </span>
                         <span className="text-tactical-text-secondary block">
@@ -211,7 +219,7 @@ export function StockControls(props: {
                         </span>
                       </span>
                       {inside && (
-                        <span className="text-tactical-text-secondary border-tactical-border rounded-tag shrink-0 border px-2 py-0.5 text-xs">
+                        <span className="text-tactical-text-secondary shrink-0 text-sm">
                           Internal
                         </span>
                       )}

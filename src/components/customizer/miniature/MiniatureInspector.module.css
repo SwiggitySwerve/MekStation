@@ -1,12 +1,13 @@
-/* Live model panel. Below 1024px it docks under the workspace and can be
-   collapsed to its header; at 1024px and up it is a column beside the
-   workspace. It never overlays editor controls. */
+/* Live model panel. In portrait it docks below the workspace. Wide windows
+   and short landscape phones use two independently scrolling columns so a
+   44px input and the rotation controls both have room. */
 
 .closed {
   display: contents;
 }
 
 .split {
+  anchor-name: --unit-workspace;
   display: flex;
   min-height: 0;
   min-width: 0;
@@ -34,10 +35,7 @@
 }
 
 .toggle:focus-visible,
-.iconButton:focus-visible,
-.segment:has(input:focus-visible),
-.checkbox:has(input:focus-visible),
-.slider:focus-visible {
+.segment:has(input:focus-visible) {
   outline: 2px solid var(--accent-primary);
   outline-offset: -2px;
 }
@@ -70,43 +68,74 @@
 
 .header {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 4px 4px 4px 12px;
+  padding: 4px 12px;
 }
 
-.title {
-  color: var(--text-primary);
-  font-size: 12px;
-  font-weight: 600;
+.identity {
+  min-width: 0;
+  flex: 1;
 }
 
-.subtitle {
-  overflow: hidden;
-  color: var(--text-secondary);
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* Give the draft name the full line under the action row. A copy can
+   retain its original designation on a separate line. */
+@media (max-width: 639px) and (min-height: 501px) {
+  .panel:not([data-collapsed]) .header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(3, auto);
+    row-gap: 0;
+    padding-block: 2px 4px;
+  }
+
+  .panel:not([data-collapsed]) .identity {
+    display: contents;
+  }
+
+  .identity > p {
+    grid-column: 1 / -1;
+    order: 1;
+  }
 }
 
-.iconButton {
-  display: inline-flex;
-  height: 44px;
-  width: 44px;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: 4px;
-  color: var(--text-primary);
-}
-
-.iconButton:hover {
-  background: var(--surface-raised);
-}
-
+.inspection:empty,
 .notice:empty {
   display: none;
+}
+
+.inspection {
+  display: grid;
+  flex-shrink: 0;
+  gap: 8px;
+  margin: 0 12px 4px;
+  overflow-wrap: anywhere;
+}
+
+/* Long inventories scroll separately so their switch and the model stay in reach. */
+.inspection > div {
+  max-height: 10rem;
+  overflow-y: auto;
+}
+
+@media (max-width: 1023px) {
+  .inspection > div {
+    max-height: clamp(3rem, 8.5dvh, 6rem);
+  }
+
+  .inspection:has(details[open]) {
+    max-height: 7.25rem;
+    overflow-y: auto;
+  }
+
+  .panel:has(.inspection details[open]) {
+    max-height: 60%;
+  }
+
+  .panel:has(.inspection details[open]) .stage {
+    height: clamp(7.75rem, 16dvh, 10rem);
+  }
 }
 
 .notice {
@@ -118,18 +147,18 @@
 }
 
 .body {
-  display: flex;
-  min-height: 0;
-  flex-direction: column;
-  gap: 8px;
-  padding: 0 12px 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(8.5rem, 1fr);
+  align-items: center;
+  gap: 4px 12px;
+  padding: 0 12px 4px;
 }
 
 .stage {
   position: relative;
   display: flex;
-  height: min(34vh, 240px);
-  min-height: 160px;
+  height: clamp(7.75rem, 17dvh, 12rem);
+  min-width: 0;
   align-items: center;
   justify-content: center;
   overflow: hidden;
@@ -161,35 +190,8 @@
   text-align: center;
 }
 
-/* Lies over a corner of the model, so it moves no control. */
 .creditToggle {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  gap: 4px;
-  border: 1px solid var(--edge-press);
-  border-radius: 8px;
-  background: var(--surface-base);
-  padding: 0 8px 0 12px;
-  color: var(--text-primary);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-/* The full label would lie over the model on the narrowest phones. */
-@media (max-width: 359px) {
-  .creditModel {
-    display: none;
-  }
-}
-
-.creditToggle:focus-visible {
-  outline: 2px solid var(--accent-primary);
-  outline-offset: -2px;
+  flex-shrink: 0;
 }
 
 /* No height of its own, so the opened credit takes none from the panel. */
@@ -227,7 +229,7 @@
   display: none;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1024px), (min-width: 35rem) and (max-height: 31.25rem) {
   .creditToggle,
   .creditDock {
     display: none;
@@ -245,42 +247,30 @@
 }
 
 .selection {
-  flex-shrink: 0;
-  overflow: hidden;
-  color: var(--text-primary);
+  overflow-wrap: anywhere;
+  color: var(--text-secondary);
   font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .controls {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  min-width: 0;
 }
 
-.rotateRow,
 .optionRow {
   display: flex;
   min-width: 0;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
+  align-items: flex-end;
+  gap: 8px 12px;
 }
 
-.rotateRow {
-  flex-wrap: nowrap;
-}
-
-.slider {
-  min-height: 44px;
-  min-width: 0;
-  flex: 1 1 auto;
-  accent-color: var(--accent-primary);
+.rotation {
+  grid-column: 1 / -1;
 }
 
 .segmented {
-  display: inline-flex;
+  display: flex;
+  width: fit-content;
   margin: 0;
   border: 1px solid var(--edge-box);
   border-radius: 8px;
@@ -295,7 +285,7 @@
   align-items: center;
   justify-content: center;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
@@ -305,45 +295,76 @@
 }
 
 .segment:has(input:checked) {
-  background: color-mix(in srgb, var(--accent-primary) 18%, transparent);
-  color: var(--accent-primary);
+  background: color-mix(in srgb, var(--color-cyan-500) 18%, transparent);
+  color: var(--text-primary);
+  box-shadow: inset 0 -3px var(--color-cyan-500);
   font-weight: 600;
 }
 
-.checkbox {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  gap: 8px;
-  padding: 0 8px;
-  color: var(--text-primary);
-  font-size: 12px;
-  cursor: pointer;
+.guide {
+  grid-column: 1 / -1;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.35;
 }
 
-.checkbox input {
-  height: 18px;
-  width: 18px;
-  accent-color: var(--accent-primary);
+/* Once an inspection list is open it takes the place of the introductory hint. */
+.inspection:not(:empty) ~ .body .guide {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .guide {
+    text-align: center;
+  }
+}
+
+@media (min-width: 768px) and (pointer: fine) {
+  .segment {
+    min-height: 32px;
+    min-width: 36px;
+  }
+}
+
+/* Short phones need the last row even when the draft name wraps. */
+@media (max-width: 1023px) and (max-height: 700px) {
+  .panel {
+    max-height: 68%;
+  }
 }
 
 .panel[data-collapsed] {
   max-height: none;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1024px), (min-width: 35rem) and (max-height: 31.25rem) {
   .split {
     flex-direction: row;
   }
 
   .panel {
-    width: 20rem;
+    width: min(20rem, 50vw);
     max-height: none;
     border-top: 0;
     border-left: 1px solid var(--edge-box);
   }
 
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 12px;
+    padding-bottom: 12px;
+  }
+
+  .header {
+    padding-block: 12px;
+  }
+
+  .selection {
+    margin-top: 8px;
+    font-size: 14px;
+  }
+
   .stage {
-    height: 320px;
+    height: min(20rem, 60dvh);
   }
 }

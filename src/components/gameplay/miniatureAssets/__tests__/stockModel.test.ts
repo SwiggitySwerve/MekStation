@@ -98,7 +98,7 @@ it('lists a version as unarmed exactly when the game finds no weapon on it', () 
     const listed = 'emptyRosterIds' in body ? body.emptyRosterIds! : [];
     expect([body.referenceId, listed]).toEqual([body.referenceId, none]);
   }
-  expect(unarmed).toBe(29);
+  expect(unarmed).toBe(63);
 });
 
 it('keeps the unarmed default within the correct weight profile', () => {
@@ -174,9 +174,19 @@ it('defaults to the unarmed body without losing saved gallery choices', () => {
         ).toBe(model.id);
     }
   }
-  expect(defaults.size).toBe(538);
-  expect(covered).toBe(3625);
-  expect(assigned).toBe(50);
+  expect(defaults.size).toBe(754);
+  expect(covered).toBe(4263);
+  expect(assigned).toBe(172);
+});
+// @spec docs/miniature-weapon-mounts.md
+it('chooses the Pompier cockpit and arms independently of the weapon roster', () => {
+  for (const id of ['pompier-gm-3a-firemech', 'pompier-gm-3ht-firemech'])
+    expect(stockModel(id)?.id).toBe('pompier-original');
+  for (const id of ['pompier-gm-3cd-firemech', 'pompier-gm-4p-policemech'])
+    expect(stockModel(id)?.id).toBe('pompier-standard-original');
+  expect(stockModel('pompier-gm-fl-firemech')?.id).toBe(
+    'pompier-standard-l4r4-original',
+  );
 });
 // @spec docs/miniature-weapon-mounts.md
 it('chooses armor by exact stock ID and keeps saved appearances ahead of Automatic', () => {

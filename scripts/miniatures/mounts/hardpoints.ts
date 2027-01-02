@@ -159,7 +159,7 @@ function hasActuator(
 }
 
 interface IGalleryUnit extends IFullUnit {
-  readonly configuration: Exclude<MechConfiguration, MechConfiguration.LAM>;
+  readonly configuration: MechConfiguration;
 }
 
 function isGalleryUnit(unit: IFullUnit): unit is IGalleryUnit {

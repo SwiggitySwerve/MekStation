@@ -1,5 +1,19 @@
 # Miniature Workshop
 
+## Inspecting the preview
+
+Opening **Equipment** on a phone keeps the stock design selector, its arrows and **Paint** clear of the pinned model. Choosing Paint takes the player to Appearance for that design. In the Customizer, keep the draft name and the capacity figures legible while inspecting a model. A load confirmation must leave the editor controls reachable.
+
+**Enlarge Model** opens a larger view of the loaded studio model with the same equipment, angle and selection. Rotate it there and close it to continue at that angle. If the Workshop cannot verify stock equipment or load weapon models, show the corresponding warning and retry action in both sizes. Keep a loaded body visible while retrying its connection points or weapon files. Keep the dialog open and keyboard focus inside it during recovery. Closing it returns focus to Enlarge Model beside the studio, even while the stock record is loading.
+
+On short, wide screens the controls sit beside the enlarged picture. Comparison and silhouette views keep their own layouts. On short screens the Workshop preview scrolls away so it cannot cover the active controls. In the Customizer, the header uses the live draft name, including a copy or a rename. The original designation remains visible when it differs.
+
+The Workshop and Customizer mark a selected fitted weapon at its connection point. The ring follows the current projection, including a point on the far side. A pending edit can keep the previous picture, but only a completed fit supplies markers and omission notices. A missing file gets a separate explanation. Map views and silhouettes stay unmarked.
+
+**Internals** lists internal equipment from the active loadout by location. An item without a location stays unassigned. The Customizer counts unassigned items separately and names assigned weapons without a compatible position, even when none fit. **Image detail** changes the resolution of the studio picture. None of these controls changes equipment, artwork, saved identity or battle rules.
+
+## Catalog and artwork
+
 The workshop and both battle views share the [stock model catalog](../miniatureAssets/catalog.ts). The [conversion guide](../../../../scripts/miniatures/README.md) describes how to add reviewed source files. The workshop never reads match data.
 
 - When the default is `unarmed`, [Automatic](../miniatureAssets/gallery.ts) uses the shared body unless a reviewed armor model in that profile lists the exact stock ID in `automaticFor`. A body with connection points in the [weapon manifest](../../../../public/miniature-weapons/manifest.json) carries the design's weapons there, and [one rule](../miniatureSwaps/fittedBody.ts) decides when. The body chosen by hand shows no guns. Explicit appearances and the existing opt-in switch still take priority. Other profiles keep their design-specific prints. See the [miniature contract](../../../../docs/miniature-weapon-mounts.md).

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { createHash } from 'node:crypto';
 
+// @spec docs/miniature-weapon-mounts.md
 test('Force paint persists in the Workshop and leaves the opposing preview and print alone @game', async ({
   page,
 }, info) => {
@@ -63,10 +64,30 @@ test('Force paint persists in the Workshop and leaves the opposing preview and p
     const header = await page.getByTestId('app-top-bar').boundingBox();
     const subject = await studio.boundingBox();
     const editor = await paint.boundingBox();
-    if (!header || !subject || !editor)
+    const selector = await appearance.boundingBox();
+    if (!header || !subject || !editor || !selector)
       throw new Error('Workshop layout is missing');
     expect(subject.y).toBeGreaterThanOrEqual(header.y + header.height);
+    expect(subject.y + subject.height).toBeLessThanOrEqual(selector.y);
     expect(subject.y + subject.height).toBeLessThanOrEqual(editor.y);
+    const rotation = viewer.getByRole('group', {
+      name: 'Rotation',
+      exact: true,
+    });
+    await expect(rotation).toBeInViewport({ ratio: 1 });
+    const turn = await rotation.boundingBox();
+    if (!turn) throw new Error('Missing phone rotation controls');
+    expect(turn.y).toBeGreaterThanOrEqual(subject.y + subject.height);
+    expect(turn.y + turn.height).toBeLessThanOrEqual(selector.y);
+    const label = await viewer
+      .getByText('Battle Miniature', { exact: true })
+      .boundingBox();
+    if (!label) throw new Error('Missing appearance label');
+    expect(turn.y + turn.height + 4).toBeLessThanOrEqual(label.y);
+    const caption = viewer
+      .locator('figcaption')
+      .getByText('Atlas AS7-D', { exact: true });
+    await expect(caption).toBeInViewport({ ratio: 1 });
     await expect(armor).toBeInViewport({ ratio: 1 });
     await expect(trim).toBeInViewport({ ratio: 1 });
     await page.screenshot({
@@ -76,6 +97,32 @@ test('Force paint persists in the Workshop and leaves the opposing preview and p
           : 'paint-workshop-390.png',
       ),
     });
+
+    // Tabbing back from paint must bring the controls above it into view.
+    await paint.focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(appearance).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    const equipment = viewer
+      .locator('summary')
+      .filter({ hasText: 'Equipment' });
+    await expect(equipment).toBeFocused();
+    await expect(equipment).toBeInViewport({ ratio: 1 });
+    const focused = await equipment.boundingBox();
+    const model = await studio.boundingBox();
+    if (!focused || !model) throw new Error('Missing equipment or model');
+    expect(focused.y).toBeGreaterThanOrEqual(model.y + model.height);
+    const focusTurn = await rotation.boundingBox();
+    if (!focusTurn) throw new Error('Missing rotation after focus');
+    expect(focused.y).toBeGreaterThanOrEqual(focusTurn.y + focusTurn.height);
+    await viewer.getByRole('link', { name: 'Paint', exact: true }).click();
+    const group = viewer.getByRole('group', { name: 'Appearance' });
+    await expect(group).toBeFocused();
+    await expect(appearance).toBeInViewport({ ratio: 1 });
+    const target = await appearance.boundingBox();
+    const afterJump = await rotation.boundingBox();
+    if (!target || !afterJump) throw new Error('Missing controls after Paint');
+    expect(target.y).toBeGreaterThanOrEqual(afterJump.y + afterJump.height);
   }
   await viewer.getByRole('button', { name: 'Use Team Colors' }).click();
   await expect(paint).toHaveValue('team');
@@ -105,7 +152,7 @@ test('compares both models, rotates them together and filters the catalog @game'
   const sculptures = comparison.locator('svg[data-sculpt]');
   await expect(sculptures).toHaveCount(2);
   await expect(
-    comparison.locator('summary').filter({ hasText: 'stock items' }),
+    comparison.locator('summary').filter({ hasText: /Equipment.*20 items/ }),
   ).toBeVisible();
   await page.screenshot({ path: info.outputPath('workshop.png') });
   const shapes = () =>

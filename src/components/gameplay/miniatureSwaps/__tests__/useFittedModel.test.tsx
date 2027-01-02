@@ -14,6 +14,7 @@ import {
   loadWeapon,
 } from '../../miniatureAssets/load';
 import { fittedBody } from '../fittedBody';
+import { BODY_POINTS } from '../points';
 import { useFittedModel, useWeaponFit } from '../useFittedModel';
 import {
   bodySurfaces,
@@ -97,9 +98,34 @@ it('keeps the model on show until a swapped weapon is there', async () => {
   const before = result.current.parts;
   rerender({ guns: arm('large-laser') });
   expect(result.current.parts).toBe(before);
+  expect(result.current.drawnFit).toBeUndefined();
   await waitFor(() => expect(result.current.loading).toBe(false));
+  expect(result.current.drawnFit?.weapons[0].mount.equipmentId).toBe(
+    'large-laser',
+  );
   expect(drawnWeapons(result.current.parts)).not.toBe(PPC);
   expect(drawnWeapons(result.current.parts)).toBeGreaterThan(0);
+});
+
+it('reports current identities and omissions when the drawn geometry is reused', async () => {
+  const { result, rerender } = show({ guns: arm('ppc') });
+  await waitFor(() => expect(drawnWeapons(result.current.parts)).toBe(PPC));
+  const before = result.current.parts;
+  const replacement = { ...arm('ppc')[0], instanceId: 'copy' };
+  const unplaced = { ...replacement, instanceId: 'spare', location: undefined };
+  rerender({ guns: [replacement, unplaced] });
+  expect(result.current.parts).toBe(before);
+  expect(result.current.drawnFit?.weapons[0].mount).toBe(replacement);
+  expect(result.current.drawnFit?.leftOff).toEqual([unplaced]);
+  expect(loadWeapon).toHaveBeenCalledTimes(1);
+  rerender({ guns: [replacement] });
+  expect(result.current.drawnFit?.leftOff).toEqual([]);
+  act(() => result.current.retry());
+  expect(result.current.parts).toBe(before);
+  expect(result.current.drawnFit).toBeUndefined();
+  await waitFor(() =>
+    expect(result.current.drawnFit?.weapons[0].mount).toBe(replacement),
+  );
 });
 
 it('shows the last weapon asked for, though an earlier one arrives later', async () => {
@@ -144,6 +170,7 @@ it('shows the bare body, with a warning, when a weapon cannot be loaded', async 
   const { result, rerender } = show({ guns: arm('ppc') });
   await waitFor(() => expect(result.current.parts).toBeDefined());
   expect(result.current).toMatchObject({ armed: false, failed: false });
+  expect(result.current.drawnFit).toBeUndefined();
   expect(drawnWeapons(result.current.parts)).toBe(0);
   expect(warn).toHaveBeenCalled();
   // The bare body stays while the next weapon is on its way.
@@ -156,6 +183,92 @@ it('shows the bare body, with a warning, when a weapon cannot be loaded', async 
     expect(drawnWeapons(result.current.parts)).toBeGreaterThan(0),
   );
   expect(result.current.armed).toBe(true);
+  expect(result.current.drawnFit?.weapons[0].mount.equipmentId).toBe(
+    'large-laser',
+  );
+});
+
+it('keeps the loaded print and reports pending weapon retries until they settle', async () => {
+  jest.mocked(loadWeapon).mockRejectedValueOnce(Error('offline'));
+  const { result } = show({ guns: arm('ppc') });
+  await waitFor(() => expect(result.current.parts).toBeDefined());
+  const print = result.current.parts;
+  expect(result.current.armed).toBe(false);
+  expect(result.current.loading).toBe(false);
+  for (const recover of [false, true]) {
+    let finish!: () => void;
+    jest.mocked(loadWeapon).mockImplementationOnce(
+      ({ id }) =>
+        new Promise((resolve, reject) => {
+          finish = () =>
+            recover ? resolve(weaponSurfaces(id)) : reject(Error('offline'));
+        }),
+    );
+    act(() => result.current.retry());
+    expect(result.current.parts).toBe(print);
+    expect(result.current.loading).toBe(true);
+    expect(result.current.armed).toBe(false);
+    expect(loadModel).toHaveBeenCalledTimes(1);
+    await act(async () => finish());
+    expect(result.current.loading).toBe(false);
+    expect(result.current.armed).toBe(recover);
+  }
+  expect(drawnWeapons(result.current.parts)).toBe(PPC);
+});
+
+it('keeps only the current print during a deferred connection point retry', async () => {
+  const archer = fittedBody('archer-arc-2r')!;
+  const load = BODY_POINTS[archer.asset.id];
+  let resume!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  const points = jest
+    .spyOn(BODY_POINTS, archer.asset.id)
+    .mockRejectedValueOnce(Error('missing points'))
+    .mockImplementationOnce(async () => {
+      await pending;
+      return load();
+    });
+  const guns = arm('medium-laser');
+  try {
+    const { result, rerender } = renderHook(
+      (body: typeof archer) =>
+        useFittedModel(
+          body,
+          useWeaponFit(body, guns, 70),
+          { body: undefined, print: body.asset },
+          'studio',
+          guns,
+          70,
+        ),
+      { initialProps: archer },
+    );
+    await waitFor(() => expect(result.current.parts).toBeDefined());
+    const print = result.current.parts;
+    expect(result.current.armed).toBe(false);
+    expect(result.current.loading).toBe(false);
+    act(() => result.current.retry());
+    await waitFor(() => expect(points).toHaveBeenCalledTimes(2));
+    expect(result.current.parts).toBe(print);
+    expect(result.current.armed).toBe(false);
+    expect(result.current.loading).toBe(true);
+    expect(result.current.drawnFit).toBeUndefined();
+    expect(loadWeapon).not.toHaveBeenCalled();
+    await act(async () => resume());
+    await waitFor(() => expect(result.current.armed).toBe(true));
+    expect(result.current.loading).toBe(false);
+    expect(result.current.drawnFit).toBeDefined();
+    expect(loadModel).toHaveBeenCalledTimes(1);
+    const next = fittedBody('marauder-mad-3r')!;
+    rerender(next);
+    expect(result.current.parts).toBeUndefined();
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.parts?.[0].assetId).toBe(next.asset.id);
+  } finally {
+    resume();
+    points.mockRestore();
+  }
 });
 
 it('reports a body which cannot be loaded, and loads all again on retry', async () => {

@@ -32,6 +32,9 @@ test.use({
       '--use-gl=angle',
       '--use-angle=swiftshader',
       '--enable-unsafe-swiftshader',
+      // Keep SwiftShader for Orbit. Rasterizing the 2D terrain through it
+      // can block the first Tabletop PNG readback for the entire model wait.
+      '--disable-gpu-rasterization',
     ],
   },
 });
@@ -59,9 +62,26 @@ test('workshop loads the selected STL conversion and can recover a missing file 
   );
   const retry = viewer.getByRole('button', { name: 'Retry Model' });
   await expect(retry).toBeVisible({ timeout: 40_000 });
+  // A failed preview should scroll away when a phone user reaches Retry.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const unavailable = viewer.getByText('Preview unavailable', { exact: true });
+  await expect(unavailable).toBeVisible();
+  await retry.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await expect(retry).toBeInViewport({ ratio: 1 });
+  await expect(unavailable).not.toBeInViewport();
+  await page.screenshot({ path: info.outputPath('unavailable-phone.png') });
   await page.unroute(url);
   await retry.click();
   await expect(painted).toHaveCount(1, { timeout: 15_000 });
+  await expect(retry).toHaveCount(0);
+  await viewer
+    .getByRole('combobox', { name: 'Force Paint' })
+    .evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await expect(viewer.locator('svg[data-sculpt="candidate"]')).toBeInViewport({
+    ratio: 1,
+  });
+  await page.screenshot({ path: info.outputPath('recovered-phone.png') });
+  await page.setViewportSize({ width: 1440, height: 980 });
   const modelsOnly = page
     .getByRole('region', { name: 'Miniature Catalog' })
     .getByRole('button', { name: '3D Only', exact: true });
@@ -128,6 +148,44 @@ test('workshop loads the selected STL conversion and can recover a missing file 
   await expect(
     viewer.locator('[data-miniature-asset="marauder-leaning"] image'),
   ).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+// @spec docs/miniature-weapon-mounts.md
+test('3D Only shows a walking LAM and both Peacekeeper weights @game', async ({
+  page,
+}, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 1440, height: 980 });
+  await page.goto('/gameplay/miniatures', { timeout: 90_000 });
+  const catalog = page.getByRole('region', { name: 'Miniature Catalog' });
+  const viewer = page.getByRole('region', { name: 'Model Comparison' });
+  const models = catalog.getByRole('button', { name: '3D Only', exact: true });
+  await models.click();
+  await expect(models).toHaveAttribute('aria-pressed', 'true');
+  await expect(catalog.getByText(/1–12 of 754$/)).toBeVisible();
+  for (const [chassis, tons, id] of [
+    ['Pwwka', 30, 'pwwka-original'],
+    ['Peacekeeper', 25, 'peacekeeper-25t-original'],
+    ['Peacekeeper', 95, 'peacekeeper-95t-original'],
+  ] as const) {
+    await catalog.getByRole('searchbox').fill(chassis);
+    const card = catalog.getByRole('button', {
+      name: new RegExp('^Inspect ' + chassis + ' .*' + tons + ' t$'),
+    });
+    const thumb = card.locator('img[src*="/miniatures/' + id + '.webp"]');
+    await expect(thumb).toBeVisible();
+    await thumb.scrollIntoViewIfNeeded();
+    await thumb.evaluate((image: HTMLImageElement) => image.decode());
+    await card.click();
+    const model = viewer.locator('svg[data-miniature-asset="' + id + '"]');
+    await expect(
+      model.locator('image[data-miniature-render="smooth"]'),
+    ).toBeVisible({ timeout: 25_000 });
+    await expectNonBlankRender(model, id);
+    await model.screenshot({ path: info.outputPath(id + '.png') });
+  }
   expect(errors).toEqual([]);
 });
 

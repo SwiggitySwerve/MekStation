@@ -4,10 +4,11 @@ import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipme
 /** The miniature reads a design snapshot. It never changes the unit or its rules.
  */
 import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import type { IUnitDefinitionReference } from '@/types/unit/UnitDefinition';
 
 import type { IMiniatureCredit } from '../../miniatureAssets/pack';
 
-/** Number of steps in one original model-space unit. */
+/** Model detail level. Artist previews vary image sampling, never mesh geometry. */
 export type VoxelDetail = 1 | 2 | 4;
 export interface IMiniatureMount {
   readonly instanceId: string;
@@ -70,8 +71,19 @@ export interface IEditedMiniatureProps {
   chassis: string;
   tonnage: number;
   configuration: MechConfiguration;
+  /** Original artwork only. The current loadout supplies every weapon. */
+  sourceDefinition?: IUnitDefinitionReference;
   loadout: IMiniatureLoadout;
   angle: number;
   /** Told who made the model on show, or nothing while none is shown. */
   onCredit?: (credit: IMiniatureCredit | undefined) => void;
+  /** Outside the drag surface, so inspection never covers the model. */
+  inspectionTarget?: HTMLElement | null;
+  /** The editor owns the angle and places the zoom action beside its header controls. */
+  enlargement?: {
+    readonly target: HTMLElement | null;
+    readonly title: string;
+    readonly rotate: (angle: number) => void;
+    readonly step: number;
+  };
 }

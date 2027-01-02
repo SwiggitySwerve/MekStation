@@ -1162,6 +1162,17 @@
     font-size: 14px;
   }
 
+  @media (min-width: 24rem) {
+    .compactMetrics .budgetStat > span:first-child {
+      font-size: 14px;
+      letter-spacing: normal;
+    }
+
+    .compactMetrics .budgetValue {
+      font-size: 16px;
+    }
+  }
+
   /* Expanded: movement and BV share one row beneath the budget row. */
   .compactMetrics .readoutGroup:not(.readoutGroupKey) {
     grid-row: 2;
@@ -1246,6 +1257,51 @@
 @media (max-width: 639px) {
   :global(body):has(.workbench) :global([data-testid='toast-container']) {
     bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* The docked model leaves no safe corner for a notification. Reserve the
+   top of the split only while a notice is present, outside the scroll area. */
+@media (max-width: 1023px) {
+  :global(body):has(
+    .workbench :global([data-testid='customizer-model-panel'])
+  ) {
+    --model-notice-height: min(2.875rem, 18dvh);
+  }
+
+  :global(body):has(:global([data-testid='toast-container']))
+    .workbench:has(:global([data-testid='customizer-model-panel']))
+    .workspaceScroll {
+    margin-top: var(--model-notice-height);
+  }
+
+  @media (min-width: 35rem) and (max-height: 31.25rem) {
+    :global(body):has(:global([data-testid='toast-container']))
+      .workbench
+      :global([data-testid='customizer-model-panel']) {
+      margin-top: var(--model-notice-height);
+    }
+  }
+
+  :global(body):has(.workbench :global([data-testid='customizer-model-panel']))
+    :global([data-testid='toast-container']) {
+    position-anchor: --unit-workspace;
+    top: calc(10rem + env(safe-area-inset-top, 0px));
+    top: anchor(top, 10rem);
+    bottom: auto;
+    left: 12px;
+    right: auto;
+    max-height: var(--model-notice-height);
+    width: calc(100vw - 24px);
+    max-width: min(26rem, calc(anchor-size(width, 100vw) - 24px));
+    overflow-y: auto;
+    pointer-events: auto;
+  }
+
+  :global(body):has(.workbench :global([data-testid='customizer-model-panel']))
+    :global([data-testid='toast-container'] [role='alert']) {
+    min-height: 2.75rem;
+    padding: 0 8px;
   }
 }
 /* Every occupied slot shows its category or system-family hue twice: a 4px

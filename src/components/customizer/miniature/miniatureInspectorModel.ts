@@ -9,6 +9,8 @@ import type {
 } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
+import { mountLabel } from '@/components/gameplay/miniatureWorkshop/loadout/view';
+
 export {
   MINIATURE_DETAILS,
   DEFAULT_MINIATURE_DETAIL,
@@ -41,9 +43,7 @@ export function countUnassigned(
 export function describeSelection(
   item: IMountedEquipmentInstance | undefined,
 ): string | null {
-  if (!item) return null;
-  if (!item.location) return `${item.name} · Unassigned`;
-  return `${item.name} · ${item.location}${item.isRearMounted ? ' (Rear)' : ''}`;
+  return item ? mountLabel(item) : null;
 }
 
 export function unassignedMessage(count: number): string {

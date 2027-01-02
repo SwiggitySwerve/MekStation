@@ -3,10 +3,12 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 
 import type { IMiniatureCredit } from '@/components/gameplay/miniatureAssets/pack';
-import type { IMiniatureLoadout } from '@/components/gameplay/miniatureWorkshop/loadout/types';
+import type { IEditedMiniatureProps } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
 import { ToastProvider } from '@/components/shared/Toast';
+import { unitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
+import { buildDuplicateUnitState } from '@/stores/unit/duplicateUnitState';
 import { createUnitStore, UnitStoreContext } from '@/stores/useUnitStore';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
@@ -16,12 +18,7 @@ import { createDefaultUnitState } from '@/unit-editor/unitState';
 
 import { UnitEditorWithRouting } from '../UnitEditorWithRouting';
 
-interface IMiniatureProps {
-  chassis: string;
-  tonnage: number;
-  configuration: MechConfiguration;
-  loadout: IMiniatureLoadout;
-  angle: number;
+interface IMiniatureProps extends IEditedMiniatureProps {
   onCredit: (credit?: IMiniatureCredit) => void;
 }
 
@@ -213,6 +210,56 @@ it('shows the selected item location and passes the selection to the model', asy
   expect(panel).toHaveTextContent(/Medium Laser.*Unassigned/);
 });
 
+// @spec docs/miniature-weapon-mounts.md
+it('identifies the current draft and groups its live angle with the rotation controls', async () => {
+  const store = makeStore('archangel', 'Archangel', 100);
+  store.setState({ model: 'C-ANG-OA Dominus' });
+  render(editor(store, 'overview'));
+  await userEvent.click(screen.getByRole('button', { name: 'Show Model' }));
+  await screen.findByTestId('edited-miniature');
+  const panel = screen.getByRole('region', { name: 'Live Model' });
+  expect(panel).toHaveTextContent('Archangel C-ANG-OA Dominus');
+  expect(panel).not.toHaveTextContent('Unsaved edits shown');
+  const rotation = within(panel).getByRole('group', { name: 'Rotation' });
+  const slider = within(rotation).getByRole('slider', { name: 'Model Angle' });
+  await userEvent.click(
+    within(rotation).getByRole('button', { name: 'Rotate Left' }),
+  );
+  expect(slider).toHaveAttribute('aria-valuetext', '113 degrees');
+  expect(within(rotation).getByText('113°')).toBeVisible();
+  expect(
+    within(panel).getByRole('group', { name: 'Image detail' }),
+  ).toBeVisible();
+});
+
+// @spec src/components/gameplay/miniatureWorkshop/RULES.md
+it('tracks the live draft name and keeps the source designation for a renamed unit', async () => {
+  const store = makeStore('dasher', 'Dasher II', 40);
+  store.setState({ model: '3', name: 'Dasher II 3 (Copy)' });
+  render(editor(store, 'overview'));
+  await userEvent.click(screen.getByRole('button', { name: 'Show Model' }));
+  await screen.findByTestId('edited-miniature');
+  const panel = screen.getByRole('region', { name: 'Live Model' });
+  expect(within(panel).getByText('Dasher II 3 (Copy)')).toBeVisible();
+  expect(within(panel).queryByText('Dasher II 3')).toBeNull();
+  act(() => store.getState().setName('Ice Scout'));
+  expect(within(panel).getByText('Ice Scout')).toBeVisible();
+  expect(within(panel).getByText('Dasher II 3')).toBeVisible();
+  expect(panel).not.toHaveTextContent('(Copy)');
+  expect(lastProps().chassis).toBe('Dasher II');
+});
+
+// @spec src/components/gameplay/miniatureWorkshop/RULES.md
+it('uses the editor name without an Unknown model when no draft name is set', async () => {
+  const store = makeStore('arcas', 'Arcas', 65);
+  store.setState({ name: '', model: 'Unknown' });
+  render(editor(store, 'overview'));
+  await userEvent.click(screen.getByRole('button', { name: 'Show Model' }));
+  const panel = screen.getByRole('region', { name: 'Live Model' });
+  expect(within(panel).getByText('Arcas')).toBeVisible();
+  expect(panel).not.toHaveTextContent('Unknown');
+});
+
 it('rotates, changes detail and exposes internals by touch or keyboard', async () => {
   const user = userEvent.setup();
   const store = makeStore('atlas', 'Atlas', 100);
@@ -239,7 +286,12 @@ it('rotates, changes detail and exposes internals by touch or keyboard', async (
   await user.click(screen.getByRole('radio', { name: '2×' }));
   expect(lastProps().loadout.detail).toBe(2);
 
-  await user.click(screen.getByRole('checkbox', { name: 'Show Internals' }));
+  const internals = screen.getByRole('button', { name: 'Internals' });
+  expect(internals).toHaveAttribute('aria-pressed', 'false');
+  expect(internals).toHaveTextContent('Off');
+  await user.click(internals);
+  expect(internals).toHaveAttribute('aria-pressed', 'true');
+  expect(internals).toHaveTextContent('On');
   expect(lastProps().loadout.showInternals).toBe(true);
 
   const collapse = screen.getByRole('button', { name: 'Collapse Model' });
@@ -299,7 +351,7 @@ it('credits the model it shows, in the panel, and nothing without one', async ()
   ).toHaveTextContent('CC BY-NC-SA 4.0 for MekStation’s changes');
 
   // On a phone the credit below the controls is out of sight, so a disclosure
-  // on the model opens it over the editor, moving no control.
+  // in the model header opens it over the editor, moving no control.
   const disclosure = within(panel).getByRole('button', {
     name: 'Model Credit',
   });
@@ -348,4 +400,48 @@ it('credits the model it shows, in the panel, and nothing without one', async ()
   expect(
     within(panel).queryByRole('button', { name: 'Model Credit' }),
   ).not.toBeInTheDocument();
+});
+
+/** @spec docs/miniature-weapon-mounts.md */
+it('keeps the original across edits and drops it on a same-frame duplicate', async () => {
+  const source = {
+    source: 'canonical',
+    id: 'archangel-c-ang-oa-dominus',
+  } as const;
+  const loaded = unitLoaderService.mapToUnitState(
+    {
+      id: source.id,
+      chassis: 'Archangel',
+      model: 'C-ANG-OA Dominus',
+      tonnage: 100,
+      techBase: TechBase.INNER_SPHERE,
+    },
+    true,
+    source,
+  );
+  const store = createUnitStore({
+    ...loaded,
+    equipment: [laser()],
+    librarySave: { id: 'saved-copy', version: 1, fingerprint: 'saved' },
+  });
+  const { rerender } = render(editor(store, 'overview'));
+  const before = store.getState();
+  await userEvent.click(screen.getByRole('button', { name: 'Show Model' }));
+  await screen.findByTestId('edited-miniature');
+  expect(store.getState()).toBe(before);
+  expect(lastProps().sourceDefinition).toEqual(source);
+
+  act(() => {
+    store.getState().setModel('My refit');
+    store.getState().setEquipmentRearMounted('laser-1', true);
+  });
+  expect(lastProps().sourceDefinition).toEqual(source);
+  expect(lastProps().loadout.equipment).toBe(store.getState().equipment);
+  expect(laserMount()?.isRearMounted).toBe(true);
+
+  const copy = createUnitStore(buildDuplicateUnitState(store.getState()));
+  expect(copy.getState().bvContext?.source.id).toBe(source.id);
+  rerender(editor(copy, 'overview'));
+  expect(lastProps().sourceDefinition).toBeUndefined();
+  expect(lastProps().loadout.equipment).toBe(copy.getState().equipment);
 });

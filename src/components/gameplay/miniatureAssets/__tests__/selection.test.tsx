@@ -66,6 +66,13 @@ const marauder = {
   bv: 1122,
 };
 const unavailable = {
+  id: 'unlisted-fixture-x1',
+  chassis: 'Unlisted Fixture',
+  variant: 'X1',
+  tonnage: 30,
+  family: 'battlemechs',
+};
+const pwwka = {
   id: 'pwwka-s-pw-1lam',
   chassis: 'Pwwka',
   variant: 'S-PW-1LAM',
@@ -132,6 +139,7 @@ beforeEach(() => {
 it('offers a model-only filter but always adds the exact game unit with no cosmetic state', async () => {
   mockGetIndex.mockResolvedValue([
     unavailable,
+    pwwka,
     marauder,
     { ...marauder, id: 'malice-mal-xt', tonnage: 75 },
   ]);
@@ -146,9 +154,15 @@ it('offers a model-only filter but always adds the exact game unit with no cosme
       maxUnits={3}
     />,
   );
-  await screen.findByRole('button', { name: 'Add Pwwka S-PW-1LAM' });
+  await screen.findByRole('button', { name: 'Add Unlisted Fixture X1' });
   fireEvent.click(screen.getByRole('checkbox', { name: /3D Models Only/ }));
-  expect(screen.queryByRole('button', { name: /Add Pwwka/ })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: /Add Unlisted Fixture/ }),
+  ).toBeNull();
+  const lam = screen.getByRole('button', { name: 'Add Pwwka S-PW-1LAM' });
+  expect(lam.querySelector('img')?.getAttribute('src')).toContain(
+    '/miniatures/pwwka-original.webp',
+  );
   const pick = screen.getByRole('button', { name: 'Add Marauder MAD-3D' });
   expect(pick.querySelector('img')?.getAttribute('src')).toContain(
     '/miniatures/marauder-original.webp',
@@ -411,6 +425,9 @@ describe('the Automatic appearance with weapon mounts', () => {
     'ostscout-iic-unknown',
     'ostscout-ott-7k',
     'strider-sr1-om',
+    'pathfinder-pff-2t',
+    'sokuryou-sku-181-surveymech',
+    'sokuryou-sku-197-surveymech',
   ])(
     'shows no guns for %s without treating a designator as an empty combat roster',
     (designId) => {
@@ -419,10 +436,13 @@ describe('the Automatic appearance with weapon mounts', () => {
       expect(automatic().textContent).toBe('Automatic · No Guns Shown');
     },
   );
-  it('keeps stock guns for a sibling that carries them', () => {
-    render(<AppearanceSelect designId="celerity-clr-03-oa" />);
-    expect(automatic().textContent).toBe('Automatic · Stock Weapons');
-  });
+  it.each(['celerity-clr-03-oa', 'pathfinder-pff-2'])(
+    'keeps stock guns for an armed sibling %s',
+    (designId) => {
+      render(<AppearanceSelect designId={designId} />);
+      expect(automatic().textContent).toBe('Automatic · Stock Weapons');
+    },
+  );
   it('distinguishes an empty weapon roster from an armed sibling on the same body', () => {
     const empty = 'revenant-ubm-2r7';
     const armed = 'revenant-ubm-2r';

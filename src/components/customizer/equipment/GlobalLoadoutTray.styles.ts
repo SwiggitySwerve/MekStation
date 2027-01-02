@@ -4,7 +4,7 @@ export const trayStyles = {
     header: 'px-3',
   },
   text: {
-    primary: 'text-xs',
+    primary: 'text-sm',
     secondary: 'text-xs',
   },
   gap: 'gap-2',
