@@ -152,7 +152,7 @@ test('compares both models, rotates them together and filters the catalog @game'
   const sculptures = comparison.locator('svg[data-sculpt]');
   await expect(sculptures).toHaveCount(2);
   await expect(
-    comparison.locator('summary').filter({ hasText: 'stock items' }),
+    comparison.locator('summary').filter({ hasText: /Equipment.*20 items/ }),
   ).toBeVisible();
   await page.screenshot({ path: info.outputPath('workshop.png') });
   const shapes = () =>

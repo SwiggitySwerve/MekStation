@@ -3,20 +3,14 @@
  */
 import React, { useId } from 'react';
 
-import {
-  Button,
-  Disclosure,
-  IconButton,
-  pressedTint,
-  Select,
-} from '@/components/ui';
+import { Button, Disclosure, IconButton, Select } from '@/components/ui';
 import { CONTROL_HEIGHT, CONTROL_SQUARE } from '@/components/ui/controlSize';
 
 import type { IMiniatureMount, VoxelDetail } from './loadout/types';
 import type { StockLoadState } from './stockLoadout';
 import type { IWorkshopVariant } from './stockVariants';
 
-import { InternalEquipment } from './EquipmentInspection';
+import { InternalEquipment, InternalsToggle } from './EquipmentInspection';
 import { mountStyle } from './loadout/mountStyle';
 import {
   MINIATURE_DETAILS as VOXEL_DETAILS,
@@ -60,7 +54,7 @@ export function StockControls(props: {
   const internal = mounts.filter((m) => mountStyle(m).internal).length;
   return (
     <div className="space-y-2">
-      <div className="space-y-1">
+      <div className="flex flex-col gap-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label
             htmlFor={designId}
@@ -73,20 +67,12 @@ export function StockControls(props: {
                 : `${position} of ${variants.length}`}
             </span>
           </label>
-          <Button
-            type="button"
-            aria-pressed={props.showInternals}
-            className={pressedTint}
-            title="Show internal equipment"
-            onClick={() => props.onInternals(!props.showInternals)}
-          >
-            Internals
-            <span aria-hidden="true" className="min-w-[2ch] font-semibold">
-              {props.showInternals ? 'On' : 'Off'}
-            </span>
-          </Button>
+          <InternalsToggle
+            enabled={props.showInternals}
+            onChange={props.onInternals}
+          />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 max-sm:order-first">
           {variants.length > 1 && (
             <IconButton
               label="Previous Design"
@@ -105,8 +91,12 @@ export function StockControls(props: {
               onChange={(e) => props.onVariant(e.currentTarget.value)}
             >
               {variants.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {stockDesignName(props.chassis, v.name)}
+                <option
+                  key={v.id}
+                  value={v.id}
+                  aria-label={stockDesignName(props.chassis, v.name)}
+                >
+                  {v.name || props.chassis}
                 </option>
               ))}
             </Select>
@@ -186,7 +176,7 @@ export function StockControls(props: {
                 Equipment
               </span>
               <span className="flex-1 text-right">
-                {mounts.length} stock {mounts.length === 1 ? 'item' : 'items'}
+                {mounts.length} {mounts.length === 1 ? 'item' : 'items'}
                 {internal ? ' · ' + internal + ' internal' : ''}
               </span>
             </>

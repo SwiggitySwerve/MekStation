@@ -287,6 +287,7 @@ export function ModelComparison({
         </div>
       </div>
       <ComparisonStage
+        loadout={loadout}
         pinnedDesign={
           pinOnPhone ? stockDesignName(item.chassis, variant.name) : undefined
         }

@@ -127,6 +127,13 @@ it('uses shared mouse and touch sizes for the studio and catalog controls', asyn
   await waitForEquipment();
   fireEvent.click(screen.getByText('View'));
   fireEvent.click(screen.getByText('More Filters'));
+  const search = screen.getByRole('searchbox', { name: 'Find A Miniature' });
+  expect(screen.getByLabelText('Find A Miniature')).toBe(search);
+  expect(search).toHaveClass(CONTROL_HEIGHT, 'py-0');
+  expect(screen.getByRole('combobox', { name: 'Body Type' })).toHaveClass(
+    CONTROL_HEIGHT,
+    'py-0',
+  );
   for (const name of [
     'Compare Current Map',
     'Internals',

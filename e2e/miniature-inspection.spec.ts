@@ -90,16 +90,16 @@ test('miniature inspection resamples the same artwork and reveals actual interna
   }
   expect((await choose('4×')).href === original.href).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
-  await panel.getByRole('checkbox', { name: 'Show Internals' }).check();
+  await panel.getByRole('button', { name: 'Internals' }).click();
   const list = panel.getByRole('list', { name: 'Internal equipment' });
   await expect(list).toBeVisible();
   await expect(list).toContainText(/Arm|Leg|Torso|Head/);
   await expect(list).toContainText('2 × Double Heat Sink · Left Arm');
   await list.getByRole('listitem').first().scrollIntoViewIfNeeded();
   await expect(list.getByRole('listitem').first()).toBeInViewport();
-  await expect(
-    panel.getByRole('checkbox', { name: 'Show Internals' }),
-  ).toBeInViewport({ ratio: 1 });
+  await expect(panel.getByRole('button', { name: 'Internals' })).toBeInViewport(
+    { ratio: 1 },
+  );
   await expect(
     panel.getByRole('slider', { name: 'Model Angle' }),
   ).toBeInViewport({ ratio: 1 });
@@ -110,7 +110,7 @@ test('miniature inspection resamples the same artwork and reveals actual interna
   await page.screenshot({ path: info.outputPath('draft-internal-items.png') });
   await list.getByRole('listitem').last().scrollIntoViewIfNeeded();
   await expect(list.getByRole('listitem').last()).toBeInViewport();
-  await panel.getByRole('checkbox', { name: 'Show Internals' }).uncheck();
+  await panel.getByRole('button', { name: 'Internals' }).click();
   await expect(list).toHaveCount(0);
   expect(await storedEquipment(page, route)).toEqual(before);
 });
@@ -169,6 +169,18 @@ for (const { search, variant, body, copy, missing } of [
       );
       await page.setViewportSize({ width: 390, height: 844 });
       await expect(warning).toBeInViewport({ ratio: 1 });
+      await panel.getByRole('button', { name: 'Enlarge Model' }).click();
+      const enlarged = page.getByRole('dialog', {
+        name: draftName!,
+        exact: true,
+      });
+      await expect(
+        enlarged.locator('svg[data-miniature-asset]'),
+      ).toHaveAttribute('data-miniature-asset', copy);
+      await expect(
+        enlarged.getByText(/weapons? missing from preview/),
+      ).toBeVisible();
+      await enlarged.getByRole('button', { name: 'Close dialog' }).click();
       const rotation = panel.getByRole('slider', { name: 'Model Angle' });
       await expect(rotation).toBeInViewport({ ratio: 1 });
       const angle = await rotation.inputValue();

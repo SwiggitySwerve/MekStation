@@ -28,7 +28,15 @@ it('keeps a precise catalog query and labels its one result separately from stoc
     fireEvent.change(query, { target: { value: 'peacekeeper-pkp-1a' } }),
   );
   expect(query).toHaveValue('peacekeeper-pkp-1a');
+  expect(within(catalog).getByText('Find A Miniature')).toBeVisible();
+  expect(query).toHaveAccessibleName('Find A Miniature');
   expect(variant()).toHaveValue('peacekeeper-pkp-1a');
+  expect(
+    within(variant()).getByRole('option', { selected: true }),
+  ).toHaveTextContent(/^PKP-1A$/);
+  expect(
+    within(variant()).getByRole('option', { selected: true }),
+  ).toHaveAccessibleName('Peacekeeper PKP-1A');
   expect(
     within(catalog).getByRole('heading', { name: 'Choose Model' }),
   ).toBeVisible();

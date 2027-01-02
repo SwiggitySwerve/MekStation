@@ -19,6 +19,7 @@ import {
   type IEditorBodyIndex,
 } from './editorBody';
 import { InternalEquipment, WeaponOmissions } from './EquipmentInspection';
+import { ModelEnlargement } from './ModelEnlargement';
 import { Sculpt } from './Sculpt';
 
 /** Only an index is needed. Never read the saved design over an unsaved edit. */
@@ -31,6 +32,7 @@ export function EditedMiniature({
   loadout,
   onCredit,
   inspectionTarget,
+  enlargement,
 }: IEditedMiniatureProps): React.ReactElement {
   const [index, setIndex] = useState<IEditorBodyIndex | null>();
   useEffect(() => {
@@ -101,24 +103,52 @@ export function EditedMiniature({
     );
   }
 
+  const notice =
+    matched?.armory && fixed?.length && !armed ? (
+      <p className="text-warning text-sm">
+        Weapon models unavailable. The preview may omit weapons.
+      </p>
+    ) : drawnFit ? (
+      // The editor already counts items still awaiting a location.
+      <WeaponOmissions
+        items={drawnFit.leftOff.filter((mount) => mount.location)}
+      />
+    ) : null;
+  const picture =
+    matched && fixed?.length ? (
+      <Sculpt
+        item={matched.item}
+        angle={angle}
+        loadout={loadout}
+        fixed={fixed}
+        drawnFit={drawnFit}
+      />
+    ) : null;
+
   return (
     <figure
       className="flex size-full min-h-0 flex-col"
       aria-label={`${chassis || 'Custom'} · ${configuration} · ${tonnage} t`}
     >
+      {enlargement?.target &&
+        picture &&
+        createPortal(
+          <ModelEnlargement
+            title={enlargement.title}
+            rotate={enlargement.rotate}
+            angle={angle}
+            step={enlargement.step}
+            loadout={loadout}
+            notice={notice}
+          >
+            {picture}
+          </ModelEnlargement>,
+          enlargement.target,
+        )}
       {inspectionTarget &&
         createPortal(
           <>
-            {matched?.armory && fixed?.length && !armed ? (
-              <p className="text-warning text-sm">
-                Weapon models unavailable. The preview may omit weapons.
-              </p>
-            ) : drawnFit ? (
-              // The editor already counts items still awaiting a location.
-              <WeaponOmissions
-                items={drawnFit.leftOff.filter((mount) => mount.location)}
-              />
-            ) : null}
+            {notice}
             {loadout.showInternals && (
               <InternalEquipment
                 equipment={loadout.equipment}
@@ -129,15 +159,7 @@ export function EditedMiniature({
           inspectionTarget,
         )}
       <div className="min-h-0 flex-1">
-        {matched && fixed?.length ? (
-          <Sculpt
-            item={matched.item}
-            angle={angle}
-            loadout={loadout}
-            fixed={fixed}
-            drawnFit={drawnFit}
-          />
-        ) : (
+        {picture ?? (
           <div
             role="status"
             data-tactical-placeholder="true"

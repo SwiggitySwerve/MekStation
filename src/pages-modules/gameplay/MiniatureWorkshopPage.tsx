@@ -56,7 +56,7 @@ function namesMount(designId: string, query: string): boolean {
 }
 const field =
   CONTROL_HEIGHT +
-  ' bg-tactical-surface border-tactical-border focus-visible:ring-tactical-primary text-tactical-text min-w-0 rounded-control border px-3 text-sm focus-visible:ring-2';
+  ' bg-tactical-surface border-tactical-border focus-visible:ring-tactical-primary text-tactical-text min-w-0 rounded-control border px-3 py-0 text-sm focus-visible:ring-2';
 /** What the page says once a model file is confirmed missing. Only a
  * development checkout can run the fetch command; a packaged or hosted
  * build may ship without the files and draws the built-in models. */
@@ -85,6 +85,7 @@ export default function MiniatureWorkshopPage({
   const viewer = useRef<HTMLDivElement>(null);
   const items = useMemo(() => workshopItems(entries), [entries]);
   const [query, setQuery] = useState('');
+  const searchId = React.useId();
   const [layout, setLayout] = useState('');
   const [filter, setFilter] = useState<WorkshopFilter>('all');
   const mounts = filter === 'mounts';
@@ -214,8 +215,14 @@ export default function MiniatureWorkshopPage({
             Choose Model
           </h2>
           <div className="flex min-w-0 flex-wrap items-center gap-2 md:pointer-fine:[&_summary]:min-h-8">
+            <label
+              htmlFor={searchId}
+              className="text-tactical-text-secondary basis-full text-sm"
+            >
+              Find A Miniature
+            </label>
             <input
-              aria-label="Find A Miniature"
+              id={searchId}
               type="search"
               placeholder="Search Chassis Or Model"
               className={field + ' flex-1 basis-40'}

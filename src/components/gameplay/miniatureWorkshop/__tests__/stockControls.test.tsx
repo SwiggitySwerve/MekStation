@@ -195,7 +195,7 @@ describe('workshop stock controls', () => {
 
   it('lists every stock design of the body by exact id', async () => {
     setup();
-    await screen.findByText(/3 stock items/);
+    await screen.findByText(/3 items/);
     const select = screen.getByRole('combobox', { name: 'Stock variant' });
     const options = within(select).getAllByRole(
       'option',
@@ -209,6 +209,9 @@ describe('workshop stock controls', () => {
       [...marauder.variantIds!].sort(),
     );
     expect(select).toHaveValue('marauder-mad-3r');
+    const chosen = within(select).getByRole('option', { selected: true });
+    expect(chosen).toHaveTextContent(/^MAD-3R$/);
+    expect(chosen).toHaveAccessibleName('Marauder MAD-3R');
     expect(
       screen.getByRole('heading', { level: 2 }).parentElement,
     ).toHaveTextContent('MAD-3R');
@@ -216,7 +219,7 @@ describe('workshop stock controls', () => {
 
   it('distinguishes preview rotation and groups appearance choices apart from stock gear', async () => {
     setup();
-    await screen.findByText(/3 stock items/);
+    await screen.findByText(/3 items/);
     expect(
       screen.getByRole('slider', { name: 'Rotate Models' }),
     ).not.toHaveClass('accent-tactical-primary');
@@ -259,7 +262,7 @@ describe('workshop stock controls', () => {
   it('names each item with its location and highlights the chosen one', async () => {
     setup();
     await act(async () => undefined);
-    fireEvent.click(screen.getByText(/3 stock items · 1 internal/));
+    fireEvent.click(screen.getByText(/3 items · 1 internal/));
     const list = screen.getByRole('list', { name: 'Stock equipment' });
     expect(
       within(list).getByRole('button', { name: /AC\/5.*Right Torso · Rear/ }),
@@ -287,7 +290,7 @@ describe('workshop stock controls', () => {
       ),
     );
     await act(async () => undefined);
-    fireEvent.click(screen.getByText(/3 stock items/));
+    fireEvent.click(screen.getByText(/3 items/));
     fireEvent.click(
       screen.getAllByRole('button', {
         name: /Guardian ECM Suite.*Internal/,
@@ -307,7 +310,7 @@ describe('workshop stock controls', () => {
   it('opens the internals to show an internal item that is chosen', async () => {
     setup();
     await act(async () => undefined);
-    fireEvent.click(screen.getByText(/3 stock items/));
+    fireEvent.click(screen.getByText(/3 items/));
     const internals = screen.getByRole('button', { name: 'Internals' });
     expect(internals).toHaveAttribute('aria-pressed', 'false');
     expect(internals).toHaveTextContent('Off');

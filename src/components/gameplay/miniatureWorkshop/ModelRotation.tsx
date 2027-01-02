@@ -29,7 +29,7 @@ export function ModelRotation({
       </span>
       <IconButton
         label="Rotate Left"
-        icon="chevron-left"
+        icon="rotate-left"
         className="border-edge-press border"
         onClick={() => rotate(angle - step)}
       />
@@ -53,7 +53,7 @@ export function ModelRotation({
       </span>
       <IconButton
         label="Rotate Right"
-        icon="chevron-right"
+        icon="rotate-right"
         className="border-edge-press border"
         onClick={() => rotate(angle + step)}
       />

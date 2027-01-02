@@ -293,7 +293,7 @@ it('marks the selected fitted weapon only on the Workshop model', async () => {
     expect(container.querySelector('svg image')).toBeTruthy(),
   );
   expect(marker()).toBeNull();
-  fireEvent.click(screen.getByText(/3 stock items/));
+  fireEvent.click(screen.getByText(/3 items/));
   fireEvent.click(screen.getByRole('button', { name: /PPC.*Right Arm/ }));
   expect(marker()).toHaveAttribute('data-instance-id', GUNS[1].instanceId);
   expect(marker()).toHaveTextContent('PPC · Right Arm');

@@ -26,6 +26,10 @@ test('a short landscape Workshop leaves room to use paint and stock controls @ga
   const viewer = page.getByRole('region', { name: 'Model Comparison' });
   const model = viewer.locator('svg[data-sculpt="candidate"]');
   await expect(model.locator('image')).toBeVisible({ timeout: 30_000 });
+  const zoom = viewer.getByRole('button', { name: 'Enlarge Model' });
+  await expect(zoom).toBeVisible();
+  await zoom.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await unobstructed(zoom);
   await expect(
     viewer.getByRole('group', { name: 'Weapon Shapes' }),
   ).toBeVisible({ timeout: 30_000 });
@@ -35,6 +39,7 @@ test('a short landscape Workshop leaves room to use paint and stock controls @ga
   await page.screenshot({ path: info.outputPath('paint-landscape.png') });
   await unobstructed(paint);
   await expect(model).not.toBeInViewport();
+  await expect(zoom).not.toBeInViewport();
   await paint.focus();
   await page.keyboard.press('Shift+Tab');
   await expect(appearance).toBeFocused();

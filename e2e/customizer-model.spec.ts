@@ -28,7 +28,7 @@ test('the customizer model panel tracks rotation, edits, collapse and narrow scr
   await expect(toggle).toBeInViewport();
   // The credit must not push the controls off a phone's panel: it opens over
   // the editor from a disclosure in the panel header.
-  const internals = panel.getByRole('checkbox', { name: 'Show Internals' });
+  const internals = panel.getByRole('button', { name: 'Internals' });
   await expect(internals).toBeInViewport({ ratio: 1 });
   await panel.getByRole('button', { name: 'Collapse Model' }).click();
   await panel.getByRole('button', { name: 'Expand Model' }).click();
@@ -61,6 +61,14 @@ test('the customizer model panel tracks rotation, edits, collapse and narrow scr
   expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
     true,
   );
+  const hint = panel.getByText(/fitted .*Loadout/i);
+  await expect(hint).toBeInViewport({ ratio: 1 });
+  const hintBounds = await hint.boundingBox();
+  const dock = await page
+    .getByRole('button', { name: 'Expand loadout' })
+    .boundingBox();
+  if (!hintBounds || !dock) throw new Error('Missing selection guidance');
+  expect(hintBounds.y + hintBounds.height).toBeLessThanOrEqual(dock.y);
   const tonnage = page.getByRole('spinbutton', {
     name: 'Tonnage',
     exact: true,

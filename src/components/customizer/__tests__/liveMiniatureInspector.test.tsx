@@ -286,7 +286,12 @@ it('rotates, changes detail and exposes internals by touch or keyboard', async (
   await user.click(screen.getByRole('radio', { name: '2×' }));
   expect(lastProps().loadout.detail).toBe(2);
 
-  await user.click(screen.getByRole('checkbox', { name: 'Show Internals' }));
+  const internals = screen.getByRole('button', { name: 'Internals' });
+  expect(internals).toHaveAttribute('aria-pressed', 'false');
+  expect(internals).toHaveTextContent('Off');
+  await user.click(internals);
+  expect(internals).toHaveAttribute('aria-pressed', 'true');
+  expect(internals).toHaveTextContent('On');
   expect(lastProps().loadout.showInternals).toBe(true);
 
   const collapse = screen.getByRole('button', { name: 'Collapse Model' });

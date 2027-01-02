@@ -79,4 +79,11 @@ export interface IEditedMiniatureProps {
   onCredit?: (credit: IMiniatureCredit | undefined) => void;
   /** Outside the drag surface, so inspection never covers the model. */
   inspectionTarget?: HTMLElement | null;
+  /** The editor owns the angle and places the zoom action beside its header controls. */
+  enlargement?: {
+    readonly target: HTMLElement | null;
+    readonly title: string;
+    readonly rotate: (angle: number) => void;
+    readonly step: number;
+  };
 }

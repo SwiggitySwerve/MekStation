@@ -19,10 +19,11 @@ import type { VoxelDetail } from '@/components/gameplay/miniatureWorkshop/loadou
 import { ErrorBoundary } from '@/components/common';
 import { getEquipmentNeedingPlacement } from '@/components/customizer/tabs/CriticalSlotsTab.placement';
 import { CreditLine } from '@/components/gameplay/miniatureAssets/CreditLine';
+import { InternalsToggle } from '@/components/gameplay/miniatureWorkshop/EquipmentInspection';
+import { useModelDrag } from '@/components/gameplay/miniatureWorkshop/ModelEnlargement';
 import { ModelRotation } from '@/components/gameplay/miniatureWorkshop/ModelRotation';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
-import { Checkbox } from '@/components/ui/Checkbox';
 import { IconButton } from '@/components/ui/IconButton';
 import { usePersistedState } from '@/hooks/usePersistedState';
 import { useUnitStore } from '@/stores/useUnitStore';
@@ -134,7 +135,7 @@ function MiniatureInspector({
   const [detail, setDetail] = useState<VoxelDetail>(DEFAULT_MINIATURE_DETAIL);
   const [showInternals, setShowInternals] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const drag = useRef<{ x: number; angle: number } | null>(null);
+  const [zoomTarget, setZoomTarget] = useState<HTMLSpanElement | null>(null);
   const [credit, setCredit] = useState<IMiniatureCredit>();
   const [inspectionTarget, setInspectionTarget] =
     useState<HTMLDivElement | null>(null);
@@ -162,6 +163,7 @@ function MiniatureInspector({
   };
 
   const rotate = (next: number) => setAngle(normalizeMiniatureAngle(next));
+  const drag = useModelDrag(angle, rotate, DRAG_PIXELS_PER_DEGREE);
   const loadout = useMemo(
     () =>
       buildEditorMiniatureLoadout(
@@ -243,6 +245,7 @@ function MiniatureInspector({
               </p>
             )}
           </div>
+          {!collapsed && <span className="contents" ref={setZoomTarget} />}
           {!collapsed && credit && (
             <Button
               ref={creditToggle}
@@ -284,29 +287,7 @@ function MiniatureInspector({
         )}
         {!collapsed && (
           <div id={bodyId} className={styles.body}>
-            <div
-              className={styles.stage}
-              onPointerDown={(event) => {
-                // React also bubbles events from the inspection portal. Only
-                // capture a drag that started on the actual model surface.
-                if (
-                  !(event.target instanceof Node) ||
-                  !event.currentTarget.contains(event.target)
-                )
-                  return;
-                drag.current = { x: event.clientX, angle };
-                event.currentTarget.setPointerCapture?.(event.pointerId);
-              }}
-              onPointerMove={(event) => {
-                if (!drag.current) return;
-                rotate(
-                  drag.current.angle +
-                    (event.clientX - drag.current.x) / DRAG_PIXELS_PER_DEGREE,
-                );
-              }}
-              onPointerUp={() => (drag.current = null)}
-              onPointerCancel={() => (drag.current = null)}
-            >
+            <div className={styles.stage} {...drag}>
               <ErrorBoundary
                 componentName="EditedMiniature"
                 fallback={
@@ -329,6 +310,12 @@ function MiniatureInspector({
                     angle={angle}
                     onCredit={showCreditOf}
                     inspectionTarget={inspectionTarget}
+                    enlargement={{
+                      target: zoomTarget,
+                      title: draftName,
+                      rotate,
+                      step: MINIATURE_ROTATE_STEP,
+                    }}
                   />
                 </Suspense>
               </ErrorBoundary>
@@ -355,16 +342,16 @@ function MiniatureInspector({
                     ))}
                   </div>
                 </fieldset>
-                <Checkbox
-                  label="Show Internals"
-                  className={styles.checkbox}
-                  checked={showInternals}
+                <InternalsToggle
+                  enabled={showInternals}
                   onChange={setShowInternals}
                 />
               </div>
-              <p className={styles.selection}>
-                {selection ?? 'Select a Loadout item.'}
-              </p>
+              {selection && (
+                <p className={styles.selection} role="status">
+                  {selection}
+                </p>
+              )}
             </div>
             <div className={styles.rotation}>
               <ModelRotation
@@ -374,6 +361,11 @@ function MiniatureInspector({
                 rotate={rotate}
               />
             </div>
+            {!selection && (
+              <p className={styles.guide}>
+                Highlight a fitted weapon via Loadout.
+              </p>
+            )}
             {credit && (
               <p className={styles.credit}>
                 <CreditLine credit={credit} />

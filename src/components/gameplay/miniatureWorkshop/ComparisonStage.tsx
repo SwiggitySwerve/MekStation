@@ -1,5 +1,8 @@
-import React, { useRef } from 'react';
+import React from 'react';
 
+import type { IMiniatureLoadout } from './loadout/types';
+
+import { ModelEnlargement, useModelDrag } from './ModelEnlargement';
 import { ModelRotation } from './ModelRotation';
 
 interface IComparisonPanel {
@@ -11,6 +14,7 @@ interface IComparisonPanel {
 /** The original, map and studio views share a drag surface and rotation. */
 export function ComparisonStage({
   pinnedDesign,
+  loadout,
   angle,
   rotate,
   reference,
@@ -19,21 +23,21 @@ export function ComparisonStage({
 }: {
   /** On phones, keep a single loaded design and its controls together while scrolling. */
   readonly pinnedDesign?: string;
+  readonly loadout: IMiniatureLoadout;
   readonly angle: number;
   readonly rotate: (value: number) => void;
   readonly reference?: IComparisonPanel;
   readonly candidate: IComparisonPanel;
   readonly children?: React.ReactNode;
 }): React.ReactElement {
-  const drag = useRef<{ x: number; initial: number; pointer: number } | null>(
-    null,
-  );
+  const rotation = { angle, rotate, step: 60 };
+  const drag = useModelDrag(angle, rotate);
   const panels = reference ? [reference, candidate] : [candidate];
   return (
     <div
       className={
         pinnedDesign
-          ? 'max-sm:not-short-screen:sticky max-sm:top-0 max-sm:z-10'
+          ? 'max-sm:not-short-screen:sticky relative max-sm:top-0 max-sm:z-10'
           : undefined
       }
     >
@@ -42,27 +46,7 @@ export function ComparisonStage({
           'border-tactical-border bg-surface-deep grid cursor-grab touch-pan-y border-t px-1 select-none active:cursor-grabbing',
           reference ? 'grid-cols-2 pb-3' : 'grid-cols-1 pb-1 sm:pb-3',
         ].join(' ')}
-        onPointerDown={(event) => {
-          if (event.button !== 0) return;
-          event.currentTarget.setPointerCapture(event.pointerId);
-          drag.current = {
-            x: event.clientX,
-            initial: angle,
-            pointer: event.pointerId,
-          };
-        }}
-        onPointerMove={(event) => {
-          const data = drag.current;
-          if (data?.pointer === event.pointerId)
-            rotate(
-              data.initial +
-                (360 * (event.clientX - data.x)) /
-                  event.currentTarget.clientWidth,
-            );
-        }}
-        onLostPointerCapture={() => {
-          drag.current = null;
-        }}
+        {...drag}
       >
         {panels.map((panel) => (
           <figure
@@ -83,8 +67,11 @@ export function ComparisonStage({
               className={`text-tactical-text-secondary mt-1 max-w-full text-center text-sm break-words ${reference ? '' : 'order-first sm:order-last'}`}
             >
               {pinnedDesign && (
-                <span className="text-text-theme-primary font-semibold sm:hidden">
-                  {pinnedDesign}
+                <span className="flex flex-wrap items-baseline justify-center gap-x-2 px-12 sm:hidden">
+                  <span>Workshop</span>
+                  <span className="text-text-theme-primary font-semibold">
+                    {pinnedDesign}
+                  </span>
                 </span>
               )}
               <span className={pinnedDesign ? 'hidden sm:inline' : undefined}>
@@ -95,13 +82,19 @@ export function ComparisonStage({
         ))}
         {children}
       </div>
+      {pinnedDesign && (
+        <div className="absolute top-1 right-1 sm:top-3 sm:right-3">
+          <ModelEnlargement
+            title={pinnedDesign}
+            loadout={loadout}
+            {...rotation}
+          >
+            {candidate.model}
+          </ModelEnlargement>
+        </div>
+      )}
       <div className="bg-surface-deep border-tactical-border border-b px-3 pb-1 sm:px-4 sm:pb-3">
-        <ModelRotation
-          angle={angle}
-          step={60}
-          label="Rotate Models"
-          rotate={rotate}
-        />
+        <ModelRotation {...rotation} label="Rotate Models" />
       </div>
     </div>
   );

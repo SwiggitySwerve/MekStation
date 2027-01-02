@@ -2,6 +2,8 @@
 
 ## Inspecting the preview
 
+**Enlarge Model** opens a larger view of the loaded studio model with the same equipment, angle and selection. Rotate it there and close it to continue at that angle. Comparison and silhouette views keep their own layouts. On short screens the Workshop preview scrolls away so it cannot cover the active controls. In the Customizer, the header uses the live draft name, including a copy or a rename. The original designation remains visible when it differs.
+
 The Workshop and Customizer mark a selected fitted weapon at its connection point. The ring follows the current projection, including a point on the far side. A pending edit can keep the previous picture, but only a completed fit supplies markers and omission notices. A missing file gets a separate explanation. Map views and silhouettes stay unmarked.
 
 **Internals** lists internal equipment from the active loadout by location. An item without a location stays unassigned. The Customizer counts unassigned items separately and names assigned weapons without a compatible position, even when none fit. **Image detail** changes the resolution of the studio picture. None of these controls changes equipment, artwork, saved identity or battle rules.

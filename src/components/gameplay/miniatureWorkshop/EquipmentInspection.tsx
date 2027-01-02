@@ -4,10 +4,35 @@
  */
 import React from 'react';
 
+import { Button, pressedTint } from '@/components/ui';
+
 import type { IMiniatureMount } from './loadout/types';
 
 import { mountStyle } from './loadout/mountStyle';
 import { mountLabel } from './loadout/view';
+
+export function InternalsToggle({
+  enabled,
+  onChange,
+}: {
+  readonly enabled: boolean;
+  readonly onChange: (enabled: boolean) => void;
+}): React.ReactElement {
+  return (
+    <Button
+      type="button"
+      aria-pressed={enabled}
+      className={pressedTint}
+      title="Show internal equipment"
+      onClick={() => onChange(!enabled)}
+    >
+      Internals
+      <span aria-hidden="true" className="min-w-[2ch] font-semibold">
+        {enabled ? 'On' : 'Off'}
+      </span>
+    </Button>
+  );
+}
 
 function MountList({
   name,
