@@ -15,7 +15,7 @@ import {
 import { PilotPicker } from '@/components/gameplay/PilotPicker';
 import { UnitPicker } from '@/components/gameplay/UnitPicker';
 import { Button } from '@/components/ui';
-import { sizeOfMap } from '@/utils/gameplay/boardShape';
+import { recordOfSize, sizeOfMap } from '@/utils/gameplay/boardShape';
 import { BV_IMBALANCE_WARNING_THRESHOLD } from '@/utils/gameplay/bvImbalance';
 import {
   computeBvTotals,
@@ -89,7 +89,7 @@ export function SkirmishLauncher({
 }: SkirmishLauncherProps): React.ReactElement {
   const config: ISkirmishLaunchConfig = {
     encounterId,
-    mapRadius: mapConfig.radius,
+    ...recordOfSize(sizeOfMap(mapConfig)),
     terrainPreset: mapConfig.terrain,
     player: { units: playerUnits },
     opponent: { units: opponentUnits },

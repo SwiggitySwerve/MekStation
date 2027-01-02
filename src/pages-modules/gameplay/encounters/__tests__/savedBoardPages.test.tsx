@@ -12,6 +12,7 @@ import {
   type IMapConfiguration,
 } from '@/types/encounter';
 import { savedValley } from '@/utils/gameplay/battlefield/__tests__/savedValley';
+import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 
 jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 
@@ -88,28 +89,45 @@ it('prepares no battle on an unreadable board', async () => {
   ).rejects.toThrow(BROKEN);
 });
 
+const nothing = () => undefined;
+const launcher = (mapConfig: IMapConfiguration) => (
+  <SkirmishLauncher
+    encounterId="enc-1"
+    mapConfig={mapConfig}
+    pilots={[]}
+    playerUnits={[]}
+    opponentUnits={[]}
+    onAddPlayerUnit={nothing}
+    onRemovePlayerUnit={nothing}
+    onAssignPlayerPilot={nothing}
+    onAddOpponentUnit={nothing}
+    onRemoveOpponentUnit={nothing}
+    onAssignOpponentPilot={nothing}
+    startsOn={() => []}
+    onLaunch={() => undefined}
+    onNewMap={nothing}
+  />
+);
+
 it('draws no preview of an unreadable board in the skirmish setup', () => {
-  const nothing = () => undefined;
-  const launcher = (mapConfig: IMapConfiguration) => (
-    <SkirmishLauncher
-      encounterId="enc-1"
-      mapConfig={mapConfig}
-      pilots={[]}
-      playerUnits={[]}
-      opponentUnits={[]}
-      onAddPlayerUnit={nothing}
-      onRemovePlayerUnit={nothing}
-      onAssignPlayerPilot={nothing}
-      onAddOpponentUnit={nothing}
-      onRemoveOpponentUnit={nothing}
-      onAssignOpponentPilot={nothing}
-      startsOn={() => []}
-      onLaunch={() => undefined}
-      onNewMap={nothing}
-    />
-  );
   const { rerender } = render(launcher(MAP));
   expect(screen.getByTestId('deployment-zone-preview')).toBeInTheDocument();
   rerender(launcher({ ...MAP, boardError: BROKEN }));
   expect(screen.queryByTestId('deployment-zone-preview')).toBeNull();
 });
+
+it.each(Object.entries(RECTANGLE_SIZES))(
+  'takes a %s map in the skirmish setup as the size it is',
+  (_, size) => {
+    render(
+      launcher({
+        ...MAP,
+        radius: size.radius,
+        board: { ...board, ...size, hexes: [] },
+      }),
+    );
+    expect(screen.getByTestId('skirmish-launcher')).not.toHaveTextContent(
+      'not in supported set',
+    );
+  },
+);

@@ -7,6 +7,14 @@ import type { IBoardSize } from './boardShape';
 /** The hexagons, for what can only be a hexagon: skirmishes and imported boards. */
 export const SUPPORTED_MAP_RADII = [5, 8, 12, 17] as const;
 
+/** The hexagon on offer nearest to a radius; of two as near the smaller. */
+export const nearestHexagon = (
+  radius: number,
+): (typeof SUPPORTED_MAP_RADII)[number] =>
+  SUPPORTED_MAP_RADII.reduce((best, one) =>
+    Math.abs(one - radius) < Math.abs(best - radius) ? one : best,
+  );
+
 /**
  * The rectangles: Long has the forces far apart, Wide gives them a broad front.
  * Each has a great size too, which a player reads as its hexes and not as a

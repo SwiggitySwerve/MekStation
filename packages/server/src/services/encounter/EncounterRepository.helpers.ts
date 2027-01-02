@@ -31,6 +31,7 @@ import {
   importedBoardError,
   UNREADABLE_BOARD,
 } from '@/utils/gameplay/importedBoard';
+import { nearestHexagon } from '@/utils/gameplay/mapRadii';
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
 import { mapPlaceSchema } from '@/utils/gameplay/sandboxSetup';
 import { logger } from '@/utils/logger';
@@ -80,8 +81,8 @@ function readMapConfig(row: EncounterRow): IMapConfiguration {
 
 /**
  * The board keys of an update's `map_config_json`. `null` or another terrain
- * takes the board and its origin away. A new board has only the origin sent
- * with it. A stored board that cannot be read is kept as its text is.
+ * takes the board and its origin away, and the size of a long or wide board
+ * with it, as a preset is a hexagon. A new board has only the origin sent with it. A stored board that cannot be read is kept as its text is.
  */
 function storedGround(
   existing: IMapConfiguration,
@@ -90,8 +91,12 @@ function storedGround(
 ): Partial<IMapConfiguration> {
   const otherTerrain =
     input.terrain !== undefined && input.terrain !== existing.terrain;
-  if (input.board === null || (input.board === undefined && otherTerrain))
-    return {};
+  if (input.board === null || (input.board === undefined && otherTerrain)) {
+    const { board: taken } = JSON.parse(storedText) as IMapConfiguration;
+    return input.radius === undefined && taken?.halfWidth !== undefined
+      ? { radius: nearestHexagon(existing.radius) }
+      : {};
+  }
   const board = input.board ?? existing.board;
   if (!board) {
     if (!existing.boardError) return {};

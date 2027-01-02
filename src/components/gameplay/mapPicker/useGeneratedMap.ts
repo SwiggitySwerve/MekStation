@@ -17,7 +17,7 @@ import { encounterNeeds } from '@/utils/gameplay/battlefield/prepare';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
 import { changeSite } from '@/utils/gameplay/battlefield/siteChoice';
 import { settlementDroppedText } from '@/utils/gameplay/battlefield/siteWords';
-import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
+import { nearestHexagon } from '@/utils/gameplay/mapRadii';
 
 import { MAP_NOT_SAVED, NO_MAP, WAITING_FOR_MAP } from './mapKinds';
 import {
@@ -72,9 +72,7 @@ const ofToday = (recipe: IBattlefieldRecipe): IBattlefieldRecipe => ({
 
 /** The first map offered, in the size nearest to the one the battle has. */
 function firstMap(radius: number): Pick<IVisit, 'asked' | 'resized'> {
-  const size = SUPPORTED_MAP_RADII.reduce((best, one) =>
-    Math.abs(one - radius) < Math.abs(best - radius) ? one : best,
-  );
+  const size = nearestHexagon(radius);
   const { recipe } = changeSite({ recipe: FIRST_RECIPE }, undefined, {
     size: { radius: size },
   });
