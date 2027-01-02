@@ -20,8 +20,10 @@ import type { ITabletopProjection } from './tabletopProjection';
 import { hexPath, hexPoints, hexToPixel, outlinePath } from './renderHelpers';
 import {
   useFlatProjection,
+  useHexPlaces,
   useTabletopProjection,
   useTabletopScale,
+  useTabletopSpacing,
 } from './TabletopContext';
 
 export interface IOverlayPoint {
@@ -79,6 +81,27 @@ export function overlayGroundPoint(
   if (projection?.ground) return projection.ground(hex, offset);
   const { x, y } = overlayHexCenter(projection, hex);
   return { x: x + offset.x, y: y + offset.y };
+}
+
+/** How far a unit stands from the middle of its hex on the screen, in CSS pixels. */
+export function useUnitShift(): (
+  hex: IHexCoordinate,
+  unitId: string,
+) => IOverlayPoint {
+  const projection = useOverlayTabletopProjection();
+  const scale = useTabletopScale();
+  const spacing = useTabletopSpacing();
+  const places = useHexPlaces();
+  return (hex, unitId) => {
+    // The Tabletop spreads a shared hex across the screen, 3D on the ground.
+    if (!projection?.ground)
+      return { x: (spacing.get(unitId) ?? 0) * scale, y: 0 };
+    const place = places.get(unitId);
+    if (!place) return LOCAL_ORIGIN;
+    const middle = projection.center(hex);
+    const { x, y } = projection.ground(hex, place);
+    return { x: (x - middle.x) * scale, y: (y - middle.y) * scale };
+  };
 }
 
 /** The outline of a hex as it lies on the ground. */

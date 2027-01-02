@@ -8,7 +8,13 @@ import { PerspectiveCamera, Vector3 } from 'three';
 
 import type { IHexCoordinate, IHexTerrain } from '@/types/gameplay';
 
-import { TerrainType } from '@/types/gameplay';
+import { HEX_SIZE } from '@/constants/hexMap';
+import {
+  GameSide,
+  TerrainType,
+  TokenUnitType,
+  VehicleMotionType,
+} from '@/types/gameplay';
 import { hexagonOf } from '@/utils/gameplay/boardShape';
 
 import {
@@ -16,6 +22,15 @@ import {
   hexToWorld,
   renderedTop,
 } from '../../BattleView3D/battleView3d.model';
+import { BattleShotMarkers } from '../../compactBattle/BattleShotLayers';
+import {
+  BattleSurface,
+  type IBattleSurface,
+} from '../../compactBattle/BattleSurface';
+import { makeToken } from '../../effects/__tests__/effectsToken.test-helpers';
+import { DESKTOP_SURFACE } from '../../HexMapDisplay/__tests__/mapViewport.test-helpers';
+import { HexMapDisplay } from '../../HexMapDisplay/HexMapDisplay';
+import { hexPlaces } from '../../HexMapDisplay/hexStack';
 import { MapFireLayer } from '../../HexMapDisplay/MapFireLayer';
 import { MissionExitLayer } from '../../HexMapDisplay/MissionExitLayer';
 import { OrbitReadings } from '../../HexMapDisplay/OrbitReadings';
@@ -239,3 +254,106 @@ it.each([0.3, 0.8, 2])(
     );
   },
 );
+
+describe('two enemies in one hex', () => {
+  const hex = { q: 1, r: 0 };
+  const copter = (unitId: string) => ({
+    ...makeToken(unitId, hex, GameSide.Opponent),
+    unitType: TokenUnitType.Vehicle as const,
+    vehicleMotionType: VehicleMotionType.VTOL,
+    altitude: unitId === 'first' ? 3 : 5,
+  });
+  const pair = [copter('first'), copter('second')];
+  const places = hexPlaces([{ hex, unitIds: ['first', 'second'] }]);
+  const at = (eye: PerspectiveCamera, unitId: string) => {
+    const { x, y } = places.get(unitId)!;
+    return seen(eye, hex, x / HEX_SIZE, y / HEX_SIZE);
+  };
+  const shift = (element: Element) => {
+    const [, x, y] = /translate\(([-\d.e]+) ([-\d.e]+)\)/.exec(
+      element.getAttribute('transform')!,
+    )!;
+    return { x: Number(x), y: Number(y) };
+  };
+  const show = (eye: PerspectiveCamera, surface: object) =>
+    render(
+      <BattleSurface.Provider
+        value={{ ...DESKTOP_SURFACE, ...surface } as unknown as IBattleSurface}
+      >
+        <HexMapDisplay
+          size={hexagonOf(4)}
+          tokens={pair}
+          selectedHex={null}
+          projectionMode="tabletop"
+          svgOverlayChildren={<BattleShotMarkers tokens={pair} mapId="map" />}
+          boardOverride={({ marks }) => (
+            <OrbitMarks board={board} initialView={viewOf(eye)}>
+              {marks}
+            </OrbitMarks>
+          )}
+        />
+      </BattleSurface.Provider>,
+    );
+
+  it.each([0, Math.PI / 3, Math.PI])(
+    'puts sights and heights on their own unit from heading %d',
+    (turn) => {
+      const eye = camera(turn);
+      for (const focusedTargetId of ['first', 'second']) {
+        const { unmount } = show(eye, {
+          shooting: { choices: new Map(), reach: new Map() },
+          aim: { intent: { focusedTargetId } },
+        });
+        const sights = screen.getByTestId('compact-target-reticle');
+        const middle = shift(sights.firstElementChild!);
+        const own = shift(
+          sights.querySelector('[stroke-linecap="round"][fill="none"]')!,
+        );
+        const unit = at(eye, focusedTargetId);
+        const radius = HEX_SIZE * 0.8;
+        expect(middle.x * 0.8 + own.x).toBeCloseTo(unit.x, 1);
+        expect(middle.y * 0.8 + own.y).toBeCloseTo(unit.y - radius / 4, 1);
+        for (const [unitId, height] of [
+          ['first', 'ALT3'],
+          ['second', 'ALT5'],
+        ]) {
+          const badge = screen
+            .getAllByTestId('vehicle-altitude-badge')
+            .find(
+              (each) =>
+                each.textContent === height &&
+                each.closest('[data-testid="orbit-readings"]'),
+            )!;
+          const foot = shift(badge.parentElement!.parentElement!);
+          expect(foot.x * 0.8).toBeCloseTo(at(eye, unitId).x, 1);
+          expect(foot.y * 0.8).toBeCloseTo(at(eye, unitId).y, 1);
+        }
+        unmount();
+      }
+    },
+  );
+
+  it('sets the numbers of a split attack beside their own unit, turned half way', () => {
+    const eye = camera(Math.PI);
+    show(eye, {
+      shooting: {
+        choices: new Map(),
+        reach: new Map(),
+        targetNumbers: new Map([
+          ['first', 1],
+          ['second', 2],
+        ]),
+      },
+    });
+    const [first, second] = ['first', 'second'].map((id) =>
+      Number(
+        document
+          .querySelector(`[data-split-target="${id}"]`)!
+          .getAttribute('x'),
+      ),
+    );
+    expect(Math.sign(first - second)).toBe(
+      Math.sign(at(eye, 'first').x - at(eye, 'second').x),
+    );
+  });
+});

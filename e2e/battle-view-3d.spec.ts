@@ -1691,9 +1691,42 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     );
     await closeBattlePanel(page);
 
+    // The low block a 'Mech is drawn as without its model, at its foot.
+    const blockOf = (id: string) =>
+      page.evaluate((unitId) => {
+        const view = window.__MEKSTATION_BATTLE_VIEW_3D__!;
+        const { q, r } = view.unitHex(unitId)!;
+        return view.projectHex(q, r)!;
+      }, id);
+
+    // The right button opens the orders of the figure it points at, here of one
+    // close behind another.
+    for (const [id, name] of [
+      [player, /Atlas/],
+      [enemy, /Awesome/],
+    ] as const) {
+      const block = await blockOf(id);
+      await page.mouse.click(block.x, block.y, { button: 'right' });
+      await expect(page.getByRole('menu', { name })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('menu', { name })).toHaveCount(0);
+    }
+
+    // The line of sight runs to what the pointer is over.
+    const at = await blockOf(enemy);
+    const line = page
+      .getByTestId('battle-view-3d-marks')
+      .getByTestId('los-overlay');
+    await page.mouse.move(0, 0);
+    await page.keyboard.press('l');
+    await expect(line).toHaveCount(0);
+    await page.mouse.move(at.x, at.y);
+    await expect(line).toHaveCount(1);
+    await page.keyboard.press('l');
+    await expect(line).toHaveCount(0);
+
     // The enemy's figure takes the click, one hex from the kicker.
-    const at = await projectUnit(page, enemy);
-    await page.mouse.click(at!.x, at!.y);
+    await page.mouse.click(at.x, at.y);
     const orders = await openOrders(page);
     await expect(orders.getByRole('radio', { name: /Awesome/ })).toBeChecked();
     await orders

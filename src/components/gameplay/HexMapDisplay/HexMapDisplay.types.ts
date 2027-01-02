@@ -60,6 +60,9 @@ export interface MapBoardOverrideContext {
   readonly marks: ReactNode;
   /** The keyboard cursor over the hexes. */
   readonly cursor: IBoardCursor;
+  /** Take the pointer: this board marks the hex under it and tells the page. */
+  readonly onHexHover: (hex: IHexCoordinate | null) => void;
+  readonly onHexClick: (hex: IHexCoordinate) => void;
   /** Opens the orders menu, for the element the other board fills. */
   readonly menuTrigger: MapMenuTriggerProps;
   /** The other board tells here what lies under a point. */

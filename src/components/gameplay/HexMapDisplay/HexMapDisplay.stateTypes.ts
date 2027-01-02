@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, RefObject } from 'react';
 
 import type { useScreenShake } from '@/hooks/useScreenShake';
 import type {
@@ -76,6 +76,8 @@ export interface HexMapDisplayState {
     string,
     ITacticalMapHexProjection
   >;
+  /** Holds the board that replaces the SVG board, while one does. */
+  readonly overrideRef: RefObject<HTMLDivElement | null>;
   readonly renderHexCell: (hex: IHexCoordinate) => ReactElement;
   readonly handleHexClick: (hex: IHexCoordinate) => void;
   readonly handleHexHover: (hex: IHexCoordinate | null) => void;

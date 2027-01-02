@@ -466,8 +466,6 @@ export function GameplayMapPanel({
                     routeTotal={waypoints?.routeTotal}
                     firstWaypoint={waypoints?.legs[0]?.to.hex}
                     traces={traces}
-                    onHexClick={onHexClick}
-                    onHexHover={onHexHover}
                     onTokenClick={onTokenClick}
                     onTokenDoubleClick={onTokenDoubleClick}
                     onContextLost={view3d.markContextLost}
