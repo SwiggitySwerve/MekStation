@@ -73,6 +73,7 @@ import { FacingPickerOverlay } from './overlays/FacingPickerOverlay';
 import { PhysicalAttackIntentArrow } from './overlays/PhysicalAttackIntentArrow';
 import { PhaseChangeAnnouncer } from './PhaseChangeAnnouncer';
 import { RevealNotice } from './RevealNotice';
+import { useBattleSky } from './terrain/useBattleSky';
 import { MovementBands } from './turnSequence/MovementBandsLayer';
 import { MovementCheckMarkers } from './turnSequence/MovementCheckMarkers';
 import {
@@ -385,6 +386,7 @@ export function GameplayMapPanel({
     });
   }, []);
   // The 3D board reads the same effective terrain HexMapDisplay derives.
+  const sky = useBattleSky(session);
   const boardTerrain = useMemo(
     () =>
       buildEffectiveHexTerrainFromProjectionFrame(
@@ -463,6 +465,7 @@ export function GameplayMapPanel({
                     tokens={shownTokens}
                     movementBands={bands}
                     fogView={session.currentState.fogView}
+                    sky={sky}
                     routeTotal={waypoints?.routeTotal}
                     firstWaypoint={waypoints?.legs[0]?.to.hex}
                     traces={traces}

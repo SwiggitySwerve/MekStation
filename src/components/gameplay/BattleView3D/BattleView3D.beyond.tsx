@@ -14,7 +14,7 @@ import type { HoverDispatch } from './BattleView3D.hover';
 import { EDGE_LINE } from '../HexMapDisplay/HexMapDisplay.boardSurroundLand';
 import { BattlefieldRoads } from './BattleView3D.roads';
 import { LandScenery } from './BattleView3D.scenery';
-import { beyondProps } from './beyondMaterial';
+import { beyondProps, type IHorizon } from './beyondMaterial';
 import { landBoard3D, type IBoard3D } from './boardGeometry';
 import { edgeLine, landBlocks, landFloor } from './edgeGeometry';
 import { groundMaterials } from './groundMaterial';
@@ -31,18 +31,27 @@ const WET = new THREE.Color(0.81, 0.85, 0.875);
 export function LandBeyond({
   board,
   hover,
+  horizon,
 }: {
   readonly board: IBoard3D;
   readonly hover: HoverDispatch;
+  readonly horizon: IHorizon;
 }): React.ReactElement {
   const invalidate = useThree((state) => state.invalidate);
   const limit = useThree((state) => state.gl.capabilities.maxTextureSize);
   const land = useMemo(() => landBoard3D(board), [board]);
   const blocks = useMemo(() => landBlocks(land), [land]);
-  const fade = useMemo(() => beyondProps(land.beyond), [land]);
+  const fade = useMemo(
+    () => beyondProps(land.beyond, horizon),
+    [land, horizon],
+  );
   const materials = useMemo(
-    () => groundMaterials(paintLand(land, limit), land.beyond),
-    [land, limit],
+    () =>
+      groundMaterials(paintLand(land, limit), {
+        land: land.beyond,
+        horizon,
+      }),
+    [land, limit, horizon],
   );
   useLayoutEffect(
     () => () => {
@@ -72,7 +81,8 @@ export function LandBeyond({
     if (ground.instanceColor) ground.instanceColor.needsUpdate = true;
     ground.computeBoundingSphere();
     invalidate();
-  }, [blocks, land, invalidate]);
+    // New materials make a new mesh, whose places are not written yet.
+  }, [blocks, land, materials, invalidate]);
 
   return (
     <group>
@@ -90,8 +100,11 @@ export function LandBeyond({
           hover(null);
         }}
       />
-      <BattlefieldRoads board={land} fade={fade} />
-      <LandScenery land={land} fade={fade} />
+      {/* Three keeps a material's first shader, so a new haze needs new ones. */}
+      <React.Fragment key={land.beyond.haze}>
+        <BattlefieldRoads board={land} fade={fade} />
+        <LandScenery land={land} fade={fade} />
+      </React.Fragment>
       <EdgeLine board={board} />
     </group>
   );

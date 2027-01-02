@@ -26,12 +26,18 @@ import { makeToken } from '../../HexMapDisplay/__tests__/mapFixtures.test-helper
 import { EDGE_LINE } from '../../HexMapDisplay/HexMapDisplay.boardSurroundLand';
 import { MapPinsContext } from '../../HexMapDisplay/MapPins';
 import { orbitMapBounds } from '../../overlays/orbitMapBounds';
+import { CLIMATE_SKY } from '../../terrain/climateSky';
 import { LAND_MESH_NAME } from '../BattleView3D.beyond';
 import { LEVEL_HEIGHT, hexToWorld } from '../battleView3d.model';
 import BattleView3DScene from '../BattleView3D.scene';
 
-const mockDrawn: { scene: THREE.Scene | null; stencil?: boolean } = {
+const mockDrawn: {
+  scene: THREE.Scene | null;
+  pictures: number;
+  stencil?: boolean;
+} = {
   scene: null,
+  pictures: 0,
 };
 
 jest.mock('three', () => {
@@ -53,6 +59,7 @@ jest.mock('three', () => {
     }
     render(scene: THREE.Scene) {
       mockDrawn.scene = scene;
+      mockDrawn.pictures++;
     }
     setSize() {}
     setPixelRatio() {}
@@ -196,13 +203,13 @@ it('keeps the facing arrow in the inset name and masks rings at the miniature', 
   const direction = tag.style.getPropertyValue('--orbit-facing');
   expect(direction).toMatch(/rad$/);
   expect(mockDrawn.stencil).toBe(true);
-  const backdrop = mockDrawn.scene!.background;
-  expect(backdrop).toBeInstanceOf(THREE.Color);
-  if (backdrop instanceof THREE.Color) {
-    // The muted olive surround of the normal board, never the navy void.
-    expect(backdrop.g).toBeGreaterThan(backdrop.b);
-    expect(backdrop.r).toBeGreaterThan(backdrop.b);
-  }
+  const backdrop = mockDrawn.scene!.getObjectByName(
+    'battle-view-3d-sky',
+  ) as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  // The muted olive surround of the normal board, never the navy void.
+  const [red, green, blue] = backdrop.material.uniforms.beyondHaze.value;
+  expect(green).toBeGreaterThan(blue);
+  expect(red).toBeGreaterThan(blue);
   const meshes = mockDrawn.scene!.getObjectsByProperty('isInstancedMesh', true);
   const ring = meshes.find(
     (mesh) =>
@@ -304,12 +311,17 @@ it('marks the hex of a unit the game master showed until it is found', async () 
 
 describe('the land past the edge', () => {
   const land = () => mockDrawn.scene?.getObjectByName(LAND_MESH_NAME);
+  const skyMaterial = () =>
+    (mockDrawn.scene!.getObjectByName('battle-view-3d-sky') as THREE.Mesh)
+      .material as THREE.ShaderMaterial;
+  const landMaterial = () =>
+    (land() as THREE.Mesh).material as THREE.ShaderMaterial;
   const openScene = async (
     props: Partial<React.ComponentProps<typeof BattleView3DScene>> = {},
   ) => {
     const pick = React.createRef<MapPick>();
     const onHexClick = jest.fn();
-    const view3d = render(
+    const scene = (more: typeof props = {}) => (
       <BattleView3DScene
         radius={2}
         hexTerrain={[hill, lake]}
@@ -322,14 +334,22 @@ describe('the land past the edge', () => {
         onHexClick={onHexClick}
         pickRef={pick}
         {...props}
-      />,
+        {...more}
+      />
     );
+    const view3d = render(scene());
     await waitFor(() => expect(land()).toBeDefined());
     const canvas = view3d.container.querySelector('canvas')!;
     canvas.getBoundingClientRect = () =>
       ({ left: 0, top: 0, width: 800, height: 600 }) as DOMRect;
     await waitFor(() => expect(pick.current?.(400, 300)).toBeTruthy());
-    return { ...view3d, canvas, onHexClick, pick: pick.current! };
+    return {
+      ...view3d,
+      canvas,
+      onHexClick,
+      pick: pick.current!,
+      change: (more: typeof props) => act(() => view3d.rerender(scene(more))),
+    };
   };
 
   /** Every 25 pixels of the canvas. */
@@ -445,15 +465,58 @@ describe('the land past the edge', () => {
     );
   });
 
-  it('fades into the colour behind it', async () => {
+  it('fades into the ground and the sky behind it', async () => {
     await openScene();
-    const { beyondHaze } = (
-      (land() as THREE.InstancedMesh).material as THREE.ShaderMaterial
-    ).uniforms;
-    const behind = mockDrawn.scene!.background as THREE.Color;
-    const [r, g, b] = (beyondHaze.value as number[]).map((c) =>
-      Math.round(c * 255),
-    );
-    expect(behind.getHex()).toBe((r << 16) + (g << 8) + b);
+    const sky = skyMaterial().uniforms;
+    const ground = landMaterial().uniforms;
+    expect(ground.beyondHaze.value).toEqual(sky.beyondHaze.value);
+    // One uniform for both, so that they turn with the camera together.
+    expect(ground.horizonRows).toBe(sky.horizonRows);
+    expect(ground.horizonColour).toBe(sky.horizonColour);
+  });
+
+  it('takes the colours of a new sky and stays where it is', async () => {
+    const { change } = await openScene();
+    const places = () =>
+      Array.from((land() as THREE.InstancedMesh).instanceMatrix.array);
+    const before = places();
+    const material = landMaterial();
+    const colours = () =>
+      ['horizonColour', 'skyMiddle', 'skyTop'].map(
+        (name) =>
+          `#${new THREE.Color()
+            .setFromVector3(landMaterial().uniforms[name].value)
+            .getHexString(THREE.LinearSRGBColorSpace)}`,
+      );
+    for (const sky of [CLIMATE_SKY.airless, CLIMATE_SKY.desert]) {
+      await change({ sky });
+      expect(colours()).toEqual([sky.horizon, sky.middle, sky.top]);
+      expect(skyMaterial().uniforms.stars.value).toBe(sky.stars ? 1 : 0);
+      expect(places()).toEqual(before);
+      // The ground is not painted again for it.
+      expect(landMaterial()).toBe(material);
+    }
+  });
+
+  it('moves the line of the sky with the camera, and then draws no more', async () => {
+    const { canvas, unmount } = await openScene();
+    const rows = () =>
+      (landMaterial().uniforms.horizonRows.value as THREE.Vector2).toArray();
+    const before = rows();
+    expect(before[0]).toBeLessThan(before[1]);
+    for (let i = 0; i < 4; i++) fireEvent.wheel(canvas, { deltaY: 1 });
+    await waitFor(() => expect(rows()).not.toEqual(before));
+
+    const wait = (ms: number) =>
+      act(() => new Promise((done) => setTimeout(done, ms)));
+    await wait(150);
+    const pictures = mockDrawn.pictures;
+    await wait(250);
+    expect(mockDrawn.pictures).toBe(pictures);
+
+    const freed = jest.fn();
+    skyMaterial().addEventListener('dispose', freed);
+    unmount();
+    await waitFor(() => expect(freed).toHaveBeenCalled());
   });
 });

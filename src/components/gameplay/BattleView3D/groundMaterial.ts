@@ -13,6 +13,7 @@ import {
   BEYOND_TONE,
   BEYOND_VERTEX,
   beyondUniforms,
+  type IHorizon,
 } from './beyondMaterial';
 
 const vertexShader = `
@@ -31,10 +32,11 @@ const vertexShader = `
     #ifdef USE_INSTANCING_COLOR
       vTint = instanceColor;
     #endif
+    gl_Position = projectionMatrix * modelViewMatrix * point;
     #ifdef BEYOND
       vBeyond = beyondShade(vPoint.xz);
+      vRow = gl_Position.yw;
     #endif
-    gl_Position = projectionMatrix * modelViewMatrix * point;
   }
 `;
 
@@ -77,7 +79,7 @@ interface IGroundMaterials {
 
 export function groundMaterials(
   image: IGroundTexture,
-  beyond?: ILandBeyond,
+  beyond?: { readonly land: ILandBeyond; readonly horizon: IHorizon },
 ): IGroundMaterials {
   const { data, width, height, x, z, scale } = image;
   const map = new THREE.DataTexture(data, width, height);
@@ -96,7 +98,7 @@ export function groundMaterials(
         groundMap: { value: map },
         bounds: { value: bounds },
         opacity: { value: opacity },
-        ...(beyond && beyondUniforms(beyond)),
+        ...(beyond && beyondUniforms(beyond.land, beyond.horizon)),
       },
       defines: beyond ? { BEYOND: '' } : {},
       transparent: opacity < 1,

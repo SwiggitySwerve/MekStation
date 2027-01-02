@@ -569,7 +569,7 @@ async function amberPixels(page: Page, { x, y }: Point): Promise<number> {
 }
 
 /** How light the open ground is on both sides of the line where play ends, and
- * how much the light differs in the last rings of the land. */
+ * how much the light differs along a row in the last rings of the land. */
 async function lightAroundEdge(page: Page) {
   const places = await page.evaluate(() => {
     const view = window.__MEKSTATION_BATTLE_VIEW_3D__!;
@@ -625,11 +625,21 @@ async function lightAroundEdge(page: Page) {
     return (data[from] + data[from + 1] + data[from + 2]) / 3;
   };
   const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
-  const far = places.far.map(light);
+  // Toward the sky the haze grows lighter, so each place is held against those
+  // beside it on its own row of the picture.
+  const rows = new Map<number, number[]>();
+  for (const place of places.far) {
+    const row = Math.round(place.y);
+    rows.set(row, [...(rows.get(row) ?? []), light(place)]);
+  }
+  const beside = [...rows.values()].filter(({ length }) => length > 1);
+  expect(beside.flat().length).toBeGreaterThan(20);
   return {
     inside: sum(places.pairs.map(({ inside }) => light(inside))),
     outside: sum(places.pairs.map(({ outside }) => light(outside))),
-    farSpread: Math.max(...far) - Math.min(...far),
+    farSpread: Math.max(
+      ...beside.map((lights) => Math.max(...lights) - Math.min(...lights)),
+    ),
   };
 }
 
@@ -1876,5 +1886,76 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
     const light = await lightAroundEdge(page);
     expect(light.outside / light.inside).toBeLessThan(0.85);
     expect(light.farSpread).toBeLessThan(6);
+  });
+
+  test('keeps the land beside a mountain before the sky from a low camera', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/gameplay/sandbox');
+    await page.getByRole('tab', { name: 'Generated Maps' }).click();
+    const stored = () =>
+      page.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem('mekstation.sandbox.setup') ?? '{}')
+            .map?.kind,
+      );
+    await expect.poll(stored).toBe('generated');
+    const fight = page.getByRole('button', { name: 'Fight', exact: true });
+    await expect(fight).toBeEnabled();
+    await page.evaluate(() => {
+      const key = 'mekstation.sandbox.setup';
+      const setup = JSON.parse(localStorage.getItem(key)!);
+      const { recipe } = setup.map;
+      const site = {
+        ...recipe.site,
+        landform: 'mountain_side',
+        water: 'none',
+        settlement: 'none',
+      };
+      const size = { radius: 10, halfWidth: 20, seed: 7 };
+      setup.map.recipe = { ...recipe, ...size, site };
+      localStorage.setItem(key, JSON.stringify(setup));
+    });
+    await page.reload();
+    await expect(fight).toBeEnabled();
+    await fight.click();
+    await expect(page.getByTestId('sp-advance-phase-button')).toBeVisible({
+      timeout: 30_000,
+    });
+    await mapTools(page, 'View');
+    await page.getByTestId('battle-view-3d-toggle').click();
+    await expect(page.getByTestId('battle-view-3d')).toHaveAttribute(
+      'data-frame-rendered',
+      'true',
+      { timeout: 30_000 },
+    );
+    await closeBattlePanel(page);
+    for (let i = 0; i < 5; i++)
+      await page.getByTestId('battle-view-3d-rotate-right').click();
+    await page.mouse.move(600, 560);
+    await page.mouse.down();
+    await page.mouse.move(660, 310, { steps: 5 });
+    for (let i = 0; i < 25; i++) await page.mouse.wheel(0, -200);
+    await settle(page);
+    const { data, info } = await sharp(await page.screenshot())
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    await page.mouse.up();
+
+    // The sky has its lowest colour in a thin band only. Where land is lost to
+    // it, that colour stands from the line of the sky down to the board.
+    const lowest = [0xa9, 0xc0, 0xc2];
+    let tallest = 0;
+    for (let x = 80; x < 1360; x += 20) {
+      let run = 0;
+      for (let y = 0; y < info.height; y++) {
+        const at = info.channels * (x + y * info.width);
+        const same = lowest.every((c, i) => Math.abs(data[at + i] - c) < 4);
+        run = same ? run + 1 : 0;
+        tallest = Math.max(tallest, run);
+      }
+    }
+    expect(tallest).toBeLessThan(20);
   });
 });
