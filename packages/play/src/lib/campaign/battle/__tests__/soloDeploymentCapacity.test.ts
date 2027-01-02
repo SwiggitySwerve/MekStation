@@ -99,4 +99,13 @@ describe('solo deployment capacity', () => {
     expect(soloDeploymentCapacityError(3, 51)).toBeUndefined();
     expect(soloDeploymentCapacityError(3, 1.5)).toBeUndefined();
   });
+
+  it('counts the room of a long and a wide map, and asks for no larger radius', () => {
+    const wide = { radius: 2, halfWidth: 8 };
+    expect(soloDeploymentCapacityError(14, 2)).toContain('does not fit');
+    expect(soloDeploymentCapacityError(14, wide)).toBeUndefined();
+    const narrow = soloDeploymentCapacityError(36, { radius: 4, halfWidth: 1 });
+    expect(narrow).toContain('choose at most');
+    expect(narrow).not.toContain('radius');
+  });
 });

@@ -297,20 +297,21 @@ describe('control points', () => {
   });
 
   it.each([
-    ['Long', RECTANGLE_SIZES.long, 10],
-    ['Wide', RECTANGLE_SIZES.wide, 5],
-  ])('lie three fifths of the way to the start rows of %s', (_, size, row) => {
+    ['Long', RECTANGLE_SIZES.long, 10, 6],
+    ['Wide', RECTANGLE_SIZES.wide, 5, 10],
+  ])('are spread over the whole of %s', (_, size, row, across) => {
     const { objectives = {} } = battleMissionOpening(
       { kind: 'control_points', attacker: 'player' },
       createHexGrid(size),
       FORCE,
     );
-    expect(Object.keys(objectives).map((key) => keyToCoord(key).r)).toEqual([
-      row,
-      row,
-      -row,
-      -row,
-    ]);
+    const points = Object.keys(objectives).map(keyToCoord);
+    expect(points.map(({ r }) => r)).toEqual([row, row, -row, -row]);
+    // Half of the way from the middle to the sides, to the nearest hex.
+    points.forEach(({ q, r }, index) => {
+      const east = (q + r / 2) * (index % 2 === 0 ? -1 : 1);
+      expect(Math.abs(east - across)).toBeLessThanOrEqual(0.5);
+    });
   });
 
   it('stand apart, two on each side', () => {
