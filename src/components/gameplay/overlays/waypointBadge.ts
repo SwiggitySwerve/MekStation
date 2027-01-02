@@ -12,7 +12,6 @@ import {
   turnMpCostForMode,
 } from '@/lib/battle-session/planning/movementIntent.composition';
 import { MovementType } from '@/types/gameplay';
-import { getFacingName } from '@/utils/gameplay/unitPosition';
 
 import type {
   IOverlayPoint,
@@ -21,7 +20,7 @@ import type {
 import type { ILabelRect } from '../tabletop/labelTypes';
 
 import { overlayMidpoint } from '../HexMapDisplay/Overlays.tabletopAnchor';
-import { shownFacing } from '../HexMapDisplay/projection';
+import { facingName } from '../HexMapDisplay/projection';
 import { hexToPixel } from '../HexMapDisplay/renderHelpers';
 import { backwardLabel, movementTypeLabel } from '../movementTypeLabels';
 import { liftClear, rectsOverlap } from '../tabletop/labelReserve';
@@ -79,7 +78,7 @@ export function waypointRouteDescription(total: IWaypointRouteTotal): string {
     .join('. ');
   return total.facing === undefined
     ? label
-    : `${label}, facing ${getFacingName(shownFacing(total.facing, total.board))}`;
+    : `${label}, facing ${facingName(total.facing, total.board)}`;
 }
 
 export const movementUsedSentence = ({ mp, by }: IMovementUsed): string =>

@@ -21,17 +21,16 @@ import {
   raisedArtYieldClipPath,
   useRaisedArtCover,
 } from '@/components/gameplay/HexMapDisplay/HexMapDisplay.raisedArtHitPriority';
-import { TABLETOP_DEPTH } from '@/components/gameplay/HexMapDisplay/projection';
+import {
+  standsOnPoint,
+  TABLETOP_DEPTH,
+} from '@/components/gameplay/HexMapDisplay/projection';
 import {
   useTabletopOccupied,
   useTabletopScale,
 } from '@/components/gameplay/HexMapDisplay/TabletopContext';
-import {
-  projectTabletopVertex,
-  tabletopFrontNeighbour,
-} from '@/components/gameplay/HexMapDisplay/tabletopProjection';
+import { projectTabletopVertex } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import { miniaturePalette } from '@/components/gameplay/sprites/mechMiniatureProfiles';
-import { Facing } from '@/types/gameplay';
 import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
 
 import { useBattleMiniatures } from '../battleMiniatures/BattleMiniatures';
@@ -87,6 +86,7 @@ export const TabletopMech = React.memo(function TabletopMech({
         <TabletopMechBase
           clipId={clipId}
           clearance={clearance}
+          halves={projection.halfClearances(position)}
           radius={BASE_RADIUS}
           shape={TabletopBaseShape.Round}
           cameraSteps={cameraSteps}
@@ -155,11 +155,11 @@ function VisibleMiniature({
   );
   const headingSteps = cameraSteps + facing;
   const occupied = useTabletopOccupied();
+  const shown = headingSteps % 6;
   const facesForegroundUnit =
-    headingSteps % 6 === Facing.South &&
-    occupied.has(
-      coordToKey(tabletopFrontNeighbour(token.position, cameraSteps)),
-    );
+    shown > 2 &&
+    shown < 4 &&
+    occupied.has(coordToKey(hexNeighbors(token.position)[facing % 6]));
   const fitted = useBattleMiniatures().get(token.unitId);
   const zoom = useTabletopScale();
   const { paint, tone } = useSideLook(token.side);
@@ -179,9 +179,13 @@ function VisibleMiniature({
   );
   // Only the painted figure yields to a neighbour's plinth. Its own
   // ground anchor, team base and heading stay at full size on the hex.
-  const rear = hexNeighbors(token.position)[(6 - cameraSteps) % 6];
+  // Behind a hex on its point the two neighbours stand off to the sides.
+  const onPoint = standsOnPoint(cameraSteps);
+  const rear = onPoint
+    ? null
+    : hexNeighbors(token.position)[(6 - cameraSteps) % 6];
   let artScale = 1;
-  if (image && image.y < 0 && occupied.has(coordToKey(rear))) {
+  if (rear && image && image.y < 0 && occupied.has(coordToKey(rear))) {
     const gap = projection.screen(token.position).y - projection.screen(rear).y;
     // On a steep rise keep at least half the figure legible.
     artScale = Math.max(
@@ -206,6 +210,7 @@ function VisibleMiniature({
       <TabletopMechBase
         clipId={clipId}
         clearance={clearance}
+        halves={projection.halfClearances(token.position)}
         radius={radius}
         shape={
           tone === 'side'
@@ -263,6 +268,7 @@ function VisibleMiniature({
             headingSteps,
             clearance,
             facesForegroundUnit,
+            onPoint,
           )
             .map(({ x, y }) => `${x},${y}`)
             .join(' ')}

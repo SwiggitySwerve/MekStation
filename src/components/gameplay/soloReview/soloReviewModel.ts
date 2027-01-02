@@ -5,12 +5,11 @@
 import type { IGameState, IGameUnit, IUnitGameState } from '@/types/gameplay';
 import type { IBoardSize } from '@/utils/gameplay/boardShape';
 
-import { HEX6_LABELS } from '@/lib/battle-session/facingRules';
 import { GameSide } from '@/types/gameplay';
 import { sumLocationValues } from '@/types/gameplay/CombatLocationHelpers';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 
-import { shownFacing } from '../HexMapDisplay/projection';
+import { facingLabel } from '../HexMapDisplay/projection';
 import {
   pilotOrCrewState,
   type PilotOrCrewState,
@@ -71,7 +70,7 @@ function rowFor(
     name: soloUnitPresentation(opening).name,
     side: unit.side,
     hex: `${unit.position.q}, ${unit.position.r}`,
-    facing: HEX6_LABELS[shownFacing(unit.facing, board)] ?? String(unit.facing),
+    facing: facingLabel(unit.facing, board) ?? String(unit.facing),
     heat: tracksHeat(unit) ? unit.heat : null,
     armor: sumLocationValues(unit.armor),
     structure: remainingStructure(unit, opening),

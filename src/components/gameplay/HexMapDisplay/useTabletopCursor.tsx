@@ -17,6 +17,7 @@ import type { HexMapDisplayState } from './HexMapDisplay.stateTypes';
 import type { HexMapDisplayProps } from './HexMapDisplay.types';
 
 import { unitsKnownAt } from './hexStack';
+import { cameraPlace, standsOnPoint } from './projection';
 import { hexPath } from './renderHelpers';
 
 const ORIGIN = { q: 0, r: 0 };
@@ -25,11 +26,10 @@ type CursorActions = Pick<
   'onTokenClick' | 'onHexClick' | 'onMapMenu'
 >;
 
-function cursorHelp({
-  onTokenClick,
-  onHexClick,
-  onMapMenu,
-}: CursorActions): string {
+function cursorHelp(
+  { onTokenClick, onHexClick, onMapMenu }: CursorActions,
+  step: number,
+): string {
   const actions =
     onTokenClick && onHexClick
       ? 'Enter selects a unit or hex, and the next unit in a shared hex. Shift plus Enter selects the ground.'
@@ -39,7 +39,9 @@ function cursorHelp({
           ? 'Enter selects a hex.'
           : '';
   return [
-    'Arrow keys explore hexes. Left and right move diagonally up. Hold Shift for down.',
+    standsOnPoint(step)
+      ? 'Arrow keys explore hexes.'
+      : 'Arrow keys explore hexes. Left and right move diagonally up. Hold Shift for down.',
     actions,
     onMapMenu ? 'Shift plus F10 or the Menu key opens the orders menu.' : '',
     'Escape clears the cursor. Q and E rotate the view.',
@@ -48,7 +50,29 @@ function cursorHelp({
     .join(' ');
 }
 
-function directionFor(event: React.KeyboardEvent): Facing | null {
+/** Where an arrow key leads from a hex, in turns of 60 degrees from up. */
+function directionFor(
+  event: React.KeyboardEvent,
+  from: IHexCoordinate,
+  step: number,
+): number | null {
+  if (standsOnPoint(step)) {
+    // No neighbour lies straight above a hex on its point. Up and down lean to
+    // the other side on every other row, so they keep to one column.
+    const odd = Math.round(cameraPlace(from, step).depth / Math.sqrt(3)) & 1;
+    switch (event.key) {
+      case 'ArrowUp':
+        return odd ? 5.5 : 0.5;
+      case 'ArrowDown':
+        return odd ? 3.5 : 2.5;
+      case 'ArrowLeft':
+        return 4.5;
+      case 'ArrowRight':
+        return 1.5;
+      default:
+        return null;
+    }
+  }
   switch (event.key) {
     case 'ArrowUp':
       return Facing.North;
@@ -123,13 +147,13 @@ export function useTabletopCursor(
       interaction.handleKeyDown(event);
       return;
     }
-    const direction = directionFor(event);
+    const initial =
+      viewerKnownTokenPosition(selectedToken ?? undefined) ?? ORIGIN;
+    const from = active ?? initial;
+    const direction = directionFor(event, from, projection.rotationStep);
     if (direction !== null) {
       event.preventDefault();
       event.stopPropagation();
-      const initial =
-        viewerKnownTokenPosition(selectedToken ?? undefined) ?? ORIGIN;
-      const from = active ?? initial;
       const next =
         hexNeighbors(from)[(direction - projection.rotationStep + 6) % 6];
       const dest = projection.contains(next) ? next : from;
@@ -171,7 +195,9 @@ export function useTabletopCursor(
   const key = active && coordToKey(active);
   return {
     gridProps: {
-      'aria-description': projection ? cursorHelp(actions) : undefined,
+      'aria-description': projection
+        ? cursorHelp(actions, projection.rotationStep)
+        : undefined,
       onKeyDown: handleKeyDown,
       // The orders menu returns to the cursor it was opened from.
       onBlur: (event) => {

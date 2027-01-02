@@ -9,12 +9,13 @@ import type {
   MapIsometricRotationStep,
 } from '@/types/gameplay';
 
-import { HEX_HEIGHT } from '@/constants/hexMap';
+import { HEX_HEIGHT, HEX_SIZE } from '@/constants/hexMap';
 import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
 
 import {
   projectMapPoint,
   rotateMapPoint,
+  standsOnPoint,
   TABLETOP_DEPTH,
   TABLETOP_VERTICAL,
 } from './projection';
@@ -37,7 +38,12 @@ export interface ITabletopProjection {
   readonly center: (hex: IHexCoordinate) => Point;
   readonly screen: (hex: IHexCoordinate) => Point;
   readonly contains: (hex: IHexCoordinate) => boolean;
+  /** The lowest y on a hex's middle line that the ground in front leaves clear. */
   readonly baseClearance: (hex: IHexCoordinate) => number;
+  /** The same for each half, right and left, of a hex that stands on a point. */
+  readonly halfClearances: (
+    hex: IHexCoordinate,
+  ) => readonly [right: number, left: number] | null;
 }
 
 // Keep a level step visible on gradual hills even when the board spans
@@ -48,13 +54,24 @@ export interface ITabletopProjection {
 const LEVEL_RISE = 12;
 const MAX_ADJACENT_RISE = 22;
 
-/** The next cell in this screen column, toward the viewer. */
-export function tabletopFrontNeighbour(
+/**
+ * The cells that lie next toward the viewer: the one in this screen column or,
+ * of a hex on its point, the two below, the right one first.
+ */
+export function tabletopFrontNeighbours(
   hex: IHexCoordinate,
   rotationStep: MapIsometricRotationStep,
-): IHexCoordinate {
-  return hexNeighbors(hex)[(9 - rotationStep) % 6];
+): readonly IHexCoordinate[] {
+  const around = hexNeighbors(hex);
+  const first = Math.floor(9 - rotationStep);
+  return standsOnPoint(rotationStep)
+    ? [around[first % 6], around[(first + 1) % 6]]
+    : [around[first % 6]];
 }
+
+/** How steeply the front edges rise from the lowest corner of a hex on its
+ * point, on the screen. */
+export const POINT_EDGE_SLOPE = TABLETOP_DEPTH / Math.sqrt(3);
 
 export function projectTabletopVertex(
   x: number,
@@ -115,12 +132,27 @@ export function createTabletopProjection(
   };
   const screen = (hex: IHexCoordinate) =>
     projectMapPoint(center(hex), 'tabletop', rotationStep);
+  const onPoint = standsOnPoint(rotationStep);
+  /** How far each cell in front rises over a hex; a lower one covers nothing. */
+  const frontRises = (hex: IHexCoordinate): readonly number[] =>
+    tabletopFrontNeighbours(hex, rotationStep).map((front) =>
+      elevations.has(coordToKey(front))
+        ? Math.max(0, lift(front) - lift(hex))
+        : 0,
+    );
   const baseClearance = (hex: IHexCoordinate): number => {
-    const front = tabletopFrontNeighbour(hex, rotationStep);
-    const rise = elevations.has(coordToKey(front))
-      ? Math.max(0, lift(front) - lift(hex))
-      : 0;
-    return (TABLETOP_DEPTH * HEX_HEIGHT) / 2 - rise;
+    const rises = frontRises(hex);
+    return onPoint
+      ? TABLETOP_DEPTH * HEX_SIZE - Math.max(...rises)
+      : (TABLETOP_DEPTH * HEX_HEIGHT) / 2 - rises[0];
+  };
+  const halfClearances: ITabletopProjection['halfClearances'] = (hex) => {
+    if (!onPoint) return null;
+    const [right, left] = frontRises(hex);
+    return [
+      TABLETOP_DEPTH * HEX_SIZE - right,
+      TABLETOP_DEPTH * HEX_SIZE - left,
+    ];
   };
   return {
     rotationStep,
@@ -132,5 +164,6 @@ export function createTabletopProjection(
     screen,
     contains: (hex) => elevations.has(coordToKey(hex)),
     baseClearance,
+    halfClearances,
   };
 }

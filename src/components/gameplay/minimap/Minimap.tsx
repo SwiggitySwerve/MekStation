@@ -105,8 +105,8 @@ export function Minimap({
   const flat = useFlatProjection();
   const flatStep = flat?.rotationStep ?? 0;
   const cameraBounds = useMemo(
-    () => worldBoundsOf(size, flatStep),
-    [size, flatStep],
+    () => worldBoundsOf(size, flat ? 'flat' : 'raised'),
+    [size, flat],
   );
   // Under the tabletop camera the locator works in the shared projection's
   // screen-aligned world space, the space the camera pan already uses.

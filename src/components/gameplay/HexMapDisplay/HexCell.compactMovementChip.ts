@@ -21,8 +21,8 @@ import {
   type IScreenSizeBounds,
 } from '../turnSequence/movementTraceModel';
 import { movementCostCode } from './HexCell.movementOptionSummaries';
-import { TABLETOP_DEPTH } from './projection';
-import { tabletopFrontNeighbour } from './tabletopProjection';
+import { standsOnPoint, TABLETOP_DEPTH } from './projection';
+import { tabletopFrontNeighbours } from './tabletopProjection';
 
 const COMPACT_MOVEMENT_CHIP_HEIGHT = 14;
 const MIN_WIDTH = 24;
@@ -87,14 +87,21 @@ export function compactMovementChip(
   if (width > FIT_WIDTH || height > FIT_HEIGHT) return null;
   // The next token's head can cover the middle of this tile. Put its cost
   // just inside the back edge and keep the whole hit area on the same hex.
+  const step = view?.rotationStep;
+  const { occupied } = view ?? {};
   const behindUnit =
-    view?.occupied?.size &&
-    view.rotationStep !== undefined &&
-    view.occupied.has(
-      coordToKey(tabletopFrontNeighbour(movementInfo.hex, view.rotationStep)),
+    occupied?.size &&
+    step !== undefined &&
+    tabletopFrontNeighbours(movementInfo.hex, step).some((hex) =>
+      occupied.has(coordToKey(hex)),
     );
+  // Up to the far side or, in the far corner, as high as its width fits.
+  const back =
+    step !== undefined && standsOnPoint(step)
+      ? HEX_SIZE - width / (2 * Math.sqrt(3))
+      : HEX_HEIGHT / 2;
   const centerY = behindUnit
-    ? y - (TABLETOP_DEPTH * HEX_HEIGHT - height) / 2 + 2
+    ? y - (TABLETOP_DEPTH * 2 * back - height) / 2 + 2
     : y;
   return {
     label,

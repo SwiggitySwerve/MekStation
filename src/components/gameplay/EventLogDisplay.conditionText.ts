@@ -137,8 +137,7 @@ import {
 
 import { roundLabel } from './battleLog/roundLabel';
 import { humanLocation } from './damageFeedback';
-import { FACING_LABELS } from './FacingPicker.model';
-import { edgeName, shownFacing } from './HexMapDisplay/projection';
+import { edgeName, facingLabel } from './HexMapDisplay/projection';
 import { rollComparison } from './rollReadout';
 import { turnSideLabel } from './turnSequence/turnPresentation';
 
@@ -353,7 +352,7 @@ export function gmCorrectionText(
     case 'heat':
       return p.heat === undefined ? 'Heat corrected' : `Heat: ${p.heat}`;
     case 'position-facing':
-      return `Placed: ${p.position.q},${p.position.r} ${FACING_LABELS[shownFacing(p.facing, board)]}`;
+      return `Placed: ${p.position.q},${p.position.r} ${facingLabel(p.facing, board)}`;
     case 'damage':
       if (p.location === undefined) return 'Damage corrected';
       return correctedLocation(p);

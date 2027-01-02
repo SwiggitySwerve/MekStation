@@ -13,7 +13,12 @@ import { type IBoardSize, boardHexes } from '@/utils/gameplay/boardShape';
 import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 
 import { TABLETOP_PLINTH_DEPTH } from '../tabletop/TabletopTile.model';
-import { homeHeading, rotateAxialCamera, TABLETOP_DEPTH } from './projection';
+import {
+  cameraPlace,
+  homeHeading,
+  standsOnPoint,
+  TABLETOP_DEPTH,
+} from './projection';
 import {
   COMPACT_ZOOM_MAX,
   ZOOM_MAX,
@@ -67,9 +72,9 @@ export function boardReach(
   let columns = 0;
   let rows = 0;
   for (const hex of boardHexes(size)) {
-    const { q, r } = rotateAxialCamera(hex, step);
-    columns = Math.max(columns, Math.abs(q));
-    rows = Math.max(rows, Math.abs(r + q / 2));
+    const { across, depth } = cameraPlace(hex, step);
+    columns = Math.max(columns, Math.abs(across));
+    rows = Math.max(rows, Math.abs(depth / 2));
   }
   return { x: columns * HEX_WIDTH * 0.75, y: rows * HEX_HEIGHT };
 }
@@ -164,10 +169,22 @@ export interface IZoomRange {
   readonly max: number;
 }
 
-/** The boxes of a board's views: one and the same unless the flat view turns it. */
+/** The boxes of a board's views: one and the same unless only the flat one turns. */
 export interface IViewBoxes {
   readonly raised: ViewBox;
   readonly flat: ViewBox;
+}
+
+/**
+ * The flat view covers the board as it lies there. The raised views keep the box
+ * of the board that is not turned, unless it opens on half a heading: its level
+ * rows are longer than that box is wide.
+ */
+export function viewBoxesOf(size: IBoardSize): IViewBoxes {
+  const home = homeHeading(size);
+  const flat = buildMapViewBox(size, home);
+  const same = home === 0 || standsOnPoint(home);
+  return { flat, raised: same ? flat : buildMapViewBox(size) };
 }
 
 /**

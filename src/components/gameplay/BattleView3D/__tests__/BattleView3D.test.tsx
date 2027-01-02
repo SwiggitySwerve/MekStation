@@ -257,7 +257,7 @@ describe('BattleView3D', () => {
   it.each([
     ['a hexagon', { radius: 17, halfWidth: undefined }, 0],
     ['a long map', RECTANGLE_SIZES.long, 1],
-    ['a wide map', RECTANGLE_SIZES.wide, 0],
+    ['a wide map', RECTANGLE_SIZES.wide, 5.5],
   ] as const)(
     'opens %s as the Tabletop does and counts its turns from there',
     async (_, size, step) => {

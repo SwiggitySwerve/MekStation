@@ -14,7 +14,7 @@ import { hexNeighbors } from '@/utils/gameplay/hexMath';
 
 import type { ITabletopProjection } from './tabletopProjection';
 
-import { rotateMapPoint, TABLETOP_DEPTH } from './projection';
+import { rotateMapPoint, standsOnPoint, TABLETOP_DEPTH } from './projection';
 import { formatSvgCoordinate, hexPath, hexToPixel } from './renderHelpers';
 
 /** Clear of the tile joint and of the rim around an occupied tile. */
@@ -35,7 +35,34 @@ export function flatCoverPath(
   return hexPath(x, y, FLAT_SIZE, partial ? rotationStep : undefined);
 }
 
-/** The full outline, or its three viewer-facing edges for partial cover. */
+/** How far each edge lies from the middle, kept long enough to read: of a hex on
+ * its flat side, with three edges in front. */
+function flatSidedEdges(
+  lowerRight: number,
+  front: number,
+  lowerLeft: number,
+  back: number,
+): readonly number[] {
+  const right = Math.min(lowerRight, back + front - MIN_REACH);
+  const left = Math.min(lowerLeft, back + front - MIN_REACH);
+  const middle = Math.min(front, right + left - MIN_REACH);
+  return [right, middle, left, back, back, back];
+}
+
+/** The same of a hex on its point, with two edges in front. */
+function pointedEdges(
+  lowerRight: number,
+  lowerLeft: number,
+  back: number,
+): readonly number[] {
+  const right = Math.min(lowerRight, lowerLeft + back - MIN_REACH);
+  const left = Math.min(lowerLeft, lowerRight + back - MIN_REACH);
+  const beside = (front: number) => Math.min(back, front + back - MIN_REACH);
+  return [right, left, beside(left), back, back, beside(right)];
+}
+
+/** The full outline, or its viewer-facing edges for partial cover: three, or the
+ * two of a hex that stands on a point. */
 export function tabletopCoverPath(
   hex: IHexCoordinate,
   projection: ITabletopProjection,
@@ -43,34 +70,32 @@ export function tabletopCoverPath(
 ): string {
   const { rotationStep, center, contains, lift } = projection;
   const neighbours = hexNeighbors(hex);
+  const onPoint = standsOnPoint(rotationStep);
+  /** The edge on the ground that is the lower right one on the screen. */
+  const first = -Math.floor(rotationStep);
   // Edges run clockwise from the lower right. A raised neighbour across one
-  // of the first three slides up the screen and hides a strip of this face.
+  // in front slides up the screen and hides a strip of this face.
   const reach = (edge: number, share: number): number => {
-    const other = neighbours[(edge + 8 - rotationStep) % 6];
+    const other = neighbours[(edge + 8 + first) % 6];
     const rise = contains(other) ? Math.max(0, lift(other) - lift(hex)) : 0;
     return HEX_HEIGHT / 2 - INSET - (rise / TABLETOP_DEPTH) * share;
   };
   const back = HEX_HEIGHT / 2 - INSET;
-  const front = reach(1, 1);
-  const right = Math.min(reach(0, 0.5), back + front - MIN_REACH);
-  const left = Math.min(reach(2, 0.5), back + front - MIN_REACH);
-  const edges = [
-    right,
-    Math.min(front, right + left - MIN_REACH),
-    left,
-    back,
-    back,
-    back,
-  ];
+  const edges = onPoint
+    ? pointedEdges(reach(0, ROOT3 / 2), reach(1, ROOT3 / 2), back)
+    : flatSidedEdges(reach(0, 0.5), reach(1, 1), reach(2, 0.5), back);
   const { x, y } = center(hex);
-  const corners = Array.from({ length: partial ? 4 : 6 }, (_, i) => {
-    const before = edges[(i + 5) % 6];
-    const after = edges[i];
-    const corner = rotateMapPoint(
-      { x: (before + after) / ROOT3, y: after - before },
-      i - rotationStep,
-    );
-    return `${formatSvgCoordinate(x + corner.x)},${formatSvgCoordinate(y + corner.y)}`;
-  });
+  const corners = Array.from(
+    { length: partial ? (onPoint ? 3 : 4) : 6 },
+    (_, i) => {
+      const before = edges[(i + 5) % 6];
+      const after = edges[i];
+      const corner = rotateMapPoint(
+        { x: (before + after) / ROOT3, y: after - before },
+        i + first,
+      );
+      return `${formatSvgCoordinate(x + corner.x)},${formatSvgCoordinate(y + corner.y)}`;
+    },
+  );
   return `M${corners.join('L')}${partial ? '' : 'Z'}`;
 }
