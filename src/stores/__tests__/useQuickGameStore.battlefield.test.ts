@@ -189,7 +189,7 @@ describe.each([
       expect(
         hasConvoyRoad(
           hexTerrainFromGrid(battle.grid!),
-          board.radius,
+          sizeOf(board),
           rowOfSide(rows, side),
         ),
       ).toBe(true);

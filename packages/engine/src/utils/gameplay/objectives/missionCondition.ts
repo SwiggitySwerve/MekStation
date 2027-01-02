@@ -10,8 +10,6 @@ import type { EncounterMission } from '@/types/scenario/BattleMission';
 
 import { BATTLE_MISSION_KINDS } from '@/types/scenario/BattleMission';
 
-import type { IBoardSize } from '../boardShape';
-
 const TOKEN = 'mission:';
 
 /** A mission as a request names it. */
@@ -26,15 +24,6 @@ export function missionVictoryToken({
   attacker,
 }: EncounterMission): string {
   return `${TOKEN}${kind}:${attacker}`;
-}
-
-/** Refuses a mission on a rectangle: its points, edges and roads are a hexagon's. */
-export function assertMissionFits(
-  mission: EncounterMission | null | undefined,
-  { halfWidth }: IBoardSize,
-): void {
-  if (mission && halfWidth !== undefined)
-    throw new Error('A mission needs a hexagonal map.');
 }
 
 /** The recorded mission, or undefined when the battle was set up without one. */

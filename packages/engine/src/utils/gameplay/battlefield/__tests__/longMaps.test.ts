@@ -276,13 +276,10 @@ describe('the code of a long map', () => {
 });
 
 describe('a long map is refused', () => {
-  it('for a settlement and a convoy', () => {
+  it('for a settlement', () => {
     expect(
       refusalOf(longMap(1, { site: { ...RIVER, settlement: 'town' } })),
     ).toBe('A long or wide map cannot have a settlement yet.');
-    expect(refusalOf(longMap(1), { convoy: 'player' })).toBe(
-      'A long or wide map cannot have a convoy yet.',
-    );
   });
 
   it('when only one of its numbers arrives', () => {

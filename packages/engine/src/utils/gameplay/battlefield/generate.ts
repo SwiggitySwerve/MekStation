@@ -342,8 +342,7 @@ export function generateBattlefield(
     ...(works && { works }),
   };
   const refusal = canMake(site.landform)
-    ? (sizeRefusal(size, site, needs.convoy !== undefined) ??
-      (works && worksRefusal(site, size)))
+    ? (sizeRefusal(size, site) ?? (works && worksRefusal(site, size)))
     : `No ${site.landform} map can be made yet.`;
   if (refusal !== undefined)
     return {

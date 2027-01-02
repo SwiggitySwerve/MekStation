@@ -262,7 +262,7 @@ it('starts the road of a convoy on the row of its trucks, for the player as atta
     expect(radius).toBe(12);
     // The enemy's trucks start in the north, a hex in from the edge.
     const hexes = opened(map, mission);
-    expect(hasConvoyRoad(hexes, radius, -(radius - 1))).toBe(true);
+    expect(hasConvoyRoad(hexes, size, -(radius - 1))).toBe(true);
     const paved = (row: number) =>
       hexes.filter(
         ({ coordinate, features }) =>

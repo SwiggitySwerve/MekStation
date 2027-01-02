@@ -198,7 +198,6 @@ export const canyonRunsOn = (
 export function sizeRefusal(
   size: IBoardSize,
   { landform, settlement }: Pick<ISiteProfile, 'landform' | 'settlement'>,
-  convoy = false,
 ): string | undefined {
   if (!isOfferedSize(size)) return 'No map of this size can be made.';
   if (size.halfWidth === undefined)
@@ -207,7 +206,6 @@ export function sizeRefusal(
     );
   if (settlement !== 'none')
     return 'A long or wide map cannot have a settlement yet.';
-  if (convoy) return 'A long or wide map cannot have a convoy yet.';
   if (!ON_RECTANGLES.has(landform))
     return `A long or wide map cannot be ${some(LANDFORM_WORDS[landform])} yet.`;
   return undefined;
