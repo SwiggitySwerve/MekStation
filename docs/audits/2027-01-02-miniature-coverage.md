@@ -1,6 +1,6 @@
 # Workshop miniature coverage on 2 January 2027
 
-[Pack 11](https://github.com/SwiggitySwerve/MekStation-miniatures/releases/tag/pack-11) adds 294 original bodies for the last 638 Workshop stock designs. There are 216 new chassis and weight profiles and 78 alternate layouts used by 122 designs. All 4,263 stock designs now have an Automatic model across 754 profiles and 861 bodies with weapon points. Land-Air Mechs use walking form.
+[Pack 11](https://github.com/SwiggitySwerve/MekStation-miniatures/releases/tag/pack-11) adds 294 original bodies for the last 638 Workshop stock designs. There are 216 new chassis and weight profiles and 78 alternate layouts used by 122 designs. All 4,263 stock designs now have an Automatic model across 754 profiles. Of the 861 bodies, 843 have weapon positions. The other 18 have empty placement tables and serve 21 stock designs without eligible weapons. Land-Air Mechs use walking form.
 
 ## What was checked
 
@@ -8,7 +8,7 @@ The Workshop identified 22,123 modeled weapon occurrences. Every one had a posit
 
 The [fitting tools](https://github.com/SwiggitySwerve/MekStation-miniatures/tree/8cafd6bad4d63ade099ce7401d2ec9a6e484285c/scripts/miniatures/fitting) try 28 common replacements one weapon at a time, with room for 12 in the head and 18 in the center torso. Every trial kept all the other eligible weapons. Of 589,340 trials, 579,394 changed the equipment ID and 9,946 tried the existing ID. The assembly check built 8,526 stock views and 44,246 additional views with one change of style per weapon position, counting board and studio separately.
 
-The battle renderer drew all 22,032 modeled occurrences it received. The difference from the Workshop comprises 86 defensive pods and five RISC APDS omissions in the battle catalog. The renderer uses only weapons disclosed to the viewer. Of the 70 designs without a modeled gun, 63 have no combat weapon and seven carry only designators. The picker distinguishes those cases.
+The battle renderer drew all 22,032 modeled occurrences it received. The battle adapter explicitly excludes 40 M-Pods. It could not resolve the long equipment identifiers for 46 B-Pods and five RISC APDS devices in the weapon catalog. The renderer uses only weapons disclosed to the viewer. Of the 70 designs without a modeled gun, 63 have no combat weapon and seven carry only designators. The picker shows “Automatic · No Guns Shown” for both groups. In battle, only the 63 designs without combat weapons can display the model with an empty weapon list.
 
 ## Physical clearance
 
@@ -32,7 +32,7 @@ We compared the first complete fit with the installed fit at both detail levels.
 
 Both fits cover 638 designs and 78,190 single replacement trials. The selectable menu changed during fitting. The first fit offered 11,309 choices including defaults and the installed fit offers 11,175. That difference matters when comparing the optional rows.
 
-Of the installed trials, 553 raised only a support warning and 583 raised a housing-pair or wrong-section warning. In 1,142 trials at least one finding was absent from every default and optional layout on that body. The same finding can recur in different trials. A missing crossing can be a very narrow gap. Check the model before treating it as a visible defect.
+Of the installed trials with a warning, 553 raised only a support warning and 583 raised a housing-pair or wrong-section warning. The remaining 6 trials had an uncertain contact. In 1,142 trials at least one finding was absent from every default and optional layout on that body. The same finding can recur in different trials. A missing crossing can be a very narrow gap. Check the model before treating it as a visible defect.
 
 ### What remains on the earlier bodies
 

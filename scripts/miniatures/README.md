@@ -2,7 +2,7 @@
 
 ## Pack 11 coverage
 
-All 4,263 Workshop stock designs have an Automatic model with weapon points. The 754 chassis and weight profiles use 861 bodies, including alternate layouts. The [coverage audit](../../docs/audits/2027-01-02-miniature-coverage.md) describes the stock, swap and battle checks and their limits.
+All 4,263 Workshop stock designs have an Automatic model. The 754 chassis and weight profiles use 861 bodies, including alternate layouts. The game fits weapons where the design has eligible equipment. The [coverage audit](../../docs/audits/2027-01-02-miniature-coverage.md) describes the stock, swap and battle checks and their limits.
 
 The [Pack 11 release](https://github.com/SwiggitySwerve/MekStation-miniatures/releases/tag/pack-11) contains the meshes and previews. The [model sources](https://github.com/SwiggitySwerve/MekStation-miniatures/tree/8cafd6bad4d63ade099ce7401d2ec9a6e484285c/bodies) and [placement tools](https://github.com/SwiggitySwerve/MekStation-miniatures/tree/main/weapons/points) live in the same repository. Keep this game's finished point tables, manifests and pin together. Rerun the converter, section cut and weapon display checks when adding a body.
 
