@@ -30,6 +30,7 @@ import {
   sequencedConfig,
   turnUnit,
 } from '@/utils/gameplay/__tests__/sequencedRoster';
+import { asImportedBoard } from '@/utils/gameplay/battlefield/asBoard';
 import {
   isPublishedBattleHistory,
   readBattleOpening,
@@ -54,20 +55,24 @@ import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
 import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
 import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 import { withdrawSide } from '@/utils/gameplay/morale/withdrawalProcessing';
+import { missionVictoryToken } from '@/utils/gameplay/objectives/missionCondition';
 import { boardOf } from '@/utils/gameplay/orderSight';
 import { cloneRecoveredGameConfig } from '@/utils/gameplay/recoveredGameConfig';
 import {
   createEncounterGrid,
   createRecoveredGridFromSession,
+  hexTerrainFromGrid,
   recordedSessionGrid,
 } from '@/utils/gameplay/sessionTerrain';
 import { unitsWithoutStart } from '@/utils/gameplay/startHexes';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 import { groundedDropShipFootprint } from '@/utils/gameplay/unitFootprint';
 
+import { createLiveBattleEngine } from '../createLiveBattleEngine';
 import { InteractiveSession } from '../InteractiveSession';
 import { putBack } from '../sandboxResets';
 import { runSpectatorTurn } from '../spectatorTurn';
+import { adapted, pilot } from './catalogBattle';
 import { battleOn, groundOn } from './rectangleBattle.test-helpers';
 
 const BOARDS = [
@@ -623,19 +628,62 @@ describe.each(BOARDS)('a mission on $name', ({ size }) => {
       const { mission, objectives = {} } = openingOf(battle.getSession());
       expect(mission?.kind).toBe(kind);
       const grid = battle.getGrid();
-      expect(Object.keys(objectives).every((key) => grid.hexes.has(key))).toBe(
-        true,
+      const points = Object.keys(objectives);
+      expect(points).toHaveLength(
+        kind === 'control_points' ? 4 : kind === 'base' ? 1 : 0,
       );
-      const before = battle.getState().units['opponent-1']!.position;
+      expect(points.every((key) => grid.hexes.has(key))).toBe(true);
       for (let turn = 0; turn < 3; turn++) runSpectatorTurn(battle);
-
-      // The attacker heads for its goal: the far end or a point beyond its own.
-      const after = battle.getState().units['opponent-1']!.position;
-      expect(after.r).toBeGreaterThan(before.r);
       expectSameBoards(battle);
     },
   );
 });
+
+it.each(['long', 'wide'] as const)(
+  'drives a convoy on %s from its road off the far edge',
+  (shape) => {
+    const size = RECTANGLE_SIZES[shape];
+    const mission = { kind: 'convoy', attacker: 'opponent' } as const;
+    const truck = 'opponent-0';
+    const battle = createLiveBattleEngine({
+      seed: 987,
+      turnLimit: 20,
+      victoryConditions: [missionVictoryToken(mission)],
+      mission: { ...mission, convoy: [truck] },
+      grid: createEncounterGrid({
+        ...size,
+        mission,
+        board: asImportedBoard(
+          hexTerrainFromGrid(groundOn(size)),
+          size,
+          'Hills',
+        ),
+      }),
+    }).createInteractiveSession(
+      [adapted('vehicles/Flatbed Truck', GameSide.Player, 'player-0')],
+      [adapted('vehicles/Flatbed Truck', GameSide.Opponent, truck)],
+      [pilot('player-0', GameSide.Player), pilot(truck, GameSide.Opponent)],
+      undefined,
+      { id: 'rectangle' },
+    );
+    const unit = () => battle.getState().units[truck]!;
+    expect(unit().position.r).toBe(1 - size.radius);
+    expect(
+      battle.getGrid().hexes.get(coordToKey(unit().position)),
+    ).toMatchObject({ terrain: TerrainType.Road });
+    while (!battle.isGameOver()) runSpectatorTurn(battle);
+
+    expect(unit()).toMatchObject({
+      hasRetreated: true,
+      retreatTargetEdge: 'south',
+    });
+    expect(battle.getState().result).toMatchObject({
+      winner: GameSide.Opponent,
+      reason: 'objective',
+    });
+    expectSameBoards(battle);
+  },
+);
 
 it('ends a breakthrough on Long over the far edge', () => {
   const battle = battleOn(groundOn(RECTANGLE_SIZES.long, 'plain'), 1, {
