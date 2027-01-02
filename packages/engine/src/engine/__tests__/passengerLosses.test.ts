@@ -4,7 +4,7 @@ import type {
   IGameSession,
   IVehicleCombatState,
 } from '@/types/gameplay';
-import type { ICargoField } from '@/utils/gameplay/transport/cargoOrder';
+import type { IStandField } from '@/utils/gameplay/movement/standRoom';
 
 import {
   Facing,
@@ -202,7 +202,7 @@ describe('a wreck', () => {
     const held = session(battle);
     const from = held.events.length;
     const { grid, movementByUnit } = battle.session as unknown as Pick<
-      ICargoField,
+      IStandField,
       'grid' | 'movementByUnit'
     >;
     const now = {

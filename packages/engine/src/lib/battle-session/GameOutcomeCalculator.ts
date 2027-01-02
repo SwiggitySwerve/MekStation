@@ -27,7 +27,7 @@ import { damageCreditsByEvent } from '@/utils/gameplay/combatStatistics';
 import { criticalHitEventCount } from '@/utils/gameplay/criticalHitEventCount';
 import { missionResult } from '@/utils/gameplay/objectives/missionResult';
 import { evaluateObjectiveOutcome } from '@/utils/gameplay/objectives/objectiveEngine';
-import { unitsPresent } from '@/utils/gameplay/transport/passengers';
+import { unitsLeftTo } from '@/utils/gameplay/transport/passengers';
 import {
   hasReachedTurnLimit,
   resolveTurnLimitWinner,
@@ -125,7 +125,7 @@ export interface IOutcomeCalculationInput {
 }
 
 function countSurvivingUnits(state: IGameState, side: GameSide): number {
-  return Object.values(unitsPresent(state)).filter(
+  return Object.values(unitsLeftTo(state)).filter(
     (u) => u.side === side && getUnitOperability(u).onField,
   ).length;
 }
@@ -343,7 +343,7 @@ export function calculateGameOutcome(
   const opponentDestroyed = countDestroyedUnits(state, GameSide.Opponent);
   const { playerDamageDealt, opponentDamageDealt } = sumDamageBySide(
     events,
-    unitsPresent(state),
+    unitsLeftTo(state),
   );
 
   // Recorded terminal decisions are final; evaluate objectives only when needed.

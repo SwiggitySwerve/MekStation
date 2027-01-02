@@ -763,19 +763,25 @@ it('sets Copy All Marks on the line of the totals', () => {
   expect(line).toContainElement(button('Copy All Marks'));
 });
 
-it('tells a marked map with ramparts from the same one without', () => {
-  const works = { kind: 'ramparts', holder: 'south' } as const;
-  const larger = { ...recipe, radius: 8 } as const;
-  for (const made of [larger, { ...larger, works }])
-    saveMapMark({ recipe: recipeText(made), mark: 'good' });
-  render(<Sheet />);
-  openMarked();
-  const name = 'Map 1, Valley, River, Radius 8';
-  for (const [side, said] of [`${name}, Ramparts`, name].entries())
-    expect(within(compared()[side]!).getByRole('img')).toHaveAccessibleName(
-      said,
-    );
-});
+it.each([
+  ['ramparts', 'Ramparts'],
+  ['ramparts_and_trenches', 'Ramparts and Trenches'],
+] as const)(
+  'tells a marked map with %s from the same one without',
+  (kind, label) => {
+    const works = { kind, holder: 'south' } as const;
+    const larger = { ...recipe, radius: 8 } as const;
+    for (const made of [larger, { ...larger, works }])
+      saveMapMark({ recipe: recipeText(made), mark: 'good' });
+    render(<Sheet />);
+    openMarked();
+    const name = 'Map 1, Valley, River, Radius 8';
+    for (const [side, said] of [`${name}, ${label}`, name].entries())
+      expect(within(compared()[side]!).getByRole('img')).toHaveAccessibleName(
+        said,
+      );
+  },
+);
 
 it('fights on the compared map that was chosen', () => {
   marked();

@@ -5,6 +5,7 @@
 import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
 import type {
   ISandboxSetup,
+  SandboxGround,
   SandboxMap,
 } from '@/types/battlefield/SandboxSetup';
 
@@ -63,7 +64,7 @@ export function forgetHeldSandboxSetup(): void {
 }
 
 /** Why this version cannot draw a generated map; nothing for any other. */
-function mapRefusal(map: SandboxMap): string | undefined {
+function mapRefusal(map: SandboxGround): string | undefined {
   if (map.kind !== 'generated') return undefined;
   const { recipe } = map;
   return siteRefusal(recipe.site, recipe);

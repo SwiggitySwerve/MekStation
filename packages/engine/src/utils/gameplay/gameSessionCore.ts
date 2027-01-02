@@ -106,6 +106,8 @@ export interface ICreateGameSessionOptions {
   /** Existing recorded-BV metadata, shared by quick and encounter launches. */
   readonly quickMeta?: IGameCreatedPayload['quickMeta'];
   readonly hexTerrain?: readonly IHexTerrain[];
+  /** The tunnels of the map; recorded only when their rule is on. */
+  readonly tunnels?: IGameCreatedPayload['tunnels'];
   readonly c3Network?: IC3NetworkState;
   readonly groundObjects?: IGameCreatedPayload['groundObjects'];
   readonly minefields?: IGameCreatedPayload['minefields'];
@@ -139,6 +141,7 @@ export function createGameSession(
       units,
       encounterMeta: options.encounterMeta,
       hexTerrain: options.hexTerrain,
+      tunnels: options.tunnels,
       c3Network: options.c3Network,
       groundObjects: options.groundObjects,
       minefields: options.minefields,

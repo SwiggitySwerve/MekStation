@@ -1,4 +1,5 @@
 /** Field works beside a town: they leave it alone and shut nobody in. */
+import type { IWorksRequest } from '@/types/battlefield/Battlefield';
 import type { Landform, Settlement } from '@/types/battlefield/SiteProfile';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
@@ -168,4 +169,59 @@ it('come on one map with a town, and keep every guarantee', () => {
     if (works && !settlementDropped) both++;
   }
   expect(both).toBeGreaterThan(SEEDS.length / 2);
+});
+
+it('dig trenches off the streets and lots, and change nothing else', () => {
+  let dug = 0;
+  for (const settlement of ['town', 'village', 'farmland'] as const)
+    for (const seed of SEEDS.slice(0, 8)) {
+      const mapOf = (kind: IWorksRequest['kind']) => {
+        const result = generateBattlefield({
+          site: { ...TOWN, settlement },
+          seed,
+          radius: 12,
+          works: { kind, holder: 'south' },
+        });
+        if (!result.ok) throw new Error(JSON.stringify(result.faults));
+        return result.battlefield;
+      };
+      const plain = mapOf('ramparts');
+      const trenched = mapOf('ramparts_and_trenches');
+      const isTrench = (i: number) =>
+        trenched.hexes[i]!.features.some(
+          ({ type }) => type === TerrainType.Trench,
+        );
+      const trenches = range(plain.hexes.length).filter(isTrench);
+      dug += trenches.length;
+      const at = `${settlement} ${seed}`;
+      expect({
+        at,
+        tries: trenched.tries,
+        works: trenched.works,
+        others: trenched.hexes.filter((_, i) => !isTrench(i)),
+        heights: trenches.map((i) => trenched.hexes[i]!.elevation),
+        onTown: trenches.filter((i) =>
+          plain.hexes[i]!.features.some(({ type }) =>
+            [
+              TerrainType.Building,
+              TerrainType.Pavement,
+              TerrainType.Road,
+              TerrainType.Bridge,
+              TerrainType.Rampart,
+            ].includes(type),
+          ),
+        ),
+        alone: trenches.filter((i) => trenched.hexes[i]!.features.length > 1),
+      }).toEqual({
+        at,
+        tries: plain.tries,
+        works: plain.works,
+        others: plain.hexes.filter((_, i) => !isTrench(i)),
+        heights: trenches.map((i) => plain.hexes[i]!.elevation),
+        onTown: [],
+        alone: [],
+      });
+      expect(guaranteeFaults(trenched.hexes, hexagonOf(12))).toEqual([]);
+    }
+  expect(dug).toBeGreaterThan(0);
 });

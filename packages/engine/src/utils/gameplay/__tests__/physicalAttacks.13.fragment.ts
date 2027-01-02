@@ -16,11 +16,6 @@ const SCENARIOS: readonly (readonly [
 ])[] = [
   ['swarming target', { targetIsSwarming: true }, 'TargetSwarming'],
   ['target making DFA', { targetIsMakingDFA: true }, 'TargetMakingDFA'],
-  [
-    'target inside another building',
-    { targetOccupiedBuildingId: 'building-east' },
-    'TargetInsideBuilding',
-  ],
   ['hex target', { targetObjectType: 'hexClear' }, 'InvalidPhysicalTarget'],
   ['airborne target', { targetIsAirborne: true }, 'TargetAirborne'],
   ['evading attacker', { attackerEvading: true }, 'AttackerEvading'],

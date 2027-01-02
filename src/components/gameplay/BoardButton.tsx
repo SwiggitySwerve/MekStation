@@ -17,7 +17,7 @@ export function BoardButton({
   readonly label: string;
   readonly disabled: boolean;
   readonly dialogOpen?: boolean;
-  readonly onClick: () => void;
+  readonly onClick: React.MouseEventHandler<HTMLButtonElement>;
 }): React.ReactElement {
   return (
     <button

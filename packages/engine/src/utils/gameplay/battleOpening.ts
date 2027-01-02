@@ -19,11 +19,18 @@ import {
   type RangedRules,
   type RecordedHouseRules,
 } from '@/types/gameplay/HouseRules';
-import { ReplayFidelityVersionError } from '@/types/gameplay/ReplayFidelityVersion';
+import {
+  BATTLEFIELD_RELEASE,
+  LIVE_TURN_RELEASE,
+  RECORDED_BATTLE_RELEASE,
+  ReplayFidelityVersionError,
+} from '@/types/gameplay/ReplayFidelityVersion';
+import { hasFieldWorks } from '@/types/gameplay/TerrainTypeDefinitions';
 import { toCanonicalJson } from '@/utils/events/hashUtils';
 import { itemAt } from '@/utils/indexed';
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
+import { boardOfBattle } from './boardShape';
 import { validateBattleFlags } from './houseRules';
 import { identitySeed } from './identitySeed';
 import { opensOnRectangle } from './rectangleDoors';
@@ -61,6 +68,38 @@ export function battleConfigForRecording(
 ): IGameConfig {
   if (Object.hasOwn(config, 'houseRules')) return config;
   return prepareUnlinkedBattle(config, config.seed ?? identitySeed(gameId));
+}
+
+/**
+ * The producer and the order of play a new battle records; both writers of an
+ * opening take them from here. Producer 5 when the battlefield needs it, which
+ * names either order; otherwise 4 for alternating turns and 3, which names
+ * none, for six phases. A further rule of `BATTLEFIELD_RELEASE` adds its
+ * question here.
+ */
+export function openingStamp({
+  config,
+  hexTerrain,
+  tunnels,
+  sequencedTurns,
+}: Pick<IGameCreatedPayload, 'config' | 'hexTerrain' | 'tunnels'> & {
+  readonly sequencedTurns: boolean;
+}): Pick<IGameCreatedPayload, 'replayFidelityVersion' | 'turnSequence'> {
+  if (
+    hasFieldWorks(hexTerrain) ||
+    tunnels ||
+    boardOfBattle(config).halfWidth !== undefined
+  )
+    return {
+      replayFidelityVersion: BATTLEFIELD_RELEASE.writer,
+      turnSequence: sequencedTurns ? 'alternating' : 'six-phase',
+    };
+  return sequencedTurns
+    ? {
+        replayFidelityVersion: LIVE_TURN_RELEASE.writer,
+        turnSequence: 'alternating',
+      }
+    : { replayFidelityVersion: RECORDED_BATTLE_RELEASE.writer };
 }
 
 /** Both public replay partitions share an ID index. Keep new development

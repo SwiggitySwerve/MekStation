@@ -1,9 +1,11 @@
 import type { IGameState } from '@/types/gameplay/GameSessionStateTypes';
 
-import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
+import { GameSide, isFreeForAll } from '@/types/gameplay/GameSessionCoreTypes';
 
 import { hasReinforcementsComing } from './gameState/reinforcementState';
 import { getUnitOperability } from './unitOperability';
+
+export { isFreeForAll };
 
 /** Every side a battle can have, in seat order. */
 export const ALL_GAME_SIDES: readonly GameSide[] = Object.values(GameSide);
@@ -23,20 +25,13 @@ export function battleSides(
   return isFreeForAll(sides) ? sides : [GameSide.Player, GameSide.Opponent];
 }
 
-/** Whether a third side or later is among these: everyone against everyone. */
-export function isFreeForAll(sides: readonly GameSide[]): boolean {
-  return sides.some(
-    (side) => side !== GameSide.Player && side !== GameSide.Opponent,
-  );
-}
-
 /**
  * The sides that still have a unit in the fight, in seat order. A unit that
  * withdrew or ejected does not count, though it is not `destroyed`; one still
- * on its way does.
+ * on its way or in a tunnel does.
  */
 export function sidesStanding(
-  state: Pick<IGameState, 'units' | 'reinforcements'>,
+  state: Pick<IGameState, 'units' | 'reinforcements' | 'below'>,
 ): readonly GameSide[] {
   const standing = new Set(
     Object.values(state.units)
@@ -50,7 +45,7 @@ export function sidesStanding(
 
 /** The last side with a unit in the fight, a draw when none is left, else null. */
 export function lastSideStanding(
-  state: Pick<IGameState, 'units' | 'reinforcements'>,
+  state: Pick<IGameState, 'units' | 'reinforcements' | 'below'>,
 ): GameSide | 'draw' | null {
   const [side, ...others] = sidesStanding(state);
   return others.length > 0 ? null : (side ?? 'draw');

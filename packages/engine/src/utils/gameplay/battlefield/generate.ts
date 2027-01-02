@@ -11,9 +11,9 @@ import type {
   IGuaranteeFault,
   IWorksRequest,
 } from '@/types/battlefield/Battlefield';
-import type { IHexTerrain } from '@/types/gameplay/TerrainTypes';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
+import { type IHexTerrain, TerrainType } from '@/types/gameplay/TerrainTypes';
 import { sizeOf, storedSize } from '@/utils/gameplay/boardShape';
 
 import { boardOf, coordOf } from './board';
@@ -38,7 +38,7 @@ import { layOutSettlement } from './settlement';
 import { type ISettlementWork, newWork } from './settlement/site';
 import { ridgeFaults } from './shapes/mountains';
 import { isLake, waterFaults } from './water';
-import { layWorks } from './works';
+import { digTrenches, layWorks } from './works';
 
 export { GENERATOR_VERSION };
 
@@ -56,6 +56,12 @@ export interface ITry {
    * a town asks: it can stand in one side's way.
    */
   readonly lopsided?: () => boolean;
+  /**
+   * Digs the trenches asked for. Called on the try that was taken, so that the
+   * trees they clear cannot change which one that is: its other works lie as
+   * without trenches.
+   */
+  readonly dig?: () => void;
 }
 
 /** How many tries a map gets with its site. */
@@ -101,6 +107,8 @@ export function pickTry(
 
 /** The step of a try's seed that makes the random stream of its works. */
 const WORKS_STREAM = 0x3a7;
+/** And that of its trenches. */
+const TRENCH_STREAM = 0x7d1;
 
 /** Lays the works of a try, or says that they do not fit. */
 function worksFaults(
@@ -128,6 +136,9 @@ function tryOf(
   const size = sizeOf(request);
   const random = new SeededRandom(mixSeed(seed, k));
   const draft = makeGround(site, size, random, rows);
+  const stream = (step: number) =>
+    new SeededRandom(mixSeed(mixSeed(seed, k), step));
+  let work: ISettlementWork | undefined;
   return {
     draft,
     uneven: uneven(draft) > 1,
@@ -138,17 +149,10 @@ function tryOf(
       openLanes(draft);
       joinRows(draft);
       // Roads and houses draw from their own stream and share one network.
-      const work = newWork(
-        draft,
-        new SeededRandom(mixSeed(mixSeed(seed, k), SETTLEMENT)),
-      );
+      work = newWork(draft, stream(SETTLEMENT));
       const drivable = convoy && layConvoyRoad(work, convoy);
       const place = layOutSettlement(work);
-      const unfit = worksFaults(
-        work,
-        works,
-        () => new SeededRandom(mixSeed(mixSeed(seed, k), WORKS_STREAM)),
-      );
+      const unfit = worksFaults(work, works, () => stream(WORKS_STREAM));
       if (unfit.length > 0) return [...place, ...unfit];
       // Levelling a road can cut a bank below its water, so this comes after.
       const water = Array.from(new Set(waterFaults(draft)), (what) => ({
@@ -183,6 +187,10 @@ function tryOf(
         ...road,
       ];
     },
+    dig: () => {
+      if (work && draft.works && works?.kind === 'ramparts_and_trenches')
+        digTrenches(work, draft.works, works, stream(TRENCH_STREAM));
+    },
     ...(site.settlement !== 'none' && {
       lopsided: () =>
         figureWarnings(figuresOf(draft, hexesOf(draft), draft.board.rows))
@@ -200,6 +208,22 @@ function hexesFromZero(draft: IBattlefieldDraft): IHexTerrain[] {
     ...hex,
     elevation: hex.elevation - lowest,
   }));
+}
+
+/**
+ * The finished hexes with each rampart named. Done last, as nothing that makes
+ * or judges a map asks for the name; works were laid on cleared ground.
+ */
+function withRamparts(
+  { works }: IBattlefieldDraft,
+  hexes: readonly IHexTerrain[],
+): IHexTerrain[] {
+  const ramparts = new Set(works?.ramparts);
+  return hexes.map((hex, i) =>
+    ramparts.has(i)
+      ? { ...hex, features: [{ type: TerrainType.Rampart, level: 1 }] }
+      : hex,
+  );
 }
 
 /**
@@ -303,16 +327,23 @@ export function generateBattlefield(
   }
   if (!picked.found) return { ok: false, recipe, faults: picked.last };
 
+  picked.found.dig?.();
   const { draft, uneven } = picked.found;
   const hexes = hexesFromZero(draft);
   const figures = figuresOf(draft, hexes, needs.rows);
+  const undug =
+    draft.works !== undefined &&
+    works?.kind === 'ramparts_and_trenches' &&
+    !hexes.some(({ features }) =>
+      features.some(({ type }) => type === TerrainType.Trench),
+    );
   const at = (hexesOfPart: readonly number[]) =>
     hexesOfPart.map((i) => coordOf(draft.board, i));
   return {
     ok: true,
     battlefield: {
       recipe,
-      hexes,
+      hexes: withRamparts(draft, hexes),
       figures,
       warnings: figureWarnings(figures),
       tries,
@@ -320,12 +351,12 @@ export function generateBattlefield(
       settlementDropped: dropped.has('settlement'),
       ...(draft.works && {
         works: {
-          ramparts: at(draft.works.ramparts),
           bunkers: at(draft.works.bunkers),
           gaps: at(draft.works.gaps),
         },
       }),
       ...(dropped.has('works') && { worksDropped: true as const }),
+      ...(undug && { trenchesDropped: true as const }),
     },
   };
 }

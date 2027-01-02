@@ -470,6 +470,34 @@ export interface IUnitGotOffPayload {
 }
 
 /**
+ * `UnitWentBelow` payload: what anybody sees who watches the unit go in. The
+ * same order records the rest as `TunnelExitChosen`, never one without the
+ * other.
+ */
+export interface IUnitWentBelowPayload {
+  readonly unitId: string;
+  readonly tunnelId: string;
+  readonly entrance: IHexCoordinate;
+}
+
+/** `TunnelExitChosen` payload: its side's own until the battle is over. */
+export interface ITunnelExitChosenPayload {
+  readonly unitId: string;
+  /** The entrance it comes up at, if that stands and has room then. */
+  readonly exit: IHexCoordinate;
+  /** The turn at whose end it comes up. */
+  readonly due: number;
+}
+
+/** `UnitCameUp` payload: where the unit stands now. */
+export interface IUnitCameUpPayload {
+  readonly unitId: string;
+  readonly position: IHexCoordinate;
+  readonly facing: Facing;
+  readonly turn: number;
+}
+
+/**
  * Pilot ejection removes a unit from active combat without damaging the
  * chassis. Reducers keep armor/structure intact and leave `destroyed=false`.
  */
@@ -1164,6 +1192,9 @@ export type GameEventPayload =
   | IUnitArrivedPayload
   | IUnitBoardedPayload
   | IUnitGotOffPayload
+  | IUnitWentBelowPayload
+  | ITunnelExitChosenPayload
+  | IUnitCameUpPayload
   | IUnitEjectedPayload
   | INeuralInterfaceStateChangedPayload
   | IMotiveDamagedPayload

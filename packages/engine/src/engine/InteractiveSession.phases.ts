@@ -59,6 +59,7 @@ import { rollSessionPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
 import { bringReinforcements } from '@/utils/gameplay/reinforcements';
 import { checkSearchlights } from '@/utils/gameplay/searchlightOrders';
 import { applyChangedSessionTerrain } from '@/utils/gameplay/sessionTerrain';
+import { bringUpFromTunnels } from '@/utils/gameplay/tunnels';
 import { hasReachedTurnLimit } from '@/utils/gameplay/turnLimitOutcome';
 import {
   chooseFirstMover,
@@ -396,7 +397,10 @@ export function advanceInteractiveSessionPhase(
       board,
     );
     applyChangedSessionTerrain(board, session, burned);
-    session = burned;
+    session = bringUpFromTunnels(burned, {
+      board,
+      movementByUnit: context.movementByUnit,
+    });
     context.setSession(session);
     session = context.getSession();
     if (!context.isGameOver()) {

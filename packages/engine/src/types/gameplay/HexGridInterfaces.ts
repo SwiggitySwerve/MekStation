@@ -2,6 +2,7 @@
  * Hex Grid Interfaces
  * Core type definitions for the hex grid system.
  */
+import type { ITunnel } from '@/types/battlefield/Tunnel';
 
 /**
  * Facing direction on a hex grid (0-5).
@@ -256,6 +257,8 @@ export interface IHexGrid {
   readonly config: IHexGridConfig;
   /** Map of coordinate key to hex */
   readonly hexes: Map<string, IHex>;
+  /** Tunnels a new battle on this map may open with; a battle reads its opening. */
+  readonly tunnels?: readonly ITunnel[];
   /** Live projected blockers for forced movement. Never stored in a battle log. */
   readonly displacementOccupants?: ReadonlyMap<string, readonly string[]>;
   /**

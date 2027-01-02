@@ -223,6 +223,9 @@ function canLandIn(features: readonly ITerrainFeature[]): boolean {
           TerrainType.Pavement,
           TerrainType.Road,
           TerrainType.Water,
+          // Not base terrains (Hex.java:710-733, Terrains.java:704-709).
+          TerrainType.Trench,
+          TerrainType.Rampart,
         ].includes(type)
       : true,
   );

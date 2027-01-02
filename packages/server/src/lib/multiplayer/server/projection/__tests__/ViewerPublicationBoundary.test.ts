@@ -522,7 +522,9 @@ describe('viewer publication boundary', () => {
             eventType === GameEventType.MovementInvalid ||
             eventType === GameEventType.AttackInvalid ||
             // Where a reinforcement arrives is its side's secret until then.
-            eventType === GameEventType.ArrivalHexChosen
+            eventType === GameEventType.ArrivalHexChosen ||
+            // So is where a unit in a tunnel comes up.
+            eventType === GameEventType.TunnelExitChosen
             ? 'sealed-to-actor-until-revealed'
             : 'public',
         );

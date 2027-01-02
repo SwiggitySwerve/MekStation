@@ -233,12 +233,6 @@ export interface IPhysicalAttackInput {
   readonly targetIsAirborneVTOLorWIGE?: boolean;
   readonly attackerJumpMP?: number;
   /**
-   * Source-backed shared physical legality: targets inside a building can only
-   * be attacked physically by an attacker inside the same building.
-   */
-  readonly attackerOccupiedBuildingId?: string;
-  readonly targetOccupiedBuildingId?: string;
-  /**
    * Source-backed shared physical legality: a unit cannot declare a normal
    * BattleMech physical attack against itself.
    */

@@ -4,4 +4,4 @@
  * import the TypeScript original, REPLAY_FIDELITY_READER_MAX_VERSION, so
  * packagedSocketValidatorCredentialMirror.test.ts keeps the two equal.
  */
-export const REPLAY_READER_VERSION = 4;
+export const REPLAY_READER_VERSION = 5;

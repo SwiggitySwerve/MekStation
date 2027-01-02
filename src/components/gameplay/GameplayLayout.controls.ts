@@ -198,6 +198,14 @@ export function useGameplayLayoutControls({
         bumpLowZoom: false,
       });
   }, [picking?.unitId, canCenter]);
+  const show = picking?.show;
+  useEffect(() => {
+    if (show && canCenter)
+      board.current.mapInteraction?.centerOn(show, {
+        animate: true,
+        bumpLowZoom: false,
+      });
+  }, [show, canCenter]);
   const handleTokenDoubleClick = useCallback(
     (unitId: string) => {
       if (!tokens.some((candidate) => candidate.unitId === unitId)) return;

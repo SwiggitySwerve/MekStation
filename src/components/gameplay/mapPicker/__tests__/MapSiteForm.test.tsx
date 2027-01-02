@@ -982,7 +982,7 @@ describe('Works', () => {
         field('Works').querySelectorAll('option'),
         (o) => o.textContent,
       ),
-    ).toEqual(['None', 'Ramparts']);
+    ).toEqual(['None', 'Ramparts', 'Ramparts and Trenches']);
     expect(field('Works')).not.toHaveAccessibleDescription();
 
     choose('Works', 'ramparts');
@@ -991,6 +991,25 @@ describe('Works', () => {
 
     choose('Works', 'none');
     expect(last()).toStrictEqual(FIRST);
+  });
+
+  it('lays trenches with the ramparts, and names both', () => {
+    const both = { kind: 'ramparts_and_trenches', holder: 'south' } as const;
+    render(<Form offersWorks />);
+    choose('Works', 'ramparts_and_trenches');
+    expect(last()).toEqual({ ...FIRST, works: both });
+    expect(field('Works')).toHaveAccessibleDescription(
+      "Earth banks that cover 'Mechs, with bunkers and trenches for troops.",
+    );
+    expect(
+      screen.getByRole('button', { name: /, Ramparts and Trenches$/ }),
+    ).toBeInTheDocument();
+    choose('Works', 'ramparts');
+    expect(last()).toEqual({ ...FIRST, works });
+
+    openCodeDialog();
+    useCode(recipeText({ ...FIRST, works: both }));
+    expect(field('Works')).toHaveDisplayValue('Ramparts and Trenches');
   });
 
   it('has none where they find no room, says why, and gives them back', () => {

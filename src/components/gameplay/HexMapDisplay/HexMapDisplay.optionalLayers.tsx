@@ -27,6 +27,7 @@ import {
 import { MapFireLayer } from './MapFireLayer';
 import { MapMinesLayer } from './MapMinesLayer';
 import { MapPinsLayer } from './MapPins';
+import { MapTunnelsLayer } from './MapTunnels';
 import { MissionExitLayer } from './MissionExitLayer';
 import { ObjectiveMarkersLayer } from './ObjectiveMarkersLayer';
 
@@ -65,7 +66,7 @@ export function useLayerAvailability(
   );
 }
 
-/** Objective markers and sensor rings, each gated by its layer, then mines and pins. */
+/** Objective markers and sensor rings, each gated by its layer, then mines, tunnels and pins. */
 export function OptionalLayers({
   layerState,
   objectives,
@@ -111,6 +112,7 @@ export function OptionalLayers({
         minefields={minefields}
         side={spectator ? undefined : friendlySide}
       />
+      <MapTunnelsLayer hexTerrain={hexTerrain} />
       <MapPinsLayer />
     </>
   );

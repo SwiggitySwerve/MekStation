@@ -68,6 +68,7 @@ export function warningsOf({
   uneven,
   settlementDropped,
   worksDropped,
+  trenchesDropped,
   warnings,
   figures,
 }: IBattlefield): readonly string[] {
@@ -75,7 +76,12 @@ export function warningsOf({
     ...(uneven ? ['One side has more height, woods or water.'] : []),
     ...(settlementDropped ? [settlementDroppedText(recipe.site)] : []),
     ...(worksDropped
-      ? ['The ramparts did not fit, so they were left out.']
+      ? [
+          `The ${recipe.works?.kind === 'ramparts_and_trenches' ? 'ramparts and trenches' : 'ramparts'} did not fit, so they were left out.`,
+        ]
+      : []),
+    ...(trenchesDropped
+      ? ['The trenches did not fit, so they were left out.']
       : []),
     ...warnings.map((name) =>
       warningText(

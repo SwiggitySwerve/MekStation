@@ -17,6 +17,8 @@ export const bunkerAt = (q: number, r: number): ITerrainFeature => ({
 /**
  * A building of level 1 that is stronger than any heavy one (90), or one the
  * generator built as a bunker, which stays a bunker when shots weaken it.
+ * Recorded battles with tunnels are refused unless this finds a bunker at each
+ * entrance, so what is a bunker today must stay one.
  */
 export const isBunker = ({
   type,

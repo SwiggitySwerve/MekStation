@@ -62,6 +62,7 @@
     "home-door-own-mekstation.spec.ts": 24000,
     "home-door.spec.ts": 14000,
     "hosted-generated-map.spec.ts": 10400,
+    "hosted-tunnel.spec.ts": 90000,
     "networked-command-proof.spec.ts": 1975,
     "playable-command-feature-screens.spec.ts": 22337,
     "playtest-mp-smoke.spec.ts": 1314,

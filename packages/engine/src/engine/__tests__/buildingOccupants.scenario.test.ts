@@ -139,9 +139,14 @@ describe('a unit inside a building', () => {
     expect(factor(battle)).toBe(40);
   });
 
-  it('is shielded from a kick', () => {
+  it('is shielded from a kick, though it comes from inside', () => {
     const battle = catalogBattle(ATLAS, 1);
-    build(battle, [at(battle, 'target').position], 3, 40);
+    build(
+      battle,
+      [at(battle, 'attacker').position, at(battle, 'target').position],
+      3,
+      40,
+    );
     battle.session.advancePhase();
     // The side that moves first declares first.
     battle.session.completePhysicalAttack('target');

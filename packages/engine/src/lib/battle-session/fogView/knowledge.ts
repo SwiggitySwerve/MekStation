@@ -70,7 +70,9 @@ export function sideSeesHex(
   position: IHexCoordinate,
   state: VisibilityState,
 ): boolean {
-  const unit = state.units[unitId] ?? state.passengers?.[unitId]?.unit;
+  const unit =
+    state.units[unitId] ??
+    (state.passengers?.[unitId] ?? state.below?.[unitId])?.unit;
   if (!unit) return false;
   const units = {
     ...state.units,
@@ -203,6 +205,9 @@ export function knowledgeAfter(
             contactWith(unit.id),
           ),
         );
+    // One in a tunnel is out of sight, and the side keeps what it knew.
+    for (const { unit } of Object.values(state.below ?? {}))
+      if (unit.side !== side) add(unit.id, contactWith(unit.id));
     return contacts;
   };
   return Object.fromEntries(

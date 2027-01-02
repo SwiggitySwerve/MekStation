@@ -3,9 +3,12 @@
  * the dots of a ford and the mark of a start hex.
  * @spec docs/features/playing-a-battle.md
  */
+import { MAP_TUNNEL_PAINT } from '@/constants/mapOverlays';
+import { TERRAIN_COLORS } from '@/constants/terrain';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
 import { GROUND_COLORS, type WorksPart } from './battlefieldPicture.model';
+import { TRENCH_STROKES } from './terrain/TrenchLine';
 
 /** White dots round the middle of a ford. */
 const FORD_DOTS = [
@@ -52,11 +55,20 @@ const MARKS: Partial<
   [TerrainType.Smoke]: {
     d: 'M-5 3a3 3 0 011-5.8a3.8 3.8 0 017 .3a2.8 2.8 0 01.5 5.5z',
   },
+  [TerrainType.Trench]: { d: 'M-9 0l3-4 4 8 4-8 4 8 3-4' },
   [TerrainType.Ice]: { d: 'M-8 5l4-3 1-3 4 1 2-4 5-1M1 0l2 4' },
 };
 
 /**
- * The mark of a ground: grey in a white casing; a crack in ice is white.
+ * How a mark shares its hex with a trench: smaller in the upper half, with
+ * the trench under it.
+ */
+const ABOVE_TRENCH = { lift: 5.5, ground: 0.85, works: 0.62 };
+export const TRENCH_BELOW = 4;
+
+/**
+ * The mark of a ground: grey in a white casing; a crack in ice is white and a
+ * trench amber in dark brown.
  * Rough and rubble are nearly black from level 1 up and from -2 down, and on
  * level rock, where the quiet grey has too little contrast.
  */
@@ -66,6 +78,7 @@ export function GroundMark({
   y,
   level = 0,
   under,
+  aboveTrench,
 }: {
   mark: TerrainType;
   x: number;
@@ -73,6 +86,7 @@ export function GroundMark({
   level?: number;
   /** The fill it lies on. */
   under?: string;
+  aboveTrench?: boolean;
 }): React.ReactElement | null {
   const drawing = MARKS[mark];
   if (!drawing) return null;
@@ -80,19 +94,21 @@ export function GroundMark({
   const quiet = QUIET.has(mark);
   const shaded = level >= 1 || level <= -2 || under === GROUND_COLORS.rock.flat;
   const grey = quiet ? (shaded ? DARK_GREY : QUIET_GREY) : MARK_GREY;
-  const ink = crack ? '#fff' : grey;
+  const trench = mark === TerrainType.Trench;
+  const scale = (quiet ? 0.8 : 1) * (aboveTrench ? ABOVE_TRENCH.ground : 1);
+  const ink = trench ? TERRAIN_COLORS[mark] : crack ? '#fff' : grey;
   return (
     <g
       data-testid={`mark-${mark}`}
-      transform={`translate(${x} ${y})${quiet ? ' scale(0.8)' : ''}`}
+      transform={`translate(${x} ${aboveTrench ? y - ABOVE_TRENCH.lift : y})${scale === 1 ? '' : ` scale(${scale})`}`}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
       <path
         d={drawing.d}
         fill="none"
-        stroke={crack ? '#5b7f99' : '#fff'}
-        strokeWidth={crack ? 2.8 : quiet ? 2 : 3}
+        stroke={trench ? TRENCH_STROKES[0].color : crack ? '#5b7f99' : '#fff'}
+        strokeWidth={trench ? 3.6 : crack ? 2.8 : quiet ? 2 : 3}
       />
       <path
         d={drawing.d}
@@ -107,19 +123,28 @@ export function GroundMark({
 /**
  * Field works, large enough to be told apart on a phone: a rampart is a
  * broad amber bank with its slope hatched, a bunker a black block with a yellow
- * edge and a slit.
+ * edge and a slit, the entrance of a tunnel a violet arch.
  */
 export function WorksMark({
   works,
   x,
   y,
+  aboveTrench,
 }: {
   works: WorksPart;
   x: number;
   y: number;
+  aboveTrench?: boolean;
 }): React.ReactElement {
   return (
-    <g data-testid={`mark-${works}`} transform={`translate(${x} ${y})`}>
+    <g
+      data-testid={`mark-${works}`}
+      transform={
+        aboveTrench
+          ? `translate(${x} ${y - ABOVE_TRENCH.lift}) scale(${ABOVE_TRENCH.works})`
+          : `translate(${x} ${y})`
+      }
+    >
       {works === 'rampart' ? (
         <>
           <path
@@ -136,6 +161,14 @@ export function WorksMark({
             strokeLinecap="round"
           />
         </>
+      ) : works === 'tunnel' ? (
+        <path
+          d="M-8.5 8.5V-1a8.5 8.5 0 0117 0V8.5H3.5V1a3.5 3.5 0 00-7 0V8.5Z"
+          fill={MAP_TUNNEL_PAINT.edge}
+          stroke={MAP_TUNNEL_PAINT.fill}
+          strokeWidth={2.4}
+          strokeLinejoin="round"
+        />
       ) : (
         <>
           <rect

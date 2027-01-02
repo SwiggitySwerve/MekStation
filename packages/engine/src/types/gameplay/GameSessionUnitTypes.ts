@@ -518,9 +518,7 @@ export interface IGameUnit {
    */
   readonly isAirborne?: boolean;
   /**
-   * Optional building occupancy identifier copied into combat state. Explicit
-   * ids allow source-backed physical target declarations only from the same
-   * building.
+   * Copied into combat state, where only stacking reads it. No battle sets it.
    */
   readonly occupiedBuildingId?: string;
   /**

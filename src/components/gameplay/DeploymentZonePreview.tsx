@@ -79,8 +79,8 @@ export interface DeploymentZonePreviewProps {
   disabled?: boolean;
   /** A loaded board file, drawn instead of the preset. */
   board?: IImportedBoard | null;
-  /** Hexes of the board to mark as ramparts, which it holds as height only. */
-  ramparts?: readonly IHexCoordinate[];
+  /** A finished map, drawn as it is instead of the preset or a board. */
+  made?: IHexGrid;
   /** Absent: the map only. Another function draws the start hexes again. */
   startsOn?: StartsOnMap;
   /** What the battle is about; a convoy has a road and its own start rows. */
@@ -233,7 +233,7 @@ export function DeploymentZonePreview({
   onNewMap,
   disabled,
   board,
-  ramparts,
+  made,
   startsOn,
   mission: given,
   hiddenInformation,
@@ -266,6 +266,7 @@ export function DeploymentZonePreview({
   // the spec's "preview updates within the same frame" requirement holds.
   const grid = useMemo(
     () =>
+      made ??
       createEncounterGrid({
         ...storedSize(boardSize),
         terrain: preset,
@@ -274,12 +275,9 @@ export function DeploymentZonePreview({
         mission,
         deployRow: roadRow,
       }),
-    [boardSize, preset, mapNumber, board, mission, roadRow],
+    [made, boardSize, preset, mapNumber, board, mission, roadRow],
   );
-  const picture = useMemo(
-    () => pictureOf(grid, ground, ramparts),
-    [grid, ground, ramparts],
-  );
+  const picture = useMemo(() => pictureOf(grid, ground), [grid, ground]);
   const clear = GROUND_COLORS[ground].flat;
   const zones = useMemo(() => {
     const names = startNames(

@@ -75,7 +75,10 @@ import {
   calculateSemiGuidedTagTargetMovementModifier,
   type ISemiGuidedTagToHitContext,
 } from './semiGuidedTagModifiers';
-import { resolveTargetCoverDefenseModifiers } from './targetCoverDefense';
+import {
+  resolveTargetCoverDefenseModifiers,
+  trenchCoverModifier,
+} from './targetCoverDefense';
 import { calculateChinTurretPivotModifier } from './vehicleModifiers';
 import { calculateWeaponAccuracyModifiers } from './weaponAccuracy';
 
@@ -259,6 +262,7 @@ function collectHeatAndTargetDefenseModifiers({
   target,
   range,
   rangeBracket,
+  weaponId,
 }: IResolvedCalculateToHitInput): IToHitModifierDetail[] {
   const modifiers: IToHitModifierDetail[] = [];
   modifiers.push(
@@ -370,6 +374,10 @@ function collectHeatAndTargetDefenseModifiers({
     targetProne: target.prone,
   });
   modifiers.push(...coverDefense.appliedModifiers);
+  appendModifier(
+    modifiers,
+    trenchCoverModifier(target, weaponId, attacker.weaponType),
+  );
   return modifiers;
 }
 

@@ -978,6 +978,19 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
       });
       return page;
     };
+    /** Keeps the first map from being made until the answer is called. */
+    const holdMap = () => {
+      let letGo = () => {};
+      const held = new Promise<void>((resolve) => (letGo = resolve));
+      const { missionBoard: real } = jest.requireActual<
+        typeof import('@/lib/campaign/encounter/missionBoard')
+      >('@/lib/campaign/encounter/missionBoard');
+      jest.mocked(missionBoard).mockImplementationOnce(async (...asked) => {
+        await held;
+        return real(...asked);
+      });
+      return () => act(async () => letGo());
+    };
     /** The page of the host, whose guest deploys too. */
     const host = async (
       battle: Partial<IContractBattle> = {},
@@ -1057,6 +1070,7 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
 
     it('shows a solo player the map the launch then gets', async () => {
       await solo();
+      const letGo = holdMap();
       await open();
       const panel = screen.getByTestId('mission-site');
       const launch = screen.getByTestId('launch-mission-direct');
@@ -1065,6 +1079,7 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
       expect(screen.getAllByText('Waiting for the map')).toHaveLength(3);
       expect(screen.queryByText(/ready to launch|launch ready/i)).toBeNull();
       expect(within(panel).getByTestId('map-place')).toBeInTheDocument();
+      await letGo();
       await drawn();
       expect(screen.queryByText('Waiting for the map')).toBeNull();
       expect(screen.queryByTestId('map-place')).toBeNull();
@@ -1090,10 +1105,12 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
 
     it('launches the host on the map shown', async () => {
       await host();
+      const letGo = holdMap();
       await open();
       const launch = screen.getByTestId('coop-launch-mission');
       expect(launch).toBeDisabled();
       expect(screen.getByTestId('coop-settle')).toBeDisabled();
+      await letGo();
       await drawn();
       const panel = screen.getByTestId('coop-mission-ground');
       const { Climate: _, ...fixed } = GALATEA;
