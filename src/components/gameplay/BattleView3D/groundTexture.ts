@@ -81,6 +81,24 @@ function coverage(
   return weight * weight * (3 - 2 * weight);
 }
 
+/** Scans just the interior of this prism. A half-open span covers shared
+ * boundaries exactly once, including when the hex is far from the origin. */
+function eachRow(
+  image: IGroundTexture,
+  { world }: IBoardHex3D,
+  paint: (row: number, start: number, end: number) => void,
+): void {
+  const { scale } = image;
+  const cx = (world.x - image.x) * scale;
+  const cz = (world.z - image.z) * scale;
+  const last = Math.ceil(cz + APOTHEM * scale - 0.5);
+  for (let j = Math.ceil(cz - APOTHEM * scale - 0.5); j < last; j++) {
+    const dz = image.z + (j + 0.5) / scale - world.z;
+    const half = (1 - Math.abs(dz) / Math.sqrt(3)) * scale;
+    paint(j, Math.ceil(cx - half - 0.5), Math.ceil(cx + half - 0.5));
+  }
+}
+
 function paintHex(
   image: IGroundTexture,
   board: IBoard3D,
@@ -106,18 +124,10 @@ function paintHex(
     };
   });
   const { width, scale, data } = image;
-  const cx = (world.x - image.x) * scale;
-  const cz = (world.z - image.z) * scale;
-  const first = Math.ceil(cz - APOTHEM * scale - 0.5);
-  const last = Math.ceil(cz + APOTHEM * scale - 0.5);
-  // Scan just the interior of this prism. A half-open span covers shared
-  // boundaries exactly once, including when the hex is far from the origin.
-  for (let j = first; j < last; j++) {
+  eachRow(image, hex, (j, start, end) => {
     const z = image.z + (j + 0.5) / scale;
     const dz = z - world.z;
-    const half = (1 - Math.abs(dz) / Math.sqrt(3)) * scale;
-    const end = Math.ceil(cx + half - 0.5);
-    for (let i = Math.ceil(cx - half - 0.5); i < end; i++) {
+    for (let i = start; i < end; i++) {
       const x = image.x + (i + 0.5) / scale;
       const dx = x - world.x;
       const patch = wash(3.15 * x - 1.4 * z, 3.3 * z + 0.8 * x);
@@ -168,15 +178,46 @@ function paintHex(
       }
       data[offset + 3] = 255;
     }
-  }
+  });
+}
+
+/** One plain colour: in the haze far out no ink would show. */
+function fillHex(image: IGroundTexture, hex: IBoardHex3D): void {
+  const [red, green, blue] = tabletopChannels(hex.surface.fill);
+  eachRow(image, hex, (j, start, end) => {
+    for (let i = start; i < end; i++) {
+      const offset = 4 * (i + j * image.width);
+      image.data[offset] = red;
+      image.data[offset + 1] = green;
+      image.data[offset + 2] = blue;
+      image.data[offset + 3] = 255;
+    }
+  });
 }
 
 export function paintGround(
   board: IBoard3D,
   maxTextureSize = 2048,
-  detail = TEXELS_PER_RADIUS,
 ): IGroundTexture {
-  const image = blank(board, Math.min(maxTextureSize, 2048), detail);
+  const image = blank(board, Math.min(maxTextureSize, 2048), TEXELS_PER_RADIUS);
   for (const hex of board.hexes) paintHex(image, board, hex);
+  return image;
+}
+
+/** Texels per hex radius of the land past the edge, which lies in haze. */
+const LAND_TEXELS = 10;
+/** Rings of that land whose ground has more than its plain colour. */
+const INKED_RINGS = 6;
+
+/** The same paint for the land past the edge, with less detail further out. */
+export function paintLand(
+  land: IBoard3D,
+  maxTextureSize: number,
+): IGroundTexture {
+  const image = blank(land, Math.min(maxTextureSize, 2048), LAND_TEXELS);
+  land.hexes.forEach((hex, i) => {
+    if (land.beyond.cells[i].ring <= INKED_RINGS) paintHex(image, land, hex);
+    else fillHex(image, hex);
+  });
   return image;
 }

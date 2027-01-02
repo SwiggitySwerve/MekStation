@@ -18,14 +18,12 @@ import { beyondProps } from './beyondMaterial';
 import { landBoard3D, type IBoard3D } from './boardGeometry';
 import { edgeLine, landBlocks, landFloor } from './edgeGeometry';
 import { groundMaterials } from './groundMaterial';
-import { paintGround } from './groundTexture';
+import { paintLand } from './groundTexture';
 
 export const LAND_MESH_NAME = 'battle-view-3d-land';
 
 const prism = new THREE.CylinderGeometry(1, 1, 1, 6, 1, false, Math.PI / 2);
 
-/** Texels per hex radius: less than the board, the land lies in haze. */
-const LAND_DETAIL = 12;
 const DRY = new THREE.Color(1, 1, 1);
 /** Water over its bed, as the board's two layers come out together. */
 const WET = new THREE.Color(0.81, 0.85, 0.875);
@@ -43,7 +41,7 @@ export function LandBeyond({
   const blocks = useMemo(() => landBlocks(land), [land]);
   const fade = useMemo(() => beyondProps(land.beyond), [land]);
   const materials = useMemo(
-    () => groundMaterials(paintGround(land, limit, LAND_DETAIL), land.beyond),
+    () => groundMaterials(paintLand(land, limit), land.beyond),
     [land, limit],
   );
   useLayoutEffect(

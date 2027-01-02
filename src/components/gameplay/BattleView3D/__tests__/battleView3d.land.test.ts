@@ -5,6 +5,7 @@ import { TerrainType } from '@/types/gameplay';
 import { hexNeighbors, coordToKey } from '@/utils/gameplay/hexMath';
 
 import { generateHexesInRadius } from '../../HexMapDisplay/renderHelpers';
+import { tabletopHex } from '../../tabletop/tabletopColor';
 import {
   buildBoard3D,
   hexToWorld,
@@ -12,6 +13,7 @@ import {
   renderedTop,
 } from '../battleView3d.model';
 import { edgeLine, landBlocks } from '../edgeGeometry';
+import { paintLand } from '../groundTexture';
 
 const RADIUS = 6;
 const ground = (
@@ -129,4 +131,32 @@ it('leaves the frame of the camera to the board', () => {
   );
   expect(board.extent).toBe(furthest);
   expect(board.hexes).toHaveLength(generateHexesInRadius(RADIUS).length);
+});
+
+it('paints every hex of the land, with ink on the near ones only', () => {
+  const image = paintLand(land, 2048);
+  const inks = new Map<boolean, number>([
+    [true, 0],
+    [false, 0],
+  ]);
+  land.hexes.forEach((hex, i) => {
+    const near = land.beyond.cells[i].ring <= 6;
+    const colours = new Set<string>();
+    for (const [dx, dz] of [
+      [0, 0],
+      [0.4, 0.2],
+      [-0.4, 0.3],
+      [0.1, -0.5],
+    ]) {
+      const x = Math.floor((hex.world.x + dx - image.x) * image.scale);
+      const z = Math.floor((hex.world.z + dz - image.z) * image.scale);
+      const at = 4 * (x + z * image.width);
+      const texel = image.data.slice(at, at + 4);
+      expect(texel[3]).toBe(255);
+      colours.add(tabletopHex([...texel.slice(0, 3)]));
+    }
+    if (!near) expect([...colours]).toEqual([hex.colour]);
+    inks.set(near, inks.get(near)! + Number(colours.size > 1));
+  });
+  expect(inks.get(true)).toBeGreaterThan(50);
 });
