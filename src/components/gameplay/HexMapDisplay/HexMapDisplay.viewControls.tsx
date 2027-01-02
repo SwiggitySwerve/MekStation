@@ -6,11 +6,14 @@
  */
 import React from 'react';
 
+import type { MapIsometricRotationStep } from '@/types/gameplay';
+
 import { AppIcon } from '@/components/ui/AppIcon';
 
 import type { MapView3dToggleState } from './HexMapDisplay.types';
 import type { MapInteractionState } from './useMapInteraction';
 
+import { useNamedBoard } from './BoardDirections';
 import { controlButtonClass } from './HexMapDisplay.controlParts';
 import {
   cameraRotationName,
@@ -21,14 +24,22 @@ import {
   legacyProjectionToggleTarget,
   projectionModeControlAttributes,
 } from './HexMapDisplay.projectionControls';
-import { isIsometricProjection } from './projection';
+import {
+  homeHeading,
+  isIsometricProjection,
+  normalizeRotationStep,
+} from './projection';
 
-/** North needle turned with the camera so map north stays readable. */
+/** The needle points to what the names of the board call north. */
 function CompassNeedle({
-  degrees,
+  step,
 }: {
-  readonly degrees: number;
+  readonly step: MapIsometricRotationStep;
 }): React.ReactElement {
+  const size = useNamedBoard();
+  const degrees = formatIsometricRotationDegrees(
+    normalizeRotationStep(step - (size ? homeHeading(size) : 0)),
+  );
   return (
     <span data-testid="tabletop-compass" data-compass-degrees={degrees}>
       <AppIcon
@@ -153,7 +164,7 @@ export function CameraRotationControls({
         data-isometric-rotation-step={step}
         data-isometric-rotation-degrees={degrees}
       >
-        {tabletop && <CompassNeedle degrees={degrees} />}
+        {tabletop && <CompassNeedle step={step} />}
         <span className={tabletop ? 'hidden lg:inline' : undefined}>
           View {degrees} deg
         </span>

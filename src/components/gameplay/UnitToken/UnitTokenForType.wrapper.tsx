@@ -6,10 +6,17 @@ import type {
 } from '@/components/gameplay/animation/useMovementTween';
 import type { ITabletopProjection } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import type { TacticalAnimation } from '@/stores/useAnimationQueue';
-import type { IGameEvent, IHexCoordinate, IUnitToken } from '@/types/gameplay';
+import type {
+  Facing,
+  IGameEvent,
+  IHexCoordinate,
+  IUnitToken,
+  MapIsometricRotationStep,
+} from '@/types/gameplay';
 
 import { useBattleViewer } from '@/components/gameplay/battleSidesContext';
 import { fogContactFromToken } from '@/components/gameplay/fogVisibility';
+import { FlatUpright } from '@/components/gameplay/HexMapDisplay/TabletopContext';
 import { HEX_SIZE } from '@/constants/hexMap';
 
 import type { IsometricVisibilityRule } from './UnitTokenForType.effects';
@@ -53,6 +60,8 @@ interface UnitTokenWrapperProps {
   readonly projectedDestroyed: boolean;
   /** Null outside the tabletop board. */
   readonly tabletopProjection: ITabletopProjection | null;
+  /** How far a flat board lies turned under the token, in steps. */
+  readonly flatStep: MapIsometricRotationStep;
   readonly projectHex: (hex: IHexCoordinate) => TweenPoint;
   /** How small the token is drawn in a hex that it shares. */
   readonly placeScale?: number;
@@ -82,6 +91,7 @@ export function UnitTokenWrapper({
   visibleToViewer,
   projectedDestroyed,
   tabletopProjection,
+  flatStep,
   projectHex,
   placeScale,
   children,
@@ -115,54 +125,67 @@ export function UnitTokenWrapper({
     return (
       <g {...wrapperProps}>
         <title>{tokenAriaLabel}</title>
-        {pickArea}
-        {badges}
-        <UnknownContactSymbol
-          token={token}
-          destroyed={lastKnown !== null && projectedDestroyed}
-          observedFacing={
-            lastKnown && !tabletopProjection ? lastKnown.facing : null
-          }
-          upright={tabletopProjection?.upright}
-        />
+        <FlatUpright x={0} y={0}>
+          {pickArea}
+          {badges}
+          <UnknownContactSymbol
+            token={token}
+            destroyed={lastKnown !== null && projectedDestroyed}
+            observedFacing={
+              lastKnown && !tabletopProjection
+                ? (((lastKnown.facing + flatStep) % 6) as Facing)
+                : null
+            }
+            upright={tabletopProjection?.upright}
+          />
+        </FlatUpright>
       </g>
     );
   }
 
   return (
     <>
-      {renderJumpArc(token, viewer, movementAnimation, tween, projectHex)}
+      {renderJumpArc(
+        token,
+        viewer,
+        movementAnimation,
+        tween,
+        projectHex,
+        flatStep,
+      )}
       <g {...wrapperProps}>
         <title>{tokenAriaLabel}</title>
-        {pickArea}
-        <TokenVisualEffects
-          token={token}
-          events={events}
-          thermalVisualState={thermalVisualState}
-        >
-          <>
-            {badges}
-            {children}
-            <TokenStatusMarkers token={renderToken} />
-            <BattleArmorPassengerBadges
-              hostToken={renderToken}
-              displayPosition={displayPosition}
-              allTokens={allTokens}
-              events={events}
-              allEvents={allEvents}
-              electedSpotters={electedSpotters}
-              onClick={onClick}
-              onDoubleClick={onDoubleClick}
-            />
-            {tabletopProjection && movementAnimation && (
-              <TabletopMovingHeading
-                unitId={token.unitId}
-                facing={tween.facing}
-                projection={tabletopProjection}
+        <FlatUpright x={0} y={0}>
+          {pickArea}
+          <TokenVisualEffects
+            token={token}
+            events={events}
+            thermalVisualState={thermalVisualState}
+          >
+            <>
+              {badges}
+              {children}
+              <TokenStatusMarkers token={renderToken} />
+              <BattleArmorPassengerBadges
+                hostToken={renderToken}
+                displayPosition={displayPosition}
+                allTokens={allTokens}
+                events={events}
+                allEvents={allEvents}
+                electedSpotters={electedSpotters}
+                onClick={onClick}
+                onDoubleClick={onDoubleClick}
               />
-            )}
-          </>
-        </TokenVisualEffects>
+              {tabletopProjection && movementAnimation && (
+                <TabletopMovingHeading
+                  unitId={token.unitId}
+                  facing={tween.facing}
+                  projection={tabletopProjection}
+                />
+              )}
+            </>
+          </TokenVisualEffects>
+        </FlatUpright>
       </g>
     </>
   );

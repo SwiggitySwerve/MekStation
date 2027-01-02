@@ -411,16 +411,21 @@ async function chooseShapedMap(
   page: Page,
   phone: boolean,
   shape: 'Long' | 'Wide' = 'Long',
-  landform: 'Valley' | 'Mountain Side' = 'Valley',
+  landform: 'Valley' | 'Mountain Side' | 'Canyon' = 'Valley',
 ): Promise<Locator> {
   await page.goto('/gameplay/sandbox');
   await page.getByRole('tab', { name: 'Generated Maps' }).click();
   if (phone) await page.getByRole('button', { name: /^Valley, River/ }).click();
   await page.getByLabel('Map Shape').selectOption(shape);
-  if (landform === 'Mountain Side') {
+  if (landform !== 'Valley') {
     await page.getByRole('combobox', { name: 'Landform' }).click();
     await page.getByRole('option', { name: landform }).click();
+  }
+  if (landform === 'Mountain Side')
     await page.getByLabel('Mountain On').selectOption('Left');
+  if (landform === 'Canyon') {
+    await page.getByLabel('Canyon Runs').selectOption('Across');
+    await page.getByLabel('Floor').selectOption('Wide');
   }
   await expect(
     page.getByText(
@@ -526,6 +531,66 @@ for (const { shape, landform, summary, board } of RECTANGLES)
       });
     });
   }
+
+test.describe('a great long map on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('keeps its size over a reload, in the battle and after a reset', async ({
+    page,
+  }) => {
+    const fight = await chooseShapedMap(page, true);
+    const size = page.getByLabel('Size', { exact: true });
+    await size.selectOption('47 × 33');
+    await expect(
+      page.getByText('The forces start 42 hexes apart.'),
+    ).toBeVisible();
+    await expect(fight).toBeEnabled();
+    await page.reload();
+    await page
+      .getByRole('button', { name: /^Valley, River, Long, 47 by 33/ })
+      .click();
+    await expect(size.locator('option:checked')).toHaveText('47 × 33');
+    await expect(fight).toBeEnabled();
+
+    await fight.click();
+    await expect(page.locator('[data-battle-root]')).toBeVisible({
+      timeout: 30_000,
+    });
+    const opened = await boardBattle(page);
+    expect(opened.recorded).toEqual([23, 16]);
+    await sandboxAction(page, 'Reset Battle');
+    await page.getByTestId('sandbox-reset-confirm').click();
+    await expect(battlePanel(page)).toBeHidden();
+    const again = await boardBattle(page);
+    expect(again.recorded).toEqual([23, 16]);
+    expect(again.positions).toEqual(opened.positions);
+  });
+});
+
+test.describe('a canyon on a long map on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('runs as chosen after a reload and in the battle', async ({ page }) => {
+    const fight = await chooseShapedMap(page, true, 'Long', 'Canyon');
+    const summary = page.getByRole('button', {
+      name: /Canyon, .*, Long, Across, Wide Floor$/,
+    });
+    await expect(summary).toBeVisible();
+    await page.reload();
+    await summary.click();
+    await expect(page.getByLabel('Canyon Runs')).toHaveValue('across');
+    await expect(page.getByLabel('Floor')).toHaveValue('wide');
+    await expect(fight).toBeEnabled();
+    await fight.click();
+    await expect(page.locator('[data-battle-root]')).toBeVisible({
+      timeout: 30_000,
+    });
+    expect(await boardBattle(page)).toMatchObject({
+      recorded: [19, 11],
+      drawn: 877,
+    });
+  });
+});
 
 for (const [width, height, hasTouch] of WINDOWS) {
   test.describe(`directions of a long map at ${width} x ${height}`, () => {

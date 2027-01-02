@@ -9,7 +9,11 @@ import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
 import { BattlefieldPicture } from '@/components/gameplay/BattlefieldPicture';
 import { frameOf } from '@/components/gameplay/battlefieldPicture.geometry';
 import { useLaidOutSize } from '@/components/gameplay/battlefieldPicture.starts';
-import { WORKS_LABELS } from '@/components/gameplay/mapPicker/MapSiteForm';
+import {
+  canyonNames,
+  rectangleName,
+  WORKS_LABELS,
+} from '@/components/gameplay/mapPicker/MapSiteForm';
 import { heightWarningOf } from '@/components/gameplay/mapPicker/openingWords';
 import { Button, Disclosure, Select } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -43,7 +47,16 @@ const nameOf = ({
   works,
 }: IBattlefieldRecipe): string => {
   const shape = shapeOf({ radius, halfWidth });
-  return `Map ${seed}, ${titleWords(site.landform)}, ${titleWords(site.water)}, ${shape === 'hexagon' ? `Radius ${radius}` : titleWords(shape)}${works ? `, ${WORKS_LABELS[works.kind]}` : ''}`;
+  return [
+    `Map ${seed}`,
+    titleWords(site.landform),
+    titleWords(site.water),
+    shape === 'hexagon'
+      ? `Radius ${radius}`
+      : rectangleName({ radius, halfWidth }),
+    ...canyonNames(site),
+    ...(works ? [WORKS_LABELS[works.kind]] : []),
+  ].join(', ');
 };
 
 function ComparedMap({

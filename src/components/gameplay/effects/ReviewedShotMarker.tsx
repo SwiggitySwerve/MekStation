@@ -77,6 +77,7 @@ export function ReviewedShotMarker({
   // the map. Keep the short pointer below the same outline the names avoid.
   const model =
     projection &&
+    !projection.flat &&
     roll &&
     !outcome.coverDamage &&
     !target.isDestroyed &&

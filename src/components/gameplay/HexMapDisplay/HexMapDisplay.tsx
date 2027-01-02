@@ -56,7 +56,10 @@ import {
 } from './HexMapDisplay.tabletop';
 import { MapHtmlOverlays } from './HexMapDisplay.tooltips';
 import { TerrainPatternDefs } from './Overlays.patternDefs';
-import { BoardProjectionProvider } from './TabletopContext';
+import {
+  BoardProjectionProvider,
+  ElevationOriginContext,
+} from './TabletopContext';
 import { useMapMenuTrigger } from './useMapMenuTrigger';
 import { useTabletopCursor } from './useTabletopCursor';
 
@@ -180,6 +183,7 @@ function HexMapBoard(
     renderedHexes,
     interaction,
     hoveredHex,
+    tokens,
     isIsometricView,
   );
   // The largest layer by far. The same element for the same cells lets a
@@ -332,7 +336,9 @@ function HexMapBoard(
                   }
                 />
               ) : (
-                hexLayer
+                <ElevationOriginContext.Provider value={board.elevationOrigin}>
+                  {hexLayer}
+                </ElevationOriginContext.Provider>
               )}
 
               <MapSightLayers

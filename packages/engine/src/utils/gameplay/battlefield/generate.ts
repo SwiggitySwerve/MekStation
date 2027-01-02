@@ -37,6 +37,7 @@ import { canMake, sizeRefusal, worksRefusal } from './pairs';
 import { layOutSettlement } from './settlement';
 import { type ISettlementWork, newWork } from './settlement/site';
 import { ridgeFaults } from './shapes/mountains';
+import { clearPillars } from './slopes';
 import { isLake, waterFaults } from './water';
 import { digTrenches, layWorks } from './works';
 
@@ -148,6 +149,8 @@ function tryOf(
     faults: () => {
       openLanes(draft);
       joinRows(draft);
+      // A lane through the walls may leave a hex of them standing alone.
+      if (draft.walls && size.halfWidth !== undefined) clearPillars(draft);
       // Roads and houses draw from their own stream and share one network.
       work = newWork(draft, stream(SETTLEMENT));
       const drivable = convoy && layConvoyRoad(work, convoy);

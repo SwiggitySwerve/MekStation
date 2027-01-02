@@ -12,6 +12,7 @@ import {
   type IBattlefieldBoard,
   cheapestWay,
   hexGap,
+  isGreat,
   nearestTo,
   rowBeside,
   noiseField,
@@ -375,26 +376,37 @@ function cutRiver(
         draft.depth[i] = 2;
 }
 
+/** Hexes from end to end of a stretch of river on a great board. */
+const GREAT_STRETCH = 26;
+/** Hexes from ford to ford along a river of a great board. */
+const GREAT_FORDS_APART = 12;
+
 /**
  * How often the breadth of the board goes into the rows a river runs over: 1
- * on every hexagon, 2 for a river that runs the length of a long board. So many
- * side streams it may have, and twice as many fords besides the middle one.
+ * on every hexagon, 2 for a river that runs the length of a long board. A river
+ * of a great board has one for every 26 hexes from end to end. So many
+ * side streams it may have, and twice as many fords besides the middle one; on
+ * a great board fords lie along all of it.
  */
-function stretches(
-  { r, halfWide }: IBattlefieldBoard,
-  line: readonly number[],
-): number {
-  const rows = Math.abs(r[line.at(-1)!]! - r[line[0]!]!);
-  return Math.max(1, Math.round(rows / (2 * halfWide)));
+function stretches(board: IBattlefieldBoard, line: readonly number[]): number {
+  const from = line[0]!;
+  const to = line.at(-1)!;
+  const share = isGreat(board)
+    ? hexGap(board, from, to) / GREAT_STRETCH
+    : Math.abs(board.r[to]! - board.r[from]!) / (2 * board.halfWide);
+  return Math.max(1, Math.round(share));
 }
 
 /**
  * Up to three fords in the part of the map where the battle is, and two more
- * for each further stretch of the river.
+ * for each further stretch of the river; on a great board one for every 12
+ * hexes from end to end, as its river winds through more of the battle.
  */
 function addFords(draft: IBattlefieldDraft, line: readonly number[]): void {
   const { board, random } = draft;
-  const apart = Math.max(6, Math.floor(board.halfWide * 0.7));
+  const apart = isGreat(board)
+    ? GREAT_FORDS_APART
+    : Math.max(6, Math.floor(board.halfWide * 0.7));
   const middle = line.reduce(
     (best, i, at) =>
       hexGap(board, i, nearestTo(board, 0, 0)) <
@@ -404,7 +416,10 @@ function addFords(draft: IBattlefieldDraft, line: readonly number[]): void {
     0,
   );
   const first = middle + random.nextInt(5) - 2;
-  const aside = range(stretches(board, line)).flatMap((n) => [
+  const pairs = isGreat(board)
+    ? Math.ceil(line.length / apart)
+    : stretches(board, line);
+  const aside = range(pairs).flatMap((n) => [
     first - (n + 1) * apart,
     first + (n + 1) * apart,
   ]);
@@ -508,7 +523,10 @@ export function rivers(draft: IBattlefieldDraft): void {
   const main = draft.rivers[0];
   // A range may leave no spring.
   if (!main) return;
-  const broad = board.halfWide <= 8 ? 0.2 : board.halfWide <= 12 ? 0.6 : 1;
+  // Between walls on a rectangle it stays narrow, so that banks are left.
+  const walled = draft.walls && board.size.halfWidth !== undefined;
+  const broad =
+    board.halfWide <= 8 || walled ? 0.2 : board.halfWide <= 12 ? 0.6 : 1;
   // A canyon's river lies level: a fall raises the ground beside it hex by hex,
   // which would break the ravines into steps no unit climbs.
   const surface = !flatFloor

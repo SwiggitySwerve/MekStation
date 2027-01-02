@@ -78,8 +78,9 @@ function ContactShadow({
   const at = projectTabletopVertex(prop.x, prop.y, 0, step);
   const r = prop.radius * (isBoxProp(prop) ? 1.08 : 1.12);
   return (
-    <use
-      href={`#${SCENERY_SHADOW_ID}`}
+    <circle
+      r={1}
+      fill={`url(#${SCENERY_SHADOW_ID})`}
       transform={`translate(${n(at.x + prop.radius * 0.22)} ${n(at.y + prop.radius * 0.1)}) scale(${n(r)} ${n(r * TABLETOP_DEPTH)})`}
     />
   );

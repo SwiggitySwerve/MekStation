@@ -42,6 +42,8 @@ export interface HexMapDisplayState {
   readonly hexGrid: ReturnType<typeof useHexGrid>;
   readonly selectedToken: IUnitToken | null;
   readonly selectedUnitPosition: IHexCoordinate | null;
+  /** The level the chosen unit stands on. */
+  readonly elevationOrigin: number | undefined;
   readonly planningMovement: boolean;
   readonly movementAnimationsByUnit: ReturnType<
     typeof useMovementAnimationsByUnit

@@ -5,7 +5,7 @@
  *   node_modules/.bin/tsx scripts/battlefield/check-maps.ts --landform hills \
  *     --water lake --radius 8,12 --seeds 1000 --from 1 --rows hidden
  *
- * `--shape long` checks a rectangle in place of hexagons of a `--radius`.
+ * `--shape long` (or `wide`, `greatLong`, `greatWide`) checks a rectangle in place of hexagons of a `--radius`.
  *
  * Each seed has its own site, drawn without a planet, of the climate (`--climate frozen`, temperate unless asked) and
  * the landform; the waters are those of the climate that can be made of the landform. With `--settlement town` the maps

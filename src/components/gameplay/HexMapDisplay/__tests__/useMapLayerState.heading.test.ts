@@ -27,6 +27,15 @@ it('distinguishes a pending fit from a player turn as the phone changes orientat
   expect(state().manualHeading).toBe(true);
 });
 
+it('shows the flat view at its own heading, whatever the player turns', () => {
+  const { result } = renderHook(() => useMapLayerState('topDown', 1));
+  const { layers } = result.current;
+  act(() => layers.rotateIsometricRight());
+  expect(result.current.layers.isometricRotationStep).toBe(1);
+  act(() => layers.setProjectionMode('isometric2d'));
+  expect(result.current.layers.isometricRotationStep).toBe(2);
+});
+
 it('uses the phase default until the player explicitly chooses firing arcs', () => {
   const { result, rerender } = renderHook(
     (show: boolean) => useMapLayerState('tabletop', 0, undefined, show),

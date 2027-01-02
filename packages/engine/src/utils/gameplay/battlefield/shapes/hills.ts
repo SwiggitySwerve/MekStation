@@ -1,6 +1,7 @@
 /** The shape of hill country. */
 import { startRowOf } from '@/utils/gameplay/deployRows';
 
+import { type IBattlefieldBoard, isGreat } from '../board';
 import { type IBattlefieldDraft, between, clamp, grows, pick } from '../draft';
 import { ACROSS_THE_FIELD, addHills, addNoise, steepParts } from './shapeTools';
 
@@ -41,8 +42,22 @@ function ridges(draft: IBattlefieldDraft): void {
   }
 }
 
+/** Hexes of a great board for each of its hills: 919 have 14. */
+const HEXES_A_HILL = 65;
+
+/** How many hills a board has, an even number, as they stand in pairs. */
+const hillsOn = (board: IBattlefieldBoard): number =>
+  isGreat(board)
+    ? 2 * Math.round(board.count / HEXES_A_HILL / 2)
+    : board.sizeClass <= 8
+      ? 4
+      : board.sizeClass <= 12
+        ? 8
+        : 14;
+
 /**
- * Raises 4, 8 or 14 hills by the size of the board, in pairs on opposite sides
+ * Raises 4, 8 or 14 hills by the size of the board, and by its area on a great
+ * one, in pairs on opposite sides
  * of the middle and adds noise. Dry hills where nothing to speak of grows get
  * ridges to cut the sight. Lets patches be two levels steep.
  */
@@ -50,7 +65,7 @@ export function hills(draft: IBattlefieldDraft): void {
   const { board, site } = draft;
   addHills(
     draft,
-    board.sizeClass <= 8 ? 4 : board.sizeClass <= 12 ? 8 : 14,
+    hillsOn(board),
     2 + site.relief * 3.5,
     board.sizeClass <= 8 ? 3.5 : 4.5,
   );

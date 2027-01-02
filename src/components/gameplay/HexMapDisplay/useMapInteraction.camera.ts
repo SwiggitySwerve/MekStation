@@ -10,9 +10,10 @@ import {
   MECH_SPRITE_DIAMETER,
 } from '@/constants/hexMap';
 import { type IBoardSize, boardHexes } from '@/utils/gameplay/boardShape';
+import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 
 import { TABLETOP_PLINTH_DEPTH } from '../tabletop/TabletopTile.model';
-import { TABLETOP_DEPTH } from './projection';
+import { homeHeading, rotateAxialCamera, TABLETOP_DEPTH } from './projection';
 import {
   COMPACT_ZOOM_MAX,
   ZOOM_MAX,
@@ -55,22 +56,30 @@ export function clamp(value: number, min: number, max: number): number {
 }
 
 /**
- * How far the centres of the outer hexes lie from the middle of the unturned
- * board, across and down. Both are the radius on a hexagon.
+ * How far the centres of the outer hexes lie from the middle of the board,
+ * across and down, on the ground turned by `step`. Both are the radius on a
+ * hexagon.
  */
-export function boardReach(size: IBoardSize): CameraPoint {
+export function boardReach(
+  size: IBoardSize,
+  step: MapIsometricRotationStep = 0,
+): CameraPoint {
   let columns = 0;
   let rows = 0;
-  for (const { q, r } of boardHexes(size)) {
+  for (const hex of boardHexes(size)) {
+    const { q, r } = rotateAxialCamera(hex, step);
     columns = Math.max(columns, Math.abs(q));
     rows = Math.max(rows, Math.abs(r + q / 2));
   }
   return { x: columns * HEX_WIDTH * 0.75, y: rows * HEX_HEIGHT };
 }
 
-export function buildMapViewBox(size: IBoardSize): ViewBox {
+export function buildMapViewBox(
+  size: IBoardSize,
+  step: MapIsometricRotationStep = 0,
+): ViewBox {
   const padding = HEX_SIZE * 2;
-  const reach = boardReach(size);
+  const reach = boardReach(size, step);
   const minX = -reach.x - padding;
   const maxX = reach.x + padding;
   const minY = -reach.y - padding;
@@ -82,6 +91,20 @@ export function buildMapViewBox(size: IBoardSize): ViewBox {
     height: maxY - minY,
   };
 }
+
+const LONG_VIEW = buildMapViewBox(RECTANGLE_SIZES.long);
+const LONG_FLAT_VIEW = buildMapViewBox(
+  RECTANGLE_SIZES.long,
+  homeHeading(RECTANGLE_SIZES.long),
+);
+
+/**
+ * How many times further a board zooms in than others, for its box and that of
+ * Long in the same view. Zoom 1 shows the whole board, so on one larger than
+ * Long the same limit would leave a hex smaller.
+ */
+const furtherZoom = ({ width, height }: ViewBox, long: ViewBox): number =>
+  Math.max(1, width / long.width, height / long.height);
 
 export function clampPanToViewBox(
   next: CameraPoint,
@@ -129,11 +152,49 @@ export const IDENTITY_SCREEN_TRANSFORM: ScreenTransform = {
 };
 
 /** Screen px per world unit of `viewBox` in a box of `size` px (xMidYMid meet). */
-function fitScale(
+export function fitScale(
   viewBox: ViewBox,
   size: { readonly width: number; readonly height: number },
 ): number {
   return Math.min(size.width / viewBox.width, size.height / viewBox.height);
+}
+
+export interface IZoomRange {
+  readonly min: number;
+  readonly max: number;
+}
+
+/** The boxes of a board's views: one and the same unless the flat view turns it. */
+export interface IViewBoxes {
+  readonly raised: ViewBox;
+  readonly flat: ViewBox;
+}
+
+/**
+ * The zooms the drawn box may take, at a limit for boards up to Long. The ends
+ * of both views lie at one size on the screen, the closest and the furthest
+ * either allows, so a change of view keeps both. Before the map is laid out
+ * the boxes count as drawn at one scale.
+ */
+export function zoomRange(
+  drawn: ViewBox,
+  { raised, flat }: IViewBoxes,
+  limit: number,
+  viewport: { readonly width: number; readonly height: number } | null,
+): IZoomRange {
+  const drawnScale = viewport ? fitScale(drawn, viewport) : 0;
+  const ratio = (box: ViewBox) =>
+    viewport && drawnScale > 0 ? fitScale(box, viewport) / drawnScale : 1;
+  const long = flat === raised ? LONG_VIEW : LONG_FLAT_VIEW;
+  return {
+    min: ZOOM_MIN * Math.min(ratio(raised), ratio(flat)),
+    max:
+      limit *
+      Math.max(
+        furtherZoom(raised, LONG_VIEW) * ratio(raised),
+        furtherZoom(flat, long) * ratio(flat),
+      ),
+  };
 }
 
 /**

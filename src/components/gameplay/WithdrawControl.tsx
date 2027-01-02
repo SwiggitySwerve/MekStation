@@ -17,7 +17,7 @@ import {
 } from './compactBattle/BattleWindow';
 import mapStyles from './compactBattle/MapTools.module.css';
 import { useBoardDirections } from './HexMapDisplay/BoardDirections';
-import { edgeName, quarterTurns } from './HexMapDisplay/projection';
+import { edgeName, edgeQuarterTurns } from './HexMapDisplay/projection';
 import { compactMapName } from './tabletop/labelNames';
 
 const COMPASS = [
@@ -48,7 +48,7 @@ function WithdrawalPad({
 }): React.ReactElement {
   const { step = 0 } = useBoardDirections();
   // Snap the camera's yaw, independent of tilt.
-  const quarter = quarterTurns(step);
+  const quarter = edgeQuarterTurns(step, size);
   const at = (slot: number) => COMPASS[(((slot - quarter) % 4) + 4) % 4];
   const group = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {

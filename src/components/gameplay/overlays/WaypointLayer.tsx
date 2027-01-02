@@ -91,9 +91,10 @@ function RouteHeading({
   readonly y: number;
   readonly size: number;
 }): React.ReactElement {
-  const heading = projection
-    ? tabletopHeadingDegrees(facing, projection.rotationStep)
-    : facingToAngle(facing);
+  const heading =
+    projection && !projection.flat
+      ? tabletopHeadingDegrees(facing, projection.rotationStep)
+      : facingToAngle(facing) + 60 * (projection?.rotationStep ?? 0);
   return (
     <polygon
       data-route-facing={facing}

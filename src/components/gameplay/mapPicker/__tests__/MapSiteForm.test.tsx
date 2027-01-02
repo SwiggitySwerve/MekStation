@@ -155,9 +155,7 @@ it('makes the map long and a hexagon again, both numbers at once', () => {
   choose('Map Shape', 'long');
   expect(last()).toEqual(LONG);
   expect(screen.getByText('The forces start 34 hexes apart.')).toBeVisible();
-  // There is one long size, so there is nothing to choose.
-  expect(screen.queryByLabelText('Size')).toBeNull();
-  expect(screen.getByText('39 by 23 Hexes')).toBeVisible();
+  expect(field('Size')).toHaveDisplayValue('39 × 23');
   expect(line('Valley, River, Long')).toBeInTheDocument();
   // Another number, woods and water keep the shape.
   choose('Map Number', '7');
@@ -201,17 +199,61 @@ it('makes the map wide and names its size, the longer side first', () => {
   choose('Map Shape', 'wide');
   expect(last()).toMatchObject({ radius: 10, halfWidth: 20 });
   expect(screen.getByText('The forces start 16 hexes apart.')).toBeVisible();
-  expect(screen.getByText('41 by 21 Hexes')).toBeVisible();
+  expect(field('Size')).toHaveDisplayValue('41 × 21');
   expect(line('Valley, River, Wide')).toBeInTheDocument();
 });
 
-it('gives up the landform for a long map and says so', () => {
-  render(<Form shapes first={made({ landform: 'canyon' })} />);
+const sizesOffered = () =>
+  Array.from(field('Size').querySelectorAll('option'), (o) => o.textContent);
+
+it('offers two sizes of a long and of a wide map, and keeps the one chosen', () => {
+  render(<Form shapes />);
   choose('Map Shape', 'long');
-  expect(last().site.landform).not.toBe('canyon');
+  expect(sizesOffered()).toEqual(['39 × 23', '47 × 33']);
+  // Read out, the short text keeps its words.
+  expect(
+    screen.getByRole('option', { name: '47 by 33 Hexes' }),
+  ).toHaveTextContent('47 × 33');
+  choose('Size', '23');
+  const GREAT_LONG = { radius: 23, halfWidth: 16 };
+  expect(last()).toMatchObject({ seed: 1, ...GREAT_LONG });
+  expect(screen.getByText('The forces start 42 hexes apart.')).toBeVisible();
+  // No new word for the shape: the size says it.
+  expect(field('Map Shape')).toHaveValue('long');
+  expect(line('Valley, River, Long, 47 by 33 Hexes')).toBeInTheDocument();
+  // Another number, woods and landform keep the size.
+  choose('Map Number', '7');
+  choose('Woods', 'more');
+  pick('Landform', 'Mountain Side');
+  expect(last()).toMatchObject({ seed: 7, ...GREAT_LONG });
+  // The other shape is as large, and back again.
+  choose('Map Shape', 'wide');
+  expect(last()).toMatchObject({ seed: 7, radius: 12, halfWidth: 30 });
+  expect(sizesOffered()).toEqual(['41 × 21', '61 × 25']);
+  expect(screen.getByText('The forces start 20 hexes apart.')).toBeVisible();
+  choose('Map Shape', 'long');
+  expect(last()).toMatchObject(GREAT_LONG);
+  // A hexagon has no great size, so the step is not kept over one.
+  choose('Map Shape', 'hexagon');
+  choose('Map Shape', 'wide');
+  expect(last()).toMatchObject({ radius: 10, halfWidth: 20 });
+});
+
+it('takes the code of a great map', () => {
+  render(<Form shapes />);
+  const great = { ...FIRST, radius: 12, halfWidth: 30 } as const;
+  useMapCode(recipeText(great));
+  expect(last()).toEqual(great);
+  expect(field('Size')).toHaveDisplayValue('61 × 25');
+});
+
+it('gives up the landform for a long map and says so', () => {
+  render(<Form shapes first={made({ landform: 'mountains' })} />);
+  choose('Map Shape', 'long');
+  expect(last().site.landform).not.toBe('mountains');
   expect(
     screen.getByText(
-      'Canyon dropped: a long or wide map cannot be a canyon yet.',
+      'Mountains dropped: a long or wide map cannot be mountains yet.',
     ),
   ).toBeVisible();
 });
@@ -325,11 +367,58 @@ describe('a mountain side', () => {
   });
 });
 
+describe('a canyon', () => {
+  it('asks how it runs and for its floor on a rectangle only', () => {
+    render(<Form shapes first={made({ landform: 'canyon' })} />);
+    expect(screen.queryByLabelText('Canyon Runs')).toBeNull();
+    expect(screen.queryByLabelText('Floor')).toBeNull();
+    choose('Map Shape', 'long');
+    expect(last().site.landform).toBe('canyon');
+    expect(field('Canyon Runs')).toHaveDisplayValue('Along');
+    expect(
+      screen.getByText('The canyon runs from one force to the other.'),
+    ).toBeInTheDocument();
+    expect(field('Floor')).toHaveDisplayValue('Narrow');
+    expect(field('Hills')).toBeEnabled();
+    choose('Map Shape', 'wide');
+    expect(field('Canyon Runs')).toHaveDisplayValue('Across');
+    expect(
+      screen.getByText('The canyon lies between the two forces.'),
+    ).toBeInTheDocument();
+    pick('Landform', 'Hills');
+    expect(screen.queryByLabelText('Canyon Runs')).toBeNull();
+  });
+
+  it('hands on what was chosen, and the folded line names it', () => {
+    render(<Form shapes first={made({ landform: 'canyon' })} />);
+    choose('Map Shape', 'long');
+    pick('Water', 'River');
+    choose('Canyon Runs', 'across');
+    choose('Floor', 'wide');
+    expect(last().site).toMatchObject({
+      canyonRuns: 'across',
+      canyonFloor: 'wide',
+    });
+    expect(
+      screen.getByRole('button', {
+        name: /Canyon, River, Long, Across, Wide Floor$/,
+      }),
+    ).toBeInTheDocument();
+    choose('Floor', 'narrow');
+    choose('Canyon Runs', 'along');
+    expect(last().site).not.toHaveProperty('canyonRuns');
+    expect(last().site).not.toHaveProperty('canyonFloor');
+    // Back at the usual way of this shape, so the next one has its own.
+    choose('Map Shape', 'wide');
+    expect(field('Canyon Runs')).toHaveDisplayValue('Across');
+  });
+});
+
 it('offers no shape, and takes no code of a rectangle, unless the page does', () => {
   render(<Form />);
   expect(screen.queryByLabelText('Map Shape')).toBeNull();
   expect(screen.queryByText(/hexes apart/)).toBeNull();
-  for (const shape of ['long', 'wide'] as const)
+  for (const shape of ['long', 'wide', 'greatLong', 'greatWide'] as const)
     for (const landform of ['valley', 'mountain_side'] as const) {
       const size = RECTANGLE_SIZES[shape];
       const { recipe } = changeSite({ recipe: FIRST }, undefined, {

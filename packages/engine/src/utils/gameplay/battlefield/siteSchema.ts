@@ -9,6 +9,8 @@ import type { IBattleSite } from '@/types/campaign/ContractBattle';
 import {
   type ISiteProfile,
   BUILDING_STYLES,
+  CANYON_FLOORS,
+  CANYON_RUNS,
   LANDFORMS,
   LATITUDES,
   MOUNTAIN_FLANKS,
@@ -52,10 +54,18 @@ const siteValues = {
     )
     .max(20),
   mountainOn: z.enum(MOUNTAIN_FLANKS).optional(),
+  canyonRuns: z.enum(CANYON_RUNS).optional(),
+  canyonFloor: z.enum(CANYON_FLOORS).optional(),
   settlement: z.enum(SETTLEMENTS),
   style: z.enum(BUILDING_STYLES),
   airless: z.boolean(),
 };
+
+/**
+ * A rule of a site or a recipe that a map code may break though it is whole.
+ * `readRecipe` shows the player the sentence.
+ */
+export const toldAs = (error: string) => ({ error, params: { told: true } });
 
 export const siteProfileSchema: z.ZodType<ISiteProfile> = z
   .strictObject({
@@ -70,6 +80,15 @@ export const siteProfileSchema: z.ZodType<ISiteProfile> = z
   .refine(
     ({ mountainOn, landform }) =>
       mountainOn === undefined || landform === 'mountain_side',
+  )
+  // And only a canyon a way to run and a floor; `recipe.ts` asks its board.
+  .refine(
+    ({ canyonRuns, canyonFloor, landform }) =>
+      (canyonRuns === undefined && canyonFloor === undefined) ||
+      landform === 'canyon',
+    toldAs(
+      'Only a canyon has a direction and a floor to choose. This map code asks for them on another landform.',
+    ),
   );
 
 /** The map number: an unsigned 32-bit integer. */

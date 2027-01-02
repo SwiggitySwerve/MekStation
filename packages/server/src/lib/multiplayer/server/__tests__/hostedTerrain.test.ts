@@ -214,6 +214,10 @@ describe('what the server accepts from the host', () => {
     { mapRadius: 19, mapHalfWidth: 11 },
     { board: { ...lake, radius: 10, halfWidth: 20 }, mapRadius: 10 },
     { mapRadius: 10, mapHalfWidth: 20 },
+    { board: { ...lake, radius: 23, halfWidth: 16 }, mapRadius: 23 },
+    { mapRadius: 23, mapHalfWidth: 16 },
+    { board: { ...lake, radius: 12, halfWidth: 30 }, mapRadius: 12 },
+    { mapRadius: 12, mapHalfWidth: 30 },
   ])('says that a long or wide map is for the sandbox: %j', (config) => {
     const { error } = CreateMultiplayerMatchBodySchema.safeParse({
       layout: '1v1',

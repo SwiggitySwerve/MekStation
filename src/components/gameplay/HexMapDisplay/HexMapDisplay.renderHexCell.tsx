@@ -16,9 +16,11 @@ import type { IsometricTerrainOccluderInfo } from './projection';
 import { HexCell } from './HexCell';
 import { MovementHoverCostBadge } from './HexCell.hoverMovementBadge';
 import { MovementReachBadge } from './HexCell.movementReachBadge';
-import { OverlayUpright } from './Overlays.tabletopAnchor';
-import { hexToPixel } from './renderHelpers';
-import { useTabletopProjection } from './TabletopContext';
+import {
+  overlayHexCenter,
+  OverlayUpright,
+  useOverlayTabletopProjection,
+} from './Overlays.tabletopAnchor';
 
 export interface RenderHexCellInput {
   readonly handleHexClick: (hex: IHexCoordinate) => void;
@@ -36,7 +38,6 @@ export interface RenderHexCellInput {
   readonly showCoordinates: boolean;
   readonly showElevationBadges: boolean;
   readonly showCombatBadges?: boolean;
-  readonly elevationOrigin?: number;
   readonly tacticalMapProjectionLookup: ReadonlyMap<
     string,
     ITacticalMapHexProjection
@@ -92,7 +93,7 @@ export const CompactMovementPrices = React.memo(function CompactMovementPrices({
   /** The heading replaces this chip. Keep its label reservation. */
   readonly destination?: IHexCoordinate | null;
 }): React.ReactElement | null {
-  const tabletop = useTabletopProjection();
+  const projection = useOverlayTabletopProjection();
   // A visible route owns its shaft. Keep the price reservations so unit
   // names do not jump as the pointer moves from one destination to another.
   const crossed = new Set(
@@ -124,8 +125,8 @@ export const CompactMovementPrices = React.memo(function CompactMovementPrices({
         return (
           <OverlayUpright
             key={key}
-            projection={tabletop}
-            anchor={tabletop?.center(hex) ?? hexToPixel(hex)}
+            projection={projection}
+            anchor={overlayHexCenter(projection, hex)}
           >
             {(origin) =>
               cost === undefined ? (
@@ -160,7 +161,6 @@ export function renderHexCell(
     showCoordinates,
     showElevationBadges,
     showCombatBadges,
-    elevationOrigin,
     tacticalMapProjectionLookup,
     terrainLookup,
   }: RenderHexCellInput,
@@ -205,7 +205,6 @@ export function renderHexCell(
       isometricOccluderInfo={isometricOccluderInfo || undefined}
       showCoordinate={showCoordinates}
       showElevationBadge={showElevationBadges}
-      elevationOrigin={showElevationBadges ? elevationOrigin : undefined}
       projectionMode={projectionMode}
       hoverMpCost={previewCost(projection, isHovered, hoverMpCost)}
       isUnreachableHover={

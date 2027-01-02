@@ -5,7 +5,15 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import React from 'react';
 
-import { GameSide } from '@/types/gameplay';
+import type { MapEdge } from '@/types/gameplay/GameSessionStatusEvents';
+
+import { hexToPixel } from '@/constants/hexMap';
+import { GameSide, type MapProjectionMode } from '@/types/gameplay';
+import {
+  boardHexes,
+  stepsToEdge,
+  type IBoardSize,
+} from '@/utils/gameplay/boardShape';
 
 import {
   BattleSurface,
@@ -17,13 +25,27 @@ import {
   BoardDirectionsProvider,
   useMapDirections,
 } from '../HexMapDisplay/BoardDirections';
+import {
+  edgeName,
+  mapDirections,
+  type IBoardDirections,
+} from '../HexMapDisplay/projection';
 import { TabletopProjectionContext } from '../HexMapDisplay/TabletopContext';
 import { createTabletopProjection } from '../HexMapDisplay/tabletopProjection';
 import { deriveLabelNames } from '../tabletop/labelNames';
 import { WithdrawControl, WithdrawDisclosure } from '../WithdrawControl';
 
-function MapCamera({ step, flat }: { step: number; flat: boolean }) {
-  useMapDirections(flat ? 'topDown' : 'tabletop', step, false);
+const EDGES = ['north', 'east', 'south', 'west'] as const;
+
+function MapCamera({
+  step,
+  flat,
+}: {
+  step: number;
+  flat: boolean | MapProjectionMode;
+}) {
+  const mode = flat === true ? 'topDown' : flat || 'tabletop';
+  useMapDirections(mode, step, false);
   return null;
 }
 
@@ -197,7 +219,7 @@ describe('WithdrawControl', () => {
     expect(onDeclare).toHaveBeenCalledWith('u1', 'east');
   });
 
-  it('reads the sibling camera, holds a half-quarter tie and ignores a hidden turn on a flat map', () => {
+  it('reads the sibling camera, holds a half-quarter tie and returns upright on a flat map', () => {
     const onDeclare = jest.fn();
     const battle = (step: number, flat = false) => (
       <BoardDirectionsProvider>
@@ -221,7 +243,8 @@ describe('WithdrawControl', () => {
     }
     rerender(battle(-1));
     expect(north()).toHaveAttribute('data-arm', 'left');
-    rerender(battle(3, true));
+    // The flat view of a hexagon is never turned.
+    rerender(battle(0, true));
     expect(north()).toHaveAttribute('data-arm', 'up');
     expect(north()).toHaveFocus();
     expect(onDeclare).not.toHaveBeenCalled();
@@ -455,6 +478,90 @@ describe('WithdrawControl', () => {
     expect(onDeclare).toHaveBeenCalledTimes(1);
     expect(onDeclare).toHaveBeenCalledWith('u1', 'south');
     expect(screen.queryByTestId('withdraw-disclosure')).not.toBeInTheDocument();
+  });
+
+  describe('on a rectangle', () => {
+    const LONG = { radius: 19, halfWidth: 11 };
+    const WIDE = { radius: 10, halfWidth: 20 };
+    const WAYS = { up: 0, right: 90, down: 180, left: 270 };
+    /** Which way the drawn board ends at an edge, clockwise from up. */
+    const edgeAngle = (
+      edge: MapEdge,
+      size: IBoardSize,
+      view: IBoardDirections,
+    ) => {
+      // The middles of the two rows, or the two sides, nearest to the edge.
+      const side = boardHexes(size).filter(
+        (hex) => stepsToEdge(size, hex, edge) === 0,
+      );
+      const at = side.map((hex) => hexToPixel(hex.q, hex.r));
+      // Along the edge; the outward normal is square to it on the ground.
+      const [a, b] = [at[0]!, at[at.length - 1]!];
+      let normal = { x: -(b.y - a.y), y: b.x - a.x };
+      if (normal.x * a.x + normal.y * a.y < 0)
+        normal = { x: -normal.x, y: -normal.y };
+      const p = view.project(normal);
+      return ((Math.atan2(p.x, -p.y) * 180) / Math.PI + 360) % 360;
+    };
+    const gap = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
+
+    it.each(
+      [LONG, WIDE].flatMap((size) =>
+        (['tabletop', 'isometric2d', 'topDown'] as const).flatMap((mode) =>
+          [0, 1, 2, 3, 4, 5].map((step) => [size, mode, step] as const),
+        ),
+      ),
+    )('gives each arm the edge nearest to it: %j %s %i', (size, mode, step) => {
+      render(
+        <BoardDirectionsProvider size={size}>
+          <MapCamera step={step} flat={mode} />
+          <WithdrawControl
+            unitId="u1"
+            size={size}
+            isWithdrawing={false}
+            onDeclareWithdrawal={jest.fn()}
+          />
+        </BoardDirectionsProvider>,
+      );
+      // The oblique view is sheared sideways: its yaw alone decides there.
+      const view = mapDirections(
+        mode === 'isometric2d' ? 'topDown' : mode,
+        step,
+      );
+      const arms = screen.getAllByRole('radio').map((radio) => ({
+        arm: radio.dataset.arm as keyof typeof WAYS,
+        edge: radio.dataset.testid!.replace('withdraw-edge-', '') as MapEdge,
+        letter: radio.textContent,
+      }));
+      expect(new Set(arms.map(({ edge }) => edge)).size).toBe(4);
+      for (const { arm, edge, letter } of arms) {
+        const off = EDGES.map((e) => gap(edgeAngle(e, size, view), WAYS[arm]));
+        expect(off[EDGES.indexOf(edge)]).toBe(Math.min(...off));
+        expect(letter).toBe(edgeName(edge, size)[0]!.toUpperCase());
+      }
+    });
+
+    it('holds an arm at an exact tie while Orbit turns', () => {
+      // A side lies 30 degrees off, so it is 45 off at a quarter of a step.
+      const pad = (step: number) => (
+        <BoardDirectionsProvider>
+          <MapCamera step={step} flat="tabletop" />
+          <WithdrawControl
+            unitId="u1"
+            size={LONG}
+            isWithdrawing={false}
+            onDeclareWithdrawal={jest.fn()}
+          />
+        </BoardDirectionsProvider>
+      );
+      const { rerender } = render(pad(0.2));
+      const north = () => screen.getByTestId('withdraw-edge-north');
+      expect(north()).toHaveAttribute('data-arm', 'up');
+      for (const step of [0.25, 0.25 - Number.EPSILON, 0.25 + Number.EPSILON]) {
+        rerender(pad(step));
+        expect(north()).toHaveAttribute('data-arm', 'right');
+      }
+    });
   });
 
   describe('on a long map, drawn one step turned', () => {

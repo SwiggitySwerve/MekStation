@@ -29,7 +29,7 @@ import { mixSeed } from '../mixSeed';
 import { hashHexes, originOf } from '../origin';
 import { prepareBattlefield } from '../prepare';
 import { readRecipe, recipeText, withSize } from '../recipe';
-import { type Ground, hexesOn } from './maps';
+import { type Ground, bends, hexesOn } from './maps';
 import { TRIAL_SITES } from './trialSites';
 
 const LONG = RECTANGLE_SIZES.long;
@@ -109,27 +109,6 @@ describe('a long map', () => {
     ).not.toHaveProperty('startsInSight');
   });
 });
-
-/** The places at which a line turns back by `least` hexes or more. */
-function bends(
-  line: readonly { readonly r: number; readonly u: number }[],
-  least: number,
-) {
-  const found: (typeof line)[number][] = [];
-  let farthest = line[0]!;
-  let to = 0;
-  for (const at of line) {
-    const gone = at.u - farthest.u;
-    if (to === 0 && Math.abs(gone) >= least) to = Math.sign(gone);
-    if (to !== 0 && gone * to >= 0) farthest = at;
-    else if (to !== 0 && Math.abs(gone) >= least) {
-      found.push(farthest);
-      to = -to;
-      farthest = at;
-    }
-  }
-  return found;
-}
 
 describe('the river of a long map', () => {
   const groundOf = (size: IBoardSize) => (_: unknown, n: number) =>

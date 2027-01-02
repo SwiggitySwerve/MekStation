@@ -5,11 +5,11 @@ import type { IBudgetOption, IHexCoordinate } from '@/types/gameplay';
 import { HEX_SIZE } from '@/constants/hexMap';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
+import { useOverlayTabletopProjection } from '../HexMapDisplay/Overlays.tabletopAnchor';
 import { hexToPixel } from '../HexMapDisplay/renderHelpers';
 import {
   MapCameraContext,
   TabletopWaypointContext,
-  useTabletopProjection,
   useTabletopScale,
   useTabletopVisibleRect,
 } from '../HexMapDisplay/TabletopContext';
@@ -96,7 +96,7 @@ export function MovementCheckMarkers({
   /** The drafted route from the unit's hex; empty when nothing is drafted. */
   readonly route: readonly IHexCoordinate[];
 }): React.ReactElement | null {
-  const projection = useTabletopProjection();
+  const projection = useOverlayTabletopProjection();
   const scale = useTabletopScale();
   const viewport = useTabletopVisibleRect();
   const tip = React.useContext(TabletopWaypointContext);

@@ -5,8 +5,8 @@
  * endpoints, per-hex glyphs and labels must sit on the lifted cell centre
  * the tile itself is drawn at. The projection owner (`TabletopContext`)
  * supplies that centre; overlays never compute lift or camera maths here.
- * Outside tabletop mode the anchor is exactly `hexToPixel(hex)` and no
- * wrapper element is emitted, so legacy DOM output is unchanged.
+ * Outside tabletop mode the anchor is exactly `hexToPixel(hex)`. No wrapper
+ * element is emitted there, unless a flat board lies turned.
  */
 
 import React from 'react';
@@ -16,7 +16,11 @@ import type { IHexCoordinate } from '@/types/gameplay';
 import type { ITabletopProjection } from './tabletopProjection';
 
 import { hexToPixel } from './renderHelpers';
-import { useTabletopProjection, useTabletopScale } from './TabletopContext';
+import {
+  useFlatProjection,
+  useTabletopProjection,
+  useTabletopScale,
+} from './TabletopContext';
 
 export interface IOverlayPoint {
   readonly x: number;
@@ -30,13 +34,15 @@ export interface IOverlayPoint {
 export type ITabletopOverlayProjection = Pick<
   ITabletopProjection,
   'center' | 'screen' | 'rotationStep' | 'upright'
->;
+> & { /** Seen from straight above. */ readonly flat?: true };
 
 const LOCAL_ORIGIN: IOverlayPoint = { x: 0, y: 0 };
 
-/** The tabletop projection, or `null` in every legacy camera mode. */
-export const useOverlayTabletopProjection: () => ITabletopOverlayProjection | null =
-  useTabletopProjection;
+/** The tabletop projection, that of a flat board that lies turned, or `null`. */
+export function useOverlayTabletopProjection(): ITabletopOverlayProjection | null {
+  const flat = useFlatProjection();
+  return useTabletopProjection() ?? flat;
+}
 
 /** Lifted cell centre in tabletop mode; the flat hex centre otherwise. */
 export function overlayHexCenter(
@@ -64,7 +70,7 @@ export interface OverlayUprightProps {
 
 /**
  * Keeps badge text and glyphs upright and unsquashed under the tabletop
- * camera. Legacy modes render the children at the anchor with no wrapper.
+ * camera and on a turned flat board. Legacy modes render the children at the anchor with no wrapper.
  */
 export function OverlayUpright({
   projection,

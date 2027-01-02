@@ -236,6 +236,11 @@ describe('usePreBattleSkirmish recovery persistence', () => {
       { radius: 10, board: { ...LONG_BOARD, radius: 10, halfWidth: 20 } },
       SANDBOX_ONLY,
     ],
+    [
+      'on a great wide map, which has the radius of Medium',
+      { radius: 12, board: { ...LONG_BOARD, radius: 12, halfWidth: 30 } },
+      SANDBOX_ONLY,
+    ],
   ])('refuses a launch %s', async (_name, mapConfig, message) => {
     const showToast = jest.fn();
     const push = jest.fn();

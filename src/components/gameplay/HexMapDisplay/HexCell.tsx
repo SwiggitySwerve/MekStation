@@ -37,7 +37,11 @@ import {
   type IsometricTerrainOccluderInfo,
 } from './projection';
 import { hexToPixel, hexPath, getTerrainFill } from './renderHelpers';
-import { useTabletopOccupied, useTabletopProjection } from './TabletopContext';
+import {
+  useFlatProjection,
+  useTabletopOccupied,
+  useTabletopProjection,
+} from './TabletopContext';
 import { useMapFillStrengths } from './useMapFillStrengths';
 
 const EMPTY_TERRAIN_LOOKUP: ReadonlyMap<string, IHexTerrain> = new Map();
@@ -109,7 +113,6 @@ export interface HexCellProps extends HexTacticalProjectionProps {
   isometricOccluderInfo?: IsometricTerrainOccluderInfo;
   showCoordinate: boolean;
   showElevationBadge?: boolean;
-  elevationOrigin?: number;
   projectionMode?: MapProjectionMode;
   /**
    * When the user hovers a reachable hex the destination tile shows the
@@ -172,7 +175,6 @@ export const HexCell = React.memo(function HexCell({
   isometricOccluderInfo,
   showCoordinate,
   showElevationBadge = true,
-  elevationOrigin,
   projectionMode = 'topDown',
   hoverMpCost,
   isUnreachableHover,
@@ -185,11 +187,13 @@ export const HexCell = React.memo(function HexCell({
   // Tabletop: the whole cell rides the lifted offset (applied before the
   // board affine); tile art draws around the axial centre beneath it.
   const tabletopProjection = useTabletopProjection();
+  const flat = useFlatProjection();
   const tabletop = projectionMode === 'tabletop' ? tabletopProjection : null;
   const tabletopOffset = tabletop?.offset(hex);
   // Screen-upright anchor at the lifted centre for labels and badges.
-  const uprightAnchor = tabletop
-    ? `translate(${x} ${y}) ${tabletop.upright}`
+  const uprightPlane = tabletop ?? flat;
+  const uprightAnchor = uprightPlane
+    ? `translate(${x} ${y}) ${uprightPlane.upright}`
     : undefined;
   const labelX = uprightAnchor ? 0 : x;
   const labelY = uprightAnchor ? 0 : y;
@@ -388,7 +392,6 @@ export const HexCell = React.memo(function HexCell({
           hex={hex}
           elevation={elevation}
           elevationLabel={elevationLabel}
-          elevationOrigin={elevationOrigin}
           terrainFeatures={terrainFeatures}
           showElevationBadge={showElevationBadge}
           projectionMode={projectionMode}

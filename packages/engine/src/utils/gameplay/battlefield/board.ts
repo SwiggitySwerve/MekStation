@@ -48,6 +48,17 @@ export interface IBattlefieldBoard {
   readonly at: (q: number, r: number) => number;
 }
 
+/** The hexes of the largest hexagon, of radius 17. */
+const LARGEST_HEXAGON = 919;
+
+/**
+ * Whether a board is larger than every hexagon on offer and the first two
+ * rectangles. Counts that were set for those go by the area or the length here,
+ * and only here: the maps of the others stay what they are.
+ */
+export const isGreat = ({ count }: Pick<IBattlefieldBoard, 'count'>): boolean =>
+  count > LARGEST_HEXAGON;
+
 /** How far apart two rows are, with hex centres one apart. */
 export const ROW_HEIGHT = 0.8660254;
 
@@ -137,7 +148,10 @@ export function nearestTo(
   return best;
 }
 
-/** Side of the square of random values that the noise repeats; a power of two. */
+/**
+ * Side of the square of random values that the noise repeats; a power of two.
+ * Patches of 3 hexes come back after 48, so a great board has twice as many.
+ */
 const LATTICE = 16;
 
 /** Smooth noise in about -1..1; `width` is the size of a patch in hexes. */
@@ -148,21 +162,22 @@ export function noiseField(
   octaves = 2,
 ): Float64Array {
   const out = new Float64Array(board.count);
+  const side = isGreat(board) ? 2 * LATTICE : LATTICE;
   let weight = 1;
   let total = 0;
   let size = width;
   for (let octave = 0; octave < octaves; octave++) {
     const values = Array.from(
-      { length: LATTICE * LATTICE },
+      { length: side * side },
       () => random.next() * 2 - 1,
     );
-    const shiftU = random.next() * LATTICE;
-    const shiftV = random.next() * LATTICE;
+    const shiftU = random.next() * side;
+    const shiftV = random.next() * side;
     const at = (x: number, y: number) =>
-      values[(y & (LATTICE - 1)) * LATTICE + (x & (LATTICE - 1))]!;
+      values[(y & (side - 1)) * side + (x & (side - 1))]!;
     for (let i = 0; i < board.count; i++) {
-      const x = board.u[i]! / size + shiftU + LATTICE;
-      const y = board.v[i]! / size + shiftV + LATTICE;
+      const x = board.u[i]! / size + shiftU + side;
+      const y = board.v[i]! / size + shiftV + side;
       const x0 = Math.floor(x);
       const y0 = Math.floor(y);
       const fx = x - x0;

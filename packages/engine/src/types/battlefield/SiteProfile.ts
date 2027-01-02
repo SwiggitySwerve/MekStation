@@ -33,6 +33,15 @@ export type Landform = (typeof LANDFORMS)[number];
 export const MOUNTAIN_FLANKS = ['left', 'right'] as const;
 export type MountainFlank = (typeof MOUNTAIN_FLANKS)[number];
 
+/**
+ * How the canyon of a long or wide map runs: from one force to the other, or
+ * between them.
+ */
+export const CANYON_RUNS = ['along', 'across'] as const;
+export type CanyonRuns = (typeof CANYON_RUNS)[number];
+export const CANYON_FLOORS = ['narrow', 'wide'] as const;
+export type CanyonFloor = (typeof CANYON_FLOORS)[number];
+
 export const SITE_WATERS = [
   'none',
   'dry_bed',
@@ -113,6 +122,10 @@ export interface ISiteProfile {
   readonly groundCover: readonly IGroundCover[];
   /** Of a mountain side only. Absent: either, drawn with the map. */
   readonly mountainOn?: MountainFlank;
+  /** Of a canyon on a rectangle only. Absent: as its shape has it. */
+  readonly canyonRuns?: CanyonRuns;
+  /** Of a canyon on a rectangle only. Absent: narrow. */
+  readonly canyonFloor?: CanyonFloor;
   readonly settlement: Settlement;
   readonly style: BuildingStyle;
   /** Airless ground: no plants and no open water, whatever the climate says. */

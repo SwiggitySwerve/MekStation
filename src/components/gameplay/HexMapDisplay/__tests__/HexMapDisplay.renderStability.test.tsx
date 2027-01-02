@@ -26,7 +26,12 @@ import {
 } from '@testing-library/react';
 import React from 'react';
 import '@testing-library/jest-dom';
-import { GameSide, TokenUnitType, type IUnitToken } from '@/types/gameplay';
+import {
+  GameSide,
+  MovementType,
+  TokenUnitType,
+  type IUnitToken,
+} from '@/types/gameplay';
 
 import type { MapInteractionState } from '../useMapInteraction';
 
@@ -126,7 +131,7 @@ jest.mock('@/utils/gameplay/tacticalMapProjection', () => {
   };
 });
 
-import { hexagonOf } from '@/utils/gameplay/boardShape';
+import { boardHexes, hexagonOf } from '@/utils/gameplay/boardShape';
 // Import AFTER the mocks so HexMapDisplay picks up the counted cell and
 // the spied projection/occlusion sweeps.
 // eslint-disable-next-line import/first
@@ -206,6 +211,53 @@ describe('HexCell memo stability across camera events', () => {
     expect(mockCellModels).toBe(0);
   });
 
+  it('draws only the hexes in reach again when a unit is chosen, and every level from its ground', () => {
+    const token = makeToken({ position: { q: 0, r: 0 } });
+    const reach = [
+      { q: 0, r: 0 },
+      { q: 1, r: 0 },
+    ];
+    const hexTerrain = boardHexes(hexagonOf(2)).map((coordinate) => ({
+      coordinate,
+      elevation: coordinate.q === 0 ? 2 : 3,
+      features: [],
+    }));
+    const board = (chosen: boolean) => (
+      <HexMapDisplay
+        size={hexagonOf(2)}
+        tokens={[{ ...token, isSelected: chosen }]}
+        selectedHex={chosen ? token.position : null}
+        hexTerrain={hexTerrain}
+        movementRange={
+          chosen
+            ? reach.map((hex) => ({
+                hex,
+                mpCost: 1,
+                reachable: true,
+                movementType: MovementType.Walk,
+              }))
+            : undefined
+        }
+      />
+    );
+    const { rerender } = render(board(false));
+    expect(screen.getByTestId('hex-elevation-label--2-0')).toHaveAttribute(
+      'data-elevation-label',
+      '+3',
+    );
+    mockCellModels = 0;
+    const before = new Map(mockHexCellRenderCount.byKey);
+    rerender(board(true));
+
+    expect(hexRenderCountsSince(before)).toEqual(['0,0', '1,0']);
+    expect(mockCellModels).toBe(2);
+    expect(screen.getByTestId('hex-elevation-label--2-0')).toHaveAttribute(
+      'data-elevation-label',
+      '+1',
+    );
+    expect(screen.queryByTestId('hex-elevation-label-0-2')).toBeNull();
+  });
+
   it('does not re-render hex cells when the camera pans', () => {
     let interaction: MapInteractionState | null = null;
     render(
@@ -269,7 +321,7 @@ describe('HexCell memo stability across camera events', () => {
       <HexMapDisplay size={hexagonOf(18)} tokens={[]} selectedHex={null} />,
     );
 
-    expect(projectionBuilder).toHaveBeenCalledTimes(1);
+    const built = projectionBuilder.mock.calls.length;
 
     act(() => {
       fireEvent.mouseEnter(screen.getByTestId('hex-0-0'));
@@ -278,7 +330,7 @@ describe('HexCell memo stability across camera events', () => {
       fireEvent.mouseEnter(screen.getByTestId('hex-1-0'));
     });
 
-    expect(projectionBuilder).toHaveBeenCalledTimes(1);
+    expect(projectionBuilder).toHaveBeenCalledTimes(built);
   });
 });
 

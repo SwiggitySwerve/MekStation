@@ -29,6 +29,7 @@ import {
 import { rotateMapPoint } from '@/components/gameplay/HexMapDisplay/projection';
 import { hexToPixel } from '@/components/gameplay/HexMapDisplay/renderHelpers';
 import {
+  useFlatProjection,
   useHexPlaces,
   useTabletopProjection,
 } from '@/components/gameplay/HexMapDisplay/TabletopContext';
@@ -61,6 +62,7 @@ import {
   isometricVisibilityLabel,
   renderTimeToken,
   tokenFogOpacity,
+  turnedToken,
 } from './UnitTokenForType.state';
 import { UnitTokenWrapper } from './UnitTokenForType.wrapper';
 import { formatUnknownContactAriaLabel } from './UnknownContact';
@@ -205,6 +207,7 @@ function KnownUnitToken({
   // On the tabletop, tokens stand on raised tiles: every placement, tween
   // and arc endpoint uses the lifted centre.
   const tabletopProjection = useTabletopProjection();
+  const flatStep = useFlatProjection()?.rotationStep ?? 0;
   const projectHex = tabletopProjection?.center ?? hexToPixel;
   const place = useHexPlaces().get(token.unitId);
   const movementAnimationId = movementAnimation?.id;
@@ -277,7 +280,7 @@ function KnownUnitToken({
   // The places of a shared hex turn with the camera, not with the board.
   const beside = rotateMapPoint(
     (!shownAnimation && place) || { x: 0, y: 0 },
-    -(tabletopProjection?.rotationStep ?? 0),
+    -(tabletopProjection?.rotationStep ?? flatStep),
   );
   const at = shownAnimation ? tween : projectHex(displayPosition);
   const x = at.x + beside.x;
@@ -372,11 +375,12 @@ function KnownUnitToken({
       visibleToViewer={visibleToViewer}
       projectedDestroyed={eventState.destroyed}
       tabletopProjection={tabletopProjection}
+      flatStep={flatStep}
       projectHex={projectHex}
       placeScale={shownAnimation ? undefined : place?.scale}
     >
       {renderUnitTokenForType(
-        renderToken,
+        turnedToken(renderToken, flatStep),
         eventState,
         pastState,
         thermalVisualState.isShutdown,

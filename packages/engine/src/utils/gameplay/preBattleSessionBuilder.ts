@@ -21,6 +21,7 @@ import {
   type RangeBracket,
 } from '@/types/gameplay';
 import { assertSkirmishUnitReference } from '@/types/unit/CombatUnitFamily';
+import { agreedSize, recordOfSize } from '@/utils/gameplay/boardShape';
 import { bvImbalance } from '@/utils/gameplay/bvImbalance';
 import { createGameSession } from '@/utils/gameplay/gameSession';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
@@ -253,7 +254,9 @@ export function buildFromSkirmishConfig(
   );
 
   const gameConfig: IGameConfig = {
-    mapRadius: config.mapRadius,
+    ...(opening
+      ? recordOfSize(agreedSize(config.mapRadius, opening.grid))
+      : { mapRadius: config.mapRadius }),
     turnLimit: config.turnLimit ?? 30,
     victoryConditions: [
       ...(config.victoryConditions ?? SKIRMISH_VICTORY_CONDITIONS),

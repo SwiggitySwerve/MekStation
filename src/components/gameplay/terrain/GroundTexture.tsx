@@ -22,7 +22,7 @@ import {
   hexPath,
   hexToPixel,
 } from '../HexMapDisplay/renderHelpers';
-import { IsometricHeading } from '../HexMapDisplay/TabletopContext';
+import { useSceneryView } from '../HexMapDisplay/TabletopContext';
 import { createSceneryRandom } from '../tabletop/sceneryRandom';
 import {
   tabletopDirectionForEdge,
@@ -289,13 +289,11 @@ function BankReeds({
   readonly fill: string;
   readonly tabletopHeading?: MapIsometricRotationStep;
 }): React.ReactElement | null {
-  const heading = React.useContext(IsometricHeading);
+  const scenery = useSceneryView();
   const view =
     tabletopHeading !== undefined
       ? mapDirections('tabletop', tabletopHeading)
-      : heading !== null
-        ? mapDirections('isometric2d', heading)
-        : mapDirections('topDown');
+      : scenery;
   const stands = reedsPath(hex, edges, view);
   if (!stands) return null;
   const { x, y } = hexToPixel(hex);
@@ -307,7 +305,7 @@ function BankReeds({
         tabletopHeading !== undefined ? undefined : `translate(${x} ${y})`
       }
       fill={fill}
-      opacity={0.62}
+      fillOpacity={0.62}
     />
   );
 }
@@ -343,7 +341,7 @@ export function GroundTexture(props: IGroundTextureProps): React.ReactElement {
           d={shorelinePath(hex, banks)}
           transform={local ? undefined : `translate(${x} ${y})`}
           fill={wet ? ink.light : ink.dark}
-          opacity={wet ? 0.45 : 0.16}
+          fillOpacity={wet ? 0.45 : 0.16}
         />
       )}
       {reeds.length > 0 && (

@@ -138,6 +138,8 @@ it('gives no settings for an encounter whose stored board cannot be used', () =>
 it.each([
   ['Long', { radius: 19, halfWidth: 11 }],
   ['Wide', { radius: 10, halfWidth: 20 }],
+  ['Great Long', { radius: 23, halfWidth: 16 }],
+  ['Great Wide', { radius: 12, halfWidth: 30 }],
 ])('gives no settings for an encounter on %s', (name, size) => {
   const board = {
     name,

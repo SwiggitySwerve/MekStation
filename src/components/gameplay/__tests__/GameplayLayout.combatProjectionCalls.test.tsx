@@ -11,6 +11,7 @@ import { InteractivePhase } from '@/stores/useGameplayStore';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { handleInteractiveTokenClickLogic } from '@/stores/useGameplayStore.helpers';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection.rangeHex';
+import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import * as H from './addInteractiveCombatCoreUI.smoke.test-helpers';
 
@@ -28,14 +29,23 @@ const coreProjection = deriveCombatRangeHexes as jest.MockedFunction<
   typeof deriveCombatRangeHexes
 >;
 
-function callCounts(mapHexes: number): {
-  readonly wholeMap: number;
-  readonly partial: number;
-} {
-  const sizes = coreProjection.mock.calls.map(([input]) => input.hexes.length);
+/** What was worked out: the whole map, and else hexes with no enemy in them. */
+function calls(
+  mapHexes: number,
+  session: IGameSession,
+): { readonly wholeMap: number; readonly emptyHexes: readonly string[] } {
+  const contacts = new Set(
+    Object.values(session.currentState.units)
+      .filter((unit) => unit.side === H.GameSide.Opponent)
+      .map((unit) => coordToKey(unit.position)),
+  );
+  const asked = coreProjection.mock.calls.map(([input]) => input.hexes);
   return {
-    wholeMap: sizes.filter((size) => size === mapHexes).length,
-    partial: sizes.filter((size) => size < mapHexes).length,
+    wholeMap: asked.filter((hexes) => hexes.length === mapHexes).length,
+    emptyHexes: asked
+      .filter((hexes) => hexes.length !== mapHexes)
+      .flatMap((hexes) => hexes.map(coordToKey))
+      .filter((key) => !contacts.has(key)),
   };
 }
 
@@ -118,7 +128,7 @@ describe('GameplayLayout whole-map combat projection calls per selection (perf P
           playerSide={H.GameSide.Player}
         />,
       );
-      const selection = callCounts(mapHexes);
+      const selection = calls(mapHexes, session);
 
       // 2. Choose the target.
       coreProjection.mockClear();
@@ -127,15 +137,12 @@ describe('GameplayLayout whole-map combat projection calls per selection (perf P
           attackPlan: { ...state.attackPlan, targetUnitId: 'unit-opponent-1' },
         }));
       });
-      const target = callCounts(mapHexes);
+      const target = calls(mapHexes, session);
 
       expect(storeTargetIds).toEqual(['unit-opponent-1']);
-      // Each enemy in view shows its odds: one hex, not the map.
-      expect(selection).toEqual({
-        wholeMap: 1,
-        partial: storeTargetIds.length,
-      });
-      expect(target.wholeMap).toBe(0);
+      // Who can be shot at and at what odds: the enemies' hexes, not the map.
+      expect(selection).toEqual({ wholeMap: 1, emptyHexes: [] });
+      expect(target).toEqual({ wholeMap: 0, emptyHexes: [] });
     },
   );
 });

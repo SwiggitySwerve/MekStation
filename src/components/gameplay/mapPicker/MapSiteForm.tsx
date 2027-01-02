@@ -22,6 +22,9 @@ import { Button, ReasonSelect, Select } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { WORKS_KINDS } from '@/types/battlefield/Battlefield';
 import {
+  CANYON_FLOORS,
+  CANYON_RUNS,
+  type CanyonRuns,
   type ISiteProfile,
   type Landform,
   MOUNTAIN_FLANKS,
@@ -34,6 +37,7 @@ import {
   type SiteLevel,
 } from '@/utils/gameplay/battlefield/levels';
 import {
+  canyonRunsOn,
   hexagonRefusal,
   worksRefusal,
 } from '@/utils/gameplay/battlefield/pairs';
@@ -53,8 +57,10 @@ import {
 import { sizeOf } from '@/utils/gameplay/boardShape';
 import { startRowOf } from '@/utils/gameplay/deployRows';
 import {
+  isGreatSize,
   type MapShape,
-  RECTANGLE_SIZES,
+  rectangleOf,
+  rectanglesOf,
   shapeOf,
   SUPPORTED_MAP_RADII,
 } from '@/utils/gameplay/mapRadii';
@@ -113,13 +119,36 @@ function keepHexagon(radius: BattlefieldRadius): void {
   }
 }
 
+interface IRectangle {
+  readonly radius: number;
+  readonly halfWidth: number;
+}
+
+/** The sides of a rectangle in hexes, e.g. "39 × 23", the longer one first. */
+const sidesOf = ({ radius, halfWidth }: IRectangle, between = ' × '): string =>
+  [Math.max(radius, halfWidth), Math.min(radius, halfWidth)]
+    .map((half) => 2 * half + 1)
+    .join(between);
+
+/** The same in words, e.g. "39 by 23 Hexes". */
+const hexesAcross = (size: IRectangle): string =>
+  `${sidesOf(size, ' by ')} Hexes`;
+
+/** Which board a map lies on, e.g. "Long", and of a great one its size too. */
+export const rectangleName = (size: IBattlefieldSize): string => {
+  const shape = titleWords(shapeOf(size));
+  const { radius, halfWidth } = size;
+  return halfWidth !== undefined && isGreatSize(size)
+    ? `${shape}, ${hexesAcross({ radius, halfWidth })}`
+    : shape;
+};
+
 /** A size in words, e.g. "Small, Radius 8" or "39 by 23 Hexes", the longer side first. */
 function sizeName(
   { radius, halfWidth }: IBattlefieldSize,
   sizes: readonly IMapSize[],
 ): string {
-  if (halfWidth !== undefined)
-    return `${2 * Math.max(radius, halfWidth) + 1} by ${2 * Math.min(radius, halfWidth) + 1} Hexes`;
+  if (halfWidth !== undefined) return hexesAcross({ radius, halfWidth });
   const size = sizes.find((one) => one.radius === radius);
   return size ? `${size.label}, Radius ${radius}` : `Radius ${radius}`;
 }
@@ -141,6 +170,19 @@ const flankName = (flank: MountainFlank, shape: MapShape): string =>
   shape === 'long'
     ? `${titleWords(flank)} (${flank === 'left' ? 'Above' : 'Below'})`
     : titleWords(flank);
+/** What the directions of a canyon mean for the battle. */
+const RUNS_NOTES: Readonly<Record<CanyonRuns, string>> = {
+  along: 'The canyon runs from one force to the other.',
+  across: 'The canyon lies between the two forces.',
+};
+/** What is not usual of a canyon, e.g. "Across" and "Wide Floor". */
+export const canyonNames = ({
+  canyonRuns,
+  canyonFloor,
+}: Pick<ISiteProfile, 'canyonRuns' | 'canyonFloor'>): readonly string[] => [
+  ...(canyonRuns ? [titleWords(canyonRuns)] : []),
+  ...(canyonFloor ? [`${titleWords(canyonFloor)} Floor`] : []),
+];
 /** A choice where its field does not stand beside it: None alone says little. */
 const choiceName = (key: ChoiceKey, value: string): string =>
   value === 'none' ? `No ${titleWords(key)}` : valueName(value);
@@ -235,9 +277,9 @@ const grows = (site: ISiteProfile): boolean =>
 
 /**
  * The settings in one line, e.g. "Valley, River, Small, More Woods". What is
- * usual is left out: woods, hills, no works and a temperate climate without a
- * planet. Of the hills of a mountain side nothing is said: they change nothing
- * on it.
+ * usual is left out: woods, hills, no works, the way and the floor of a canyon
+ * and a temperate climate without a planet. Of the hills of a mountain side
+ * nothing is said: they change nothing on it.
  */
 function summaryOf(
   { recipe: { site, radius, halfWidth, works }, place }: IMapChoice,
@@ -257,8 +299,9 @@ function summaryOf(
     site.settlement === 'none' ? undefined : valueName(site.settlement),
     shape === 'hexagon'
       ? sizes.find((size) => size.radius === radius)?.label
-      : titleWords(shape),
+      : rectangleName({ radius, halfWidth }),
     site.mountainOn && `Mountain ${flankName(site.mountainOn, shape)}`,
+    ...canyonNames(site),
     ...(levels
       ? (['woods', 'hills'] as const).map((key) =>
           levels[key] === 'usual' || (key === 'hills' ? mountain : !grows(site))
@@ -324,6 +367,9 @@ export function MapSiteForm({
   const { site, radius, halfWidth } = recipe;
   const shape = shapeOf(recipe);
   const mountain = site.landform === 'mountain_side';
+  /** How a canyon runs; nothing where there is no choice of it. */
+  const runs =
+    site.landform === 'canyon' ? canyonRunsOn(sizeOf(recipe), site) : undefined;
   useEffect(() => {
     if (shapes && shape === 'hexagon') keepHexagon(radius);
   }, [shapes, shape, radius]);
@@ -500,7 +546,7 @@ export function MapSiteForm({
               const size =
                 to === 'hexagon'
                   ? { radius: hexagonBefore() }
-                  : RECTANGLE_SIZES[to];
+                  : rectangleOf(to, recipe);
               apply({ size }, place);
             }}
             options={SHAPES.map((to) => ({
@@ -515,13 +561,28 @@ export function MapSiteForm({
               {sizeName(recipe, sizes)}
             </LockedValue>
           ) : shape !== 'hexagon' ? (
-            // There is one size of it, so there is nothing to choose.
-            <dl>
-              <dt className="text-text-theme-secondary mb-1 text-sm">Size</dt>
-              <dd className="text-text-theme-primary flex min-h-8 items-center text-sm pointer-coarse:min-h-11">
-                {sizeName(recipe, sizes)}
-              </dd>
-            </dl>
+            <Select
+              label="Size"
+              value={String(radius)}
+              disabled={unread}
+              onChange={(event) => {
+                const size = rectanglesOf(shape).find(
+                  (one) => String(one.radius) === event.target.value,
+                );
+                if (size) apply({ size }, place);
+              }}
+            >
+              {/* The words do not fit beside the shape on a phone. */}
+              {rectanglesOf(shape).map((one) => (
+                <option
+                  key={one.radius}
+                  value={one.radius}
+                  aria-label={hexesAcross(one)}
+                >
+                  {sidesOf(one)}
+                </option>
+              ))}
+            </Select>
           ) : (
             <Select
               label="Size"
@@ -568,6 +629,47 @@ export function MapSiteForm({
           />
         ) : (
           level('hills')
+        )}
+        {runs && (
+          <>
+            <Select
+              label="Canyon Runs"
+              value={runs}
+              disabled={unread}
+              onChange={(event) => {
+                const to = CANYON_RUNS.find(
+                  (way) => way === event.target.value,
+                );
+                // The usual way of this shape stays the usual one of another.
+                const canyonRuns =
+                  to === canyonRunsOn(sizeOf(recipe)) ? undefined : to;
+                apply({ levels: { canyonRuns } }, place);
+              }}
+              options={CANYON_RUNS.map((way) => ({
+                value: way,
+                label: titleWords(way),
+              }))}
+            />
+            <Select
+              label="Floor"
+              value={site.canyonFloor ?? 'narrow'}
+              disabled={unread}
+              onChange={(event) => {
+                const to = CANYON_FLOORS.find(
+                  (floor) => floor === event.target.value,
+                );
+                const canyonFloor = to === 'wide' ? to : undefined;
+                apply({ levels: { canyonFloor } }, place);
+              }}
+              options={CANYON_FLOORS.map((floor) => ({
+                value: floor,
+                label: titleWords(floor),
+              }))}
+            />
+            <p className="text-text-theme-secondary col-span-2 text-xs">
+              {RUNS_NOTES[runs]}
+            </p>
+          </>
         )}
         {offersWorks && (
           <div className="col-span-2">

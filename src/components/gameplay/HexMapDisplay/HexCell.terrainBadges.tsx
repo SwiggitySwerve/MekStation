@@ -28,6 +28,7 @@ import {
   terrainCliffExitDirectionsAttributeForFeatures,
   terrainCliffExitLabelsAttributeForFeatures,
 } from './HexMapDisplay.terrainMetadata';
+import { ElevationOriginContext } from './TabletopContext';
 
 const TERRAIN_ELEVATION_PROJECTION_CHANNEL = 'terrain-elevation';
 /** Dark map-legend tab shared by the elevation tab and terrain inscription. */
@@ -147,13 +148,13 @@ function describeTerrainElevationProjection({
   };
 }
 
+/** The level as told from the chosen unit's ground; none for that level. */
 export function ElevationBadge({
   x,
   y,
   hex,
   elevation,
   label: absoluteLabel,
-  origin,
   belowBlocker,
   projectionMode,
   projectionIntent,
@@ -165,16 +166,17 @@ export function ElevationBadge({
   readonly hex: IHexCoordinate;
   readonly elevation: number;
   readonly label: string;
-  readonly origin?: number;
   readonly belowBlocker?: boolean;
   readonly projectionMode: MapProjectionMode;
-} & TerrainElevationProjectionMetadata): React.ReactElement {
+} & TerrainElevationProjectionMetadata): React.ReactElement | null {
+  const origin = React.useContext(ElevationOriginContext);
+  const delta = elevation - (origin ?? 0);
+  if (delta === 0) return null;
   const projection = describeTerrainElevationProjection({
     projectionIntent,
     projectionStatus,
     sourceReferences,
   });
-  const delta = elevation - (origin ?? 0);
   const label = formatElevationLabel(delta);
   const reference =
     origin === undefined ? '' : `change ${label} from level ${origin}; `;

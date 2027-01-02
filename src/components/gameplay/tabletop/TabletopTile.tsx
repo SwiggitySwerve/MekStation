@@ -148,8 +148,7 @@ function TabletopTileWalls({
   readonly hex: IHexCoordinate;
   readonly walls: readonly ITabletopWall[];
   readonly levelHeight: number;
-}): React.ReactElement | null {
-  if (walls.length === 0) return null;
+}): React.ReactElement {
   const details = walls
     .map((wall) => tabletopWallDetailPath(wall, levelHeight, hex))
     .join('');
@@ -257,15 +256,19 @@ export const TabletopTile = React.memo(function TabletopTile({
       data-tabletop-rim={rimEdges.join(',')}
       data-tabletop-occupied={occupied ? 'true' : undefined}
     >
-      <g transform={upright}>
-        <TabletopTileWalls hex={hex} walls={walls} levelHeight={levelHeight} />
-        {walls.length > 0 && (
+      {walls.length > 0 && (
+        <g transform={upright}>
+          <TabletopTileWalls
+            hex={hex}
+            walls={walls}
+            levelHeight={levelHeight}
+          />
           <path
             d={lipPath(walls)}
             fill={shadeTabletopColor(surface.fill, 0.74)}
           />
-        )}
-      </g>
+        </g>
+      )}
       <path d={HEX_D} fill={surface.fill} />
       <GroundTexture
         hex={hex}
