@@ -12,14 +12,18 @@ import { lastSideHolding } from './crippleVictory';
 
 /**
  * Null while undecided, and once elimination decides instead. Whoever rides goes
- * where its carrier goes, so the units on the board answer for it.
+ * where its carrier goes, so the units on the board answer for it. One in a
+ * tunnel answers for itself.
  */
 export function evaluateRetreatVictory(
   state: IGameState,
 ): IObjectiveOutcome | null {
   if (!state.retreatVictory) return null;
   const winningSide = lastSideHolding(state, (side) =>
-    Object.values(state.units).every(
+    [
+      ...Object.values(state.units),
+      ...Object.values(state.below ?? {}).map(({ unit }) => unit),
+    ].every(
       (unit) =>
         unit.side !== side ||
         !getUnitOperability(unit).onField ||

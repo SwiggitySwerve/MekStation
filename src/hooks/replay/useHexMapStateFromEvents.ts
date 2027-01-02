@@ -34,6 +34,8 @@ import type {
   IUnitArrivedPayload,
   IUnitBoardedPayload,
   IUnitGotOffPayload,
+  IUnitCameUpPayload,
+  IUnitWentBelowPayload,
   IUnitRetreatedPayload,
   IUnitFellPayload,
   IUnitStoodPayload,
@@ -96,6 +98,7 @@ export interface ReplayHexMapState {
   /** What the battle was fought over, as it stood at this event. */
   readonly objectives?: IGameState['objectives'];
   readonly mission?: IGameCreatedPayload['mission'];
+  readonly tunnels?: IGameCreatedPayload['tunnels'];
 }
 
 interface ReplayProjectionContext {
@@ -157,6 +160,8 @@ const REPLAY_EVENT_HANDLERS: Readonly<
   [GameEventType.UnitArrived]: applyUnitArrivedEvent,
   [GameEventType.UnitBoarded]: applyUnitBoardedEvent,
   [GameEventType.UnitGotOff]: applyUnitGotOffEvent,
+  [GameEventType.UnitWentBelow]: applyUnitWentBelowEvent,
+  [GameEventType.UnitCameUp]: applyUnitCameUpEvent,
   [GameEventType.UnitRetreated]: applyUnitRetreatedEvent,
   [GameEventType.TrooperKilled]: applyTrooperKilledEvent,
   [GameEventType.UnitFell]: applyUnitFellEvent,
@@ -474,6 +479,27 @@ function applyUnitGotOffEvent(
   acc.facing = facing;
 }
 
+function applyUnitWentBelowEvent(
+  event: IGameEvent,
+  context: ReplayProjectionContext,
+): void {
+  const { unitId } = event.payload as IUnitWentBelowPayload;
+  const acc = context.accumulators.get(unitId);
+  if (acc) acc.isBelow = true;
+}
+
+function applyUnitCameUpEvent(
+  event: IGameEvent,
+  context: ReplayProjectionContext,
+): void {
+  const { unitId, position, facing } = event.payload as IUnitCameUpPayload;
+  const acc = context.accumulators.get(unitId);
+  if (!acc) return;
+  acc.isBelow = false;
+  acc.position = position;
+  acc.facing = facing;
+}
+
 /** A reinforcement comes onto the map, with who rides in it. */
 function applyUnitArrivedEvent(
   event: IGameEvent,
@@ -588,20 +614,22 @@ const setsObjectives = ({ type, payload }: IGameEvent): boolean =>
   (type === GameEventType.GmCorrectionApplied &&
     (payload as IGmCorrectionAppliedPayload).family === 'objective');
 
-/** The mission of the opening, and who holds its points, from the engine's fold. */
+/** The tunnels and the mission of the opening, and who holds its points, from the engine's fold. */
 function replayedMission(
   events: readonly IGameEvent[],
   currentSequence: number,
-): Pick<ReplayHexMapState, 'mission' | 'objectives'> {
+): Pick<ReplayHexMapState, 'mission' | 'objectives' | 'tunnels'> {
   const opening = events[0];
   if (opening?.type !== GameEventType.GameCreated) return {};
-  const { mission, objectives } = opening.payload as IGameCreatedPayload;
-  if (!objectives) return mission ? { mission } : {};
+  const { mission, objectives, tunnels } =
+    opening.payload as IGameCreatedPayload;
+  const fixed = { ...(mission && { mission }), ...(tunnels && { tunnels }) };
+  if (!objectives) return fixed;
   const told = events.filter(
     (event) => event.sequence <= currentSequence && setsObjectives(event),
   );
   return {
-    mission,
+    ...fixed,
     objectives: deriveState(opening.gameId, told).objectives,
   };
 }
@@ -655,7 +683,7 @@ function deriveTokens(
   const units = Array.from(context.accumulators.values());
   return {
     tokens: units
-      .filter(({ carrierId }) => carrierId === undefined)
+      .filter(({ carrierId, isBelow }) => carrierId === undefined && !isBelow)
       .map((acc) =>
         accumulatorToToken(
           acc,

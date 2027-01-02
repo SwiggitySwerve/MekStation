@@ -176,6 +176,10 @@ CampaignNewDayManager.java:2230-2258).
   latitude and heat. A stored site that cannot be read is dropped with a line in
   the log (`missionSerialization.ts`), and the battle has the ground of a preset,
   as over an asteroid belt.
+- **Another climate** (`../scenario/battleOnGround.ts`): the host of a co-op campaign
+  may fight at the site in another climate its planet has, with the same landform,
+  water and settlement. Ground, heat and weather change together, for the launch
+  page and the launch alike. The offer in the campaign stays as it is.
 - **Enemy morale** is checked on the 1st of the month
   (`contractMoraleProcessor.ts`). A rout ends the contract the next day with the
   whole payment. On garrison work the contract stays and the enemy returns after

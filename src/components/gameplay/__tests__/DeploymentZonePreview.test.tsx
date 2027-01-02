@@ -1,6 +1,12 @@
 /** @spec docs/features/playing-a-battle.md */
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import React from 'react';
 
 import type { IImportedBoard } from '@/types/encounter';
@@ -319,6 +325,26 @@ describe('start rows where the exact hexes are not known', () => {
     show({ hiddenInformation: 'exact' });
     expect(startRows('player').rows).toEqual([7]);
     expect(startRows('opponent').rows).toEqual([-7]);
+  });
+
+  it('never marks the exact starts of a battle with hidden information', () => {
+    const startsOn = () => [
+      { side: GameSide.Player, position: { q: 0, r: 2 } },
+      { side: GameSide.Opponent, position: { q: 0, r: -2 } },
+    ];
+    show({ startsOn });
+    expect(startRows('opponent')).toEqual({ rows: [-2], count: 1 });
+    cleanup();
+
+    show({ startsOn, hiddenInformation: 'exact' });
+    expect(startRows('opponent').rows).toEqual([-7]);
+    expect(startRows('opponent').count).toBeGreaterThan(1);
+    expect(screen.getByTestId('legend-zone-opponent')).toHaveTextContent(
+      'Opponent Start Row',
+    );
+    expect(screen.getByTestId('key-group-starts')).toHaveTextContent(
+      'Hidden Information starts both sides near the edge.',
+    );
   });
 
   it('moves the rows when information is hidden after the map is drawn', () => {
@@ -1092,7 +1118,12 @@ describe('the words round the map', () => {
 });
 
 describe('the slot beside the map and the folded key', () => {
-  const extra = (props: { beside?: React.ReactNode; foldKey?: boolean }) =>
+  const extra = (
+    props: Pick<
+      React.ComponentProps<typeof DeploymentZonePreview>,
+      'beside' | 'foldKey'
+    >,
+  ) =>
     render(
       <DeploymentZonePreview
         size={hexagonOf(2)}
@@ -1112,6 +1143,14 @@ describe('the slot beside the map and the folded key', () => {
     expect(follows(at, screen.getByTestId('deployment-zone-legend'))).toBe(
       true,
     );
+  });
+
+  it('can have the button of the key right under the map', () => {
+    extra({ beside: <p>marking</p>, foldKey: 'first' });
+    const legend = screen.getByTestId('deployment-zone-legend');
+    expect(legend.nextElementSibling).toHaveTextContent('marking');
+    // Beside the map the key stays below.
+    expect(legend).toHaveClass('@2xl:order-last');
   });
 
   it('has no button for the key unless asked to fold it', () => {
@@ -1173,6 +1212,11 @@ it('draws the ramparts and the bunkers, and has both in the key', () => {
     hexes: [
       ...board.hexes,
       {
+        coordinate: { q: 0, r: 1 },
+        elevation: 1,
+        features: [{ type: TerrainType.Rampart, level: 1 }],
+      },
+      {
         coordinate: { q: -1, r: 0 },
         elevation: 0,
         features: [
@@ -1191,7 +1235,6 @@ it('draws the ramparts and the bunkers, and has both in the key', () => {
       size={hexagonOf(2)}
       preset={TerrainPreset.Clear}
       board={works}
-      ramparts={[{ q: 0, r: 1 }]}
     />,
   );
   const map = within(screen.getByTestId('deployment-zone-svg'));

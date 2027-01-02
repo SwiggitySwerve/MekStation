@@ -57,10 +57,15 @@ export function PlanetField({
       <div className="min-w-40 flex-1" onFocus={open}>
         <StarSystemSearch
           label="Planet"
+          icon="search"
           systems={systems}
           selected={selected}
           placeholder={
-            !place ? 'No Planet' : state === 'failed' ? 'Not Known' : LOADING
+            !place
+              ? 'Search Planets'
+              : state === 'failed'
+                ? 'Not Known'
+                : LOADING
           }
           noMatch={
             state === 'ready'
@@ -88,6 +93,7 @@ export function PlanetField({
             <Input
               type="date"
               label="Date"
+              className="text-sm"
               value={shownDay}
               min={EARLIEST_CAMPAIGN_START}
               max={LATEST_CAMPAIGN_START}
@@ -129,7 +135,7 @@ export function StarMapFailed({
     <div role="alert" className="flex items-center justify-between gap-2">
       <p id={STAR_MAP_STATE_ID} className="text-sm text-red-400">
         {FAILED}
-        {held && ' Without it this map cannot be changed.'}
+        {held && ' Try again, or remove the planet to change this map.'}
       </p>
       <Button
         type="button"

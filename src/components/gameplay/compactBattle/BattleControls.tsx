@@ -11,6 +11,7 @@ import { ArrivalOrders } from '../ArrivalOrders';
 import { AttackIntentComposer } from '../AttackIntentComposer';
 import { isComputerBattle } from '../GameplayLayout.types';
 import { VolleyReview } from '../turnSequence/TurnReadout';
+import { UnitsBelow } from '../UnitsBelow';
 import { battleStyles as styles } from './battleStyles';
 import { useBattleSurface } from './BattleSurface';
 import { BattleTopControls } from './BattleTopControls';
@@ -136,6 +137,14 @@ export function BattleControls({
       <div className={`${styles.row} ${styles.bottom}`}>
         <div className={styles.crew} data-testid="compact-unit-controls">
           {secondary}
+          {surface?.phone && (
+            <div
+              ref={panels.setShortcut}
+              className={styles.systems}
+              hidden={choosing || !!panel}
+              data-map-fit-inset
+            />
+          )}
           <BattleUnitChip view={view} panel={panel} show={show} />
         </div>
       </div>
@@ -226,6 +235,11 @@ export function RoundRoster({
             </BattleRow>
           ) : null;
         })}
+      <UnitsBelow
+        session={view.session}
+        // A battle of the computer alone hides nothing from who watches it.
+        side={isComputerBattle(view) ? undefined : view.playerSide}
+      />
       {view.shellMode !== 'spectator' && controls.arrival && (
         <ArrivalOrders arrival={controls.arrival} onPick={dismiss} />
       )}

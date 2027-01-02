@@ -35,6 +35,7 @@ import {
   readServerCustomCombatDefinitionVersion,
 } from '@/services/units/serverCustomCombatDefinition';
 import { SeededD6Roller, SeededRandom } from '@/simulation/core';
+import { MEKSTATION_TUNNELS } from '@/types/battlefield/Tunnel';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing } from '@/types/gameplay/HexGridInterfaces';
 import {
@@ -264,6 +265,20 @@ function parseBoundHouseRules(
 }
 
 /**
+ * Going into a tunnel is an order of the player whose unit it is, and its exit
+ * a secret of one side from one other. A co-op campaign session names no owners
+ * of its units, so there any player could send a teammate's below.
+ */
+function assertTunnelsAllowed(
+  { coopCampaign }: IMatchMeta,
+  freeForAll: boolean,
+): void {
+  if (freeForAll) throw new TypeError('Tunnels need a battle of two sides.');
+  if (coopCampaign)
+    throw new TypeError('Tunnels need a player for every unit.');
+}
+
+/**
  * `pinnedCustomVersions` (unit id -> library version), `assignedDesigns`
  * (unit id -> verified stored copy) and `unitRecords` (unit id -> saved
  * condition) come only from server admission; a pinned unit reads that exact
@@ -277,6 +292,7 @@ export async function buildMatchHostBootstrapFromMeta(
     readonly pinnedCustomVersions?: ReadonlyMap<string, number>;
     readonly assignedDesigns?: ReadonlyMap<string, BoundAssignedDesign>;
     readonly unitRecords?: CoopUnitRecords;
+    readonly preferOpenStarts?: boolean;
   } = {},
 ): Promise<IMatchHostBootstrap> {
   const environmentalConditions = parseBootstrapEnvironmentalConditions(
@@ -290,6 +306,8 @@ export async function buildMatchHostBootstrapFromMeta(
     (record) => record.fatiguePoints !== undefined,
   );
   const freeForAll = isFreeForAll(entries.map(({ side }) => side as GameSide));
+  if (optionalRules.includes(MEKSTATION_TUNNELS))
+    assertTunnelsAllowed(meta, freeForAll);
   const adapted = await Promise.all(
     entries.map((entry) =>
       adaptBootstrapUnit(
@@ -312,7 +330,8 @@ export async function buildMatchHostBootstrapFromMeta(
     .filter((entry) => entry.gameUnit.side !== GameSide.Player)
     .map((entry) => entry.adapted);
 
-  const { mapRadius, terrain, mapNumber, board, mission } = meta.config;
+  const { mapRadius, terrain, mapNumber, board, onGeneratedMap, mission } =
+    meta.config;
   const grid = createEncounterGrid({
     radius: mapRadius,
     terrain,
@@ -356,6 +375,8 @@ export async function buildMatchHostBootstrapFromMeta(
 
   return {
     sequencedTurns: true,
+    // A mission says it with its launch, a hosted match in its settings.
+    preferOpenStarts: options.preferOpenStarts ?? (board && onGeneratedMap),
     ...(minefields && { minefields }),
     ...(meta.config.fogOfWar && {
       hidden: {

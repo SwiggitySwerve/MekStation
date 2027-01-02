@@ -47,6 +47,23 @@ export type ChoiceKey = (typeof CHOICE_KEYS)[number];
 /** A map without its planet. */
 type SiteMap = Omit<IMapChoice, 'place'>;
 
+/** What a single landform has, beside the woods and hills of every one. */
+const OWN_LEVELS = [
+  'mountainOn',
+  'canyonRuns',
+  'canyonFloor',
+  'high',
+  'climbHeight',
+  'climbRoad',
+] as const;
+/** Those of them that a site or some levels name. */
+const ownLevels = (
+  of: Pick<ISiteLevels, (typeof OWN_LEVELS)[number]>,
+): Partial<ISiteLevels> =>
+  Object.fromEntries(
+    OWN_LEVELS.filter((key) => of[key]).map((key) => [key, of[key]]),
+  );
+
 const USUAL: ISiteLevels = { woods: 'usual', hills: 'usual' };
 /** Usual first: where nothing grows every choice of woods makes the same. */
 const LEVELS_TRIED: readonly SiteLevel[] = [
@@ -122,7 +139,6 @@ function readMade(
   const fits = (levels: ISiteLevels) =>
     recipeText({ ...recipe, site: made(levels) }) === own;
   if (kept && fits(kept)) return { choices, levels: kept };
-  const { mountainOn, canyonRuns, canyonFloor } = site;
   const levels = {
     woods: LEVELS_TRIED.find(
       (woods) => made({ ...USUAL, woods }).vegetation === site.vegetation,
@@ -136,9 +152,7 @@ function readMade(
   const found = {
     woods,
     hills,
-    ...(mountainOn && { mountainOn }),
-    ...(canyonRuns && { canyonRuns }),
-    ...(canyonFloor && { canyonFloor }),
+    ...ownLevels(site),
   };
   return fits(found) ? { choices, levels: found } : { choices };
 }
@@ -171,9 +185,7 @@ const mapOf = (
       },
       ...((levels.woods !== 'usual' ||
         levels.hills !== 'usual' ||
-        levels.mountainOn ||
-        levels.canyonRuns ||
-        levels.canyonFloor) && { levels }),
+        Object.keys(ownLevels(levels)).length > 0) && { levels }),
     },
     works,
   );
@@ -206,7 +218,7 @@ const worksOf = ({ recipe, works }: SiteMap): IWorksRequest | undefined =>
 export function withWorks(map: IMapChoice, works?: IWorksRequest): IMapChoice {
   const { works: _old, ...bare } = map.recipe;
   return choiceOf(
-    works && !worksRefusal(bare.site.landform, sizeOf(bare))
+    works && !worksRefusal(bare.site, sizeOf(bare))
       ? { ...map, recipe: { ...bare, works }, works: undefined }
       : { ...map, recipe: bare, works },
   );
@@ -335,7 +347,10 @@ export function changeSite(
     !change.choices &&
     !change.levels &&
     !change.world &&
-    !choicesRefusal({ landform: site.landform }, size)
+    !choicesRefusal(
+      { landform: site.landform, settlement: site.settlement },
+      size,
+    )
   )
     return {
       ...withWorks({ recipe: withSize(recipe, size) }, worksOf(map)),
@@ -364,9 +379,7 @@ export function changeSite(
           choices: kept,
           levels: {
             ...USUAL,
-            mountainOn: site.mountainOn,
-            canyonRuns: site.canyonRuns,
-            canyonFloor: site.canyonFloor,
+            ...ownLevels(site),
             ...levels,
             ...change.levels,
           },

@@ -591,6 +591,8 @@ it('takes a mark on a map, keeps it in this browser and counts it', () => {
   start();
   send(...all());
   fireEvent.click(button('Good, Map 3'));
+  // No count of none.
+  expect(screen.getByText('1 good')).toBeInTheDocument();
   fireEvent.click(button('Bad, Map 4'));
   expect(button('Good, Map 3')).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByText('1 good, 1 bad')).toBeInTheDocument();
@@ -695,8 +697,8 @@ const compared = () => screen.queryAllByTestId('compared-map');
 
 it('totals Good and Bad for each landform', () => {
   const { list } = marked();
-  expect(list).toHaveTextContent('Hills: 0 good, 1 bad');
-  expect(list).toHaveTextContent('Plain: 1 good, 0 bad');
+  expect(list).toHaveTextContent(/Hills: 1 bad/);
+  expect(list).toHaveTextContent(/Plain: 1 good(?!,)/);
   expect(list).toHaveTextContent('Valley: 1 good, 1 bad');
 });
 
@@ -717,33 +719,42 @@ it('names a marked long or wide map by its shape', () => {
   ).toHaveAccessibleName('Map 1, Valley, River, Long');
 });
 
-it('names what is not usual of a marked canyon', () => {
-  const site = trialSite('canyon', 'river', { woods: 'usual', hills: 'usual' });
-  for (const unusual of [
-    {},
+it.each([
+  [
+    'Canyon, River',
+    trialSite('canyon', 'river', { woods: 'usual', hills: 'usual' }),
     { canyonRuns: 'across', canyonFloor: 'wide' },
-  ] as const)
-    saveMapMark({
-      recipe: recipeText({
-        ...recipe,
-        ...RECTANGLE_SIZES.long,
-        site: { ...site, ...unusual },
-      }),
-      mark: 'good',
-    });
-  render(<Sheet />);
-  openMarked();
-  expect(
-    compared().map((map) =>
-      within(map)
-        .getByRole('img', { hidden: false })
-        .getAttribute('aria-label'),
-    ),
-  ).toEqual([
-    'Map 1, Canyon, River, Long, Across, Wide Floor',
-    'Map 1, Canyon, River, Long',
-  ]);
-});
+    'Across, Wide Floor',
+  ],
+  [
+    'Mountain Climb, None',
+    { ...recipe.site, landform: 'mountain_climb', water: 'none' },
+    { high: 'south', climbHeight: 'low', climbRoad: 'off' },
+    'Your Side Top, Low Height, No Road',
+  ],
+] as const)(
+  'names what is not usual of a marked %s',
+  (name, site, asked, told) => {
+    for (const unusual of [{}, asked])
+      saveMapMark({
+        recipe: recipeText({
+          ...recipe,
+          ...RECTANGLE_SIZES.long,
+          site: { ...site, ...unusual },
+        }),
+        mark: 'good',
+      });
+    render(<Sheet />);
+    openMarked();
+    expect(
+      compared().map((map) =>
+        within(map)
+          .getByRole('img', { hidden: false })
+          .getAttribute('aria-label'),
+      ),
+    ).toEqual([`Map 1, ${name}, Long, ${told}`, `Map 1, ${name}, Long`]);
+  },
+);
 
 it('opens two marked maps side by side, the newest two first', () => {
   const { codes } = marked();
@@ -789,19 +800,25 @@ it('sets Copy All Marks on the line of the totals', () => {
   expect(line).toContainElement(button('Copy All Marks'));
 });
 
-it('tells a marked map with ramparts from the same one without', () => {
-  const works = { kind: 'ramparts', holder: 'south' } as const;
-  const larger = { ...recipe, radius: 8 } as const;
-  for (const made of [larger, { ...larger, works }])
-    saveMapMark({ recipe: recipeText(made), mark: 'good' });
-  render(<Sheet />);
-  openMarked();
-  const name = 'Map 1, Valley, River, Radius 8';
-  for (const [side, said] of [`${name}, Ramparts`, name].entries())
-    expect(within(compared()[side]!).getByRole('img')).toHaveAccessibleName(
-      said,
-    );
-});
+it.each([
+  ['ramparts', 'Ramparts'],
+  ['ramparts_and_trenches', 'Ramparts and Trenches'],
+] as const)(
+  'tells a marked map with %s from the same one without',
+  (kind, label) => {
+    const works = { kind, holder: 'south' } as const;
+    const larger = { ...recipe, radius: 8 } as const;
+    for (const made of [larger, { ...larger, works }])
+      saveMapMark({ recipe: recipeText(made), mark: 'good' });
+    render(<Sheet />);
+    openMarked();
+    const name = 'Map 1, Valley, River, Radius 8';
+    for (const [side, said] of [`${name}, ${label}`, name].entries())
+      expect(within(compared()[side]!).getByRole('img')).toHaveAccessibleName(
+        said,
+      );
+  },
+);
 
 it('fights on the compared map that was chosen', () => {
   marked();
@@ -809,6 +826,18 @@ it('fights on the compared map that was chosen', () => {
     within(compared()[1]!).getByRole('button', { name: 'Fight on This Map' }),
   );
   expect(onFightOn).toHaveBeenCalledWith({ ...recipe, seed: 1 });
+});
+
+it('sets Fight on This Map right under the mark, over any warning', () => {
+  marked();
+  for (const map of compared()) {
+    const mark = within(map)
+      .getByText(/^(Good|Bad)/)
+      .closest('p')!;
+    expect(mark.nextElementSibling).toContainElement(
+      within(map).getByRole('button', { name: 'Fight on This Map' }),
+    );
+  }
 });
 
 it('holds Fight on This Map while a side has no unit, and says why', () => {

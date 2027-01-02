@@ -6,10 +6,12 @@
 import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { AppIcon } from './AppIcon';
+import { CONTROL_HEIGHT } from './controlSize';
 import {
   accentFocusClasses,
   controlClasses,
   Field,
+  selectArrowClasses,
   useFieldIds,
   variantClasses,
 } from './Input';
@@ -187,7 +189,7 @@ export function ReasonSelect({
           }}
           onKeyDown={onKeyDown}
           onBlur={() => setOpen(false)}
-          className={`${controlClasses} ${variantClasses.default} ${accentFocusClasses.amber} focus-visible:ring-accent/30 flex items-center gap-2 !pr-2 text-left text-sm font-normal focus-visible:ring-2`}
+          className={`${controlClasses} ${variantClasses.default} ${accentFocusClasses.amber} focus-visible:ring-accent/30 ${selectArrowClasses} flex items-center text-left text-sm font-normal focus-visible:ring-2`}
         >
           {/* In a narrow field the word goes under the value. */}
           <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
@@ -200,7 +202,6 @@ export function ReasonSelect({
               </span>
             )}
           </span>
-          <AppIcon name="chevron-down" size="inline" className="ml-auto" />
         </button>
         {note && (
           <span id={noteId} className="sr-only">
@@ -241,7 +242,7 @@ export function ReasonSelect({
                     setActive(at);
                     choose(option);
                   }}
-                  className={`flex min-h-8 items-start gap-2 px-3 py-1 pointer-coarse:min-h-11 pointer-coarse:py-3 ${option.reason ? 'cursor-not-allowed' : 'cursor-pointer'} ${at === active ? 'bg-surface-base' : ''}`}
+                  className={`flex ${CONTROL_HEIGHT} items-start gap-2 px-3 py-3 md:pointer-fine:py-1 ${option.reason ? 'cursor-not-allowed' : 'cursor-pointer'} ${at === active ? 'bg-surface-base' : ''}`}
                 >
                   <span className="min-w-0 flex-1">
                     <span

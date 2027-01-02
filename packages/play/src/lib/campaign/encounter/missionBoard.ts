@@ -9,7 +9,10 @@ import type { IImportedBoard, IMapConfiguration } from '@/types/encounter';
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 
 import { titleWords } from '@/utils/formatting/titleWords';
+import { settlementDroppedText } from '@/utils/gameplay/battlefield/siteWords';
 import { SUPPORTED_MAP_RADII } from '@/utils/gameplay/mapRadii';
+
+import type { IGeneratedBoard } from './generatedBoard';
 
 import { battleSetup } from './buildEncounterFromScenario';
 
@@ -18,57 +21,126 @@ export interface IMissionBoard {
   readonly origin: IBattlefieldOrigin;
   /** Said when another version of the generator made the site's offer. */
   readonly changed?: string;
+  /** Said when the site's settlement did not fit. */
+  readonly dropped?: string;
 }
 
+/** All the player should be told about a map, if anything. */
+export const mapNote = ({
+  dropped,
+  changed,
+}: IMissionBoard): string | undefined =>
+  [dropped, changed].filter(Boolean).join(' ') || undefined;
+
 /** Why there is no generated map, in a sentence for the player. */
-interface INoMissionBoard {
+export interface INoMissionBoard {
   readonly failed: string;
+}
+
+/** A map made before the launch, and what it was made for. */
+export interface IMadeMissionMap {
+  /** `mapQuestion` */
+  readonly question: string;
+  readonly answer: IMissionBoard | INoMissionBoard;
 }
 
 const CHANGED =
   'MekStation makes maps differently since this battle was offered, so its map can look different.';
 
-const loadGenerator = () => import('./generatedBoard');
+/** The generator is large, so a page loads it only for a map. */
+export const loadGenerator = (): Promise<typeof import('./generatedBoard')> =>
+  import('./generatedBoard');
 
-const changedSince = (offered: number, now: number) =>
-  offered !== now && { changed: CHANGED };
+/** A generated map with what should be said about it. */
+const told = (
+  { settlementDropped, ...map }: IGeneratedBoard,
+  offered: number,
+  now: number,
+): IMissionBoard => ({
+  ...map,
+  ...(offered !== now && { changed: CHANGED }),
+  ...(settlementDropped && {
+    dropped: settlementDroppedText(map.origin.recipe.site),
+  }),
+});
 
 /** What the map of a battle is made from. */
 type IBattleGround = Pick<IContractBattle, 'site'> &
   Parameters<typeof battleSetup>[0];
 
+/** Everything the map of `battle` for `units` on the players' side follows from. */
+function askedOf(battle: IBattleGround, units: number, hidden = false) {
+  const { mapConfig, victoryConditions } = battleSetup(battle, units);
+  return {
+    hidden,
+    /** The smallest size maps are made in that is no smaller than the battle's. */
+    radius: SUPPORTED_MAP_RADII.find((size) => size >= mapConfig.radius),
+    mission: victoryConditions.find(({ mission }) => mission)?.mission,
+    instead: `The battle is on ${titleWords(mapConfig.terrain)} ground instead.`,
+  };
+}
+
+/**
+ * A text that is the same for two battles exactly when they have the same map,
+ * or the same reason for none; undefined for a battle without a site.
+ */
+export function mapQuestion(
+  battle: IBattleGround,
+  units: number,
+  hidden?: boolean,
+): string | undefined {
+  if (!battle.site) return undefined;
+  const asked = askedOf(battle, units, hidden);
+  // The count matters only where it is the reason for no map.
+  return JSON.stringify([battle.site, asked, !asked.radius && units]);
+}
+
+/** The radius of the map of `battle`; undefined where none is large enough. */
+export const missionBoardRadius = (
+  battle: IBattleGround,
+  units: number,
+): number | undefined => askedOf(battle, units).radius;
+
+/** What stands for a map whose making broke off. */
+export const brokenMap = (
+  battle: IBattleGround,
+  units: number,
+): INoMissionBoard => ({
+  failed: `The map of this site could not be drawn. ${askedOf(battle, units).instead}`,
+});
+
 /**
  * The generated map of `battle` for `units` on the players' side, or why there
- * is none; undefined for a battle without a site. The size is the smallest one
- * maps are made in that is no smaller than the battle's own.
+ * is none; undefined for a battle without a site. A `map` made for exactly this
+ * is the answer; any other is not looked at.
  */
 export async function missionBoard(
   battle: IBattleGround,
   units: number,
-  { hidden }: { readonly hidden?: boolean } = {},
+  {
+    hidden,
+    map,
+  }: { readonly hidden?: boolean; readonly map?: IMadeMissionMap } = {},
 ): Promise<IMissionBoard | INoMissionBoard | undefined> {
   const { site } = battle;
   if (!site) return undefined;
-  const { mapConfig, victoryConditions } = battleSetup(battle, units);
-  const instead = `The battle is on ${titleWords(mapConfig.terrain)} ground instead.`;
-  const radius = SUPPORTED_MAP_RADII.find((size) => size >= mapConfig.radius);
+  if (map && map.question === mapQuestion(battle, units, hidden))
+    return map.answer;
+  const { instead, ...asked } = askedOf(battle, units, hidden);
+  const { radius } = asked;
   if (!radius)
     return {
       failed: `A map for ${units} units is too large to generate from this site. ${instead}`,
     };
   const { generatedBoard, GENERATOR_VERSION } = await loadGenerator();
   const made = generatedBoard({
+    ...asked,
     site: site.profile,
     seed: site.seed,
     radius,
-    mission: victoryConditions.find(({ mission }) => mission)?.mission,
-    hidden,
   });
   if (!made) return { failed: `No map of this site could be made. ${instead}` };
-  return {
-    ...made,
-    ...changedSince(site.generatorVersion, GENERATOR_VERSION),
-  };
+  return told(made, site.generatorVersion, GENERATOR_VERSION);
 }
 
 /**
@@ -82,10 +154,10 @@ export async function onItsSite(
   const made = await missionBoard(...asked);
   if (!made) return { mapConfig };
   if ('failed' in made) return { mapConfig, note: made.failed };
-  const { board, origin, changed: note } = made;
+  const { board, origin } = made;
   return {
     mapConfig: { ...mapConfig, radius: board.radius, board, origin },
-    note,
+    note: mapNote(made),
   };
 }
 
@@ -111,8 +183,5 @@ export async function movedStartsBoard(
   if (!recipe) return undefined;
   const made = generatedBoard({ ...recipe, mission, hidden });
   if (!made) return { failed: MAP_STAYS };
-  return {
-    ...made,
-    ...changedSince(recipe.generatorVersion, GENERATOR_VERSION),
-  };
+  return told(made, recipe.generatorVersion, GENERATOR_VERSION);
 }

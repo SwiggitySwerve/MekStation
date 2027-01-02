@@ -48,6 +48,8 @@ export interface UnitAccumulator {
   facing: Facing;
   /** The unit it rides in; it has no token of its own meanwhile. */
   carrierId?: string;
+  /** In a tunnel, so without a token too. */
+  isBelow?: boolean;
   isDestroyed: boolean;
   prone: boolean;
   hullDown?: boolean;

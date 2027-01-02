@@ -2,6 +2,7 @@
  * The runner, its AI and the saved log must agree from the first hex.
  */
 import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
+import { MAP_PRESETS } from '@/constants/scenario/mapPresets';
 import {
   Facing,
   GameEventType,
@@ -12,10 +13,16 @@ import {
 } from '@/types/gameplay';
 import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
 import { applyEvent, deriveState } from '@/utils/gameplay/gameState';
-import { hexDistance, keyToCoord } from '@/utils/gameplay/hexMath';
+import {
+  hexDistance,
+  hexNeighbors,
+  keyToCoord,
+} from '@/utils/gameplay/hexMath';
+import { getMovementStepCostBreakdown } from '@/utils/gameplay/movement/calculations';
 
 import { StandStillAIPlayer } from '../ai/StandStillAIPlayer';
 import { SeededRandom } from '../core/SeededRandom';
+import { simulationDeployment } from '../deployment';
 import {
   createDefaultTerrainWeights,
   createDefaultUnitWeights,
@@ -25,8 +32,10 @@ import { InvariantRunner } from '../invariants/InvariantRunner';
 import { SimulationRunner } from '../runner/SimulationRunner';
 import {
   createInitialState,
+  synthesizeGameUnits,
   type UnitHydrationMap,
 } from '../runner/SimulationRunnerState';
+import { createRunnerBoard } from '../runner/SimulationRunnerSupport';
 
 const config = {
   seed: 42,
@@ -244,6 +253,55 @@ it.each([3, 4, 5, 6, 7, 12])(
           expect(r).toBe(-mapRadius);
       }
     }
+  },
+);
+
+it.each(MAP_PRESETS.map((mapPreset) => [mapPreset.id, mapPreset] as const))(
+  'puts no objective where wheels cannot go on %s',
+  (_, mapPreset) => {
+    const refused: string[] = [];
+    const shut: number[] = [];
+    for (const objectiveType of [
+      ScenarioObjectiveType.Breakthrough,
+      ScenarioObjectiveType.Defend,
+      ScenarioObjectiveType.Capture,
+    ])
+      for (let seed = 1; seed <= 40; seed++) {
+        const mapRadius = seed % 2 ? 8 : 4;
+        const input = {
+          ...config,
+          seed,
+          mapRadius,
+          objectiveType,
+          mapPreset,
+        };
+        const { grid } = createRunnerBoard(input);
+        const { objectives } = simulationDeployment(
+          input,
+          synthesizeGameUnits(input, undefined),
+        );
+        // The hexes wheels can drive onto from a neighbouring one.
+        const driven = [...grid.hexes].flatMap(([key, { coord }]) =>
+          hexNeighbors(coord).some(
+            (from) =>
+              grid.hexes.has(`${from.q},${from.r}`) &&
+              getMovementStepCostBreakdown(grid, coord, 'wheeled', from)
+                .blockedReason === undefined,
+          )
+            ? [key]
+            : [],
+        );
+        const [marker] = Object.keys(objectives);
+        expect(marker).toBeDefined();
+        if (driven.length === 0) shut.push(seed);
+        else if (!driven.includes(marker))
+          refused.push(`${objectiveType} ${seed}: ${marker}`);
+      }
+    // One small jungle has no way for wheels anywhere.
+    expect(new Set(shut)).toEqual(
+      new Set(mapPreset.id === 'tropical_jungle' ? [30] : []),
+    );
+    expect(refused).toEqual([]);
   },
 );
 

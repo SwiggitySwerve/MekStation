@@ -23,7 +23,7 @@ import {
   type IGameSession,
 } from '@/types/gameplay';
 import { battlefieldOf } from '@/utils/gameplay/battlefield/generate';
-import { withSize } from '@/utils/gameplay/battlefield/recipe';
+import { changeSite } from '@/utils/gameplay/battlefield/siteChoice';
 import { boardOfBattle } from '@/utils/gameplay/boardShape';
 import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
@@ -132,7 +132,9 @@ it.each([
 ] as const)(
   'draws every hex of %s and no other',
   async (_name, size, count, heading) => {
-    const recipe = withSize(FIRST_RECIPE, size);
+    const { recipe } = changeSite({ recipe: FIRST_RECIPE }, undefined, {
+      size,
+    });
     const made = battlefieldOf(recipe, undefined);
     if (!made.ok) throw new Error('no map');
     const battle = await createSandboxBattle({

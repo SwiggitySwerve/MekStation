@@ -5,7 +5,10 @@
  *
  * @module campaign/scenario/battleSite
  */
-import type { SiteChoices } from '@/types/battlefield/SiteOptions';
+import type {
+  IClimateFacts,
+  SiteChoices,
+} from '@/types/battlefield/SiteOptions';
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type {
@@ -40,18 +43,25 @@ function siteNumbers(
   return { seed: number(), siteNumber: number() };
 }
 
-/** The site of this number on a contract's planet; none over an asteroid belt or in an unknown system. */
-function profileOn(
+/** What decides the sites of a contract's planet; none over an asteroid belt or in an unknown system. */
+export function siteFacts(
   { systemId }: Pick<IContract, 'systemId'>,
+  date: Date,
+): IClimateFacts | undefined {
+  const id = starMap().resolveId(systemId);
+  const facts = id && climateFactsOf(id, date);
+  return facts && facts.kind !== 'belt' ? facts : undefined;
+}
+
+/** The site of this number on a contract's planet, where it has any. */
+export function profileOn(
+  contract: Pick<IContract, 'systemId'>,
   date: Date,
   siteNumber: number,
   choices: SiteChoices,
 ): ISiteProfile | undefined {
-  const id = starMap().resolveId(systemId);
-  const facts = id && climateFactsOf(id, date);
-  return facts && facts.kind !== 'belt'
-    ? siteProfile(facts, siteNumber, choices, SITE_RADIUS)
-    : undefined;
+  const facts = siteFacts(contract, date);
+  return facts && siteProfile(facts, siteNumber, choices, SITE_RADIUS);
 }
 
 /**

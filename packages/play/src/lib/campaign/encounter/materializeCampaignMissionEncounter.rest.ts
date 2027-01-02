@@ -39,7 +39,7 @@ import {
   type FetchImpl,
   readApiJson,
 } from './materializeCampaignMissionEncounter.api';
-import { onItsSite } from './missionBoard';
+import { type IMadeMissionMap, onItsSite } from './missionBoard';
 
 type CampaignMissionSource = Pick<ICampaign, 'id' | 'name' | 'missions'> &
   Partial<Pick<ICampaign, 'options'>>;
@@ -116,6 +116,7 @@ export async function createConfiguredEncounter({
   name,
   battle,
   site,
+  map,
   playerUnits,
   arrivals,
   aboard,
@@ -129,6 +130,8 @@ export async function createConfiguredEncounter({
   readonly battle?: IContractBattle;
   /** The site of a battle handed over without `battle`; it gives only the map. */
   readonly site?: IContractBattle['site'];
+  /** The map the player was shown; used if it is the one of this battle. */
+  readonly map?: IMadeMissionMap;
   /** How many units the player sends; a large force gets a larger map. */
   readonly playerUnits: number;
   /** The player's late units (`IMapConfiguration.arrivals`). */
@@ -146,7 +149,7 @@ export async function createConfiguredEncounter({
       };
   const ground = battle ?? (site && { site, scenarioType: '', conditions: {} });
   const { mapConfig, note } = ground
-    ? await onItsSite(usualMap, ground, playerUnits)
+    ? await onItsSite(usualMap, ground, playerUnits, { map })
     : { mapConfig: usualMap };
   const id = newRecordId('encounter');
   const { encounter } = await createOnce<{

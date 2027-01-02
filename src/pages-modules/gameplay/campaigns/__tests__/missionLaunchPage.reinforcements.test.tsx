@@ -473,6 +473,7 @@ describe('a force the enemy caught', () => {
         campaign={mission.campaign()}
         units={after.units}
         canLaunch={after.canLaunch}
+        waitingForMap={false}
         battleHref={(id) => id}
         onClose={jest.fn()}
         onLaunch={jest.fn()}
@@ -557,6 +558,7 @@ describe('what the player reads', () => {
   const show = (
     result: Omit<IReinforcementResult, 'unitIds'>,
     canLaunch = true,
+    waitingForMap = false,
   ) => {
     const onLaunch = jest.fn();
     render(
@@ -577,6 +579,7 @@ describe('what the player reads', () => {
         arrivalOf={() => ({ turn: 9, delayed: result.result === 'late' })}
         units={[]}
         canLaunch={canLaunch}
+        waitingForMap={waitingForMap}
         battleHref={(id) => `/launch?battle=${id}`}
         onClose={jest.fn()}
         onLaunch={onLaunch}
@@ -592,6 +595,16 @@ describe('what the player reads', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Go to Battle' }));
     expect(onLaunch).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for the map of the units that are left, and says so', () => {
+    const onLaunch = show({ result: 'onTime' }, true, true);
+    const go = screen.getByRole('button', { name: 'Go to Battle' });
+    expect(go).toBeDisabled();
+    expect(go).toHaveAccessibleDescription('Waiting for the map');
+    expect(screen.getByText('Waiting for the map')).toBeVisible();
+    fireEvent.click(go);
+    expect(onLaunch).not.toHaveBeenCalled();
   });
 
   it('says that a force got away, and what that cost', () => {

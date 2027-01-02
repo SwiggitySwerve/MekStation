@@ -5,7 +5,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 
 import type { AppIconName } from '@/components/ui/AppIcon';
+import type { IOpeningFigures } from '@/utils/gameplay/battlefield/opening';
 
+import {
+  heightWarningOf,
+  type IWording,
+  sightText,
+  warningText,
+} from '@/components/gameplay/mapPicker/openingWords';
 import { STAR_MAP_STATE_ID } from '@/components/gameplay/mapPicker/PlanetField';
 import { Button, IconButton, Input } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -22,25 +29,10 @@ import {
   FIGURE_WARNINGS,
   type FigureWarning,
   type IBattlefield,
-  type MapSide,
 } from '@/types/battlefield/Battlefield';
 import { plural } from '@/utils/formatting/plural';
-import {
-  type IOpeningFigures,
-  OPENING_HEIGHT_LIMIT,
-} from '@/utils/gameplay/battlefield/opening';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
-
-/**
- * How a warned figure reads: its scale, unit and digits, and the sentence for
- * the side it leaves worse off. `south` is the player.
- */
-interface IWording {
-  readonly scale: number;
-  readonly unit: string;
-  readonly digits: number;
-  readonly says: (value: string, side: MapSide) => string;
-}
+import { settlementDroppedText } from '@/utils/gameplay/battlefield/siteWords';
 
 const WARNINGS: Record<FigureWarning, IWording> = {
   walkDifference: {
@@ -70,56 +62,26 @@ const WARNINGS: Record<FigureWarning, IWording> = {
   },
 };
 
-/** The height gap between the units, warned about above the limit. */
-const START_HEIGHT: IWording = {
-  scale: 1,
-  unit: ' levels',
-  digits: 1,
-  says: (value, side) =>
-    `${side === 'south' ? 'Your' : "The enemy's"} units start ${value} lower on average.`,
-};
-
-/**
- * A warned figure and its limit, both rounded alike, with as many more digits
- * as it takes for two different values to read differently.
- */
-function warningText(
-  { scale, unit, digits, says }: IWording,
-  value: number,
-  limit: number,
-  side: MapSide,
-): string {
-  const read = (of: number, places: number) => (of * scale).toFixed(places);
-  let places = digits;
-  while (
-    places < 6 &&
-    value !== limit &&
-    read(value, places) === read(limit, places)
-  )
-    places++;
-  return `${says(`${read(value, places)}${unit}`, side)} Limit ${read(limit, places)}${unit}.`;
-}
-
 /** What was found on a playable map that the player should know. */
 export function warningsOf({
-  tries,
+  recipe,
   uneven,
   settlementDropped,
   worksDropped,
+  trenchesDropped,
   warnings,
   figures,
 }: IBattlefield): readonly string[] {
   return [
-    ...(uneven
+    ...(uneven ? ['One side has more height, woods or water.'] : []),
+    ...(settlementDropped ? [settlementDroppedText(recipe.site)] : []),
+    ...(worksDropped
       ? [
-          `No even map came in ${tries} tries, so one side has more height, woods or water.`,
+          `The ${recipe.works?.kind === 'ramparts_and_trenches' ? 'ramparts and trenches' : 'ramparts'} did not fit, so they were left out.`,
         ]
       : []),
-    ...(settlementDropped
-      ? ['The town did not fit, so there are no buildings.']
-      : []),
-    ...(worksDropped
-      ? ['The ramparts did not fit, so they were left out.']
+    ...(trenchesDropped
+      ? ['The trenches did not fit, so they were left out.']
       : []),
     ...warnings.map((name) =>
       warningText(
@@ -130,13 +92,6 @@ export function warningsOf({
       ),
     ),
   ];
-}
-
-/** The warning for units that start lower than the enemy's, if it is due. */
-export function heightWarningOf(opening?: IOpeningFigures): readonly string[] {
-  if (!opening?.lower || opening.heightGap <= OPENING_HEIGHT_LIMIT) return [];
-  const { heightGap, lower } = opening;
-  return [warningText(START_HEIGHT, heightGap, OPENING_HEIGHT_LIMIT, lower)];
 }
 
 /** A warning of a map in a list, with its sign. */
@@ -157,10 +112,17 @@ export function MapWarning({
   );
 }
 
-/** How much of the two sides is in sight of the other: told, not warned. */
-function sightText({ seen, pairs }: IOpeningFigures): string {
-  if (seen === 0) return 'No unit sees an enemy at the start.';
-  return `At the start ${seen} of ${plural(pairs, 'pair')} of units ${seen === 1 ? 'sees' : 'see'} each other.`;
+/** Of a climb who holds the top and what the way up costs, else nothing. */
+export function climbText({
+  recipe: { site },
+  figures: { startRise, wayUp },
+}: IBattlefield): string | undefined {
+  if (startRise === undefined || !wayUp) return undefined;
+  const who =
+    site.high === 'south'
+      ? `You hold the top, ${startRise} levels above the enemy.`
+      : `The enemy holds the top, ${startRise} levels above you.`;
+  return `${who} The way up costs a 'Mech ${wayUp.walk} and a wheeled vehicle ${wayUp.wheeled} movement points.`;
 }
 
 /**
@@ -177,7 +139,10 @@ function Checks({
   readonly drawing?: number;
 }): React.ReactElement {
   const warnings = result.ok
-    ? [...warningsOf(result.battlefield), ...heightWarningOf(opening)]
+    ? [
+        ...warningsOf(result.battlefield),
+        ...heightWarningOf(result.battlefield, opening),
+      ]
     : [];
   const fine = result.ok && warnings.length === 0;
   const title = !result.ok
@@ -185,6 +150,7 @@ function Checks({
     : fine
       ? 'Playable: both sides can reach each other on foot, on wheels, on tracks and by hovercraft.'
       : `Playable, ${plural(warnings.length, 'Warning')}`;
+  const climb = result.ok && climbText(result.battlefield);
   const details = result.ok ? warnings : result.faults.map(({ text }) => text);
   const [icon, colour] = !result.ok
     ? (['error', 'text-red-400'] as const)
@@ -208,6 +174,7 @@ function Checks({
           <p className={result.ok ? 'text-text-theme-primary' : colour}>
             {title}
           </p>
+          {climb && <p>{climb}</p>}
           {details.map((text) => (
             <p key={text}>{text}</p>
           ))}

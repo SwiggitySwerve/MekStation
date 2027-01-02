@@ -22,9 +22,9 @@ jest.mock('@/components/gameplay/DeploymentZonePreview', () => ({
   },
 }));
 
-/** Open the fold of the map board, as a click on its line does. */
-function openMapBoard(): void {
-  const fold = screen.getByText(/^Map Board/).closest('details')!;
+/** Open the fold of the battlefield, as a click on its line does. */
+function openBattlefield(): void {
+  const fold = screen.getByText(/^Battlefield/).closest('details')!;
   fold.open = true;
   fireEvent(fold, new Event('toggle'));
 }
@@ -118,23 +118,11 @@ describe('CreateMatchForm', () => {
     expect(onChange).toHaveBeenLastCalledWith({ terrain: 'rough' });
   });
 
-  it('offers a board file in one closed line, and the board replaces radius and terrain', () => {
-    const { unmount } = renderForm();
-    expect(screen.getByText('Map Board')).toBeInTheDocument();
-    expect(screen.getByLabelText('Terrain')).toBeEnabled();
-
-    unmount();
-    renderForm({ board: BOARD });
-    expect(screen.getByText('Map Board · Lakes')).toBeInTheDocument();
-    expect(screen.getByLabelText('Terrain')).toBeDisabled();
-    expect(screen.getByLabelText('Map Radius')).toBeDisabled();
-  });
-
   // First, because a drawing that has arrived is kept.
   it('says when the map drawing did not arrive, and gets it on Try Again', async () => {
     offline = true;
     renderForm({ mapRadius: 6 });
-    openMapBoard();
+    openBattlefield();
     expect(
       await screen.findByText('The map preview could not be loaded.'),
     ).toBeInTheDocument();
@@ -143,12 +131,46 @@ describe('CreateMatchForm', () => {
     expect(await screen.findByText(/^Radius 6 /)).toBeInTheDocument();
   });
 
+  it('says in one closed line what the battlefield is, and only its name once open', () => {
+    const { unmount } = renderForm({ terrain: TerrainPreset.HeavyWoods });
+    const line = screen.getByText('Battlefield · Heavy Woods, Radius 8');
+    expect(line.closest('details')).not.toHaveAttribute('open');
+    expect(screen.getByLabelText('Objective')).toAppearBefore(line);
+    openBattlefield();
+    expect(screen.getByText('Battlefield')).toBe(line);
+
+    unmount();
+    renderForm({ board: BOARD });
+    expect(screen.getByText('Battlefield · Lakes')).toBeInTheDocument();
+  });
+
+  it('offers presets, generated maps and a board; a board replaces radius and terrain', () => {
+    const { unmount } = renderForm();
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Preset Maps',
+      'Generated Maps',
+      'Load Board',
+    ]);
+    expect(screen.getByLabelText('Terrain')).toBeEnabled();
+
+    unmount();
+    const { onChange } = renderForm({ board: BOARD });
+    expect(screen.queryByLabelText('Terrain')).toBeNull();
+    expect(screen.queryByLabelText('Map Radius')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Board' }));
+    expect(onChange).toHaveBeenLastCalledWith({
+      board: undefined,
+      origin: undefined,
+      place: undefined,
+    });
+  });
+
   it('draws another map of the terrain, but of open ground or a board none', async () => {
     const newMap = () => screen.queryByText('New Map');
     const { onChange, onSubmit, unmount } = renderForm({
       terrain: TerrainPreset.HeavyWoods,
     });
-    openMapBoard();
+    openBattlefield();
     fireEvent.click(await screen.findByText('New Map'));
     expect(onSubmit).not.toHaveBeenCalled();
     const [{ mapNumber }] = onChange.mock.lastCall;
@@ -156,7 +178,7 @@ describe('CreateMatchForm', () => {
     unmount();
     for (const draft of [{}, { terrain: TerrainPreset.Rough, board: BOARD }]) {
       const view = renderForm(draft);
-      openMapBoard();
+      openBattlefield();
       await screen.findByText(/^Radius \d+ /);
       expect(newMap()).toBeNull();
       view.unmount();
@@ -166,11 +188,11 @@ describe('CreateMatchForm', () => {
   it('draws the map it would play on once it is opened, and none for a radius out of range', async () => {
     const { unmount } = renderForm({ mapRadius: 6 });
     expect(screen.queryByRole('img', { name: 'Map preview' })).toBeNull();
-    openMapBoard();
+    openBattlefield();
     expect(await screen.findByText(/^Radius 6 /)).toBeInTheDocument();
     unmount();
     const withBoard = renderForm({ mapRadius: 6, board: BOARD });
-    openMapBoard();
+    openBattlefield();
     expect(await screen.findByText(/^Radius 5 /)).toBeInTheDocument();
     withBoard.rerender(
       <CreateMatchForm
@@ -314,7 +336,7 @@ describe('CreateMatchForm', () => {
 
   it('draws the start rows of hidden information where it is chosen', async () => {
     renderForm({ mapRadius: 8, hiddenInformation: 'exact' });
-    openMapBoard();
+    openBattlefield();
     await screen.findByTestId('deployment-zone-svg');
     expect(
       new Set(
@@ -330,7 +352,7 @@ describe('CreateMatchForm', () => {
     ['ffa-3', 0],
   ] as const)('marks start rows for a %s match: %s', async (layout, shown) => {
     renderForm({ layout });
-    openMapBoard();
+    openBattlefield();
     await screen.findByTestId('deployment-zone-svg');
     expect(screen.queryAllByText('South Start Row')).toHaveLength(shown);
   });

@@ -49,6 +49,7 @@ const PRESENCE: Readonly<Record<string, TerrainType>> = {
   mud: TerrainType.Mud,
   ice: TerrainType.Ice,
   planted_fields: TerrainType.PlantedField,
+  fortified: TerrainType.Trench,
 };
 
 /**

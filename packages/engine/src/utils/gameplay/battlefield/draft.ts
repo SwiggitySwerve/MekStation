@@ -55,6 +55,11 @@ export interface IBattlefieldDraft {
   ridge?: IRidge;
   /** Set by the canyon only: the ground has cliffs that are to stay. */
   walls?: boolean;
+  /**
+   * Set by a mountain climb: how much less than elsewhere trees are wanted on a
+   * hex, in place of what its level alone would say.
+   */
+  bare?: (i: number) => number;
   /** Set where field works were laid. */
   works?: IDraftWorks;
   /** Roads and buildings, laid after the ground is finished. */
@@ -66,9 +71,12 @@ export interface IDraftWorks extends ILaidWorks {
   readonly before: readonly IHexTerrain[];
 }
 
-/** The hexes of field works by index. */
+/**
+ * The hexes of field works by index, and every hex of the line they stand on.
+ * `ramparts` are banks a level high, in pieces of 2 to 4 hexes.
+ */
 export type ILaidWorks = {
-  readonly [part in keyof IFieldWorks]: readonly number[];
+  readonly [part in keyof IFieldWorks | 'ramparts' | 'way']: readonly number[];
 };
 
 /** What is laid on a hex on top of the ground: road, bridge, building, fuel tank. */

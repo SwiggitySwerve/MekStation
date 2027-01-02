@@ -16,6 +16,23 @@ const SIGHT: Record<FogDetail, string> = {
     'Each side sees the enemies it spots. Each phase in sight reveals more, up to the full record sheet.',
 };
 
+/** The same for a guest, who cannot change it; nothing while all is open. */
+export function MissionHiddenWords({
+  hidden,
+}: {
+  readonly hidden: string;
+}): React.ReactElement | null {
+  const { fogDetail } = hiddenInformationOf(hidden);
+  return fogDetail ? (
+    <p
+      data-testid="coop-guest-hidden"
+      className="border-edge-box text-text-theme-secondary rounded-control border px-3 py-2 text-sm"
+    >
+      Hidden Information · {SIGHT[fogDetail]}
+    </p>
+  ) : null;
+}
+
 /** One line where the host of a co-op mission can hide the enemy. */
 export function MissionHiddenControl({
   hidden,

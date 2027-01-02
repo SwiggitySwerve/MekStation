@@ -170,8 +170,21 @@
 .phoneEquipment .systems [data-order-confirmation] {
   width: 100%;
 }
+/* The phone's menu is a window already. */
+.phoneEquipment .systems [data-testid='tunnel-exits'] {
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
 .phoneEquipment .effectsRow {
   flex-wrap: wrap;
+}
+/* The exits of a tunnel with the line that confirms one. */
+.battle
+  > [data-battle-window].panel[data-battle-panel='equipment'][data-phone-menu]:has(
+    [data-testid='tunnel-exits']
+  ) {
+  max-height: min(232px, 100cqh - 112px);
 }
 /* A panel with no unit actions must not offer an empty gear button. */
 .body:not(

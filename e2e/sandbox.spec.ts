@@ -412,7 +412,7 @@ async function chooseShapedMap(
   page: Page,
   phone: boolean,
   shape: 'Long' | 'Wide' = 'Long',
-  landform: 'Valley' | 'Mountain Side' | 'Canyon' = 'Valley',
+  landform: 'Valley' | 'Mountain Side' | 'Canyon' | 'Mountain Climb' = 'Valley',
 ): Promise<Locator> {
   await page.goto('/gameplay/sandbox');
   await page.getByRole('tab', { name: 'Generated Maps' }).click();
@@ -428,6 +428,8 @@ async function chooseShapedMap(
     await page.getByLabel('Canyon Runs').selectOption('Across');
     await page.getByLabel('Floor').selectOption('Wide');
   }
+  if (landform === 'Mountain Climb')
+    await page.getByLabel('Your Side').selectOption('Top');
   await expect(
     page.getByText(
       `The forces start ${shape === 'Long' ? 34 : 16} hexes apart.`,
@@ -456,7 +458,7 @@ const RECTANGLES = [
   {
     shape: 'Wide',
     landform: 'Mountain Side',
-    summary: 'Mountain Side, None, Wide, Mountain Left',
+    summary: 'Mountain Side, No Water, Wide, Mountain Left',
     board: { recorded: [10, 20], drawn: 851 },
   },
 ] as const;
@@ -590,6 +592,58 @@ test.describe('a canyon on a long map on a phone', () => {
       recorded: [19, 11],
       drawn: 877,
     });
+  });
+});
+
+test.describe('a mountain climb on a long map on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('gives the player the top, in the setup and in the battle', async ({
+    page,
+  }) => {
+    const fight = await chooseShapedMap(page, true, 'Long', 'Mountain Climb');
+    await expect(
+      page.getByRole('button', {
+        name: /Mountain Climb, .*Long, Your Side Top$/,
+      }),
+    ).toBeVisible();
+    await expect(page.getByTestId('map-checks')).toContainText(
+      /You hold the top, 1\d levels above the enemy\. The way up costs a 'Mech \d+ and a wheeled vehicle \d+ movement points\./,
+    );
+    await expect(page.getByTestId('map-checks')).not.toContainText(
+      'levels lower',
+    );
+    await fight.click();
+    await expect(page.locator('[data-battle-root]')).toBeVisible({
+      timeout: 30_000,
+    });
+    expect(await boardBattle(page)).toMatchObject({
+      recorded: [19, 11],
+      drawn: 877,
+    });
+    // The levels under the units of each side.
+    const [player, enemy] = await page.evaluate(() => {
+      const { session } = window.__ZUSTAND_STORES__!.gameplay.getState();
+      const { hexTerrain } = session!.events[0]!.payload as unknown as {
+        hexTerrain: {
+          coordinate: { q: number; r: number };
+          elevation: number;
+        }[];
+      };
+      return ['player', 'opponent'].map((side) => {
+        const { id } = session!.units.find(
+          (unit) => unit.side === side && !unit.id.includes('-spare-'),
+        )!;
+        const { q, r } = session!.currentState.units[id]!.position;
+        // Flat clear hexes are not stored.
+        return (
+          hexTerrain.find(
+            ({ coordinate }) => coordinate.q === q && coordinate.r === r,
+          )?.elevation ?? 0
+        );
+      });
+    });
+    expect(player! - enemy!).toBeGreaterThanOrEqual(8);
   });
 });
 
@@ -1654,7 +1708,7 @@ for (const [width, height, hasTouch, inARow] of [
       await bad.click();
       await expect(bad).toHaveAttribute('aria-pressed', 'true');
       await expect(
-        page.getByText(/0 good, 1 bad/).filter({ visible: true }),
+        page.getByText(/^1 bad$/).filter({ visible: true }),
       ).toBeVisible();
       // A mark moves no map.
       expect(Math.abs((await at()) - before)).toBeLessThan(1);
@@ -1677,6 +1731,8 @@ for (const [width, height, hasTouch, inARow] of [
       const opened = page.getByRole('button', { name: `Open ${name}` });
       await expect(opened).toBeFocused();
       await expect(opened).toBeInViewport();
+      // Its ring shows also after a touch.
+      await expect(opened).toHaveCSS('box-shadow', /0px 0px 0px 2px/);
       await expect(pictures).toHaveCount(24);
       // Two marked maps stand side by side.
       await pictures
@@ -1689,8 +1745,12 @@ for (const [width, height, hasTouch, inARow] of [
       const options = page
         .getByTestId('marked-maps')
         .getByRole('button', { name: 'Options: No Resets' });
-      if (hasTouch) await expect(options).toBeVisible();
-      else await expect(options).toBeHidden();
+      if (hasTouch) {
+        // Over the choice of the two maps.
+        expect((await options.boundingBox())!.y).toBeLessThan(
+          (await page.getByLabel('First Map').boundingBox())!.y,
+        );
+      } else await expect(options).toBeHidden();
       // At the top of the list, Fight on This Map stands above the bar.
       await page
         .getByTestId('marked-maps')

@@ -90,6 +90,9 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
   ChooseArrivalHex: (session, intent) => {
     session.chooseArrivalHex(intent.unitId, intent.hex);
   },
+  EnterTunnel: (session, intent) => {
+    session.enterTunnel(intent.unitId, intent.exit);
+  },
   UnitOrder: (session, intent) => {
     session.giveUnitOrder(intent.unitId, intent.order, intent);
   },

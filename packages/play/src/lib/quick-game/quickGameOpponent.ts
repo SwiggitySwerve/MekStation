@@ -26,7 +26,7 @@ import {
 } from '@/lib/battle-session/quickGameBV';
 import { OPFOR_BV_TOLERANCE } from '@/services/generators';
 import {
-  type BiomeType,
+  BiomeType,
   type IGeneratedScenario,
   type IOpForGeneratorResult,
   type IScenarioGeneratorConfig,
@@ -72,9 +72,11 @@ export function quickGameScenarioRequest(
       ? { temperature: 'normal', ...scenarioConfig.conditions }
       : scenarioConfig.conditions,
     allowNegativeModifiers: scenarioConfig.allowNegativeModifiers,
-    biome:
-      (scenarioConfig.biome as BiomeType) ||
-      quickGameScenario(scenarioConfig).biome,
+    // A generated map is temperate, so it draws the modifiers of the plains.
+    biome: scenarioConfig.battlefield
+      ? BiomeType.Plains
+      : (scenarioConfig.biome as BiomeType) ||
+        quickGameScenario(scenarioConfig).biome,
     scenarioType: quickGameScenario(scenarioConfig).objective,
     skillLevel: SKILLS[scenarioConfig.aiTier ?? 'Regular'],
     seed,

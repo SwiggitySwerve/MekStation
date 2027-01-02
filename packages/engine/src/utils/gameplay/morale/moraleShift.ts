@@ -23,7 +23,7 @@ import {
   type MoraleLevel,
 } from '@/types/gameplay';
 import { battleSides } from '@/utils/gameplay/battleSides';
-import { unitsPresent } from '@/utils/gameplay/transport/passengers';
+import { unitsLeftTo } from '@/utils/gameplay/transport/passengers';
 import { itemAt } from '@/utils/indexed';
 
 /**
@@ -98,7 +98,7 @@ export function heaviestUnitIdForSide(
 ): string | null {
   let bestId: string | null = null;
   let bestHeaviness = -1;
-  for (const unit of Object.values(unitsPresent(state))) {
+  for (const unit of Object.values(unitsLeftTo(state))) {
     if (unit.side !== side) continue;
     const heaviness = unitHeaviness(unit);
     if (
@@ -163,7 +163,7 @@ export function computeMoraleShifts(
 ): readonly IMoraleShift[] {
   if (event.type === GameEventType.UnitDestroyed) {
     const payload = event.payload as IUnitDestroyedPayload;
-    const unit = unitsPresent(state)[payload.unitId];
+    const unit = unitsLeftTo(state)[payload.unitId];
     if (!unit) return [];
     const owningSide = unit.side;
     const shifts: IMoraleShift[] = [

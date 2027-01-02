@@ -545,3 +545,116 @@ test.describe('Encounter Flow - Game Session', () => {
     },
   );
 });
+
+// =============================================================================
+// Encounter On A Generated Map
+// =============================================================================
+
+interface BattleGround {
+  readonly config: { readonly mapRadius: number };
+  readonly hexTerrain: readonly {
+    readonly coordinate: { readonly q: number; readonly r: number };
+    readonly elevation: number;
+  }[];
+}
+
+/** The ground a battle opened with. */
+const battleGround = (page: Page) =>
+  page.evaluate(() => {
+    const { session } = (
+      window as unknown as {
+        __ZUSTAND_STORES__: {
+          gameplay: {
+            getState(): {
+              session: { events: readonly { payload: unknown }[] } | null;
+            };
+          };
+        };
+      }
+    ).__ZUSTAND_STORES__.gameplay.getState();
+    return (session?.events[0]?.payload ?? null) as BattleGround | null;
+  });
+const levelsOf = (hexes: BattleGround['hexTerrain']) =>
+  hexes
+    .map(
+      ({ coordinate: { q, r }, elevation }) => `${q},${r} level ${elevation}`,
+    )
+    .sort();
+
+for (const [width, height, hasTouch] of [
+  [1440, 900, false],
+  [390, 844, true],
+] as const) {
+  test.describe(`Encounter Flow - generated map at ${width} x ${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch });
+
+    test(
+      'fights on the generated map chosen last, also after a reload',
+      { tag: ['@encounter'] },
+      async ({ page }) => {
+        const { encounterId } = await createConfiguredEncounter(
+          page,
+          'Generated Map Flow',
+        );
+        await page.goto(`/gameplay/encounters/${encounterId}/pre-battle`);
+        await expect(
+          page.getByRole('tab', { name: 'Preset Maps' }),
+        ).toHaveAttribute('aria-selected', 'true');
+        const launch = page.getByTestId('play-manually-btn');
+        await expect(launch).toBeEnabled();
+
+        await page.getByRole('tab', { name: 'Generated Maps' }).click();
+        await expect(
+          page.getByRole('tab', { name: 'Load Board' }),
+        ).toBeInViewport({ ratio: 1 });
+        await expect(
+          page.getByRole('img', { name: 'Map preview' }),
+        ).toBeVisible();
+        if (hasTouch)
+          await page.getByRole('button', { name: /^Valley, / }).click();
+        await page.getByLabel('Size', { exact: true }).selectOption('12');
+        await expect(page.getByTestId('map-made-anew')).toHaveText(
+          /^Map \d+ was made anew for the new size\.$/,
+        );
+        await expect(launch).toBeEnabled();
+        // One press from the top, past all the settings.
+        await page.getByRole('button', { name: 'Choose Battle Mode' }).click();
+        await expect(launch).toBeInViewport({ ratio: 1 });
+        // The page does not scroll sideways.
+        expect(
+          await page.evaluate(
+            () =>
+              document.documentElement.scrollWidth <=
+              document.documentElement.clientWidth,
+          ),
+        ).toBe(true);
+
+        const response = await page.request.get(
+          `/api/encounters/${encounterId}`,
+        );
+        const { board, origin } = (await response.json()).encounter.mapConfig;
+        expect(origin.recipe.radius).toBe(12);
+
+        await launch.click();
+        await page.waitForURL(/\/gameplay\/games\/[^/?]+$/, {
+          timeout: 30000,
+        });
+        await expect(page.getByTestId('game-session')).toBeVisible({
+          timeout: 20000,
+        });
+        const expectTheMap = async () => {
+          await expect.poll(() => battleGround(page)).not.toBeNull();
+          const ground = (await battleGround(page))!;
+          expect(ground.config.mapRadius).toBe(12);
+          expect(levelsOf(ground.hexTerrain)).toEqual(levelsOf(board.hexes));
+        };
+        await expectTheMap();
+        await page.reload();
+        await expect(page.getByTestId('game-session')).toBeVisible({
+          timeout: 20000,
+        });
+        await expectTheMap();
+      },
+    );
+  });
+}

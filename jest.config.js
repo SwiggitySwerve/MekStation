@@ -42,6 +42,10 @@ const sharedRoots = [...locateAll(__dirname, 'src'), 'scripts'].map(
   (dir) => `<rootDir>/${dir}`,
 );
 
+// In the checkout, as in CI: a cache in the shared /tmp outlives its checkout
+// and filled it with files. Jest takes this for each project only.
+const cacheDirectory = '<rootDir>/.jest-cache';
+
 const sharedModuleNameMapper = {
   '^@/(.*)$': SOURCE_ROOTS.map((root) => `<rootDir>/${root}/$1`),
   // Handle CSS imports (with CSS modules)
@@ -108,6 +112,7 @@ if (splitCorpus) {
 
 const unitJestConfig = {
   displayName: 'unit',
+  cacheDirectory,
   roots: sharedRoots,
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
   moduleNameMapper: sharedModuleNameMapper,
@@ -152,6 +157,7 @@ const splitProject = (displayName, suites) => ({
 
 const a11yJestConfig = {
   displayName: 'a11y',
+  cacheDirectory,
   roots: sharedRoots,
   setupFilesAfterEnv: [
     '<rootDir>/jest.setup.js',

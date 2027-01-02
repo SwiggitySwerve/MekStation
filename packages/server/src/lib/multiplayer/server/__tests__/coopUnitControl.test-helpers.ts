@@ -569,8 +569,8 @@ export class CrewBattle {
   }
 
   /** The GM rewinds the battle so that `sequence` is its last event. */
-  async rewindTo(sequence: number): Promise<void> {
-    await rewindMatch({
+  rewindTo(sequence: number): ReturnType<typeof rewindMatch> {
+    return rewindMatch({
       store: this.store,
       host: this.host,
       matchId: CREW_MATCH,

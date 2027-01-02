@@ -34,10 +34,14 @@ import {
 } from '@/types/gameplay';
 import { battleSeedSchema } from '@/types/gameplay/BattleLimits';
 import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
-import { CURRENT_REPLAY_FIDELITY_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
+import { LIVE_TURN_RELEASE } from '@/types/gameplay/ReplayFidelityVersion';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import {
+  wetStarts,
+  wetValley,
+} from '@/utils/gameplay/battlefield/__tests__/wetStarts';
 import { validateBattleFlags } from '@/utils/gameplay/houseRules';
 import { forcedWithdrawalApplies } from '@/utils/gameplay/morale';
 import {
@@ -177,6 +181,7 @@ async function attemptLaunch(options: {
   readonly minefieldSetting?: IEncounter['mapConfig']['minefields'];
   readonly hiddenInformation?: IEncounter['mapConfig']['hiddenInformation'];
   readonly board?: IEncounter['mapConfig']['board'];
+  readonly origin?: IEncounter['mapConfig']['origin'];
   readonly mapNumber?: number;
   readonly map?: Pick<
     IEncounter['mapConfig'],
@@ -194,6 +199,7 @@ async function attemptLaunch(options: {
       minefields: options.minefieldSetting,
       hiddenInformation: options.hiddenInformation,
       board: options.board,
+      origin: options.origin,
       mapNumber: options.mapNumber,
       ...options.map,
     },
@@ -355,6 +361,18 @@ describe('skirmish launch opening', () => {
     );
   });
 
+  it('starts nobody in water on a generated map, and as ever on the same board without its origin', async () => {
+    const { board, origin } = wetValley();
+    const map = { radius: board.radius, terrain: TerrainPreset.Clear };
+    const made = await launch({ seedOverride: 5, map, board, origin });
+    expect(wetStarts(made.live.events)).toEqual([]);
+    const loaded = await launch({ seedOverride: 5, map, board });
+    expect(wetStarts(loaded.live.events)).toHaveLength(1);
+    expect(opening(loaded.live).units.every(({ startHex }) => !startHex)).toBe(
+      true,
+    );
+  });
+
   it('records the configured scenario flags and nothing else', async () => {
     const flags = ['tacops_los1', 'tacops_trip_attack'];
     const { live, scaffold } = await launch({
@@ -429,11 +447,9 @@ describe('skirmish launch opening', () => {
 
   it('records the same producer version and defaults on both openings', async () => {
     const { live, scaffold } = await launch({ seedOverride: 5 });
-    expect(opening(live).replayFidelityVersion).toBe(
-      CURRENT_REPLAY_FIDELITY_VERSION,
-    );
+    expect(opening(live).replayFidelityVersion).toBe(LIVE_TURN_RELEASE.writer);
     expect(opening(scaffold).replayFidelityVersion).toBe(
-      CURRENT_REPLAY_FIDELITY_VERSION,
+      LIVE_TURN_RELEASE.writer,
     );
     expect(live.config.houseRules).toEqual(STANDALONE_HOUSE_RULES);
     expect(scaffold.config.houseRules).toEqual(STANDALONE_HOUSE_RULES);

@@ -46,7 +46,7 @@ describe('replay producer-rules reader preparation', () => {
   );
 
   it('refuses above its maximum with a named reload error', () => {
-    expect(REPLAY_FIDELITY_READER_MAX_VERSION).toBe(4);
+    expect(REPLAY_FIDELITY_READER_MAX_VERSION).toBe(5);
     expect(() =>
       readReplayFidelityVersion({
         replayFidelityVersion: REPLAY_FIDELITY_READER_MAX_VERSION + 1,

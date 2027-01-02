@@ -362,6 +362,10 @@ export function PhysicalAttackOptionList({
   const blocked = options.filter((option) => option.restrictionsFailed.length);
   // The only explanation for an empty list should be visible immediately.
   const fold = blocked.length > 0 && options.length > 1;
+  // One reason for them all is said once, without unfolding them.
+  const reasons = new Set(options.map(optionReasonTooltip));
+  const sharedReason =
+    fold && !showBlocked && reasons.size === 1 ? [...reasons][0] : undefined;
   const row = (option: IPhysicalAttackOption, index: number) => (
     <PhysicalAttackOptionRow
       key={physicalAttackOptionKey(option) + '-' + index}
@@ -386,6 +390,7 @@ export function PhysicalAttackOptionList({
       {eligible.map(row)}
       {fold && (
         <li>
+          {sharedReason && <BattleRow>{sharedReason}</BattleRow>}
           <button
             type="button"
             className="flex min-h-11 w-full items-center justify-between px-2 text-xs"

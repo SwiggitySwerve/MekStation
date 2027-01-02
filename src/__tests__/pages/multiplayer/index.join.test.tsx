@@ -69,7 +69,7 @@ it('makes saving the only primary action while editing the device name', () => {
   ).toHaveAccessibleDescription(/default name.*names you typed/i);
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   expect(primary()).toEqual([
-    screen.getByRole('button', { name: 'Join Match' }),
+    screen.getByRole('button', { name: 'Choose Units' }),
   ]);
 });
 
@@ -78,13 +78,31 @@ it.each([false, true])(
   (locked) => {
     const { container } = renderHub(locked);
     const action = screen.getByRole('button', {
-      name: locked ? 'Sign In' : 'Join Match',
+      name: locked ? 'Sign In' : 'Choose Units',
     });
     expect([...container.querySelectorAll('button.bg-accent')]).toEqual([
       action,
     ]);
   },
 );
+
+it('leads with creating a match until a room code is typed', () => {
+  const { container } = renderHub();
+  const primary = () => [...container.querySelectorAll('button.bg-accent')];
+  const create = screen.getByRole('button', { name: 'Choose Units' });
+  const join = screen.getByRole('button', { name: 'Join Match' });
+  const code = screen.getByLabelText('Room Code');
+  expect(primary()).toEqual([create]);
+  expect(join).toBeDisabled();
+  expect(join).toHaveAccessibleDescription('Enter a room code');
+  fireEvent.change(code, { target: { value: 'K4P7MJ' } });
+  expect(primary()).toEqual([join]);
+  expect(join).toBeEnabled();
+  expect(screen.queryByText('Enter a room code')).toBeNull();
+  fireEvent.change(code, { target: { value: ' ' } });
+  expect(primary()).toEqual([create]);
+  expect(join).toBeDisabled();
+});
 
 it('prioritizes a valid home request and restores local joining when the address is cleared', () => {
   const { container } = renderHub();
@@ -104,7 +122,7 @@ it('prioritizes a valid home request and restores local joining when the address
   ]);
   fireEvent.change(address, { target: { value: '' } });
   expect(primary()).toEqual([
-    screen.getByRole('button', { name: 'Join Match' }),
+    screen.getByRole('button', { name: 'Choose Units' }),
   ]);
   expect(code).toHaveValue('ABCD EFGH');
 });

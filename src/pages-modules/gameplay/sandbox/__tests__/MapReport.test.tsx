@@ -129,15 +129,23 @@ it('is one state, with its warnings counted and no line of reach', () => {
   expect(checks()).toHaveTextContent('Playable, 1 Warning');
   expect(checks()).not.toHaveTextContent('Playable:');
   expect(checks()).toHaveTextContent(
-    'No even map came in 24 tries, so one side has more height, woods or water.',
+    'One side has more height, woods or water.',
   );
-  view.rerender(
-    <Report result={made({}, { uneven: true, settlementDropped: true })} />,
-  );
-  expect(checks()).toHaveTextContent('Playable, 2 Warnings');
-  expect(checks()).toHaveTextContent(
-    'The town did not fit, so there are no buildings.',
-  );
+  for (const settlement of ['town', 'farmland'] as const) {
+    const asked = { ...recipe, site: { ...recipe.site, settlement } };
+    view.rerender(
+      <Report
+        result={made(
+          {},
+          { recipe: asked, uneven: true, settlementDropped: true },
+        )}
+      />,
+    );
+    expect(checks()).toHaveTextContent('Playable, 2 Warnings');
+    expect(checks()).toHaveTextContent(
+      `The ${settlement} did not fit, so the map has no buildings.`,
+    );
+  }
 });
 
 it('does not warn for a figure on the warning limit', () => {
@@ -499,6 +507,46 @@ it('names the enemy where its units stand lower', () => {
   );
 });
 
+it('says of a climb who holds the top and its price, and warns of no height', () => {
+  // The way down may cost more, which the crossing counts.
+  const crossing = { ...moves, walk: 47, wheeled: 59 };
+  const wayUp = { ...moves, walk: 46, wheeled: 58 };
+  const climb = (high?: 'south') =>
+    made(
+      { crossing, wayUp, startRise: 12, walkDifference: 0.6 },
+      {
+        recipe: {
+          ...recipe,
+          site: {
+            ...recipe.site,
+            landform: 'mountain_climb',
+            ...(high && { high }),
+          },
+        },
+      },
+    );
+  const price =
+    "The way up costs a 'Mech 46 and a wheeled vehicle 58 movement points.";
+  const view = render(
+    <Report
+      result={climb()}
+      opening={opening({ heightGap: 12, lower: 'south' })}
+    />,
+  );
+  expect(checks()).toHaveTextContent(
+    `The enemy holds the top, 12 levels above you. ${price}`,
+  );
+  // Of the height nothing, of a longer walk as on any map.
+  expect(checks()).toHaveTextContent('Playable, 1 Warning');
+  expect(checks()).not.toHaveTextContent('levels lower');
+  view.rerender(<Report result={climb('south')} />);
+  expect(checks()).toHaveTextContent(
+    `You hold the top, 12 levels above the enemy. ${price}`,
+  );
+  view.rerender(<Report result={made()} />);
+  expect(checks()).not.toHaveTextContent('The way up');
+});
+
 it('keeps the opening out of sight while the next map is drawn', () => {
   render(<Report result={made()} drawing={5} opening={opening()} />);
   expect(
@@ -510,5 +558,24 @@ it('says that the ramparts were left out', () => {
   render(<Report result={made({}, { worksDropped: true })} />);
   expect(checks()).toHaveTextContent(
     'Playable, 1 WarningThe ramparts did not fit, so they were left out.',
+  );
+});
+
+it('says that the trenches alone were left out', () => {
+  render(<Report result={made({}, { trenchesDropped: true })} />);
+  expect(checks()).toHaveTextContent(
+    'Playable, 1 WarningThe trenches did not fit, so they were left out.',
+  );
+});
+
+it('says that the trenches were left out with them', () => {
+  const works = { kind: 'ramparts_and_trenches', holder: 'south' } as const;
+  render(
+    <Report
+      result={made({}, { recipe: { ...recipe, works }, worksDropped: true })}
+    />,
+  );
+  expect(checks()).toHaveTextContent(
+    'The ramparts and trenches did not fit, so they were left out.',
   );
 });

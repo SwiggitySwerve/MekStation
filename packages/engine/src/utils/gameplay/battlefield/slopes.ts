@@ -48,27 +48,26 @@ export function bankOf(draft: IBattlefieldDraft, i: number): number {
   return most;
 }
 
-/** A pillar has steps of this many levels or more on every side. */
-const PILLAR = 3;
-/** And fewer hexes than this. */
-const PILLAR_HEXES = 4;
+/** A rock has fewer hexes than this. */
+const ROCK_HEXES = 4;
 
 /**
- * Lowers each pillar to the lowest ground beside it, the highest pillars first,
- * but no hex below the water beside it.
+ * Lowers each rock, a few hexes with steps of `least` levels or more on every
+ * side, to the lowest ground beside it, the highest rocks first, but no hex
+ * below the water beside it.
  */
-export function clearPillars(draft: IBattlefieldDraft): void {
+export function clearRocks(draft: IBattlefieldDraft, least: number): void {
   const { board, level } = draft;
-  for (let least = Math.max(...level); least >= PILLAR; least--)
-    for (const rock of parts(board, (i) => level[i]! >= least)) {
-      if (rock.length >= PILLAR_HEXES) continue;
+  for (let low = Math.max(...level); low > 0; low--)
+    for (const rock of parts(board, (i) => level[i]! >= low)) {
+      if (rock.length >= ROCK_HEXES) continue;
       const beside = rock.flatMap((i) =>
-        board.near[i]!.filter((n) => level[n]! < least).map((n) => ({
+        board.near[i]!.filter((n) => level[n]! < low).map((n) => ({
           foot: level[n]!,
           step: level[i]! - level[n]!,
         })),
       );
-      if (beside.some(({ step }) => step < PILLAR)) continue;
+      if (beside.some(({ step }) => step < least)) continue;
       const foot = Math.min(...beside.map((side) => side.foot));
       for (const i of rock) level[i] = Math.max(foot, bankOf(draft, i));
     }

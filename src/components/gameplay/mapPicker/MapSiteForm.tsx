@@ -4,7 +4,7 @@
  * On a narrow screen they fold to one line. The choice is the state (`siteChoice.ts` reads
  * and changes it); every change hands on a new one.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
 
 import type {
   BattlefieldRadius,
@@ -20,10 +20,13 @@ import type { IClimateFacts } from '@/types/battlefield/SiteOptions';
 
 import { Button, ReasonSelect, Select } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { WORKS_KINDS } from '@/types/battlefield/Battlefield';
 import {
   CANYON_FLOORS,
   CANYON_RUNS,
   type CanyonRuns,
+  CLIMB_HEIGHTS,
+  CLIMB_ROADS,
   type ISiteProfile,
   type Landform,
   MOUNTAIN_FLANKS,
@@ -38,6 +41,7 @@ import {
 import {
   canyonRunsOn,
   hexagonRefusal,
+  isClimb,
   worksRefusal,
 } from '@/utils/gameplay/battlefield/pairs';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
@@ -81,9 +85,16 @@ const SIZES: readonly IMapSize[] = [
   { radius: 17, label: 'Large' },
   { radius: 5, label: 'Tiny' },
 ];
-/** The player starts in the south and holds the works. */
-const RAMPARTS: IWorksRequest = { kind: 'ramparts', holder: 'south' };
-const RAMPARTS_LABEL = 'Ramparts';
+/** The works on offer as the player reads them. */
+export const WORKS_LABELS: Readonly<Record<IWorksRequest['kind'], string>> = {
+  ramparts: 'Ramparts',
+  ramparts_and_trenches: 'Ramparts and Trenches',
+};
+const WORKS_NOTES: typeof WORKS_LABELS = {
+  ramparts: "Earth banks that cover 'Mechs, with bunkers for troops.",
+  ramparts_and_trenches:
+    "Earth banks that cover 'Mechs, with bunkers and trenches for troops.",
+};
 const SHAPES: readonly MapShape[] = ['hexagon', 'long', 'wide'];
 /** Where this browser keeps the last hexagon shown where there are shapes. */
 const HEXAGON_KEY = 'mekstation.sandbox.hexagon';
@@ -167,14 +178,29 @@ const RUNS_NOTES: Readonly<Record<CanyonRuns, string>> = {
   along: 'The canyon runs from one force to the other.',
   across: 'The canyon lies between the two forces.',
 };
-/** What is not usual of a canyon, e.g. "Across" and "Wide Floor". */
-export const canyonNames = ({
+/**
+ * What is not usual of a canyon, e.g. "Across" and "Wide Floor", or of a
+ * mountain climb, e.g. "Your Side Top".
+ */
+export const unusualNames = ({
   canyonRuns,
   canyonFloor,
-}: Pick<ISiteProfile, 'canyonRuns' | 'canyonFloor'>): readonly string[] => [
+  high,
+  climbHeight,
+  climbRoad,
+}: Pick<
+  ISiteProfile,
+  'canyonRuns' | 'canyonFloor' | 'high' | 'climbHeight' | 'climbRoad'
+>): readonly string[] => [
   ...(canyonRuns ? [titleWords(canyonRuns)] : []),
   ...(canyonFloor ? [`${titleWords(canyonFloor)} Floor`] : []),
+  ...(high === 'south' ? ['Your Side Top'] : []),
+  ...(climbHeight === 'low' ? ['Low Height'] : []),
+  ...(climbRoad === 'off' ? ['No Road'] : []),
 ];
+/** A choice where its field does not stand beside it: None alone says little. */
+const choiceName = (key: ChoiceKey, value: string): string =>
+  value === 'none' ? `No ${titleWords(key)}` : valueName(value);
 /** The entry that leaves a value to the map number. */
 const ANY = '';
 
@@ -194,12 +220,15 @@ export const lockedChoices = (
 const SOURCE_NOTES: Partial<
   Record<ValueSource, { readonly word: string; readonly text: string }>
 > = {
-  planet: { word: 'Planet', text: 'Planet: recorded for this world.' },
-  planet_unpublished: {
-    word: 'Planet, Unpublished',
-    text: 'Planet, Unpublished: in the data of this world, but no published book gives it.',
+  planet: {
+    word: 'From Planet',
+    text: 'From Planet: recorded for this world.',
   },
-  drawn: { word: 'Drawn', text: 'Drawn: the map number decides it.' },
+  planet_unpublished: {
+    word: 'From Planet, Unpublished',
+    text: 'From Planet, Unpublished: in the data of this world, but no published book gives it.',
+  },
+  drawn: { word: 'Random', text: 'Random: the map number decides it.' },
   assumed: {
     word: 'Usual',
     text: 'Usual: nobody recorded it, so the usual value stands.',
@@ -216,7 +245,7 @@ function LevelSelect({
   value,
   unknown,
   disabled,
-  description,
+  hint,
   onChange,
 }: {
   readonly label: string;
@@ -224,35 +253,109 @@ function LevelSelect({
   /** What stands there without a value. */
   readonly unknown: string;
   readonly disabled?: boolean;
-  readonly description?: string;
+  /** Stands under the field, so that it stays level with its neighbour. */
+  readonly hint?: string;
   readonly onChange: (level: SiteLevel) => void;
 }): React.ReactElement {
+  const hintId = useId();
   return (
-    <Select
-      label={label}
-      value={value ?? ''}
-      disabled={disabled}
-      description={description}
-      onChange={(event) => {
-        const level = SITE_LEVELS.find((l) => l === event.target.value);
-        if (level) onChange(level);
-      }}
-      options={[
-        ...(value ? [] : [{ value: '', label: unknown, disabled: true }]),
-        ...SITE_LEVELS.map((level) => ({
-          value: level,
-          label: titleWords(level),
-        })),
-      ]}
-    />
+    <div>
+      <Select
+        label={label}
+        value={value ?? ''}
+        disabled={disabled}
+        aria-describedby={hint && hintId}
+        onChange={(event) => {
+          const level = SITE_LEVELS.find((l) => l === event.target.value);
+          if (level) onChange(level);
+        }}
+        options={[
+          ...(value ? [] : [{ value: '', label: unknown, disabled: true }]),
+          ...SITE_LEVELS.map((level) => ({
+            value: level,
+            label: titleWords(level),
+          })),
+        ]}
+      />
+      {hint && (
+        <p id={hintId} className="text-text-theme-secondary mt-1 text-xs">
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Whether the Woods setting does anything on this site. */
+const grows = (site: ISiteProfile): boolean =>
+  site.plants !== 'none' || site.vegetation > 0;
+
+/** The side, the height and the road of a mountain climb. */
+function ClimbSelects({
+  site,
+  disabled,
+  onChange,
+}: {
+  readonly site: ISiteProfile;
+  readonly disabled: boolean;
+  /** Without a value the usual one: foot, high, with a road. */
+  readonly onChange: (levels: Partial<ISiteLevels>) => void;
+}): React.ReactElement {
+  return (
+    <>
+      {/* The player starts in the south. */}
+      <Select
+        label="Your Side"
+        value={site.high === 'south' ? 'top' : 'foot'}
+        disabled={disabled}
+        onChange={(event) =>
+          onChange({
+            high: event.target.value === 'top' ? 'south' : undefined,
+          })
+        }
+        options={[
+          { value: 'foot', label: 'Foot' },
+          { value: 'top', label: 'Top' },
+        ]}
+      />
+      <Select
+        label="Height"
+        value={site.climbHeight ?? 'high'}
+        disabled={disabled}
+        onChange={(event) =>
+          onChange({
+            climbHeight: event.target.value === 'low' ? 'low' : undefined,
+          })
+        }
+        options={CLIMB_HEIGHTS.map((height) => ({
+          value: height,
+          label: titleWords(height),
+        }))}
+      />
+      <Select
+        label="Road"
+        value={site.climbRoad ?? 'on'}
+        disabled={disabled}
+        onChange={(event) =>
+          onChange({
+            climbRoad: event.target.value === 'off' ? 'off' : undefined,
+          })
+        }
+        options={CLIMB_ROADS.map((road) => ({
+          value: road,
+          label: titleWords(road),
+        }))}
+      />
+    </>
   );
 }
 
 /**
  * The settings in one line, e.g. "Valley, River, Small, More Woods". What is
- * usual is left out: woods, hills, no works, the way and the floor of a canyon
- * and a temperate climate without a planet. Of the hills of a mountain side
- * nothing is said: they change nothing on it.
+ * usual is left out: woods, hills, no works, the way and the floor of a canyon,
+ * the side, height and road of a climb and a temperate climate without a planet.
+ * Of the hills of a mountain side or a climb nothing is said: they change
+ * nothing there.
  */
 function summaryOf(
   { recipe: { site, radius, halfWidth, works }, place }: IMapChoice,
@@ -261,27 +364,29 @@ function summaryOf(
   planet: string | undefined,
 ): string {
   const shape = shapeOf({ radius, halfWidth });
-  const mountain = site.landform === 'mountain_side';
+  // The hills change nothing on either.
+  const mountain = site.landform === 'mountain_side' || isClimb(site);
   return [
     planet,
     !place && site.climate === 'temperate'
       ? undefined
       : valueName(site.climate),
     valueName(site.landform),
-    valueName(site.water),
+    choiceName('water', site.water),
+    site.settlement === 'none' ? undefined : valueName(site.settlement),
     shape === 'hexagon'
       ? sizes.find((size) => size.radius === radius)?.label
       : rectangleName({ radius, halfWidth }),
     site.mountainOn && `Mountain ${flankName(site.mountainOn, shape)}`,
-    ...canyonNames(site),
+    ...unusualNames(site),
     ...(levels
       ? (['woods', 'hills'] as const).map((key) =>
-          levels[key] === 'usual' || (key === 'hills' && mountain)
+          levels[key] === 'usual' || (key === 'hills' ? mountain : !grows(site))
             ? undefined
             : `${titleWords(levels[key])} ${titleWords(key)}`,
         )
       : [place ? undefined : 'From Code']),
-    works && RAMPARTS_LABEL,
+    works && WORKS_LABELS[works.kind],
   ]
     .filter(Boolean)
     .join(', ');
@@ -291,8 +396,8 @@ function summaryOf(
 function saidOf({ dropped, refused }: IChangedSite): readonly string[] {
   if (refused) return [`Not changed. ${refused}`];
   return dropped.map(
-    ({ key, reason }) =>
-      `${titleWords(key)} is now Any: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`,
+    ({ key, value, reason }) =>
+      `${choiceName(key, value)} dropped: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}`,
   );
 }
 
@@ -339,6 +444,7 @@ export function MapSiteForm({
   const { site, radius, halfWidth } = recipe;
   const shape = shapeOf(recipe);
   const mountain = site.landform === 'mountain_side';
+  const climb = isClimb(site);
   /** How a canyon runs; nothing where there is no choice of it. */
   const runs =
     site.landform === 'canyon' ? canyonRunsOn(sizeOf(recipe), site) : undefined;
@@ -401,7 +507,6 @@ export function MapSiteForm({
         : undefined,
     );
   };
-  const grows = site.plants !== 'none' || site.vegetation > 0;
   const lines = said?.of === recipeText(recipe) ? said.lines : [];
 
   /** One of the lists that `choiceOptions` gives. */
@@ -452,19 +557,19 @@ export function MapSiteForm({
           {levels ? titleWords(levels[key]) : 'From Code'}
         </LockedValue>
       );
-    const bare = key === 'woods' && !grows;
+    const bare = key === 'woods' && !grows(site);
     return (
       <LevelSelect
         label={titleWords(key)}
         value={levels?.[key]}
         unknown={unread ? 'Not Known' : 'From Code'}
         disabled={unread || bare}
-        description={bare ? 'Nothing grows here.' : undefined}
+        hint={bare ? 'Nothing grows here.' : undefined}
         onChange={(to) => apply({ levels: { [key]: to } }, place)}
       />
     );
   };
-  const noWorks = worksRefusal(site.landform, sizeOf(recipe));
+  const noWorks = worksRefusal(site, sizeOf(recipe));
 
   return (
     <div className="flex flex-col gap-2">
@@ -580,8 +685,14 @@ export function MapSiteForm({
           </p>
         )}
         {level('woods')}
-        {/* The hills change nothing on a mountain side, the flank does. */}
-        {mountain ? (
+        {/* The hills change nothing on a climb or a mountain side. */}
+        {climb ? (
+          <ClimbSelects
+            site={site}
+            disabled={unread}
+            onChange={(levels) => apply({ levels }, place)}
+          />
+        ) : mountain ? (
           <Select
             label="Mountain On"
             value={site.mountainOn ?? ANY}
@@ -651,21 +762,19 @@ export function MapSiteForm({
               value={recipe.works?.kind ?? 'none'}
               disabled={unread || !!noWorks}
               description={
-                noWorks ??
-                (recipe.works &&
-                  "Earth banks that cover 'Mechs, with bunkers for troops.")
+                noWorks ?? (recipe.works && WORKS_NOTES[recipe.works.kind])
               }
-              onChange={(event) =>
-                onChange(
-                  withWorks(
-                    value,
-                    event.target.value === RAMPARTS.kind ? RAMPARTS : undefined,
-                  ),
-                )
-              }
+              onChange={(event) => {
+                const kind = WORKS_KINDS.find((k) => k === event.target.value);
+                // The player starts in the south and holds the works.
+                onChange(withWorks(value, kind && { kind, holder: 'south' }));
+              }}
               options={[
                 { value: 'none', label: 'None' },
-                { value: RAMPARTS.kind, label: RAMPARTS_LABEL },
+                ...WORKS_KINDS.map((kind) => ({
+                  value: kind,
+                  label: WORKS_LABELS[kind],
+                })),
               ]}
             />
           </div>

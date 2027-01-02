@@ -12,6 +12,7 @@ import { BattleWindow } from '@/components/gameplay/compactBattle/BattleWindow';
 import { DamagePlayheadContext } from '@/components/gameplay/DamageFloater';
 import { viewerKnownTokenHexes } from '@/components/gameplay/fogVisibility';
 import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
+import { TunnelsProvider } from '@/components/gameplay/HexMapDisplay/MapTunnels';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { selectReplayEventsUpToSequence } from '@/utils/gameplay/replayEventCursor';
@@ -19,6 +20,8 @@ import { selectReplayEventsUpToSequence } from '@/utils/gameplay/replayEventCurs
 import type { ReplayProjection } from './GameReplayPage.types';
 
 import { ReplayEventText } from './ReplayEventList';
+
+const NO_TUNNELS: NonNullable<ReplayHexMapState['tunnels']> = [];
 
 interface ReplayVisualizationProps {
   /** The animation queue of this map; two maps on one page need two. */
@@ -74,28 +77,30 @@ export function ReplayVisualization({
     return (
       <BattleSidesProvider units={hexMapState.tokens}>
         <DamagePlayheadContext.Provider value={visibleEvents.at(-1)?.id ?? ''}>
-          <HexMapDisplay
-            mapId={mapId}
-            friendlySide={viewer ?? undefined}
-            projectionMode="tabletop"
-            defaultFrameKey={frameKey}
-            overlayChildren={overlay}
-            edgeControls="camera"
-            className={
-              overlay
-                ? 'h-full w-full [--map-controls-top:3rem]'
-                : 'h-full w-full'
-            }
-            size={hexagonOf(
-              hexMapState.mapRadius > 0 ? hexMapState.mapRadius : 9,
-            )}
-            tokens={hexMapState.tokens}
-            hexTerrain={hexMapState.hexTerrain}
-            objectives={hexMapState.objectives}
-            mission={hexMapState.mission}
-            selectedHex={null}
-            events={visibleEvents}
-          />
+          <TunnelsProvider value={hexMapState.tunnels ?? NO_TUNNELS}>
+            <HexMapDisplay
+              mapId={mapId}
+              friendlySide={viewer ?? undefined}
+              projectionMode="tabletop"
+              defaultFrameKey={frameKey}
+              overlayChildren={overlay}
+              edgeControls="camera"
+              className={
+                overlay
+                  ? 'h-full w-full [--map-controls-top:3rem]'
+                  : 'h-full w-full'
+              }
+              size={hexagonOf(
+                hexMapState.mapRadius > 0 ? hexMapState.mapRadius : 9,
+              )}
+              tokens={hexMapState.tokens}
+              hexTerrain={hexMapState.hexTerrain}
+              objectives={hexMapState.objectives}
+              mission={hexMapState.mission}
+              selectedHex={null}
+              events={visibleEvents}
+            />
+          </TunnelsProvider>
         </DamagePlayheadContext.Provider>
       </BattleSidesProvider>
     );

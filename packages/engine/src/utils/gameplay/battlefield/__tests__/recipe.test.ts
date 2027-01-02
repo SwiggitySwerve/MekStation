@@ -94,11 +94,38 @@ it.each([
   });
 });
 
-it('refuses a settlement the site is not offered with', () => {
-  const site = { ...RECIPE.site, settlement: 'town' };
-  expect(readRecipe(textOf({ ...RECIPE, site }))).toEqual({
-    error: 'This map code asks for a town, which cannot be made yet.',
+it.each([
+  ['valley', 'river', 'city', 'a city with a valley'],
+  ['canyon', 'river', 'village', 'a village with a canyon'],
+  ['mountains', 'river', 'town', 'a town with mountains'],
+  ['canyon', 'river', 'town', 'a town with a canyon'],
+  ['crater_field', 'none', 'town', 'a town with a crater field'],
+])(
+  'refuses on %s (%s) a %s, which is not offered there',
+  (landform, water, settlement, words) => {
+    const site = { ...RECIPE.site, landform, water, settlement };
+    expect(readRecipe(textOf({ ...RECIPE, radius: 12, site }))).toEqual({
+      error: `This map code asks for ${words}, which cannot be made yet.`,
+    });
+  },
+);
+
+it('refuses farmland on the smallest map and reads it from radius 8', () => {
+  const site = { ...RECIPE.site, settlement: 'farmland' as const };
+  expect(readRecipe(textOf({ ...RECIPE, radius: 5, site }))).toEqual({
+    error: 'Farmland needs a map of radius 8 or more.',
   });
+  expect(readRecipe(textOf({ ...RECIPE, radius: 8, site }))).toHaveProperty(
+    'recipe',
+  );
+});
+
+it('reads the code of a town', () => {
+  const recipe = {
+    ...RECIPE,
+    site: { ...RECIPE.site, settlement: 'town' as const },
+  };
+  expect(readRecipe(recipeText(recipe))).toEqual({ recipe });
 });
 
 it('writes one code for equal recipes, in whatever order their values stand', () => {

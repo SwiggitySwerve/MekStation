@@ -36,6 +36,9 @@ import type {
   IUnitArrivedPayload,
   IUnitBoardedPayload,
   IUnitGotOffPayload,
+  ITunnelExitChosenPayload,
+  IUnitCameUpPayload,
+  IUnitWentBelowPayload,
   IUnitDestroyedPayload,
   IUnitEjectedPayload,
   IUnitFellPayload,
@@ -137,6 +140,25 @@ export const UNIT_RULES = {
       escapeRoll: { unit: 'exact' },
     } satisfies Record<keyof IUnitGotOffPayload, Field>,
   ),
+  [GameEventType.UnitWentBelow]: {
+    ...unitRule({
+      unitId: 'contact',
+      tunnelId: 'contact',
+      entrance: 'contact',
+    } satisfies Record<keyof IUnitWentBelowPayload, Field>),
+    leaves: () => true,
+  },
+  [GameEventType.TunnelExitChosen]: orderRule({
+    unitId: 'owner',
+    exit: 'owner',
+    due: 'owner',
+  } satisfies Record<keyof ITunnelExitChosenPayload, Field>),
+  [GameEventType.UnitCameUp]: unitRule({
+    unitId: 'contact',
+    position: 'contact',
+    facing: 'contact',
+    turn: 'contact',
+  } satisfies Record<keyof IUnitCameUpPayload, Field>),
   [GameEventType.UnitEjected]: unitRule({
     unitId: 'contact',
     turn: 'contact',

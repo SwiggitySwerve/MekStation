@@ -664,6 +664,19 @@
       "notes": "Two players and a watcher in one hosted match with hidden information. A second match is run by a host without a seat, who reveals a unit by hand; in another one such a host goes back, and both sides forget what they had found. Reads what each browser's socket receives, so a leak fails even when no screen shows it."
     },
     {
+      "id": "hosted-tunnel",
+      "owner": "C4",
+      "paths": [
+        "packages/engine/src/utils/gameplay/tunnels.ts",
+        "packages/engine/src/types/battlefield/Tunnel.ts",
+        "src/components/gameplay/TunnelOrder.tsx",
+        "scripts/e2e/openTunnelBattle.ts"
+      ],
+      "specs": ["e2e/hosted-tunnel.spec.ts"],
+      "tier": "pr",
+      "notes": "A platoon goes through a tunnel in a battle of two people, open and with hidden information. Reads what the other browser holds, so a leak of the exit fails even when no screen shows it. Skips itself without a production build."
+    },
+    {
       "id": "units-per-player",
       "owner": "C4",
       "paths": [
@@ -678,6 +691,21 @@
       "specs": ["e2e/units-per-player.spec.ts"],
       "tier": "pr",
       "notes": "Two players with two units each against a smaller side of the computer: the form, the lobby and who may order which unit, also after a reload."
+    },
+    {
+      "id": "hosted-generated-map",
+      "owner": "C4",
+      "paths": [
+        "packages/server/src/lib/multiplayer/server/{lobbyUpdate,matchUnitBootstrap}.ts",
+        "src/components/gameplay/mapPicker/**",
+        "src/components/multiplayer/{CreateMatchForm,GeneratedMatchMap,LobbyMap,LobbyPanel,MatchBattlefield}.tsx",
+        "src/components/multiplayer/useMatchMap.ts",
+        "src/lib/multiplayer/client/matchDraft.ts",
+        "src/pages-modules/multiplayer/createMatch.ts"
+      ],
+      "specs": ["e2e/hosted-generated-map.spec.ts"],
+      "tier": "pr",
+      "notes": "A host chooses a generated map; the host's and the guest's lobby and the first event of the battle have the same hexes, the guest reads the board once for each visit, and no recipe is sent."
     },
     {
       "id": "scenario-pack-consumers",

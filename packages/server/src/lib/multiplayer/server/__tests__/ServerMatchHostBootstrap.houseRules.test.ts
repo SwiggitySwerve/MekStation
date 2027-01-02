@@ -11,7 +11,7 @@ import {
   CreateCoopMissionMatchBodySchema,
   CreateMultiplayerMatchBodySchema,
 } from '@/lib/api/securitySchemas';
-import { CURRENT_REPLAY_FIDELITY_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
+import { LIVE_TURN_RELEASE } from '@/types/gameplay/ReplayFidelityVersion';
 import {
   historicalBattleOpening,
   openingOf,
@@ -80,7 +80,7 @@ describe('hosted opening: scenario flags', () => {
       'forest_fire',
     ]);
     expect(live.config.optionalRules).toEqual(opening.config.optionalRules);
-    expect(opening.replayFidelityVersion).toBe(CURRENT_REPLAY_FIDELITY_VERSION);
+    expect(opening.replayFidelityVersion).toBe(LIVE_TURN_RELEASE.writer);
     expect(opening.config.houseRules).toEqual(RECORDED);
     expect(opening.config.seed).toBe(bootstrap.random.snapshot() >>> 0);
     expect(live.id).toBe(meta.matchId);
@@ -191,7 +191,7 @@ describe('hosted opening: server-resolved house rules', () => {
     const opening = openingOf(live.events);
     expect(live.id).toBe(createdMeta().matchId);
     expect(live.events.every((e) => e.gameId === live.id)).toBe(true);
-    expect(opening.replayFidelityVersion).toBe(CURRENT_REPLAY_FIDELITY_VERSION);
+    expect(opening.replayFidelityVersion).toBe(LIVE_TURN_RELEASE.writer);
     expect(opening.turnSequence).toBe('alternating');
     expect(opening.config).toMatchObject({
       houseRules: RECORDED,

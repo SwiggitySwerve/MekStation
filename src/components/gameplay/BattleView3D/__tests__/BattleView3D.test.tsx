@@ -3,11 +3,13 @@ import React from 'react';
 
 import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
 import { Facing, MovementType } from '@/types/gameplay';
+import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
 import { getFacingName } from '@/utils/gameplay/unitPosition';
 
 import type { IWaypointRouteTotal } from '../../overlays/waypointBadge';
 import type { BattleView3DSceneProps } from '../BattleView3D.types';
 
+import { BoardDirectionsProvider } from '../../HexMapDisplay/BoardDirections';
 import { waypointRouteTotalLabel } from '../../overlays/waypointBadge';
 import { BattleView3D } from '../BattleView3D';
 
@@ -251,6 +253,33 @@ describe('BattleView3D', () => {
       );
     }
   });
+
+  it.each([
+    ['a hexagon', { radius: 17, halfWidth: undefined }, 0],
+    ['a long map', RECTANGLE_SIZES.long, 1],
+    ['a wide map', RECTANGLE_SIZES.wide, 5.5],
+  ] as const)(
+    'opens %s as the Tabletop does and counts its turns from there',
+    async (_, size, step) => {
+      render(
+        <BoardDirectionsProvider size={size}>
+          <BattleView3D
+            radius={3}
+            hexTerrain={[]}
+            tokens={[]}
+            onContextLost={jest.fn()}
+          />
+        </BoardDirectionsProvider>,
+      );
+      await screen.findByTestId('scene-stub');
+      const heading = screen.getByTestId('battle-view-3d-heading');
+      expect(sceneProps.current?.headingStep).toBe(step);
+      expect(heading).toHaveTextContent('View 0 deg');
+      fireEvent.click(screen.getByTestId('battle-view-3d-rotate-left'));
+      expect(sceneProps.current?.headingStep).toBe((step + 5) % 6);
+      expect(heading).toHaveTextContent('View 300 deg');
+    },
+  );
 
   it('accepts a heading snapped by an orbit drag', async () => {
     renderView();

@@ -34,6 +34,8 @@ jest.mock('@/lib/encounters/playRunsInWorker', () => ({
   playBattleInWorker: async () => ({
     id: 'battle-a',
     units: [],
+    // The page looks in the opening for units without a start.
+    events: [{ payload: { units: [], config: { mapRadius: 8 } } }],
     currentState: {},
   }),
 }));

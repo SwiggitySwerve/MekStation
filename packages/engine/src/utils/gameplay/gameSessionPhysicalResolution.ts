@@ -59,6 +59,10 @@ import {
 } from './physicalAttacks/chainWhip';
 import { clubOutcome } from './physicalAttacks/clubs';
 import { withHeadHitEdge } from './physicalAttacks/resolution';
+import {
+  whereItStood,
+  withBuildingsAsDeclared,
+} from './physicalAttacks/terrain';
 import { zweihanderCriticalLocations } from './physicalAttacks/zweihander';
 import { physicalWindowStart } from './physicalTiming';
 import { appendDischarge } from './taserHits';
@@ -115,7 +119,7 @@ export function resolvePhysicalAttackDeclaration(options: {
   const targetState = targetStateOrReason;
   const targetContext = contextByAttacker.get(payload.targetId);
   const d6Roller = createD6Roller(diceRoller);
-  const built = buildPhysicalAttackInput({
+  const now = buildPhysicalAttackInput({
     session: currentSession,
     attackerId: payload.attackerId,
     targetId: payload.targetId,
@@ -130,6 +134,14 @@ export function resolvePhysicalAttackDeclaration(options: {
     hitTableOverride: payload.hitTable,
     grid,
   });
+  const before = (unit: UnitState) =>
+    whereItStood(currentSession.events, declaration.sequence, unit);
+  const built = withBuildingsAsDeclared(
+    now,
+    grid,
+    before(attackerState),
+    before(targetState),
+  );
   // A target that an earlier blow of this phase dropped is struck as it was
   // declared: MegaMek takes every to-hit before any blow lands
   // (TWGameManager.java:12233-12240). Its levels are not checked again.

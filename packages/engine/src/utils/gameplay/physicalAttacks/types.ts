@@ -307,6 +307,8 @@ export interface IPhysicalAttackTerrainContext {
   readonly targetHexElevation?: number;
   readonly attackerBuildingId?: string;
   readonly targetBuildingId?: string;
+  /** The target stands in a building, which the attacker shares or not. */
+  readonly targetShelter?: 'closed' | 'shared';
   /** What the target's hex adds: woods, smoke, or a shared building. */
   readonly targetTerrainModifier?: number;
   /** The target is bogged down. */

@@ -1,3 +1,5 @@
+import { FIRST_RECIPE } from '@/lib/sandbox/sandboxSetup';
+
 import { excessOf, warnedFirst } from '../mapOrder';
 
 /** A map with its warnings and how far over a limit it is. */
@@ -29,6 +31,7 @@ it('keeps equal ones in the order of their numbers, and the list as given', () =
 
 it('measures the excess over a limit, the height of the units included', () => {
   const ground = {
+    recipe: FIRST_RECIPE,
     warnings: ['walkDifference' as const],
     figures: { walkDifference: 0.6, coverDifference: 0.3 } as never,
   };
@@ -44,4 +47,12 @@ it('measures the excess over a limit, the height of the units included', () => {
       { heightGap: 2, lower: 'south', seen: 0, pairs: 1 },
     ),
   ).toBe(0);
+  // On a climb one side is to start high.
+  const site = { ...FIRST_RECIPE.site, landform: 'mountain_climb' as const };
+  expect(
+    excessOf(
+      { ...ground, recipe: { ...FIRST_RECIPE, site } },
+      { heightGap: 4, lower: 'south', seen: 0, pairs: 1 },
+    ),
+  ).toBeCloseTo(1.2);
 });

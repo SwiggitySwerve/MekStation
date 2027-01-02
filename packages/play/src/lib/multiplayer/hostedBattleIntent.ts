@@ -15,6 +15,7 @@ import {
   declareMovementIntent,
   declarePhysicalIntent,
   ejectIntent,
+  enterTunnelIntent,
   endPhaseIntent,
   flyIntent,
   passActivationIntent,
@@ -68,6 +69,10 @@ export function hostedBattleIntent(
     case 'ChooseArrivalHex': {
       const { unitId, hex } = order;
       return chooseArrivalHexIntent(peer, { unitId, hex });
+    }
+    case 'EnterTunnel': {
+      const { unitId, exit } = order;
+      return enterTunnelIntent(peer, { unitId, exit });
     }
     case 'Fly': {
       const { unitId, orders } = order;

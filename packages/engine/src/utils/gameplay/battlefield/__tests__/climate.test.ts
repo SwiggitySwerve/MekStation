@@ -93,8 +93,9 @@ describe('which entries are listed', () => {
       'coast',
       'islands',
       'crater_field',
-      // On a hexagon it has its reason.
+      // On a hexagon these have their reason.
       'mountain_side',
+      'mountain_climb',
     ]);
     expect(values('water')).toEqual([
       'none',
@@ -105,7 +106,12 @@ describe('which entries are listed', () => {
       'frozen_lake',
       'frozen_river',
     ]);
-    expect(values('settlement')).toEqual(['none']);
+    expect(values('settlement')).toEqual([
+      'none',
+      'farmland',
+      'village',
+      'town',
+    ]);
   });
 
   it('lists every entry once everything can be made', () => {

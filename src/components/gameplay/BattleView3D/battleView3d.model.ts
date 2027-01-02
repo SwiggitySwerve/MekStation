@@ -312,18 +312,25 @@ export function shortestTurn(from: number, to: number): number {
 
 export const ORBIT_FOV = 40;
 
-/** Keep the normal tabletop framing when it fits. The
- * horizontal frustum must clear the board, including the outer hex edges,
+/** The horizontal frustum must clear the board, including the outer hex edges,
  * at every orbit heading. The side plane is distance * sin(half-angle)
  * from the centre, not distance * tan(half-angle). */
-export function fitCameraDistance(extent: number, aspect: number): number {
+function horizontalFit(extent: number, aspect: number): number {
   const halfAngle = Math.atan(aspect * Math.tan((ORBIT_FOV * Math.PI) / 360));
-  const horizontalFit = (extent + 1) / Math.sin(halfAngle);
+  return (extent + 1) / Math.sin(halfAngle);
+}
+
+/** Keep the normal tabletop framing when it fits. */
+export function fitCameraDistance(extent: number, aspect: number): number {
   return Math.min(
     90 / Math.min(1, aspect),
-    Math.max(10, extent * 2 + 4, horizontalFit),
+    Math.max(10, extent * 2 + 4, horizontalFit(extent, aspect)),
   );
 }
+
+/** How far out the player may zoom: always as far as the whole board. */
+export const furthestDistance = (extent: number, aspect: number): number =>
+  Math.max(120 / Math.min(1, aspect), horizontalFit(extent, aspect));
 
 /** Use spare space on a tall screen without losing a unit as the board turns.
  * Manual zoom remains relative to this resting distance. */

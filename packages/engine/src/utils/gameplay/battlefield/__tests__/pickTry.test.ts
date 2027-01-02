@@ -63,6 +63,56 @@ describe('pickTry', () => {
     expect(makeTry).toHaveBeenCalledTimes(8);
   });
 
+  it('takes the first try that is not exposed, else the least exposed', () => {
+    const of = (shares: readonly number[], uneven = false) => {
+      const tries = shares.map(
+        (share): ITry => ({
+          draft: DRAFT,
+          uneven,
+          faults: () => [],
+          exposed: () => share,
+        }),
+      );
+      const { found, tries: made } = pickTry((k) => tries[k]!, tries.length);
+      return [tries.indexOf(found!), made];
+    };
+    expect(of([0.8, 0.5, 0, 0])).toEqual([2, 3]);
+    expect(of([0.8, 0.5, 0.6])).toEqual([1, 3]);
+    expect(of([0.8, 0.5, 0, 0], true)).toEqual([2, 4]);
+  });
+
+  it('takes an even exposed try over an uneven one', () => {
+    const tries = [true, false, true].map(
+      (uneven): ITry => ({
+        draft: DRAFT,
+        uneven,
+        faults: () => [],
+        exposed: () => (uneven ? 0 : 0.9),
+      }),
+    );
+    expect(pickTry((k) => tries[k]!, 3).found).toBe(tries[1]);
+  });
+
+  it('takes a try that favours no side over an earlier one that does', () => {
+    const one = (uneven: boolean, lopsided: boolean): ITry => ({
+      draft: DRAFT,
+      uneven,
+      faults: () => [],
+      lopsided: () => lopsided,
+    });
+    const first = one(true, true);
+    const better = one(false, true);
+    const fair = one(false, false);
+    const pick = (...tries: readonly ITry[]) =>
+      pickTry((k) => tries[Math.min(k, tries.length - 1)]!);
+    expect(pick(first, better, fair)).toMatchObject({ found: fair, tries: 3 });
+    expect(pick(first, better).found).toBe(better);
+    expect(pick(better, first).found).toBe(better);
+    // One drawback each: the first stays.
+    const bumpy = one(true, false);
+    expect(pick(bumpy, better).found).toBe(bumpy);
+  });
+
   it('makes the 8th try', () => {
     const { makeTry, tries } = made(...Array<string>(7).fill('bad'), 'ok');
     expect(pickTry(makeTry).found).toBe(tries[7]);

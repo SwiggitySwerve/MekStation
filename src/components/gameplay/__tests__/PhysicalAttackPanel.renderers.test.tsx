@@ -175,6 +175,36 @@ describe('Compact melee choices', () => {
     expect(screen.queryByText('Hip actuator destroyed')).toBeNull();
   });
 });
+describe('a reason shared by every attack', () => {
+  const blocked = (
+    limb: 'rightLeg' | 'leftLeg',
+    reason: 'TargetInsideBuilding' | 'HipDestroyed',
+  ) =>
+    makeOption({
+      attackType: 'kick',
+      limb,
+      finalToHit: Infinity,
+      restrictionsFailed: [reason],
+    });
+  const inside = blocked('rightLeg', 'TargetInsideBuilding');
+  const shown = () => screen.queryAllByText('Target is inside a building');
+
+  it('is said once without unfolding them', () => {
+    renderList([inside, blocked('leftLeg', 'TargetInsideBuilding')]);
+    expect(shown()).toHaveLength(1);
+    expect(screen.getByRole('button')).toHaveTextContent('2 not possible');
+    fireEvent.click(screen.getByRole('button'));
+    expect(shown()).toHaveLength(2);
+  });
+
+  it.each([
+    ['another reason', blocked('leftLeg', 'HipDestroyed')],
+    ['a possible attack', makeOption({ finalToHit: 6 })],
+  ])('stays folded beside %s', (_name, other) => {
+    renderList([inside, other]);
+    expect(shown()).toEqual([]);
+  });
+});
 describe('PhysicalAttackOptionList TN copy', () => {
   it('explains a blocked attack once without a fictitious roll', () => {
     renderList([

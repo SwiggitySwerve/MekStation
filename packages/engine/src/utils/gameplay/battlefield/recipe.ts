@@ -1,15 +1,16 @@
 /** A recipe as a short text a player can copy, and back. */
 import { z } from 'zod';
 
-import type {
-  BattlefieldRadius,
-  IBattlefieldRecipe,
-  IBattlefieldRequest,
-  IBattlefieldSize,
-  IWorksRequest,
-} from '@/types/battlefield/Battlefield';
 import type { ISiteProfile } from '@/types/battlefield/SiteProfile';
 
+import {
+  type BattlefieldRadius,
+  type IBattlefieldRecipe,
+  type IBattlefieldRequest,
+  type IBattlefieldSize,
+  type IWorksRequest,
+  WORKS_KINDS,
+} from '@/types/battlefield/Battlefield';
 import { sizeOf, storedSize } from '@/utils/gameplay/boardShape';
 import { isOfferedSize } from '@/utils/gameplay/mapRadii';
 
@@ -24,7 +25,7 @@ import {
 } from './siteWords';
 
 export const worksRequestSchema: z.ZodType<IWorksRequest> = z.strictObject({
-  kind: z.literal('ramparts'),
+  kind: z.enum(WORKS_KINDS),
   holder: z.enum(['north', 'south']),
 });
 
@@ -57,6 +58,13 @@ export const battlefieldRecipeSchema: z.ZodType<IBattlefieldRecipe> = z
     toldAs(
       'This map code names the usual direction or floor of its canyon. A code leaves out what is usual.',
     ),
+  )
+  .refine(
+    ({ site: { high, climbHeight, climbRoad } }) =>
+      high !== 'north' && climbHeight !== 'high' && climbRoad !== 'on',
+    toldAs(
+      'This map code names the usual side, height or road of its mountain climb. A code leaves out what is usual.',
+    ),
   );
 
 const PREFIX = 'mekmap1-';
@@ -88,12 +96,11 @@ export function siteRefusal(
     : !canMake(landform, water, settlement)
       ? settlement === 'none'
         ? 'no settlement'
-        : some(SETTLEMENT_WORDS[settlement])
+        : `${some(SETTLEMENT_WORDS[settlement])} with ${some(LANDFORM_WORDS[landform])}`
       : undefined;
   return asked
     ? `This map code asks for ${asked}, which cannot be made yet.`
-    : (sizeRefusal(size, site) ??
-        (request.works && worksRefusal(landform, size)));
+    : (sizeRefusal(size, site) ?? (request.works && worksRefusal(site, size)));
 }
 
 /**

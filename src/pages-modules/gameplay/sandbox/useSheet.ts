@@ -16,6 +16,7 @@ import type { IPlanets } from '@/components/gameplay/mapPicker/usePlanets';
 import type { IMapChoice } from '@/types/battlefield/MapChoice';
 import type { ISandboxSetup } from '@/types/battlefield/SandboxSetup';
 
+import { heightWarningOf } from '@/components/gameplay/mapPicker/openingWords';
 import { type IMadeMap } from '@/lib/sandbox/makeMap';
 import { makeMaps } from '@/lib/sandbox/mapBatch';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
@@ -24,7 +25,7 @@ import { hasBothSides } from '@/utils/gameplay/sandboxSetup';
 
 import { excessOf } from './mapOrder';
 import { mapPictureOf } from './mapPictureOf';
-import { heightWarningOf, warningsOf } from './MapReport';
+import { warningsOf } from './MapReport';
 
 /** How many maps a sheet holds. */
 export const SHEET = 24;
@@ -43,7 +44,10 @@ function tileOf(map: IMadeMap) {
     code: recipeText(recipe),
     picture: result.ok ? mapPictureOf(result.battlefield) : undefined,
     warnings: result.ok
-      ? [...warningsOf(result.battlefield), ...heightWarningOf(opening)]
+      ? [
+          ...warningsOf(result.battlefield),
+          ...heightWarningOf(result.battlefield, opening),
+        ]
       : [],
     excess: result.ok ? excessOf(result.battlefield, opening) : 0,
   };
