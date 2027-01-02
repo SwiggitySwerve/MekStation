@@ -1,9 +1,10 @@
 /** What the figures of a battle's opening and of its map say to the player. */
-import type { MapSide } from '@/types/battlefield/Battlefield';
+import type { IBattlefield, MapSide } from '@/types/battlefield/Battlefield';
 
 import { plural } from '@/utils/formatting/plural';
 import {
   type IOpeningFigures,
+  isHeightWarned,
   OPENING_HEIGHT_LIMIT,
 } from '@/utils/gameplay/battlefield/opening';
 
@@ -49,8 +50,11 @@ export function warningText(
 }
 
 /** The warning for units that start lower than the enemy's, if it is due. */
-export function heightWarningOf(opening?: IOpeningFigures): readonly string[] {
-  if (!opening?.lower || opening.heightGap <= OPENING_HEIGHT_LIMIT) return [];
+export function heightWarningOf(
+  battlefield: Pick<IBattlefield, 'recipe'> | undefined,
+  opening?: IOpeningFigures,
+): readonly string[] {
+  if (!isHeightWarned(opening, battlefield)) return [];
   const { heightGap, lower } = opening;
   return [warningText(START_HEIGHT, heightGap, OPENING_HEIGHT_LIMIT, lower)];
 }
@@ -61,6 +65,10 @@ export function sightText({ seen, pairs }: IOpeningFigures): string {
   return `At the start ${seen} of ${plural(pairs, 'pair')} of units ${seen === 1 ? 'sees' : 'see'} each other.`;
 }
 
-/** What a player is told of the opening before the battle is launched. */
+/**
+ * What a player is told of the opening before the battle is launched. The pages
+ * that ask offer hexagons only, and none of these is a climb.
+ */
 export const openingText = (opening?: IOpeningFigures): string | undefined =>
-  opening && [...heightWarningOf(opening), sightText(opening)].join(' ');
+  opening &&
+  [...heightWarningOf(undefined, opening), sightText(opening)].join(' ');

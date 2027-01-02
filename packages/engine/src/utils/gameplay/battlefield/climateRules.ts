@@ -34,7 +34,7 @@ import {
   USUAL_CELSIUS,
   USUAL_WATER,
 } from './climateTable';
-import { canMake, sizeRefusal } from './pairs';
+import { BY_NAME_ONLY, canMake, sizeRefusal } from './pairs';
 import {
   LANDFORM_WORDS,
   SETTLEMENT_WORDS,
@@ -374,7 +374,9 @@ export function fitting(
   for (const { site, miss } of all) {
     const [landform, water, settlement] = site;
     if (
-      (choices.landform && choices.landform !== landform) ||
+      (choices.landform
+        ? choices.landform !== landform
+        : BY_NAME_ONLY.has(landform)) ||
       (choices.water && choices.water !== water) ||
       (choices.settlement && choices.settlement !== settlement)
     )

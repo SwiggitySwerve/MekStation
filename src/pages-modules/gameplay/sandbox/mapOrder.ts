@@ -8,7 +8,10 @@ import {
   FIGURE_WARNINGS,
   type IBattlefield,
 } from '@/types/battlefield/Battlefield';
-import { OPENING_HEIGHT_LIMIT } from '@/utils/gameplay/battlefield/opening';
+import {
+  isHeightWarned,
+  OPENING_HEIGHT_LIMIT,
+} from '@/utils/gameplay/battlefield/opening';
 
 /**
  * How far a map is over the limit it is farthest over, as a multiple of that
@@ -16,13 +19,13 @@ import { OPENING_HEIGHT_LIMIT } from '@/utils/gameplay/battlefield/opening';
  * none is over, as for a warning without a measure.
  */
 export function excessOf(
-  { warnings, figures }: Pick<IBattlefield, 'warnings' | 'figures'>,
+  battlefield: Pick<IBattlefield, 'warnings' | 'figures' | 'recipe'>,
   opening?: IOpeningFigures,
 ): number {
-  const height =
-    opening?.lower && opening.heightGap > OPENING_HEIGHT_LIMIT
-      ? opening.heightGap / OPENING_HEIGHT_LIMIT
-      : 0;
+  const { warnings, figures } = battlefield;
+  const height = isHeightWarned(opening, battlefield)
+    ? opening.heightGap / OPENING_HEIGHT_LIMIT
+    : 0;
   return Math.max(
     height,
     ...warnings.map((name) => figures[name] / FIGURE_WARNINGS[name]),

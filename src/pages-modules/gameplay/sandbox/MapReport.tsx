@@ -112,6 +112,19 @@ export function MapWarning({
   );
 }
 
+/** Of a climb who holds the top and what the way up costs, else nothing. */
+export function climbText({
+  recipe: { site },
+  figures: { startRise, wayUp },
+}: IBattlefield): string | undefined {
+  if (startRise === undefined || !wayUp) return undefined;
+  const who =
+    site.high === 'south'
+      ? `You hold the top, ${startRise} levels above the enemy.`
+      : `The enemy holds the top, ${startRise} levels above you.`;
+  return `${who} The way up costs a 'Mech ${wayUp.walk} and a wheeled vehicle ${wayUp.wheeled} movement points.`;
+}
+
 /**
  * The result of the checks as one state: a line, what it warns of, and how
  * much the sides see of each other.
@@ -126,7 +139,10 @@ function Checks({
   readonly drawing?: number;
 }): React.ReactElement {
   const warnings = result.ok
-    ? [...warningsOf(result.battlefield), ...heightWarningOf(opening)]
+    ? [
+        ...warningsOf(result.battlefield),
+        ...heightWarningOf(result.battlefield, opening),
+      ]
     : [];
   const fine = result.ok && warnings.length === 0;
   const title = !result.ok
@@ -134,6 +150,7 @@ function Checks({
     : fine
       ? 'Playable: both sides can reach each other on foot, on wheels, on tracks and by hovercraft.'
       : `Playable, ${plural(warnings.length, 'Warning')}`;
+  const climb = result.ok && climbText(result.battlefield);
   const details = result.ok ? warnings : result.faults.map(({ text }) => text);
   const [icon, colour] = !result.ok
     ? (['error', 'text-red-400'] as const)
@@ -157,6 +174,7 @@ function Checks({
           <p className={result.ok ? 'text-text-theme-primary' : colour}>
             {title}
           </p>
+          {climb && <p>{climb}</p>}
           {details.map((text) => (
             <p key={text}>{text}</p>
           ))}

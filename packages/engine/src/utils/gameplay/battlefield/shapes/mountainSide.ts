@@ -1,6 +1,5 @@
 /** The shape of a mountain along one flank, with the low ground beside it. */
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { OpenNodeHeap } from '@/utils/gameplay/movement/pathfinding';
 
 import {
   cheapestWay,
@@ -17,7 +16,7 @@ import {
   pick,
   range,
 } from '../draft';
-import { CLIFF } from './shapeTools';
+import { CLIFF, fillHollows } from './shapeTools';
 
 /** What a hex belongs to, from the low ground up. */
 const LOW = 0;
@@ -122,28 +121,6 @@ function ramp(
   }
   for (const i of way) for (const n of [i, ...board.near[i]!]) taken.add(n);
   return true;
-}
-
-/**
- * Raises what lies lower than all ways to it from the hex `from`, on the open
- * ground, until it is at most one level below the lowest of them: no hollow is
- * closed in.
- */
-function fillHollows({ board, height }: IBattlefieldDraft, from: number): void {
-  const seen = new Uint8Array(board.count);
-  const heap = new OpenNodeHeap<{ f: number; seq: number; at: number }>();
-  let seq = 0;
-  const reach = (at: number, f: number) => {
-    seen[at] = 1;
-    heap.push({ f, seq: seq++, at });
-  };
-  reach(from, 0);
-  for (let node = heap.pop(); node; node = heap.pop())
-    for (const n of board.near[node.at]!) {
-      if (seen[n]) continue;
-      height[n] = Math.max(height[n]!, node.f - 1);
-      reach(n, Math.max(height[n]!, node.f));
-    }
 }
 
 /**

@@ -35,6 +35,7 @@ const PAIRS: Partial<Record<Landform, readonly SiteWater[]>> = {
   crater_field: ['none'],
   mountains: ['none', 'river', 'lake'],
   mountain_side: ['none'],
+  mountain_climb: ['none'],
   coast: ['sea'],
   islands: ['sea'],
 };
@@ -53,14 +54,28 @@ const ON_RECTANGLES: ReadonlySet<Landform> = new Set([
   'valley',
   'canyon',
   'mountain_side',
+  'mountain_climb',
 ]);
-/** Of these the one a hexagon cannot be. */
-const NEEDS_RECTANGLE: ReadonlySet<Landform> = new Set(['mountain_side']);
+/** Of these the ones a hexagon cannot be. */
+const NEEDS_RECTANGLE: ReadonlySet<Landform> = new Set([
+  'mountain_side',
+  'mountain_climb',
+]);
+/**
+ * Landforms that only a choice by name gives: uneven on purpose, so no map
+ * number, planet or campaign may draw one.
+ */
+export const BY_NAME_ONLY: ReadonlySet<Landform> = new Set(['mountain_climb']);
+
+/** Whether one force holds the height on purpose. */
+export const isClimb = ({
+  landform,
+}: Pick<ISiteProfile, 'landform'>): boolean => landform === 'mountain_climb';
 
 /** Why a landform cannot be made on any hexagon, or nothing. */
 export const hexagonRefusal = (landform: Landform): string | undefined =>
   NEEDS_RECTANGLE.has(landform)
-    ? 'A mountain side needs a long or wide map.'
+    ? `A ${LANDFORM_WORDS[landform]} needs a long or wide map.`
     : undefined;
 
 /** The smallest map radius of a landform; absent means any size. */

@@ -44,7 +44,10 @@ function tileOf(map: IMadeMap) {
     code: recipeText(recipe),
     picture: result.ok ? mapPictureOf(result.battlefield) : undefined,
     warnings: result.ok
-      ? [...warningsOf(result.battlefield), ...heightWarningOf(opening)]
+      ? [
+          ...warningsOf(result.battlefield),
+          ...heightWarningOf(result.battlefield, opening),
+        ]
       : [],
     excess: result.ok ? excessOf(result.battlefield, opening) : 0,
   };

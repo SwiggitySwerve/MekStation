@@ -22,7 +22,10 @@ interface IClimate {
     readonly celsius: readonly [number, number];
     readonly moisture: readonly [number, number];
   };
-  /** For coast and islands 1 means allowed; their weight comes from the planet's water. */
+  /**
+   * For coast and islands 1 means allowed; their weight comes from the planet's
+   * water. So it does for a mountain climb, which is never drawn.
+   */
   readonly landforms: Weights<Landform>;
   readonly waters: Weights<SiteWater>;
   readonly plants: ISiteProfile['plants'];
@@ -48,6 +51,7 @@ const LAND = {
   mountains: 15,
   canyon: 5,
   mountain_side: 10,
+  mountain_climb: 1,
   coast: 1,
   islands: 1,
 } as const;
@@ -61,6 +65,7 @@ export const CLIMATE_TABLE: Readonly<Record<SiteClimate, IClimate>> = {
       mountains: 15,
       canyon: 30,
       mountain_side: 10,
+      mountain_climb: 1,
       coast: 1,
     },
     waters: { none: 60, dry_bed: 40, sea: 1 },
@@ -80,6 +85,7 @@ export const CLIMATE_TABLE: Readonly<Record<SiteClimate, IClimate>> = {
       valley: 10,
       mountains: 25,
       mountain_side: 15,
+      mountain_climb: 1,
       coast: 1,
       islands: 1,
     },
@@ -122,6 +128,7 @@ export const CLIMATE_TABLE: Readonly<Record<SiteClimate, IClimate>> = {
       mountains: 15,
       canyon: 25,
       mountain_side: 10,
+      mountain_climb: 1,
       coast: 1,
     },
     waters: { none: 65, dry_bed: 30, river: 5, sea: 1 },
@@ -188,6 +195,7 @@ export const CLIMATE_TABLE: Readonly<Record<SiteClimate, IClimate>> = {
       mountains: 10,
       canyon: 10,
       mountain_side: 5,
+      mountain_climb: 1,
     },
     waters: { none: 1 },
     plants: 'none',
@@ -203,6 +211,7 @@ export const CLIMATE_TABLE: Readonly<Record<SiteClimate, IClimate>> = {
       canyon: 15,
       crater_field: 15,
       mountain_side: 10,
+      mountain_climb: 1,
       coast: 1,
     },
     waters: { none: 60, lake: 15, river: 10, dry_bed: 15, sea: 1 },
@@ -218,6 +227,7 @@ export const CLIMATE_TABLE: Readonly<Record<SiteClimate, IClimate>> = {
     landforms: {
       mountains: 50,
       mountain_side: 30,
+      mountain_climb: 1,
       hills: 30,
       valley: 10,
       crater_field: 10,
@@ -294,6 +304,7 @@ export const RELIEF: Readonly<Record<Landform, number>> = {
   islands: 35,
   crater_field: 35,
   mountain_side: 50,
+  mountain_climb: 70,
 };
 
 /** How often each settlement comes where it may come. */
