@@ -25,6 +25,7 @@ import {
 } from '@/types/gameplay';
 import { sameNormalizedUnitIdentity } from '@/types/unit/UnitReference';
 import { isGeneratedBoard } from '@/utils/gameplay/battlefield/origin';
+import { sizeOfMap } from '@/utils/gameplay/boardShape';
 import { soloHiddenOpening } from '@/utils/gameplay/hiddenInformation';
 import { assertUsableBoard } from '@/utils/gameplay/importedBoard';
 import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
@@ -210,7 +211,10 @@ export async function createInteractiveSkirmishSession(
     launchConfig.mapRadius,
   );
   const grid = createEncounterGrid({
-    radius: launchConfig.mapRadius,
+    ...sizeOfMap({
+      radius: launchConfig.mapRadius,
+      board: encounter.mapConfig.board,
+    }),
     terrain: launchConfig.terrainPreset,
     mapNumber: encounter.mapConfig.mapNumber,
     board: encounter.mapConfig.board,

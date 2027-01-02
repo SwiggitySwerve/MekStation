@@ -39,6 +39,7 @@ import { GameStatus, GameSide } from '@/types/gameplay';
 import { hashState } from '@/utils/events/hashUtils';
 import { isGeneratedBoard } from '@/utils/gameplay/battlefield/origin';
 import { DEVELOPMENT_MATCH_PREFIX } from '@/utils/gameplay/battleOpening';
+import { boardOfBattle } from '@/utils/gameplay/boardShape';
 import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
 import {
   reviewHouseRules,
@@ -218,7 +219,7 @@ async function launch(
         throw new Error('Solo owner changed during launch');
       const { config, encounter } = final;
       const grid = createEncounterGrid({
-        radius: config.mapRadius,
+        ...boardOfBattle(config),
         terrain: encounter.mapConfig.terrain,
         mapNumber: encounter.mapConfig.mapNumber,
         board: encounter.mapConfig.board,

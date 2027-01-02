@@ -55,6 +55,12 @@ import {
   TokenUnitType,
 } from '@/types/gameplay';
 import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
+import {
+  boardOfBattle,
+  hexagonOf,
+  type IBoardSize,
+  recordOfSize,
+} from '@/utils/gameplay/boardShape';
 import { readBattleDeployment } from '@/utils/gameplay/deployPlacement';
 import { deriveState } from '@/utils/gameplay/gameState';
 import {
@@ -95,6 +101,8 @@ export interface ReplayHexMapState {
   readonly tokens: readonly IUnitToken[];
   readonly hexTerrain: readonly IHexTerrain[];
   readonly mapRadius: number;
+  /** Of a long or wide map. */
+  readonly mapHalfWidth?: number;
   /** What the battle was fought over, as it stood at this event. */
   readonly objectives?: IGameState['objectives'];
   readonly mission?: IGameCreatedPayload['mission'];
@@ -105,7 +113,7 @@ interface ReplayProjectionContext {
   readonly accumulators: Map<string, UnitAccumulator>;
   /** Units of the opening that have not arrived yet. */
   readonly coming: Map<string, UnitAccumulator>;
-  mapRadius: number;
+  size: IBoardSize;
   /** Set by the first change of phase in the log. */
   phase?: GamePhase;
 }
@@ -175,7 +183,7 @@ function createReplayProjectionContext(): ReplayProjectionContext {
   return {
     accumulators: new Map<string, UnitAccumulator>(),
     coming: new Map<string, UnitAccumulator>(),
-    mapRadius: 0,
+    size: hexagonOf(0),
   };
 }
 
@@ -239,7 +247,7 @@ function seedLegacyAccumulators(
     acc.armorPipState = uniformArmorPipState(acc.mechArchetype, 'missing');
     context.accumulators.set(unit.id, acc);
   });
-  context.mapRadius = 17;
+  context.size = hexagonOf(17);
 
   if (discoveredUnits.size === 0) return;
   logger.warn(
@@ -250,7 +258,7 @@ function seedLegacyAccumulators(
 }
 
 /**
- * Resets the projection to the GameCreated payload: reads mapRadius
+ * Resets the projection to the GameCreated payload: reads the map's size
  * and seeds one token per unit at the deploy hex and
  * facing deployPlacementsFor returns for it (the engine's own GameCreated
  * placement), replacing seedAccumulator's origin/North default.
@@ -262,7 +270,7 @@ function applyGameCreatedEvent(
   const { payload, placements } = readBattleDeployment(
     event.payload as IGameCreatedPayload,
   );
-  context.mapRadius = payload.config.mapRadius;
+  context.size = boardOfBattle(payload.config);
   context.accumulators.clear();
   context.coming.clear();
   payload.units.forEach((unit, index) => {
@@ -670,7 +678,7 @@ function deriveTokens(
   events: readonly IGameEvent[],
   currentSequence: number,
   stateAt: ReplayStateReader,
-): Pick<ReplayHexMapState, 'tokens' | 'mapRadius'> {
+): Pick<ReplayHexMapState, 'tokens' | 'mapRadius' | 'mapHalfWidth'> {
   const context = createReplayProjectionContext();
 
   seedLegacyAccumulators(events, currentSequence, context);
@@ -690,7 +698,7 @@ function deriveTokens(
           units.filter(({ carrierId }) => carrierId === acc.unitId).length,
         ),
       ),
-    mapRadius: context.mapRadius,
+    ...recordOfSize(context.size),
   };
 }
 

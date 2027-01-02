@@ -17,7 +17,7 @@ import {
 } from '@/utils/gameplay/battlefield/generate';
 import { guaranteeFaults } from '@/utils/gameplay/battlefield/guarantees';
 import { originOf } from '@/utils/gameplay/battlefield/origin';
-import { hexagonOf } from '@/utils/gameplay/boardShape';
+import { hexagonOf, sizeOf } from '@/utils/gameplay/boardShape';
 import { CONVOY_INTERDICTION } from '@/utils/gameplay/convoy/convoy';
 import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
 import { importedBoardSchema } from '@/utils/gameplay/importedBoard';
@@ -27,6 +27,7 @@ import {
 } from '@/utils/gameplay/sessionTerrain';
 
 import { battleSetup } from '../buildEncounterFromScenario';
+import { generatedBoard } from '../generatedBoard';
 import {
   brokenMap,
   type IMissionBoard,
@@ -292,6 +293,28 @@ describe('moving the starts of a map already made', () => {
     const hidden = await movedStartsBoard(usual, { hidden: true });
     expect(hidden).toEqual(await made(battle, 12, { hidden: true }));
     expect(await movedStartsBoard(hidden as IMissionBoard, {})).toEqual(usual);
+  });
+
+  it('keeps the size of a long map', async () => {
+    const long = { radius: 19, halfWidth: 11 } as const;
+    const plain = { ...site.profile, settlement: 'none' as const };
+    const map = generatedBoard({
+      site: { ...plain, landform: 'plain', water: 'none' },
+      seed: 7,
+      ...long,
+    })!;
+    const moved = (await movedStartsBoard(map, {
+      hidden: true,
+    })) as IMissionBoard;
+    expect(moved.board).toMatchObject(long);
+    expect(moved.origin.recipe).toMatchObject({ seed: 7, ...long });
+    expect(
+      guaranteeFaults(
+        moved.board.hexes,
+        sizeOf(long),
+        startRowsOf(sizeOf(long), hiddenDeployRow(19)),
+      ),
+    ).toEqual([]);
   });
 
   it('leaves a board alone that is not the map of its origin', async () => {

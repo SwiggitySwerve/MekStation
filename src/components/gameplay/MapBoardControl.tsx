@@ -5,6 +5,7 @@ import type { IImportedBoard } from '@/types/encounter';
 import { Button, Notice } from '@/components/ui';
 import { parseMegaMekBoard } from '@/services/conversion/megaMekBoard';
 import { plural } from '@/utils/formatting/plural';
+import { hexesText, sizeOf } from '@/utils/gameplay/boardShape';
 
 /** MegaMek's own boards are tens of kilobytes. */
 const BOARD_FILE_LIMIT_BYTES = 2 * 1024 * 1024;
@@ -47,11 +48,11 @@ export function MapBoardControl({
     }
   };
 
-  const span = board ? board.radius * 2 + 1 : 0;
+  const span = board && hexesText(sizeOf(board));
   // A board of the map's own size, as a generated one is, lost nothing.
   const cut =
     !!board &&
-    (board.hexesOutside > 0 || board.width !== span || board.height !== span);
+    (board.hexesOutside > 0 || `${board.width}x${board.height}` !== span);
 
   return (
     <div className="space-y-2" data-testid="map-board-control">
@@ -62,8 +63,7 @@ export function MapBoardControl({
           </p>
           {cut && (
             <p className="text-text-theme-muted">
-              {span}x{span} from the middle of a {board.width}x{board.height}{' '}
-              board.
+              {span} from the middle of a {board.width}x{board.height} board.
               {board.hexesOutside > 0 &&
                 ` ${plural(board.hexesOutside, 'hex', 'hexes')} of the board ${
                   board.hexesOutside === 1 ? 'is' : 'are'

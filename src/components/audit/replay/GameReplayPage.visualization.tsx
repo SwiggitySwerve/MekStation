@@ -14,7 +14,7 @@ import { viewerKnownTokenHexes } from '@/components/gameplay/fogVisibility';
 import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
 import { TunnelsProvider } from '@/components/gameplay/HexMapDisplay/MapTunnels';
 import { AppIcon } from '@/components/ui/AppIcon';
-import { hexagonOf } from '@/utils/gameplay/boardShape';
+import { boardOfBattle, hexagonOf } from '@/utils/gameplay/boardShape';
 import { selectReplayEventsUpToSequence } from '@/utils/gameplay/replayEventCursor';
 
 import type { ReplayProjection } from './GameReplayPage.types';
@@ -73,7 +73,11 @@ export function ReplayVisualization({
     // Only visible, already-replayed positions drive the default framing.
     // A manual camera keeps its heading and position through later moves.
     const positions = viewerKnownTokenHexes(hexMapState.tokens);
-    const frameKey = JSON.stringify([hexMapState.mapRadius, positions]);
+    const frameKey = JSON.stringify([
+      hexMapState.mapRadius,
+      hexMapState.mapHalfWidth,
+      positions,
+    ]);
     return (
       <BattleSidesProvider units={hexMapState.tokens}>
         <DamagePlayheadContext.Provider value={visibleEvents.at(-1)?.id ?? ''}>
@@ -90,9 +94,11 @@ export function ReplayVisualization({
                   ? 'h-full w-full [--map-controls-top:3rem]'
                   : 'h-full w-full'
               }
-              size={hexagonOf(
-                hexMapState.mapRadius > 0 ? hexMapState.mapRadius : 9,
-              )}
+              size={
+                hexMapState.mapRadius > 0
+                  ? boardOfBattle(hexMapState)
+                  : hexagonOf(9)
+              }
               tokens={hexMapState.tokens}
               hexTerrain={hexMapState.hexTerrain}
               objectives={hexMapState.objectives}

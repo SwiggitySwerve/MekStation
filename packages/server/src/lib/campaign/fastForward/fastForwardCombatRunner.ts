@@ -103,6 +103,7 @@ import { createMission, isContract } from '@/types/campaign/Mission';
 import { GameSide } from '@/types/gameplay';
 import { PilotType } from '@/types/pilot';
 import { isGeneratedBoard } from '@/utils/gameplay/battlefield/origin';
+import { sizeOf } from '@/utils/gameplay/boardShape';
 import { assertUsableBoard } from '@/utils/gameplay/importedBoard';
 import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
 import { logger } from '@/utils/logger';
@@ -553,7 +554,7 @@ export async function runFastForwardBattle(
     minefieldSetting: mapConfig.minefields,
     preferOpenStarts: isGeneratedBoard(mapConfig),
     ...(board && {
-      grid: createEncounterGrid({ radius: board.radius, board }),
+      grid: createEncounterGrid({ ...sizeOf(board), board }),
     }),
   });
 

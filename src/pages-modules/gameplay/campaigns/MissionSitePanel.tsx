@@ -16,7 +16,7 @@ import { missionBoardRadius } from '@/lib/campaign/encounter/missionBoard';
 import { titleWords } from '@/utils/formatting/titleWords';
 import { previewGround } from '@/utils/gameplay/battlefield/previewGround';
 import { siteTitle } from '@/utils/gameplay/battlefield/siteWords';
-import { hexagonOf } from '@/utils/gameplay/boardShape';
+import { sizeOf, sizeOfMap } from '@/utils/gameplay/boardShape';
 import { boardWords } from '@/utils/gameplay/terrainSummary';
 
 import type { MissionGround } from './missionLaunchPage.helpers';
@@ -254,7 +254,7 @@ export function MissionSitePanel({
       </div>
       {!unseen && (shown || other || failed) ? (
         <DeploymentZonePreview
-          size={hexagonOf(shown?.board.radius ?? map.radius)}
+          size={shown ? sizeOf(shown.board) : sizeOfMap(map)}
           preset={map.terrain}
           mapNumber={map.mapNumber}
           board={shown?.board ?? map.board}

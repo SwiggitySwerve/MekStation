@@ -35,6 +35,7 @@ jest.mock('@/components/gameplay/HexMapDisplay/HexMapDisplay', () => {
       <svg
         data-testid="hex-map-display-mock"
         data-friendly={props.friendlySide}
+        data-size={JSON.stringify(props.size)}
       >
         <DamagePlayheadContext.Consumer>
           {(playhead) => <desc>{playhead}</desc>}
@@ -151,6 +152,22 @@ const GAPPED_EVENTS: readonly IGameEvent[] = [
   makeAttackEvent('attack-1', 1),
   makeAttackEvent('attack-25', 25),
 ];
+
+it.each([
+  ['a long map', { mapHalfWidth: 11 }, { radius: 19, halfWidth: 11 }],
+  ['a hexagon', {}, { radius: 19 }],
+])('draws the whole of %s', (_name, more, size) => {
+  render(
+    <ReplayVisualization
+      hexMapState={{ ...HEX_MAP_STATE, mapRadius: 19, ...more }}
+      replay={makeReplayProjection(0, 0, GAPPED_EVENTS.length)}
+      events={GAPPED_EVENTS}
+    />,
+  );
+  expect(
+    JSON.parse(screen.getByTestId('hex-map-display-mock').dataset.size!),
+  ).toEqual(size);
+});
 
 describe('ReplayVisualization — cursor-scoped attack effects', () => {
   it('does not leak future attack effects at sequence 0, reveals them at cursor across gaps, and clears them on rewind', () => {

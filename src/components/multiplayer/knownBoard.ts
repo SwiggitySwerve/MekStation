@@ -4,6 +4,7 @@ import type { IGameSession } from '@/types/gameplay';
 
 import { buildGameplayTokens } from '@/lib/battle-session/gameplayTokens';
 import { GameSide } from '@/types/gameplay';
+import { boardOfBattle, recordOfSize } from '@/utils/gameplay/boardShape';
 import { initialSessionTerrain } from '@/utils/gameplay/sessionTerrain';
 import { buildViewerVisibility } from '@/utils/gameplay/viewerVisibility';
 
@@ -23,6 +24,6 @@ export function knownBoard(
       activeTargetId: null,
     }),
     hexTerrain: initialSessionTerrain(session) ?? [],
-    mapRadius: session.config.mapRadius,
+    ...recordOfSize(boardOfBattle(session.config)),
   };
 }

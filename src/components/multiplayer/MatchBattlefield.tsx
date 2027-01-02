@@ -18,7 +18,7 @@ import {
 import { Disclosure } from '@/components/ui/Disclosure';
 import { TerrainPreset } from '@/types/encounter';
 import { titleWords } from '@/utils/formatting/titleWords';
-import { hexagonOf } from '@/utils/gameplay/boardShape';
+import { sizeOfMap } from '@/utils/gameplay/boardShape';
 import { hiddenInformationOf } from '@/utils/gameplay/hiddenInformation';
 
 import type { IMatchMap } from './useMatchMap';
@@ -182,7 +182,7 @@ export function MatchBattlefield({
           radius >= MAP_RADIUS.min &&
           radius <= MAP_RADIUS.max && (
             <DeploymentZonePreview
-              size={hexagonOf(radius)}
+              size={sizeOfMap({ radius, board })}
               preset={terrain}
               mapNumber={draft.mapNumber}
               board={board}
