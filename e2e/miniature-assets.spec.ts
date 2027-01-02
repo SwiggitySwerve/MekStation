@@ -62,9 +62,31 @@ test('workshop loads the selected STL conversion and can recover a missing file 
   );
   const retry = viewer.getByRole('button', { name: 'Retry Model' });
   await expect(retry).toBeVisible({ timeout: 40_000 });
+  // A failed preview should scroll away when a phone user reaches Retry.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const unavailable = viewer.getByText('Preview unavailable', { exact: true });
+  await expect(unavailable).toBeVisible();
+  await retry.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await expect(retry).toBeInViewport({ ratio: 1 });
+  const placeholder = await unavailable.boundingBox();
+  const rotation = await viewer
+    .getByRole('group', { name: 'Rotation', exact: true })
+    .boundingBox();
+  if (!placeholder || !rotation) throw new Error('Missing preview or rotation');
+  expect(placeholder.y + placeholder.height).toBeLessThanOrEqual(rotation.y);
+  await page.screenshot({ path: info.outputPath('unavailable-phone.png') });
   await page.unroute(url);
   await retry.click();
   await expect(painted).toHaveCount(1, { timeout: 15_000 });
+  await expect(retry).toHaveCount(0);
+  await viewer
+    .getByRole('combobox', { name: 'Force Paint' })
+    .evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await expect(viewer.locator('svg[data-sculpt="candidate"]')).toBeInViewport({
+    ratio: 1,
+  });
+  await page.screenshot({ path: info.outputPath('recovered-phone.png') });
+  await page.setViewportSize({ width: 1440, height: 980 });
   const modelsOnly = page
     .getByRole('region', { name: 'Miniature Catalog' })
     .getByRole('button', { name: '3D Only', exact: true });

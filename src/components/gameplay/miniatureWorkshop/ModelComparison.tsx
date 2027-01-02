@@ -131,9 +131,6 @@ export function ModelComparison({
   const forcePaint = useMiniaturePaint();
   const paint = side === GameSide.Player ? forcePaint : undefined;
   const [silhouette, setSilhouette] = useState(false);
-  // On a phone keep one model in sight while editing. Multiple views need
-  // the whole scroll area. Leave room under the pinned model for focus.
-  const pinOnPhone = !compare && !silhouette;
   // A stock version without its own print is drawn as in battle: its guns on
   // the bare body. Without its record there is only the print.
   const live =
@@ -182,6 +179,9 @@ export function ModelComparison({
   const models = [studio, board, original];
   const broken = models.filter((m) => m.failed);
   const fixed = studio.parts;
+  // Keep a single model in view while editing on a phone. Let a loading or
+  // unavailable preview scroll away so the controls and retry stay accessible.
+  const pinOnPhone = !!fixed && !compare && !silhouette;
   const rotate = (value: number) => setAngle(normalizeMiniatureAngle(value));
   const dims = { item, angle, posture, tabletop, side, silhouette, paint };
   const candidate = {
