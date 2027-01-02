@@ -9,7 +9,12 @@ import type { ITunnel } from '@/types/battlefield/Tunnel';
 import type { IGameState, IHexTerrain } from '@/types/gameplay';
 import type { IBattleMission } from '@/types/scenario/BattleMission';
 
-import { GameSide, TerrainType } from '@/types/gameplay';
+import {
+  GameSide,
+  TerrainType,
+  TokenUnitType,
+  VehicleMotionType,
+} from '@/types/gameplay';
 import { bunkerAt } from '@/types/gameplay/Bunker';
 import { hexagonOf } from '@/utils/gameplay/boardShape';
 
@@ -116,6 +121,73 @@ it.each([
   for (const id of ['map-fire-1,1', 'map-smoke-1,1', 'own-order'])
     expect(orbit).toContain(id);
   expect(orbit.some((id) => id.startsWith('mission-exit-hex-'))).toBe(true);
+});
+
+it('writes the depth of water and the height of aircraft as the Tabletop does', () => {
+  const water = (q: number, level: number): IHexTerrain => ({
+    coordinate: { q, r: 0 },
+    elevation: -level,
+    features: [{ type: TerrainType.Water, level }],
+  });
+  const fighter = (unitId: string, over: object) =>
+    makeToken({
+      unitId,
+      unitType: TokenUnitType.Aerospace,
+      position: { q: 0, r: -1 },
+      altitude: 4,
+      ...over,
+    });
+  const props: HexMapDisplayProps = {
+    size: hexagonOf(3),
+    selectedHex: null,
+    hexTerrain: [water(1, 2), water(2, 3), water(3, 5)],
+    tokens: [
+      fighter('high', {}),
+      fighter('landed', { position: { q: 1, r: -2 }, altitude: 0 }),
+      // The player knows where it was seen, not how high it flies.
+      fighter('lost', {
+        side: GameSide.Opponent,
+        position: { q: -2, r: 0 },
+        altitude: 7,
+        fogStatus: 'lastKnown',
+        lastKnownPosition: { q: -2, r: 1 },
+      }),
+      fighter('copter', {
+        unitType: TokenUnitType.Vehicle,
+        vehicleMotionType: VehicleMotionType.VTOL,
+        position: { q: 0, r: 2 },
+        altitude: 3,
+      }),
+      fighter('tank', {
+        unitType: TokenUnitType.Vehicle,
+        vehicleMotionType: VehicleMotionType.Tracked,
+        position: { q: -1, r: 2 },
+      }),
+    ],
+  };
+  const read = (root: HTMLElement) => ({
+    depths: [...root.querySelectorAll('[data-terrain-badge-ink] text')].map(
+      (text) => text.textContent,
+    ),
+    heights: [
+      ...within(root).queryAllByTestId('altitude-badge'),
+      ...within(root).queryAllByTestId('vehicle-altitude-badge'),
+    ].map((text) => text.textContent),
+  });
+  const tabletop = render(<HexMapDisplay {...props} />);
+  const written = read(tabletop.container);
+  tabletop.unmount();
+  expect(written).toEqual({
+    depths: ['WTR3', 'WTR5'],
+    heights: ['4', 'GND', 'ALT3'],
+  });
+  render(
+    <HexMapDisplay
+      {...props}
+      boardOverride={({ marks }) => <svg data-testid="orbit">{marks}</svg>}
+    />,
+  );
+  expect(read(screen.getByTestId('orbit'))).toEqual(written);
 });
 
 it('takes the keys of the hex cursor for the 3D view, in its heading', () => {

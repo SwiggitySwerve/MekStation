@@ -55,6 +55,7 @@ import {
   TabletopDefs,
 } from './HexMapDisplay.tabletop';
 import { MapHtmlOverlays } from './HexMapDisplay.tooltips';
+import { OrbitReadings } from './OrbitReadings';
 import { TerrainPatternDefs } from './Overlays.patternDefs';
 import {
   BoardProjectionProvider,
@@ -477,6 +478,7 @@ function HexMapBoard(
             <>
               {sightLayers}
               {props.svgOverlayChildren}
+              <OrbitReadings hexTerrain={props.hexTerrain} tokens={tokens} />
               {optionalLayers}
               {cursor.mark}
               {props.foregroundSvgChildren}

@@ -36,6 +36,7 @@ import { closeBattleRoster, openBattleRoster } from './helpers/battleRail';
 import {
   beginPlayerMovement,
   completePhase,
+  preparePhysicalLayout,
   startInteractiveQuickSkirmish,
 } from './helpers/interactiveQuickSkirmish';
 import { expectClearBoard, expectWholeMoveCosts } from './helpers/mobileBattle';
@@ -46,6 +47,7 @@ import {
   closeBattlePanel,
   declineActivation,
   mapTools,
+  openOrders,
   showEventLogToggle,
 } from './helpers/sharedBattle';
 import { angleGap, screenAngle } from './helpers/tabletopPickGeometry';
@@ -1676,4 +1678,50 @@ test.describe('opt-in 3D battle view @game @battle-view', () => {
         .toEqual({ q: -2, r: 4 });
     });
   }
+
+  test('takes a kick at the enemy beside the unit', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { player, enemy } = await preparePhysicalLayout(page);
+    await openBattleViewTools(page);
+    await page.getByTestId('battle-view-3d-toggle').click();
+    await expect(page.getByTestId('battle-view-3d')).toHaveAttribute(
+      'data-frame-rendered',
+      'true',
+      { timeout: 30_000 },
+    );
+    await closeBattlePanel(page);
+
+    // The enemy's figure takes the click, one hex from the kicker.
+    const at = await projectUnit(page, enemy);
+    await page.mouse.click(at!.x, at!.y);
+    const orders = await openOrders(page);
+    await expect(orders.getByRole('radio', { name: /Awesome/ })).toBeChecked();
+    await orders
+      .locator('[data-testid^="physical-attack-preview-toggle-kick-"]')
+      .first()
+      .click();
+    await page.getByTestId('physical-forecast-confirm-button').click();
+    const kicks = () =>
+      page.evaluate(() =>
+        window
+          .__ZUSTAND_STORES__!.gameplay.getState()
+          .session!.events.filter(
+            (event) => event.type === 'physical_attack_declared',
+          )
+          .map(({ payload }) => {
+            const { attackerId, targetId, attackType } = payload as {
+              attackerId: string;
+              targetId: string;
+              attackType: string;
+            };
+            return { attackerId, targetId, attackType };
+          }),
+      );
+    await expect.poll(kicks).toContainEqual({
+      attackerId: player,
+      targetId: enemy,
+      attackType: 'kick',
+    });
+    await expect(page.getByTestId('battle-view-3d')).toBeVisible();
+  });
 });

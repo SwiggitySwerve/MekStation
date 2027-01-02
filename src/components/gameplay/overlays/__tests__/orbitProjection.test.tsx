@@ -18,9 +18,11 @@ import {
 } from '../../BattleView3D/battleView3d.model';
 import { MapFireLayer } from '../../HexMapDisplay/MapFireLayer';
 import { MissionExitLayer } from '../../HexMapDisplay/MissionExitLayer';
+import { OrbitReadings } from '../../HexMapDisplay/OrbitReadings';
 import { LOSLine } from '../../HexMapDisplay/Overlays';
 import { TabletopProjectionContext } from '../../HexMapDisplay/TabletopContext';
 import { createTabletopProjection } from '../../HexMapDisplay/tabletopProjection';
+import { BackwardMarks } from '../../turnSequence/MovementTraces';
 import { OrbitMarks } from '../OrbitMarks';
 import { type IOrbitView } from '../orbitProjection';
 
@@ -59,12 +61,12 @@ function seen(eye: PerspectiveCamera, hex: IHexCoordinate, dx = 0, dz = 0) {
   return { x: ((1 + p.x) / 2) * WIDTH, y: ((1 - p.y) / 2) * HEIGHT };
 }
 
-const marks = (view: IOrbitView, children: React.ReactNode) => (
+const marks = (view: IOrbitView, children: React.ReactNode, ground = board) => (
   // The board underneath has a camera of its own, which must not be used.
   <TabletopProjectionContext.Provider
     value={createTabletopProjection([], new Map(), 0)}
   >
-    <OrbitMarks board={board} initialView={view}>
+    <OrbitMarks board={ground} initialView={view}>
       {children}
     </OrbitMarks>
   </TabletopProjectionContext.Provider>
@@ -151,3 +153,89 @@ it('puts ground behind the camera below the picture, where its edge leaves', () 
   expect(onScreen(x, y).x).toBeCloseTo(WIDTH / 2);
   expect(onScreen(x, y).y).toBeGreaterThan(5 * HEIGHT);
 });
+
+it('marks each leg walked backwards beside it, also where the whole route is', () => {
+  const eye = camera();
+  const path = [
+    { q: 0, r: 2 },
+    { q: 0, r: 1 },
+    { q: 0, r: 0 },
+  ];
+  const draft = { id: 'own', friendly: true, jumping: false, draft: true };
+  const { container, rerender } = render(
+    marks(
+      viewOf(eye),
+      <BackwardMarks traces={[{ ...draft, path, backwardLegs: [1, 2] }]} />,
+    ),
+  );
+  const found = () =>
+    [...container.querySelectorAll('[data-backward-mark]')].map((mark) => {
+      const [, x, y] = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(
+        mark.getAttribute('transform')!,
+      )!;
+      return onScreen(x, y);
+    });
+  // 3D writes no price that could say "backwards", as the Tabletop's does.
+  const [first, second] = found();
+  expect(found()).toHaveLength(2);
+  // Half way up the leg and clear of it, on the ground the camera sees.
+  const low = seen(eye, path[0]);
+  const middle = seen(eye, path[1]);
+  expect(first.y).toBeLessThan(low.y);
+  expect(first.y).toBeGreaterThan(middle.y);
+  expect(first.x - middle.x).toBeCloseTo(
+    seen(eye, path[1], 0.76, Math.sqrt(3) / 2).x - middle.x,
+    1,
+  );
+  expect(second.y).toBeLessThan(middle.y);
+  rerender(
+    marks(
+      viewOf(eye),
+      <BackwardMarks traces={[{ ...draft, path, backwardLegs: [2] }]} />,
+    ),
+  );
+  expect(found()).toEqual([second]);
+});
+
+it.each([0.3, 0.8, 2])(
+  'keeps the depth of water readable within its hex at %d pixels per map unit',
+  (scale) => {
+    const water: IHexTerrain = {
+      coordinate: { q: 1, r: 1 },
+      elevation: -3,
+      features: [{ type: TerrainType.Water, level: 3 }],
+    };
+    const lake = buildBoard3D(4, [water]);
+    const { container } = render(
+      marks(
+        { ...viewOf(camera()), scale },
+        <OrbitReadings hexTerrain={[water]} tokens={[]} />,
+        lake,
+      ),
+    );
+    const ink = container.querySelector('[data-terrain-badge-ink]')!;
+    const [, growth] = /scale\(([\d.]+)\)/.exec(
+      ink.parentElement!.parentElement!.getAttribute('transform')!,
+    )!;
+    // On the far half of its hex, which the near bank never hides.
+    const [, top] = /translate\([-\d.]+ ([-\d.]+)\)/.exec(
+      ink.parentElement!.parentElement!.getAttribute('transform')!,
+    )!;
+    const eye = camera();
+    const { x, z } = hexToWorld(water.coordinate);
+    const level = renderedTop(lake.byKey.get('1,1')!);
+    const middle = new Vector3(x, level, z).project(eye);
+    expect(Number(top) * scale).toBeLessThan(((1 - middle.y) / 2) * HEIGHT);
+    const size = (name: string) =>
+      Number(
+        ink
+          .querySelector(name === 'width' ? 'rect' : 'text')!
+          .getAttribute(name),
+      ) * Number(growth);
+    // A hex is 80 map units wide.
+    expect(size('width')).toBeLessThan(80);
+    expect(size('font-size') * scale).toBeGreaterThanOrEqual(
+      scale === 0.3 ? 6 : 11,
+    );
+  },
+);

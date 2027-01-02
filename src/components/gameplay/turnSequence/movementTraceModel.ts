@@ -132,6 +132,8 @@ export function distinctPoints(points: readonly IPoint[]): readonly IPoint[] {
 /** Sideways reach of the backwards mark from its leg's midpoint, clear of the
  * bases on both hexes and of the prices at hex centres. */
 const BACKWARD_OFFSET = HEX_SIZE * 0.76;
+/** The dash of a leg walked backwards, in world units at 1:1. */
+export const BACKWARD_DASH = [5, 4] as const;
 export const BACKWARD_MARK_RADIUS = 12;
 
 /** A made move ends here, at the edge of the unit's base. */
@@ -162,23 +164,28 @@ export function movementArrowTip(
   };
 }
 
-/** Where the marks of a trace's backward legs go, on the side away from the
- * padlock. A draft walked backwards throughout says so in its price instead. */
+/** Where the mark of a backward leg goes, on the side away from the padlock. */
+export function backwardMark(from: IPoint, to: IPoint): IPoint {
+  const off = BACKWARD_OFFSET / Math.hypot(to.x - from.x, to.y - from.y);
+  return {
+    x: (from.x + to.x) / 2 - off * (to.y - from.y),
+    y: (from.y + to.y) / 2 + off * (to.x - from.x),
+  };
+}
+
+/** The marks of a trace's backward legs. A draft walked backwards throughout
+ * says so in its price instead. */
 export function backwardMarks(
   trace: IMovementTrace,
   points: readonly IPoint[],
 ): readonly IPoint[] {
   const backward = new Set(trace.backwardLegs);
   if (trace.draft && backward.size === points.length - 1) return [];
-  return points.slice(1).flatMap((to, i) => {
-    if (!backward.has(i + 1)) return [];
-    const from = points[i];
-    const off = BACKWARD_OFFSET / Math.hypot(to.x - from.x, to.y - from.y);
-    return {
-      x: (from.x + to.x) / 2 - off * (to.y - from.y),
-      y: (from.y + to.y) / 2 + off * (to.x - from.x),
-    };
-  });
+  return points
+    .slice(1)
+    .flatMap((to, i) =>
+      backward.has(i + 1) ? backwardMark(points[i], to) : [],
+    );
 }
 
 /** The room those marks take on screen, and the last leg of a move made

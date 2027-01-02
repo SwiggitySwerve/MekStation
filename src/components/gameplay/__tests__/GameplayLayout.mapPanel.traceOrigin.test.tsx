@@ -156,8 +156,17 @@ describe.each([
   it(`hands Orbit ${routes} route(s)`, async () => {
     const { rerender } = render(panel(true, [enemy(before, from)], []));
     await screen.findByTestId('scene-stub');
-    rerender(panel(true, [enemy('visible')], [declared]));
+    const backwards = {
+      ...declared,
+      payload: { ...declared.payload, backward: true },
+    } as IGameEvent;
+    rerender(panel(true, [enemy('visible')], [backwards]));
     expect(sceneProps.current?.traces ?? []).toHaveLength(routes);
+    // Each of its three steps says that it was walked backwards.
+    const { container } = render(<svg>{sceneProps.current?.marks}</svg>);
+    expect(container.querySelectorAll('[data-backward-mark]')).toHaveLength(
+      3 * routes,
+    );
   });
 });
 

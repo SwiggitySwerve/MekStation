@@ -116,6 +116,13 @@ export function CameraRig({
   const shown = useRef<IOrbitView | null>(null);
   // A wide board rests half way between two headings of a hexagon.
   const part = headingStep % 1;
+  /** The heading the board would rest at from here. */
+  const restingHeading = (): MapIsometricRotationStep =>
+    normalizeRotationStep(
+      nearestHeading(azimuth.current - headingToAzimuth(part)) + part,
+    );
+  const restingHeadingRef = useRef(restingHeading);
+  restingHeadingRef.current = restingHeading;
   const reducedMotionRef = useRef(reducedMotion);
   reducedMotionRef.current = reducedMotion;
   const onHeadingChangeRef = useRef(onHeadingChange);
@@ -171,7 +178,7 @@ export function CameraRig({
       width,
       height,
       scale: pixelsPerUnit() / HEX_SIZE,
-      step: nearestHeading(azimuth.current),
+      step: restingHeading(),
     };
   };
   const centerOn = (hex: IHexCoordinate): void => {
@@ -268,9 +275,7 @@ export function CameraRig({
       onPinch: zoomBy,
       onRelease: (dragged) => {
         if (!dragged) return;
-        const snapped = normalizeRotationStep(
-          nearestHeading(azimuth.current - headingToAzimuth(part)) + part,
-        );
+        const snapped = restingHeadingRef.current();
         targetAzimuth.current =
           azimuth.current +
           shortestTurn(azimuth.current, headingToAzimuth(snapped));
@@ -292,7 +297,7 @@ export function CameraRig({
       el.removeEventListener('wheel', wheel);
       el.removeEventListener('contextmenu', contextMenu);
     };
-  }, [defaultTilt, gl, invalidate, part, zoomBy]);
+  }, [defaultTilt, gl, invalidate, zoomBy]);
 
   useFrame((_, delta) => {
     const remaining = targetAzimuth.current - azimuth.current;

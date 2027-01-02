@@ -79,7 +79,7 @@ import {
   previewBackwardLegs,
   visibleMovementTraces,
 } from './turnSequence/movementTraceModel';
-import { MovementTraces } from './turnSequence/MovementTraces';
+import { BackwardMarks, MovementTraces } from './turnSequence/MovementTraces';
 
 /**
  * While the movement composer owns the movement choice, the map legend is a
@@ -483,7 +483,11 @@ export function GameplayMapPanel({
                 <MovementBands cells={bands} traces={traces} />
               )}
               <BattleAimLine />
-              {!view3d.active && <MovementTraces traces={traces} />}
+              {view3d.active ? (
+                <BackwardMarks traces={traces} />
+              ) : (
+                <MovementTraces traces={traces} />
+              )}
               <RunwayObstacleMark session={session} unit={selectedUnit} />
               {/* Almost every hex takes a pick from outside: its outlines lie
                 under the units and their names. */}

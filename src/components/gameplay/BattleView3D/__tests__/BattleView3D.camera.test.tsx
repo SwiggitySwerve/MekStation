@@ -112,6 +112,27 @@ it.each([
   },
 );
 
+it.each([0, 1, 0.5, 5.5] as const)(
+  'tells the marks the heading of a board that rests at %d',
+  (heading) => {
+    const onView = jest.fn<void, [IOrbitView]>();
+    render(
+      <CameraRig
+        board={plain}
+        extent={12}
+        phone
+        units={[{ x: 0, z: 0 }]}
+        headingStep={heading}
+        reducedMotion
+        onView={onView}
+        onHeadingChange={jest.fn()}
+      />,
+    );
+    mockFrame();
+    expect(onView.mock.lastCall![0].step).toBeCloseTo(heading);
+  },
+);
+
 describe('moving the camera over the board', () => {
   const board = buildBoard3D(12, [
     { coordinate: { q: 8, r: 0 }, elevation: 5, features: [] },
