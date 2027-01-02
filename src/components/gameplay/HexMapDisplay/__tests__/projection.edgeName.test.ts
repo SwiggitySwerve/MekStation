@@ -14,7 +14,7 @@ it('names the edges of a long map as it opens, one step turned', () => {
   ]);
 });
 
-it('keeps every word on a wide map, which opens as it is', () => {
+it('keeps every word on a wide map, which opens with its north up', () => {
   const wide = { radius: 10, halfWidth: 20 };
   expect(EDGES.map((edge) => edgeName(edge, wide))).toEqual(EDGES);
 });

@@ -17,7 +17,7 @@ import { BoardDirectionsProvider } from '@/components/gameplay/HexMapDisplay/Boa
 import {
   facingDegrees,
   mapDirections,
-  shownFacing,
+  facingLabel,
 } from '@/components/gameplay/HexMapDisplay/projection';
 import { TabletopProjectionContext } from '@/components/gameplay/HexMapDisplay/TabletopContext';
 import {
@@ -108,9 +108,7 @@ describe('compactFacingGlyph', () => {
     'keeps the tick of a long map at the facing called north (camera step %i)',
     (step) => {
       const long = { radius: 19, halfWidth: 11 };
-      const called = FACINGS.find(
-        (f) => shownFacing(f, long) === Facing.North,
-      )!;
+      const called = FACINGS.find((f) => facingLabel(f, long) === 'N')!;
       for (const view of [
         mapDirections('tabletop', step),
         mapDirections('topDown', step),
@@ -125,6 +123,19 @@ describe('compactFacingGlyph', () => {
     },
   );
 
+  it('puts the tick of a wide map up as it opens, and turns it along', () => {
+    const wide = { radius: 10, halfWidth: 20 };
+    for (const turn of [0, 1, 2, 3, 4, 5]) {
+      const view = mapDirections('topDown', 5.5 + turn);
+      const { north, centre } = compactFacingGlyph(Facing.South, view, wide);
+      const mid = bearing(
+        (north.x1 + north.x2) / 2 - centre,
+        (north.y1 + north.y2) / 2 - centre,
+      );
+      expect(angleGap(mid, turn * 60)).toBeLessThan(0.25);
+    }
+  });
+
   it('draws the tick for the board of the battle', () => {
     const line = (size?: IBoardSize) => {
       const { container, unmount } = render(
@@ -138,8 +149,12 @@ describe('compactFacingGlyph', () => {
       unmount();
       return y;
     };
-    expect(line({ radius: 10, halfWidth: 20 })).toBe(line());
-    expect(line({ radius: 19, halfWidth: 11 })).toBeGreaterThan(line());
+    const ticks = [
+      undefined,
+      { radius: 10, halfWidth: 20 },
+      { radius: 19, halfWidth: 11 },
+    ].map(line);
+    expect(new Set(ticks).size).toBe(3);
   });
 
   it('foreshortens the tabletop hex but not the flat one', () => {

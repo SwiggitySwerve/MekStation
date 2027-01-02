@@ -7,7 +7,8 @@ import { HEX_HEIGHT, HEX_SIZE } from '@/constants/hexMap';
 
 import {
   boardReach,
-  buildMapViewBox,
+  viewBoxesOf,
+  type IViewBoxes,
 } from '../HexMapDisplay/useMapInteraction.camera';
 
 /**
@@ -34,15 +35,15 @@ export interface IWorldBounds {
 export type MinimapSize = { readonly width: number; readonly height: number };
 
 /**
- * The camera's world bounds: the main map's viewBox (`buildMapViewBox`,
- * the one owner of that padding model), as min/max bounds. `flatStep` is how
- * far the flat view lies turned.
+ * The camera's world bounds: the main map's viewBox (`viewBoxesOf`, the one
+ * owner of that padding model), as min/max bounds, of the flat view or the
+ * raised ones.
  */
 export function worldBoundsOf(
   size: IBoardSize,
-  flatStep: MapIsometricRotationStep = 0,
+  view: keyof IViewBoxes = 'raised',
 ): IWorldBounds {
-  const box = buildMapViewBox(size, flatStep);
+  const box = viewBoxesOf(size)[view];
   return {
     minX: box.x,
     minY: box.y,

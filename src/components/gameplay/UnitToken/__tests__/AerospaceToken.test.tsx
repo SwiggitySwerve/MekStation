@@ -46,7 +46,7 @@ function makeAerospaceToken(
 }
 
 describe('AerospaceToken altitude badge', () => {
-  it.each([null, 0, 1, 2, 3, 4, 5] as const)(
+  it.each([null, 0, 1, 2, 3, 4, 5, 0.5, 1.5, 2.5, 3.5, 4.5, 5.5] as const)(
     'keeps altitude upright on the side clear of the front marker at camera step %s',
     (step) => {
       const projection =
@@ -76,8 +76,9 @@ describe('AerospaceToken altitude badge', () => {
       const scale = Number(move![2]);
       const width =
         Number(badge.querySelector('rect')!.getAttribute('width')) * scale;
-      const heading = (token.facing + (step ?? 0)) % 6;
-      const side = heading === 1 || heading === 2 ? -1 : 1;
+      // Away from a nose that points to the right, else to the right.
+      const nose = Math.sin(((token.facing + (step ?? 0)) * Math.PI) / 3);
+      const side = nose > 1e-9 ? -1 : 1;
       // For a vertical dart the outer halo extends 13.5 units from centre.
       expect(side * x - width / 2).toBeGreaterThan(14);
       expect(

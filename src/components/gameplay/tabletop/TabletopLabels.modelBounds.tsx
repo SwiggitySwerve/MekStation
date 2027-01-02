@@ -3,8 +3,8 @@
  * the same geometry and vertex projection as the painted figure.
  *
  * The box is the union over all six headings and every torso twist, so a tag
- * never jumps when the unit turns. Results are cached per (profile, kit,
- * archetype, weight, posture); only fog-visible tokens reach this module.
+ * never jumps when the unit turns. Results are cached per (parts, posture,
+ * whole or half headings); only fog-visible tokens reach this module.
  */
 import type { IUnitToken } from '@/types/gameplay';
 
@@ -25,12 +25,14 @@ import { MINIATURE_KEYLINE, tabletopMiniature } from './tabletopMiniature';
 const KEYLINE_HALF = MINIATURE_KEYLINE / 2;
 const equippedBounds = new WeakMap<
   readonly IMechPart[],
-  Map<MechPosture, ILabelModelBounds>
+  Map<string, ILabelModelBounds>
 >();
 
 function measure(
   parts: readonly IMechPart[],
   posture: MechPosture,
+  /** 0.5 on a board whose hexes stand on a point, else 0. */
+  part: number,
 ): ILabelModelBounds {
   let top = 0;
   let bottom = 0;
@@ -38,7 +40,7 @@ function measure(
   // The six whole-body turns already include each possible orientation of
   // each part. A twist pairs one of those upper poses with another lower one.
   // Grounding happens before yaw, so the union is unchanged by these pairings.
-  for (let headingSteps = 0; headingSteps < 6; headingSteps += 1) {
+  for (let headingSteps = part; headingSteps < 6; headingSteps += 1) {
     const bounds = measureMechModelBounds(
       parts,
       { headingSteps, twistSteps: 0, posture },
@@ -68,15 +70,17 @@ export function tabletopLabelModelBounds(
   const { posture, radius } = tabletopMiniature(token);
   let bounds: ILabelModelBounds | undefined;
   if (fitted) {
+    const part = rotationStep % 1;
+    const key = `${posture}:${part}`;
     let byPosture = equippedBounds.get(fitted);
     if (!byPosture) {
       byPosture = new Map();
       equippedBounds.set(fitted, byPosture);
     }
-    bounds = byPosture.get(posture);
+    bounds = byPosture.get(key);
     if (!bounds) {
-      bounds = measure(fitted, posture);
-      byPosture.set(posture, bounds);
+      bounds = measure(fitted, posture, part);
+      byPosture.set(key, bounds);
     }
   } else {
     const projectedBack = projectTabletopVertex(0, -radius, 4, 0).y;

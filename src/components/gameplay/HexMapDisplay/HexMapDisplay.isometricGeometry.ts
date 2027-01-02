@@ -28,13 +28,14 @@ const ISOMETRIC_EXTRUSION_FACES: readonly IsometricExtrusionFace[] = [
 ];
 
 /**
- * The front side and the one to its left on screen, in that order. The camera
- * turns the board clockwise, so the hex edge in front moves back one per step.
+ * The front side and the one to its left on screen, in that order; of a hex on
+ * its point the lower right and lower left. The camera turns the board
+ * clockwise, so the hex edge in front moves back one per step.
  */
 export function getCameraFacingExtrusionFaces(
   rotationStep: number,
 ): readonly IsometricExtrusionFace[] {
-  const start = normalizeRotationStep(1 - rotationStep);
+  const start = normalizeRotationStep(Math.floor(1 - rotationStep));
   return [
     ISOMETRIC_EXTRUSION_FACES[start],
     ISOMETRIC_EXTRUSION_FACES[(start + 1) % 6],

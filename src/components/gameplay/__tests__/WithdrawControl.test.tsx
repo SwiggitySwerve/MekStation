@@ -508,10 +508,12 @@ describe('WithdrawControl', () => {
     it.each(
       [LONG, WIDE].flatMap((size) =>
         (['tabletop', 'isometric2d', 'topDown'] as const).flatMap((mode) =>
-          [0, 1, 2, 3, 4, 5].map((step) => [size, mode, step] as const),
+          [0, 1, 2, 3, 4, 5]
+            .flatMap((step) => [step, step + 0.5])
+            .map((step) => [size, mode, step] as const),
         ),
       ),
-    )('gives each arm the edge nearest to it: %j %s %i', (size, mode, step) => {
+    )('gives each arm the edge nearest to it: %j %s %d', (size, mode, step) => {
       render(
         <BoardDirectionsProvider size={size}>
           <MapCamera step={step} flat={mode} />

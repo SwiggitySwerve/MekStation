@@ -43,6 +43,7 @@ const projection: ITabletopProjection = {
   levelHeight: 7.33,
   upright: 'rotate(-60) scale(1 1.3157894736842106)',
   lift: () => 11,
+  halfClearances: () => null,
   offset: () => LIFT,
   center: liftedCenter,
   screen: liftedCenter,

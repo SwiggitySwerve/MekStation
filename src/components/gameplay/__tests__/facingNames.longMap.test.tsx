@@ -37,6 +37,7 @@ import {
 } from './addInteractiveCombatCoreUI.smoke.test-helpers';
 
 const LONG: IBoardSize = { radius: 19, halfWidth: 11 };
+const WIDE: IBoardSize = { radius: 10, halfWidth: 20 };
 const HEXAGON = hexagonOf(8);
 
 const on = (size: IBoardSize, ui: React.ReactElement) =>
@@ -45,6 +46,7 @@ const on = (size: IBoardSize, ui: React.ReactElement) =>
 // A unit that looks along the recorded south.
 describe.each([
   ['a long map', LONG, 'SW', 'Southwest'],
+  ['a wide map', WIDE, 'SE', 'Southeast'],
   ['a hexagon', HEXAGON, 'S', 'South'],
 ] as const)('facing 3 on %s', (_, size, short, long) => {
   it('is named by the picker', () => {

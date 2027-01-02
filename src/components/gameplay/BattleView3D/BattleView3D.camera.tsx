@@ -1,7 +1,7 @@
 /**
  * Orbit camera for the 3D battle view. Demand-driven: it only requests frames
  * while the user drags, zooms or a heading tween is running. Releasing a drag
- * (or a cancelled pointer) snaps to the nearest of the six hex headings;
+ * (or a cancelled pointer) snaps to the nearest of the six headings of the board;
  * under reduced motion every snap is instant.
  */
 
@@ -16,8 +16,10 @@ import {
 
 import type { MapIsometricRotationStep } from '@/types/gameplay';
 
-import type { IBoardDirections } from '../HexMapDisplay/projection';
-
+import {
+  type IBoardDirections,
+  normalizeRotationStep,
+} from '../HexMapDisplay/projection';
 import {
   furthestDistance,
   orbitFrame,
@@ -82,6 +84,8 @@ export function CameraRig({
     [aspect, extent, fit, invalidate],
   );
   useImperativeHandle(zoomRef, () => zoomBy, [zoomBy]);
+  // A wide board rests half way between two headings of a hexagon.
+  const part = headingStep % 1;
   const reducedMotionRef = useRef(reducedMotion);
   reducedMotionRef.current = reducedMotion;
   const onHeadingChangeRef = useRef(onHeadingChange);
@@ -150,7 +154,9 @@ export function CameraRig({
       },
       onRelease: (dragged) => {
         if (!dragged) return;
-        const snapped = nearestHeading(azimuth.current);
+        const snapped = normalizeRotationStep(
+          nearestHeading(azimuth.current - headingToAzimuth(part)) + part,
+        );
         targetAzimuth.current =
           azimuth.current +
           shortestTurn(azimuth.current, headingToAzimuth(snapped));
@@ -172,7 +178,7 @@ export function CameraRig({
       el.removeEventListener('wheel', wheel);
       el.removeEventListener('contextmenu', contextMenu);
     };
-  }, [defaultTilt, gl, invalidate, zoomBy]);
+  }, [defaultTilt, gl, invalidate, part, zoomBy]);
 
   useFrame((_, delta) => {
     const remaining = targetAzimuth.current - azimuth.current;

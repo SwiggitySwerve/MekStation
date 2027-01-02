@@ -16,7 +16,7 @@ import {
 } from '../TabletopContext';
 import {
   createTabletopProjection,
-  tabletopFrontNeighbour,
+  tabletopFrontNeighbours,
 } from '../tabletopProjection';
 
 const walk = (mpCost: number, q = 0, r = 0): IMovementRangeHex => ({
@@ -74,7 +74,7 @@ describe('compact movement chip owner', () => {
     'keeps the rear cost above a foreground miniature at camera step %i',
     (step) => {
       const cell = walk(3);
-      const foreground = tabletopFrontNeighbour(cell.hex, step);
+      const [foreground] = tabletopFrontNeighbours(cell.hex, step);
       const projection = createTabletopProjection(
         [cell.hex, foreground],
         new Map(),

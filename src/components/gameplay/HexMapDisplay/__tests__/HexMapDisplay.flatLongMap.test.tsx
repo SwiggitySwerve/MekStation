@@ -2,7 +2,13 @@
  * The flat view lays a long map across, as the tabletop opens it: the whole
  * picture turns once, and what is read or stands on it does not.
  */
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import React from 'react';
 
 import type { IUnitToken } from '@/types/gameplay';
@@ -156,11 +162,11 @@ it('turns a long map once, and only that', () => {
   const { unmount } = open();
   expect(layer()).toHaveAttribute('transform', 'rotate(60)');
   unmount();
-  for (const size of [WIDE, hexagonOf(8)]) {
-    const { unmount: close } = open({ size });
-    expect(layer()).not.toHaveAttribute('transform');
-    close();
-  }
+  const wide = open({ size: WIDE });
+  expect(layer()).toHaveAttribute('transform', 'rotate(330)');
+  wide.unmount();
+  open({ size: hexagonOf(8) });
+  expect(layer()).not.toHaveAttribute('transform');
 });
 
 it('lays the long side across, the player left and the enemy right', () => {
@@ -788,6 +794,9 @@ describe.each([
   ['Long', 844, 390, RECTANGLE_SIZES.long],
   ['Long', 390, 844, RECTANGLE_SIZES.long],
   ['Great Long', 1440, 900, RECTANGLE_SIZES.greatLong],
+  ['Wide', 1440, 900, RECTANGLE_SIZES.wide],
+  ['Wide', 390, 844, RECTANGLE_SIZES.wide],
+  ['Great Wide', 1440, 900, RECTANGLE_SIZES.greatWide],
 ] as const)('the zoom of a %s map at %i x %i', (_, width, height, size) => {
   const hexPx = () =>
     interaction.zoom * fitScale(interaction.viewBox, { width, height }) * 80;
@@ -900,8 +909,12 @@ describe('the minimap of the flat view', () => {
     expect(pixelToHex(point.x, point.y)).toEqual(PLAYER);
   });
 
-  it('is the same as ever on a wide map', () => {
-    mapped(WIDE);
+  it('lies level on a wide map, and as ever on a hexagon', () => {
+    const { width, height } = mapped(WIDE);
+    expect(width).toBeGreaterThan(1.5 * height);
+    expect(turnOf(screen.getByTestId('minimap-board'))).toBe(-30);
+    cleanup();
+    mapped(hexagonOf(8));
     expect(turnOf(screen.getByTestId('minimap-board'))).toBe(0);
   });
 });

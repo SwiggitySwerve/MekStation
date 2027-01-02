@@ -71,3 +71,32 @@ it('publishes a clockwise 60° turn to the compass and both facing axes', () => 
   expect(east.x).toBeCloseTo(0.5);
   expect(east.y).toBeGreaterThan(0);
 });
+
+it.each([
+  [0, 20, 0],
+  [0, 100, 5],
+  [5.5, 20, 5.5],
+  [5.5, 100, 4.5],
+  [5.5, -100, 0.5],
+] as const)(
+  'snaps a drag from heading %d by %d pixels to heading %d',
+  (from, pixels, to) => {
+    const onHeadingChange = jest.fn();
+    render(
+      <CameraRig
+        extent={12}
+        phone
+        units={[{ x: 0, z: 0 }]}
+        headingStep={from}
+        reducedMotion
+        onHeadingChange={onHeadingChange}
+      />,
+    );
+    const pointer = (type: string, clientX: number) =>
+      new MouseEvent(type, { clientX });
+    mockScene.gl.domElement.dispatchEvent(pointer('pointerdown', 0));
+    window.dispatchEvent(pointer('pointermove', pixels));
+    window.dispatchEvent(pointer('pointerup', pixels));
+    expect(onHeadingChange).toHaveBeenLastCalledWith(to);
+  },
+);

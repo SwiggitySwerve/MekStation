@@ -6,6 +6,7 @@ import React from 'react';
 
 import {
   frameOf,
+  HEX_SIZE,
   hexPoints,
   lowerThirdPoints,
 } from './battlefieldPicture.geometry';
@@ -20,15 +21,20 @@ export const UNDER_ICE = '#1e3a8a';
  */
 export function StillGround({
   placed,
+  turn,
 }: {
   placed: ReturnType<typeof frameOf<IPictureHex>>['placed'];
+  turn: number;
 }): React.ReactElement {
   const shapes = new Map<string, string>();
   let underIce = '';
   for (const { hex, x, y } of placed) {
-    shapes.set(hex.fill, `${shapes.get(hex.fill) ?? ''}M${hexPoints(x, y)}Z`);
+    shapes.set(
+      hex.fill,
+      `${shapes.get(hex.fill) ?? ''}M${hexPoints(x, y, HEX_SIZE, turn)}Z`,
+    );
     if (hex.frozen && hex.depth !== undefined)
-      underIce += `M${lowerThirdPoints(x, y)}Z`;
+      underIce += `M${lowerThirdPoints(x, y, turn)}Z`;
   }
   return (
     <>

@@ -24,12 +24,14 @@ import type { BattleView3DBoardProps } from './BattleView3D.types';
 
 import { useNamedBoard } from '../HexMapDisplay/BoardDirections';
 import { formatIsometricRotationDegrees } from '../HexMapDisplay/HexMapDisplay.projectionControls';
-import { homeHeading } from '../HexMapDisplay/projection';
+import {
+  homeHeading,
+  normalizeRotationStep,
+} from '../HexMapDisplay/projection';
 import {
   waypointRouteDescription,
   type IWaypointRouteTotal,
 } from '../overlays/waypointBadge';
-import { normaliseHeading } from './battleView3d.model';
 
 const BattleView3DScene = dynamic(() => import('./BattleView3D.scene'), {
   ssr: false,
@@ -69,7 +71,7 @@ export function BattleView3D({
     (state) => state.reducedMotion,
   );
   const reducedMotion = systemReducedMotion || settingReducedMotion;
-  // A long board opens turned, as on the Tabletop, and its heading is told from there.
+  // A long or wide board opens turned, as on the Tabletop, and its heading is told from there.
   const size = useNamedBoard();
   const home = size ? homeHeading(size) : 0;
   const [headingStep, setHeadingStep] =
@@ -98,7 +100,7 @@ export function BattleView3D({
   }, []);
 
   const rotate = useCallback((delta: -1 | 1) => {
-    setHeadingStep((step) => normaliseHeading(step + delta));
+    setHeadingStep((step) => normalizeRotationStep(step + delta));
   }, []);
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -118,7 +120,7 @@ export function BattleView3D({
   );
 
   const degrees = formatIsometricRotationDegrees(
-    normaliseHeading(headingStep - home),
+    normalizeRotationStep(headingStep - home),
   );
 
   return (

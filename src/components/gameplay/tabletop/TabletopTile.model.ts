@@ -71,13 +71,16 @@ export function tabletopDirectionForEdge(edge: number): number {
   return (((edge + 2) % 6) + 6) % 6;
 }
 
+/** Where an edge lies on the screen, clockwise from the lower right; half an edge
+ * further round where the hex stands on a point. */
 function screenEdgeIndex(edge: number, rotationStep: number): number {
   return (((edge + rotationStep) % 6) + 6) % 6;
 }
 
 /**
  * Whether an edge's outward normal points down the screen after the
- * camera turns `rotationStep` × 60°. Exactly three edges qualify.
+ * camera turns `rotationStep` × 60°. Three edges qualify, or two where the hex
+ * stands on a point and its sides are seen edge on.
  */
 export function isTabletopEdgeVisible(
   edge: number,
@@ -86,9 +89,16 @@ export function isTabletopEdgeVisible(
   return screenEdgeIndex(edge, rotationStep) <= 2;
 }
 
+/** The two walls of a hex on its point face right and left: none faces front. */
 function wallFacing(edge: number, rotationStep: number): TabletopWallFacing {
-  return screenEdgeIndex(edge, rotationStep) as TabletopWallFacing;
+  const screen = screenEdgeIndex(edge, rotationStep);
+  return (
+    Number.isInteger(screen) ? screen : screen < 1 ? 0 : 2
+  ) as TabletopWallFacing;
 }
+
+/** Whether an edge turns to the light, which comes from the upper left. */
+const turnsToLight = (screen: number): boolean => Math.abs(screen - 3.5) < 1.5;
 
 export interface ITabletopWallInput {
   readonly hex: IHexCoordinate;
@@ -265,8 +275,8 @@ export function tabletopLitEdges(rotationStep: number): {
   const shaded: number[] = [];
   for (let edge = 0; edge < 6; edge++) {
     const screen = screenEdgeIndex(edge, rotationStep);
-    if (screen === 3 || screen === 4) lit.push(edge);
-    else if (screen === 0 || screen === 1) shaded.push(edge);
+    if (turnsToLight(screen)) lit.push(edge);
+    else if (turnsToLight((screen + 3) % 6)) shaded.push(edge);
   }
   return { lit, shaded };
 }
@@ -311,8 +321,7 @@ export function tabletopCastShadow(
   const origin = liftOf(hex);
   return contacts
     .map((edge) => {
-      const facing = screenEdgeIndex(edge, step);
-      if (facing !== 3 && facing !== 4) return '';
+      if (!turnsToLight(screenEdgeIndex(edge, step))) return '';
       const delta = liftOf(neighbours[tabletopDirectionForEdge(edge)]) - origin;
       const length = Math.min(15, delta * 1.2) / HEX_SIZE;
       const cast = (point: ITabletopPoint) => ({

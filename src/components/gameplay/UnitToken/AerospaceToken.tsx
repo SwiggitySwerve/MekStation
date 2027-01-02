@@ -74,7 +74,7 @@ export const AerospaceToken = React.memo(function AerospaceToken({
   // Put the reading on the side away from the nose in screen space.
   // The inner edge stays past the wing even when the number scales up.
   const heading = (token.facing + (projection?.rotationStep ?? 0)) % 6;
-  const side = heading === 1 || heading === 2 ? -1 : 1;
+  const side = heading > 0 && heading < 3 ? -1 : 1;
   const altitudeLabel = isLanded ? 'GND' : String(altitude);
   const width = 6 + altitudeLabel.length * 8;
   const badgeX = side * (18 + (width * enlarged) / 2);
