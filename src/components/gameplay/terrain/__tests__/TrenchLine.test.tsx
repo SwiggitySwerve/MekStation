@@ -167,7 +167,7 @@ describe('the trench in the preview', () => {
       [
         'rampart',
         'Rampart',
-        pictureOf(createGridFromHexTerrain(1, [trench]), 'grass', [hex]),
+        drawn(tile(TerrainType.Rampart, TerrainType.Trench)),
       ],
     ] as const) {
       const dug = picture.hexes.find((h) => h.trench)!;

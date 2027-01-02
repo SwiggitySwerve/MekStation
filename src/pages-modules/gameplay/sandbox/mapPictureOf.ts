@@ -17,11 +17,7 @@ const gridOf = ({ hexes, recipe }: IBattlefield) =>
   createGridWithTerrain(sizeOf(recipe), hexes);
 
 export function mapPictureOf(battlefield: IBattlefield): IMapPicture {
-  return pictureOf(
-    gridOf(battlefield),
-    previewGround(battlefield.recipe.site),
-    battlefield.works?.ramparts,
-  );
+  return pictureOf(gridOf(battlefield), previewGround(battlefield.recipe.site));
 }
 
 export const startZonesOf = (battlefield: IBattlefield) =>

@@ -68,6 +68,11 @@ export const BATTLEFIELD_RELEASE = Object.freeze({
       definition:
         "MekStation's own rule, in battles of two sides only: the opening names tunnels between bunkers. A foot, jump or motorized platoon without field guns or riding animals, or battle armor, that stands in a standing entrance may go in at the start of its movement. It names another standing entrance of that tunnel as its exit, spends its whole movement and is off the board. The way takes the distance in hexes divided by 8, rounded up, and at least 2 turns, the turn of going in counted. The unit comes up in the End phase of the last of them, after fires and collapses; of several that are due, the one that went in on the earliest turn comes first, then the order of the battle's unit list. On that turn it comes up only in its exit, if that stands and has room. On each later turn it takes its exit if that has room, collapsed or not, and otherwise the nearest hex with room that is not burning and is at most one level above or below the exit, in a fixed order round it, no farther from it than the turns it is late.",
     }),
+    builtRamparts: Object.freeze({
+      introducedIn: 5,
+      definition:
+        "The ground of the opening names the rampart terrain, at level 1 and in place of clear ground, in each hex that MekStation's map generator raised as a bank. The height of the bank is in the elevation of that hex. The terrain is a name and changes no rule: a hex with it is, for every rule, the same hex without it, and one with nothing else is clear.",
+    }),
   }),
 } as const);
 export type ReplayFidelityVersion =

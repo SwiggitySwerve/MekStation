@@ -120,7 +120,11 @@ describe.each([...SITES, ...COLD])('trenches on %s', (_, siteOf) => {
           continue;
         }
         expect({ at, dug: trenches.length > 0 }).toEqual({ at, dug: true });
-        const { ramparts, bunkers, gaps } = dug.works;
+        const { bunkers, gaps } = dug.works;
+        const ramparts = dug.hexes
+          .filter((hex) => has(hex, TerrainType.Rampart))
+          .map(({ coordinate }) => coordinate);
+        expect(ramparts.length).toBeGreaterThan(1);
         const closed = new Set([...ramparts, ...bunkers, ...gaps].map(key));
         dug.hexes.forEach((hex, i) => {
           const before = bare.hexes[i]!;

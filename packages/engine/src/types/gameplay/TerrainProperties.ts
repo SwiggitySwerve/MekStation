@@ -401,4 +401,22 @@ export const TERRAIN_PROPERTIES: Readonly<
     losBlockHeight: 0,
     specialRules: [],
   },
+
+  // Nothing of its own: the height of the bank is the elevation of its hex.
+  [TerrainType.Rampart]: {
+    movementCostModifier: {
+      walk: 0,
+      run: 0,
+      jump: 0,
+      tracked: 0,
+      wheeled: 0,
+      hover: 0,
+      vtol: 0,
+    },
+    heatEffect: 0,
+    coverLevel: CoverLevel.None,
+    blocksLOS: false,
+    losBlockHeight: 0,
+    specialRules: [],
+  },
 };

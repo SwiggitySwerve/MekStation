@@ -38,6 +38,7 @@ import {
 } from '../tabletop/TabletopTile.model';
 import { surfaceKindFor } from '../tabletop/TabletopTile.surface';
 import { GroundTexture } from './GroundTexture';
+import { hasRampart, RampartBank } from './RampartBank';
 import {
   TerrainBaseLayer,
   TerrainContourLines,
@@ -187,6 +188,7 @@ export const TerrainArtLayer = React.memo(function TerrainArtLayer({
         />
       )}
       <TerrainSecondaryLayer hex={hex} x={x} y={y} stack={stack} />
+      {hasRampart(terrain?.features) && <RampartBank x={x} y={y} />}
       {/* Over the roofs, which from above would hide most of the line. */}
       {hasTrench(terrain?.features) && <TrenchLine x={x} y={y} />}
       <TerrainReliefWash

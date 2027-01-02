@@ -37,6 +37,7 @@ export const TERRAIN_COLORS: Record<TerrainType, string> = {
   [TerrainType.Fire]: '#f97316', // orange-500
   [TerrainType.Smoke]: '#737373', // neutral-500
   [TerrainType.Trench]: '#f59e0b', // amber-500, the line only
+  [TerrainType.Rampart]: '#f59e0b', // amber-500, the bank only
 };
 
 // Water Depth Colors
@@ -62,6 +63,8 @@ export const WATER_DEPTH_COLORS: Record<number, string> = {
 export const TERRAIN_LAYER_ORDER: Record<TerrainType, number> = {
   // A line in the ground: whatever else is in the hex is the main terrain.
   [TerrainType.Trench]: -1,
+  // A name for the ground: the same.
+  [TerrainType.Rampart]: -1,
   [TerrainType.Water]: 0,
   [TerrainType.Clear]: 1,
   [TerrainType.Sand]: 1,

@@ -190,7 +190,7 @@ it('follows the size, woods and hills of the recipe', async () => {
   ).toEqual(createGridFromHexTerrain(12, made.battlefield.hexes).hexes);
 });
 
-it('records a battle with generated trenches as version 5, and no other', async () => {
+it('records a battle with generated field works as version 5, and no other', async () => {
   const versionOf = async (kind?: IWorksRequest['kind']) => {
     const battle = await createSandboxBattle({
       ...setup,
@@ -206,7 +206,7 @@ it('records a battle with generated trenches as version 5, and no other', async 
   };
   const usual = await versionOf();
   expect(usual).toBeLessThan(5);
-  expect(await versionOf('ramparts')).toBe(usual);
+  expect(await versionOf('ramparts')).toBe(5);
   expect(await versionOf('ramparts_and_trenches')).toBe(5);
 });
 

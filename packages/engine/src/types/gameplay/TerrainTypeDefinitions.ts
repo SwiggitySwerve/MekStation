@@ -33,10 +33,20 @@ export enum TerrainType {
    * infantry is in `toHit/targetCoverDefense.ts` and `infantry/platoonDamage.ts`.
    */
   Trench = 'trench',
+  /**
+   * The mark of a hex that the map generator raised as a rampart, in place of
+   * clear ground. The height is in the hex's elevation, as for any ground, and
+   * the mark itself changes no rule: a hex that has it and nothing else is
+   * clear. It lets a screen show the bank. An imported board never has it.
+   */
+  Rampart = 'rampart',
 }
 
 /** Terrain that only an opening of producer 5 may record. */
-const FIELD_WORKS: ReadonlySet<TerrainType> = new Set([TerrainType.Trench]);
+const FIELD_WORKS: ReadonlySet<TerrainType> = new Set([
+  TerrainType.Trench,
+  TerrainType.Rampart,
+]);
 
 /** Whether any of the ground needs replay producer 5. */
 export function hasFieldWorks(

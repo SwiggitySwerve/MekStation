@@ -258,13 +258,13 @@ describe('field works', () => {
     buildingId: 'bunker-1-0',
   };
   const grid = createGridFromHexTerrain(2, [
-    tile(0, 0, 1),
+    tile(0, 0, 1, { type: TerrainType.Rampart, level: 1 }),
     tile(1, 0, 0, bunker),
     tile(-1, 0, 0, { type: TerrainType.Building, level: 1 }),
   ]);
-  const drawn = pictureOf(grid, 'grass', [{ q: 0, r: 0 }]);
+  const drawn = pictureOf(grid);
 
-  it('marks and names the ramparts it is told of and every bunker', () => {
+  it('marks and names every rampart and every bunker', () => {
     expect(hexAt(drawn, 0, 0).works).toBe('rampart');
     expect(hexName(hexAt(drawn, 0, 0))).toBe('Rampart');
     expect(hexAt(drawn, 1, 0)).toMatchObject({
@@ -284,6 +284,5 @@ describe('field works', () => {
       'Bunker',
       '1 Level: Everyone Can Cross',
     ]);
-    expect(labels(pictureOf(grid))).not.toContain('Rampart');
   });
 });

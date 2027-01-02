@@ -67,7 +67,7 @@ export function readBattleOpening(
         'houseRules, mapHalfWidth, campaignCondition, crewFatigue, arrivesOnTurn, playedBy, startHex, aboard, tunnels and turnSequence require a recorded battle opening',
       );
     if (hasFieldWorks(payload.hexTerrain))
-      throw new Error('A trench requires replay producer 5.');
+      throw new Error('Field works require replay producer 5.');
     return payload;
   }
   // Validate the exact detached image a new process will read, retaining

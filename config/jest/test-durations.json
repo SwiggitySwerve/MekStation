@@ -1387,6 +1387,7 @@
   "packages/engine/src/engine/__tests__/underwaterFire.scenario.test.ts": 6000,
   "packages/engine/src/engine/__tests__/underwaterFire.simulator.test.ts": 5000,
   "packages/engine/src/engine/__tests__/unitInWater.scenario.test.ts": 6000,
+  "packages/engine/src/engine/__tests__/rampartBattles.test.ts": 17000,
   "packages/engine/src/engine/__tests__/vehicleCrewStun.test.ts": 1440,
   "packages/engine/src/utils/equipment/__tests__/unhittableSlots.test.ts": 1000,
   "packages/engine/src/lib/battle-session/__tests__/foundMinefields.test.ts": 1500,

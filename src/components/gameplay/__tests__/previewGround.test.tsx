@@ -23,7 +23,7 @@ const GROUNDS = ['grass', 'sand', 'snow', 'rock'] as const;
 
 /**
  * Every terrain on every level from -3 to 4, one row for each level. The trench
- * is left out: it came after the picture below was pinned.
+ * and the rampart are left out: they came after the picture below was pinned.
  */
 const board: IImportedBoard = {
   name: 'Every ground',
@@ -34,7 +34,9 @@ const board: IImportedBoard = {
   leftOut: [],
   simplified: [],
   hexes: Object.values(TerrainType)
-    .filter((type) => type !== TerrainType.Trench)
+    .filter(
+      (type) => type !== TerrainType.Trench && type !== TerrainType.Rampart,
+    )
     .flatMap((type, at) =>
       Array.from({ length: 8 }, (_, row) => ({
         coordinate: { q: at - 10, r: row - 4 },
