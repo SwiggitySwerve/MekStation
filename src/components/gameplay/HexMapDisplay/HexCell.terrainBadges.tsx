@@ -50,9 +50,9 @@ const ELEVATION_TAB = {
  * the inscription tucks inside the front edge.
  */
 const LOWER_ELEVATION_TAB_DY = -20;
-const TABLETOP_INSCRIPTION_DY = 12;
+export const TABLETOP_INSCRIPTION_DY = 12;
 /** Terrain inscription: a small legend line above the lower hex edge. */
-const TERRAIN_INSCRIPTION = {
+export const TERRAIN_INSCRIPTION = {
   dy: 22,
   height: 9,
   charWidth: 4,

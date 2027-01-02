@@ -10,9 +10,12 @@ import React from 'react';
 
 import type { MapProjectionMode } from '@/types/gameplay';
 
+import { RECTANGLE_SIZES } from '@/utils/gameplay/mapRadii';
+
 import type { MapInteractionState } from '../useMapInteraction';
 
 import { BattleSurface } from '../../compactBattle/BattleSurface';
+import { BoardDirectionsProvider } from '../BoardDirections';
 import { MapControls } from '../HexMapDisplay.controls';
 /**
  * Hosts without a BattleSurface that ask for edge controls (full-window
@@ -24,6 +27,7 @@ import { MapControls } from '../HexMapDisplay.controls';
  */
 import { desktopControlsLayout } from '../HexMapDisplay.edgeControls';
 import { LAYER_TOGGLES } from '../HexMapDisplay.layerToggles';
+import { homeHeading } from '../projection';
 
 type Surface = React.ContextType<typeof BattleSurface>;
 
@@ -260,6 +264,29 @@ describe('Edge map view controls without a battle surface', () => {
       'data-view-heading-degrees',
     );
   });
+
+  it.each(['long', 'wide'] as const)(
+    'counts the heading of a %s board from how it opens',
+    (name) => {
+      const size = RECTANGLE_SIZES[name];
+      render(
+        <BoardDirectionsProvider size={size}>
+          <MapControls
+            edgeControls
+            interaction={{
+              ...stubInteraction('tabletop'),
+              isometricRotationStep: homeHeading(size),
+            }}
+            showDetails={false}
+            onToggleDetails={jest.fn()}
+          />
+        </BoardDirectionsProvider>,
+      );
+      expect(screen.getByTestId('map-view-toggle')).toHaveAccessibleName(
+        'View 0°',
+      );
+    },
+  );
 
   it('opens the views, camera turns and reset from View, outside the fit inset', () => {
     const { interaction, view3d } = renderControls();

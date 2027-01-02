@@ -14,11 +14,9 @@ import {
   overlayHexCenter,
   ScreenSizedOverlay,
   useOverlayTabletopProjection,
+  useUnitShift,
 } from '../HexMapDisplay/Overlays.tabletopAnchor';
-import {
-  useTabletopScale,
-  useTabletopSpacing,
-} from '../HexMapDisplay/TabletopContext';
+import { useTabletopScale } from '../HexMapDisplay/TabletopContext';
 import { useBattleSurface, type IBattleSurface } from './BattleSurface';
 
 /** An aimed roll always describes the same mount as the comparison strip.
@@ -143,7 +141,7 @@ function TargetReticle({
 }): React.ReactElement {
   const projection = useOverlayTabletopProjection();
   const scale = useTabletopScale();
-  const offset = (useTabletopSpacing().get(token.unitId) ?? 0) * scale;
+  const shift = useUnitShift()(token.position, token.unitId);
   const { ink } = useSideLook(token.side);
   const radius = shotReticleRadius(scale);
   const reach = Math.round(radius * 0.46);
@@ -168,7 +166,7 @@ function TargetReticle({
       >
         {({ x, y }) => (
           <g
-            transform={`translate(${x + offset} ${y - radius * 0.25})`}
+            transform={`translate(${x + shift.x} ${y + shift.y - radius * 0.25})`}
             fill="none"
             strokeLinecap="round"
             strokeLinejoin="round"

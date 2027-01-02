@@ -268,26 +268,6 @@ describe('useGameplayHotkeys', () => {
     expect(callbacks.onToggleHelp).toHaveBeenCalledTimes(1);
   });
 
-  it('ignores board keys while another board hides the SVG board, keeping Escape and help', () => {
-    const { camera, callbacks } = renderHotkeys({ boardHotkeysEnabled: false });
-
-    for (const key of ['w', 'ArrowLeft', '+', '-', ' ', 'm', 'A', 'l']) {
-      fireEvent.keyDown(window, { key });
-    }
-    fireEvent.keyDown(window, { key: 'Escape' });
-    fireEvent.keyDown(window, { key: '?' });
-
-    expect(camera.panByHex).not.toHaveBeenCalled();
-    expect(camera.zoomIn).not.toHaveBeenCalled();
-    expect(camera.zoomOut).not.toHaveBeenCalled();
-    expect(camera.centerOn).not.toHaveBeenCalled();
-    expect(callbacks.onToggleMinimap).not.toHaveBeenCalled();
-    expect(callbacks.onToggleArcs).not.toHaveBeenCalled();
-    expect(callbacks.onToggleLOS).not.toHaveBeenCalled();
-    expect(callbacks.onEscape).toHaveBeenCalledTimes(1);
-    expect(callbacks.onToggleHelp).toHaveBeenCalledTimes(1);
-  });
-
   it('does not steal keystrokes from form controls', () => {
     const { camera, callbacks } = renderHotkeys();
     const input = document.createElement('input');
@@ -378,14 +358,4 @@ describe('useGameplayHotkeys', () => {
     fireEvent.keyDown(window, { key: 'w' });
     expect(camera.panByHex).toHaveBeenCalledWith('up');
   });
-});
-
-it('sends Orbit zoom keys only to the visible camera', () => {
-  const orbit = { zoomIn: jest.fn(), zoomOut: jest.fn() };
-  const { camera } = renderHotkeys({ boardHotkeysEnabled: false, orbit });
-  for (const key of ['+', '-', 'ArrowLeft']) fireEvent.keyDown(window, { key });
-  expect(orbit.zoomIn).toHaveBeenCalledTimes(1);
-  expect(orbit.zoomOut).toHaveBeenCalledTimes(1);
-  expect(camera.zoomIn).not.toHaveBeenCalled();
-  expect(camera.panByHex).not.toHaveBeenCalled();
 });

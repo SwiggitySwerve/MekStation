@@ -5,6 +5,10 @@ import { HEX_SIZE } from '@/constants/hexMap';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
+import {
+  overlayGroundPoint,
+  useOverlayTabletopProjection,
+} from '../HexMapDisplay/Overlays.tabletopAnchor';
 import { hexToPixel } from '../HexMapDisplay/renderHelpers';
 import {
   useFlatProjection,
@@ -19,7 +23,9 @@ import {
   type IMovementTrace,
   type MovementTraceGait,
   ARROW_OUTLINE_WIDTH,
+  BACKWARD_DASH,
   BACKWARD_MARK_RADIUS,
+  backwardMark,
   backwardMarks,
   distinctPoints,
   movementArrowScale,
@@ -59,14 +65,83 @@ const FLOW: Readonly<
  * hex corner, so it clears miniature bases on both hexes of the leg. */
 const LOCK_OFFSET = HEX_SIZE * 0.62;
 
-/** The dash of a leg walked backwards, in world units at 1:1. */
-const BACKWARD_DASH = [5, 4] as const;
-
 const fmt = (n: number) => Number(n.toFixed(2));
 const pointList = (points: readonly IPoint[]) =>
   points.map((p) => fmt(p.x) + ',' + fmt(p.y)).join(' ');
 const angleOf = (a: IPoint, b: IPoint) =>
   (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+
+/** The sign beside a leg walked backwards. */
+function BackwardMark({
+  at,
+  k,
+  colour,
+  upright = '',
+}: {
+  readonly at: IPoint;
+  readonly k: number;
+  readonly colour: string;
+  readonly upright?: string;
+}): React.ReactElement {
+  return (
+    <g
+      data-backward-mark=""
+      transform={
+        'translate(' +
+        fmt(at.x) +
+        ' ' +
+        fmt(at.y) +
+        ')' +
+        upright +
+        ' scale(' +
+        k +
+        ')'
+      }
+    >
+      <circle r={BACKWARD_MARK_RADIUS} fill={OUTLINE} />
+      <AppIcon
+        name="backwards"
+        size="inline"
+        x={-8}
+        y={-8}
+        style={{ color: colour }}
+      />
+    </g>
+  );
+}
+
+/**
+ * Only those signs, for the 3D view, which draws the routes itself. It writes
+ * no price that could say "backwards", so a whole route has them too.
+ */
+export function BackwardMarks({
+  traces,
+}: {
+  readonly traces: readonly IMovementTrace[];
+}): React.ReactElement {
+  const projection = useOverlayTabletopProjection();
+  const k = movementArrowScale(useTabletopScale());
+  return (
+    <g pointerEvents="none" data-testid="backward-marks">
+      {traces.flatMap((trace) =>
+        (trace.backwardLegs ?? []).map((leg) => {
+          const hex = trace.path[leg];
+          const to = hexToPixel(hex);
+          const mark = backwardMark(hexToPixel(trace.path[leg - 1]), to);
+          const offset = { x: mark.x - to.x, y: mark.y - to.y };
+          return (
+            <BackwardMark
+              key={`${trace.id}-${leg}`}
+              at={overlayGroundPoint(projection, hex, offset)}
+              k={k}
+              colour={traceColour(trace)}
+            />
+          );
+        }),
+      )}
+    </g>
+  );
+}
 
 /** The arrowhead sits just outside the miniature's base. A fine dark
  * edge keeps the shaft readable over both ice and tree canopies.
@@ -272,30 +347,7 @@ function GroundArrow({
           </g>
         ))}
       {backwardMarks(trace, points).map((at, i) => (
-        <g
-          key={i}
-          data-backward-mark=""
-          transform={
-            'translate(' +
-            fmt(at.x) +
-            ' ' +
-            fmt(at.y) +
-            ')' +
-            upright +
-            ' scale(' +
-            k +
-            ')'
-          }
-        >
-          <circle r={BACKWARD_MARK_RADIUS} fill={OUTLINE} />
-          <AppIcon
-            name="backwards"
-            size="inline"
-            x={-8}
-            y={-8}
-            style={{ color: colour }}
-          />
-        </g>
+        <BackwardMark key={i} at={at} k={k} colour={colour} upright={upright} />
       ))}
       <circle
         cx={start.x}

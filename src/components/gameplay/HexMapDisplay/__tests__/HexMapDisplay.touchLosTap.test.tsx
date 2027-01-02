@@ -96,6 +96,50 @@ describe('HexMapDisplay touch tap LOS', () => {
     expect(onHexClick).toHaveBeenCalledWith({ q: 3, r: 0 });
   });
 
+  it('follows the pointer and keeps a tap in the 3D view too', () => {
+    const onHexClick = jest.fn();
+    const onHexHover = jest.fn();
+    const hex = { q: 3, r: 0 };
+    const map = (orbit: boolean) => (
+      <HexMapDisplay
+        mapId="touch-los"
+        size={hexagonOf(4)}
+        tokens={tokens('alpha')}
+        selectedHex={null}
+        combatState={combatState}
+        onHexClick={onHexClick}
+        onHexHover={onHexHover}
+        boardOverride={
+          orbit
+            ? (shared) => (
+                <div
+                  data-testid="ground"
+                  onMouseEnter={() => shared.onHexHover(hex)}
+                  onMouseLeave={() => shared.onHexHover(null)}
+                  onClick={() => shared.onHexClick(hex)}
+                >
+                  <svg>{shared.marks}</svg>
+                </div>
+              )
+            : undefined
+        }
+      />
+    );
+    const { rerender } = render(map(false));
+    fireEvent.click(screen.getByTestId('overlay-toggle-los'));
+    rerender(map(true));
+    const ground = screen.getByTestId('ground');
+    fireEvent.mouseEnter(ground);
+    expect(within(ground).queryByTestId('los-overlay')).not.toBeNull();
+    expect(onHexHover).toHaveBeenLastCalledWith(hex);
+    fireEvent.mouseLeave(ground);
+    expect(within(ground).queryByTestId('los-overlay')).toBeNull();
+    touchPress(ground);
+    fireEvent.click(ground);
+    expect(within(ground).queryByTestId('los-overlay')).not.toBeNull();
+    expect(onHexClick).toHaveBeenCalledWith(hex);
+  });
+
   it('moves the LOS overlay to the next tapped hex', () => {
     renderMap();
     fireEvent.click(screen.getByTestId('overlay-toggle-los'));

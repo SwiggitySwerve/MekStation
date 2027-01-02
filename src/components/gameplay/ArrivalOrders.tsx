@@ -224,11 +224,8 @@ export function ArrivalOrders({
 /** Says over the map what the next click does, and how to leave it. */
 export function ArrivalPickPrompt({
   arrival: { picking, pick },
-  marked,
 }: {
   readonly arrival: IArrivalPick;
-  /** The board on the screen marks the hexes. */
-  readonly marked: boolean;
 }): React.ReactElement | null {
   const active = picking !== undefined;
   useEffect(() => {
@@ -253,10 +250,8 @@ export function ArrivalPickPrompt({
         {picking.hexes.length === 0
           ? `No hex at your edge suits ${picking.name}.`
           : picking.outside
-            ? `${picking.prompt ?? `Choose a hex for ${picking.name}.`} ${marked ? 'Outlined hexes can take it.' : 'The flat map marks them.'}`
-            : marked
-              ? `Choose a marked hex for ${picking.name}.`
-              : `Choose a hex at your edge for ${picking.name}. The flat map marks them.`}
+            ? `${picking.prompt ?? `Choose a hex for ${picking.name}.`} Outlined hexes can take it.`
+            : `Choose a marked hex for ${picking.name}.`}
       </span>
     </BattleMessage>
   );

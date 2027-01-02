@@ -22,9 +22,17 @@ export interface IMapMenuRequest {
   readonly y: number;
 }
 
+/** What lies under a point of a view that has no elements of its own. */
+export type MapPick = (
+  x: number,
+  y: number,
+) => { readonly hex: IHexCoordinate; readonly unitId: string | null } | null;
+
 /** Browsers open their own touch menu after about the same time. */
 export const LONG_PRESS_MS = 500;
 export const LONG_PRESS_TRAVEL_PX = 10;
+/** A right button that moved further slid the board. */
+const RIGHT_CLICK_TRAVEL_PX = 3;
 
 /** The unit whose token or name is under the pointer. */
 function unitIdOf(target: EventTarget | null): string | undefined {
@@ -60,7 +68,7 @@ function hexOf(
   return key ? keyToCoord(key) : null;
 }
 
-type TriggerProps = Pick<
+export type MapMenuTriggerProps = Pick<
   React.HTMLAttributes<HTMLDivElement>,
   | 'onContextMenu'
   | 'onKeyDownCapture'
@@ -75,12 +83,18 @@ export function useMapMenuTrigger({
   tokens,
   cursorHex,
   onMapMenu,
+  pick,
 }: {
   readonly tokens: readonly IUnitToken[];
   /** Where a key opens the menu: the cursor, else the selected unit. */
   readonly cursorHex: IHexCoordinate | null;
   readonly onMapMenu: ((request: IMapMenuRequest) => void) | undefined;
-}): TriggerProps {
+  /**
+   * For the 3D view, drawn on one canvas. There the right button also slides the
+   * board, so the menu opens as the button is let go where it went down.
+   */
+  readonly pick?: React.RefObject<MapPick | null>;
+}): MapMenuTriggerProps {
   const latest = useRef({ tokens, cursorHex, onMapMenu });
   latest.current = { tokens, cursorHex, onMapMenu };
   const enabled = onMapMenu !== undefined;
@@ -90,6 +104,20 @@ export function useMapMenuTrigger({
   return useMemo(() => {
     if (!enabled) return {};
     let pressed = false;
+    let rightPress: { x: number; y: number; moved: boolean } | null = null;
+    const under = (event: {
+      readonly target: EventTarget | null;
+      readonly clientX: number;
+      readonly clientY: number;
+    }) => {
+      if (!pick) {
+        const hex = hexOf(event.target, latest.current.tokens);
+        return hex && { hex, unitId: unitIdOf(event.target) };
+      }
+      return event.target instanceof HTMLCanvasElement
+        ? (pick.current?.(event.clientX, event.clientY) ?? null)
+        : null;
+    };
     const cancelPress = (): void => {
       window.clearTimeout(press.current?.timer);
       press.current = null;
@@ -98,10 +126,9 @@ export function useMapMenuTrigger({
       hex: IHexCoordinate,
       x: number,
       y: number,
-      target: EventTarget | null = null,
+      pointed?: string | null,
     ): void => {
       const here = unitsKnownAt(latest.current.tokens, hex);
-      const pointed = unitIdOf(target);
       const unit = here.find(({ unitId }) => unitId === pointed) ?? here[0];
       latest.current.onMapMenu?.({
         hex,
@@ -115,8 +142,12 @@ export function useMapMenuTrigger({
     };
     return {
       onContextMenu: (event) => {
-        const hex = hexOf(event.target, latest.current.tokens);
-        if (!hex) return;
+        if (pick && rightPress) {
+          event.preventDefault();
+          return;
+        }
+        const at = under(event);
+        if (!at) return;
         event.preventDefault();
         // The long press has already opened it, or this is its native twin.
         if (pressed) return;
@@ -124,7 +155,7 @@ export function useMapMenuTrigger({
           cancelPress();
           pressed = true;
         }
-        open(hex, event.clientX, event.clientY, event.target);
+        open(at.hex, event.clientX, event.clientY, at.unitId);
       },
       onKeyDownCapture: (event) => {
         const asked =
@@ -146,19 +177,31 @@ export function useMapMenuTrigger({
       onPointerDownCapture: (event) => {
         cancelPress();
         pressed = false;
+        rightPress =
+          event.button === 2
+            ? { x: event.clientX, y: event.clientY, moved: false }
+            : null;
         // A second finger is a pinch.
         if (event.pointerType !== 'touch' || event.isPrimary === false) return;
-        const hex = hexOf(event.target, latest.current.tokens);
-        if (!hex) return;
-        const { clientX: x, clientY: y, target } = event;
+        const at = under(event);
+        if (!at) return;
+        const { clientX: x, clientY: y } = event;
         const timer = window.setTimeout(() => {
           press.current = null;
           pressed = true;
-          open(hex, x, y, target);
+          open(at.hex, x, y, at.unitId);
         }, LONG_PRESS_MS);
         press.current = { timer, x, y };
       },
       onPointerMoveCapture: (event) => {
+        if (
+          rightPress &&
+          Math.hypot(
+            event.clientX - rightPress.x,
+            event.clientY - rightPress.y,
+          ) > RIGHT_CLICK_TRAVEL_PX
+        )
+          rightPress.moved = true;
         const start = press.current;
         if (
           start &&
@@ -167,7 +210,12 @@ export function useMapMenuTrigger({
         )
           cancelPress();
       },
-      onPointerUpCapture: cancelPress,
+      onPointerUpCapture: (event) => {
+        cancelPress();
+        if (!pick || event.button !== 2 || rightPress?.moved !== false) return;
+        const at = under(event);
+        if (at) open(at.hex, event.clientX, event.clientY, at.unitId);
+      },
       onPointerCancelCapture: cancelPress,
       // Lifting the finger after a long press must not also give an order.
       onClickCapture: (event) => {
@@ -177,5 +225,5 @@ export function useMapMenuTrigger({
         event.stopPropagation();
       },
     };
-  }, [enabled]);
+  }, [enabled, pick]);
 }

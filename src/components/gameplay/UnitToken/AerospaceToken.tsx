@@ -25,6 +25,7 @@ import {
 import type { ITokenSharedProps } from './tokenTypes';
 
 import { useSideLook } from '../battleSidesContext';
+import { AerospaceAltitudeBadge } from './AltitudeBadge';
 import { FrontMarker, tokenFrontPoints } from './FrontMarker';
 import {
   DestroyedCrossOverlay,
@@ -70,14 +71,7 @@ export const AerospaceToken = React.memo(function AerospaceToken({
   const headingDeg = hex6ToRotationDeg(token.facing);
   const projection = useTabletopProjection();
   const scale = useTabletopScale();
-  const enlarged = scale > 0 && scale < 1 ? 1 / scale : 1;
-  // Put the reading on the side away from the nose in screen space.
-  // The inner edge stays past the wing even when the number scales up.
   const heading = (token.facing + (projection?.rotationStep ?? 0)) % 6;
-  const side = heading > 0 && heading < 3 ? -1 : 1;
-  const altitudeLabel = isLanded ? 'GND' : String(altitude);
-  const width = 6 + altitudeLabel.length * 8;
-  const badgeX = side * (18 + (width * enlarged) / 2);
 
   // Velocity vector endpoint (relative to token centre).
   const vecEnd = velocityVectorEndpoint(headingDeg, velocity, PX_PER_VELOCITY);
@@ -118,27 +112,12 @@ export const AerospaceToken = React.memo(function AerospaceToken({
       )}
 
       <g transform={projection?.upright} pointerEvents="none">
-        <g transform={`translate(${badgeX} 0) scale(${enlarged})`}>
-          <rect
-            x={-width / 2}
-            y={-8}
-            width={width}
-            height={16}
-            rx={3}
-            fill={isLanded ? '#475569' : '#1e293b'}
-            opacity={0.85}
-          />
-          <text
-            textAnchor="middle"
-            fontSize={12}
-            fontWeight="bold"
-            fill={isLanded ? '#94a3b8' : '#fbbf24'}
-            dy={4}
-            data-testid="altitude-badge"
-          >
-            {altitudeLabel}
-          </text>
-        </g>
+        <AerospaceAltitudeBadge
+          altitude={altitude}
+          facing={token.facing}
+          rotationStep={projection?.rotationStep ?? 0}
+          scale={scale}
+        />
 
         <TokenDesignationLabel
           y={heading === 3 ? -16 : HEX_SIZE * 0.55}

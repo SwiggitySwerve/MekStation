@@ -54,7 +54,6 @@ export function sculptPicker(
   markers: readonly IMarkerBucket[],
   box: THREE.BoxGeometry,
 ): THREE.InstancedMesh['raycast'] {
-  if (sculpted.size === 0) return THREE.InstancedMesh.prototype.raycast;
   const placements: IPickPlacement[] = [];
   const indices = new Map<string, number>();
   tokens.forEach(({ unitId, world, baseY }, index) => {

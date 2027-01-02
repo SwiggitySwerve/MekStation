@@ -29,6 +29,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import React, {
   useCallback,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -37,6 +38,8 @@ import * as THREE from 'three';
 
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
+import type { MapPick } from '../HexMapDisplay/useMapMenuTrigger';
+import type { IOrbitView } from '../overlays/orbitProjection';
 import type { IBoard3D, IToken3D } from './battleView3d.model';
 import type { BattleView3DSceneProps } from './BattleView3D.types';
 
@@ -44,6 +47,7 @@ import { useBattleViewer } from '../battleSidesContext';
 import { PublishBoardDirections } from '../HexMapDisplay/BoardDirections';
 import { BOARD_SURROUND_BACKDROP } from '../HexMapDisplay/HexMapDisplay.boardSurroundLayer';
 import { OrbitLabels, orbitLabels } from '../overlays/OrbitLabels';
+import { OrbitMarks } from '../overlays/OrbitMarks';
 import { useLabelTextMeasure } from '../tabletop/labelTextMeasure';
 import { mixTabletopColor } from '../tabletop/tabletopColor';
 import { TagFeedback } from '../tabletop/TagFeedback';
@@ -91,6 +95,57 @@ function FrameSignal({
   return null;
 }
 
+/**
+ * The nearest thing under a client point. Only the ground prisms and the unit
+ * pick cylinders raycast, the same objects the click handlers sit on, so it is
+ * what a click there would reach.
+ */
+function hitAt({ gl, camera, scene }: RootState, x: number, y: number) {
+  const rect = gl.domElement.getBoundingClientRect();
+  const raycaster = new THREE.Raycaster();
+  raycaster.setFromCamera(
+    new THREE.Vector2(
+      ((x - rect.left) / rect.width) * 2 - 1,
+      -((y - rect.top) / rect.height) * 2 + 1,
+    ),
+    camera,
+  );
+  const [nearest] = raycaster.intersectObject(scene, true);
+  return nearest?.instanceId === undefined
+    ? null
+    : {
+        index: nearest.instanceId,
+        ground: nearest.object.name === GROUND_MESH_NAME,
+      };
+}
+
+function Picker({
+  pickRef,
+  tokens,
+  board,
+}: {
+  readonly pickRef: React.Ref<MapPick>;
+  readonly tokens: readonly IToken3D[];
+  readonly board: IBoard3D;
+}): null {
+  const get = useThree((state) => state.get);
+  useImperativeHandle(
+    pickRef,
+    () => (x, y) => {
+      const hit = hitAt(get(), x, y);
+      if (!hit) return null;
+      if (hit.ground) {
+        const hex = board.hexes[hit.index]?.coordinate;
+        return hex ? { hex, unitId: null } : null;
+      }
+      const token = tokens[hit.index];
+      return token ? { hex: token.hex, unitId: token.unitId } : null;
+    },
+    [get, tokens, board],
+  );
+  return null;
+}
+
 function E2EProbe({
   tokens,
   board,
@@ -101,6 +156,7 @@ function E2EProbe({
   const gl = useThree((state) => state.gl);
   const camera = useThree((state) => state.camera);
   const scene = useThree((state) => state.scene);
+  const get = useThree((state) => state.get);
   const frames = useRef(0);
   useFrame(() => {
     frames.current += 1;
@@ -175,33 +231,15 @@ function E2EProbe({
         return toScreen(new THREE.Vector3(world.x, drawnY(token), world.z));
       },
       pickHex: (x, y) => {
-        // Only the ground prisms and the unit pick cylinders raycast, the same
-        // objects the click handlers sit on, so the nearest hit is what a
-        // click at (x, y) would reach.
-        const rect = gl.domElement.getBoundingClientRect();
-        const raycaster = new THREE.Raycaster();
-        raycaster.setFromCamera(
-          new THREE.Vector2(
-            ((x - rect.left) / rect.width) * 2 - 1,
-            -((y - rect.top) / rect.height) * 2 + 1,
-          ),
-          camera,
-        );
-        const [nearest] = raycaster.intersectObject(scene, true);
-        if (
-          nearest?.object.name !== GROUND_MESH_NAME ||
-          nearest.instanceId === undefined
-        ) {
-          return null;
-        }
-        const hex = board.hexes[nearest.instanceId]?.coordinate;
+        const hit = hitAt(get(), x, y);
+        const hex = hit?.ground && board.hexes[hit.index]?.coordinate;
         return hex ? { q: hex.q, r: hex.r } : null;
       },
     };
     return () => {
       delete window.__MEKSTATION_BATTLE_VIEW_3D__;
     };
-  }, [gl, camera, scene, tokens, board]);
+  }, [gl, camera, scene, get, tokens, board]);
   return null;
 }
 
@@ -213,7 +251,9 @@ export default function BattleView3DScene({
   radius,
   viewerSide,
   fitFormation = false,
-  zoomRef,
+  cameraRef,
+  marks,
+  pickRef,
   hexTerrain,
   tokens,
   traces,
@@ -264,6 +304,8 @@ export default function BattleView3DScene({
     [tokens, tokens3d, focus, board, measure, movementBands, feedback],
   );
   const hover = useHoverDispatch(onHexHover);
+  const viewRef = useRef<(view: IOrbitView) => void>(null);
+  const onView = useCallback((view: IOrbitView) => viewRef.current?.(view), []);
   const onContextLostRef = useRef(onContextLost);
   onContextLostRef.current = onContextLost;
   // R3F forces a context loss on its own canvas some time after unmount; the
@@ -336,7 +378,9 @@ export default function BattleView3DScene({
             baseY: token.baseY,
           }))}
           phone={fitFormation}
-          zoomRef={zoomRef}
+          cameraRef={cameraRef}
+          onView={onView}
+          board={board}
           onHeadingChange={onHeadingChange}
         />
         <TrackOrbitLabels
@@ -344,8 +388,14 @@ export default function BattleView3DScene({
           waypoint={firstWaypoint && board.byKey.get(coordToKey(firstWaypoint))}
         />
         <FrameSignal onFrame={onFrame} />
+        {pickRef && (
+          <Picker pickRef={pickRef} tokens={tokens3d} board={board} />
+        )}
         {E2E_MODE && <E2EProbe tokens={tokens3d} board={board} />}
       </Canvas>
+      <OrbitMarks board={board} viewRef={viewRef}>
+        {marks}
+      </OrbitMarks>
       <div
         ref={setLayer}
         className="pointer-events-none absolute inset-0 overflow-hidden"

@@ -1,6 +1,7 @@
 /**
- * Keyboard equivalent of hover and click on a raised hex. Arrow keys belong
- * here only when the map has focus. WASD remains available for camera pan.
+ * Keyboard equivalent of hover and click on a raised hex, on the Tabletop and
+ * in the 3D view that covers it. Arrow keys belong here only when the map has
+ * focus. WASD remains available for camera pan.
  */
 import React, { useState } from 'react';
 
@@ -11,20 +12,39 @@ import {
   viewerKnownTokenPosition,
 } from '@/components/gameplay/fogVisibility';
 import { Facing } from '@/types/gameplay';
+import { isOnBoard } from '@/utils/gameplay/boardShape';
 import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
 
 import type { HexMapDisplayState } from './HexMapDisplay.stateTypes';
 import type { HexMapDisplayProps } from './HexMapDisplay.types';
 
 import { unitsKnownAt } from './hexStack';
+import {
+  overlayHexPath,
+  useOverlayTabletopProjection,
+} from './Overlays.tabletopAnchor';
 import { cameraPlace, standsOnPoint } from './projection';
-import { hexPath } from './renderHelpers';
 
 const ORIGIN = { q: 0, r: 0 };
 type CursorActions = Pick<
   HexMapDisplayProps,
   'onTokenClick' | 'onHexClick' | 'onMapMenu'
 >;
+
+/** The camera the arrows follow. */
+export interface ICursorView {
+  readonly step: number;
+  /** Brings a hex the cursor went to into the picture. */
+  readonly reveal: (hex: IHexCoordinate) => void;
+}
+
+/** What a view that covers the Tabletop needs to take the same keys. */
+export interface IBoardCursor {
+  readonly help: (step: number) => string;
+  /** Answers whether the key was the cursor's. */
+  readonly press: (event: React.KeyboardEvent, view: ICursorView) => boolean;
+  readonly reset: () => void;
+}
 
 function cursorHelp(
   { onTokenClick, onHexClick, onMapMenu }: CursorActions,
@@ -87,7 +107,27 @@ function directionFor(
   }
 }
 
-interface ITabletopCursor {
+function CursorMark({
+  hex,
+}: {
+  readonly hex: IHexCoordinate;
+}): React.ReactElement {
+  return (
+    <path
+      data-testid="tabletop-keyboard-cursor"
+      d={overlayHexPath(useOverlayTabletopProjection(), hex)}
+      fill="none"
+      stroke="var(--tactical-primary)"
+      strokeWidth={4}
+      vectorEffect="non-scaling-stroke"
+      paintOrder="stroke"
+      pointerEvents="none"
+      aria-hidden="true"
+    />
+  );
+}
+
+interface ITabletopCursor extends IBoardCursor {
   readonly gridProps: {
     readonly 'aria-description': string | undefined;
     readonly onKeyDown: React.KeyboardEventHandler<SVGSVGElement>;
@@ -110,13 +150,17 @@ export function useTabletopCursor(
     handleHexClick,
     handleHexHover,
   }: HexMapDisplayState,
-  actions: CursorActions,
+  actions: CursorActions & Pick<HexMapDisplayProps, 'size'>,
+  /** Another view covers the map, whatever projection this one is left in. */
+  covered: boolean,
 ): ITabletopCursor {
   const [hex, setHex] = useState<IHexCoordinate | null>(null);
   /** The unit Enter chose last, so the next Enter takes its neighbour. */
   const [picked, setPicked] = useState<string | null>(null);
   const projection = interaction.tabletop;
-  const active = projection && hex && projection.contains(hex) ? hex : null;
+  const contains = (at: IHexCoordinate) =>
+    covered ? isOnBoard(actions.size, at) : projection?.contains(at) === true;
+  const active = hex && contains(hex) ? hex : null;
   const units = active ? unitsKnownAt(tokens, active) : [];
   const nameOf = (unit: IUnitToken) =>
     isTokenVisibleToViewer(unit) ? unit.name : 'Unknown contact';
@@ -136,64 +180,77 @@ export function useTabletopCursor(
       handleHexHover(null);
     }
   };
-  const handleKeyDown = (event: React.KeyboardEvent<SVGSVGElement>) => {
+  const press = (
+    event: React.KeyboardEvent,
+    { step, reveal }: ICursorView,
+  ): boolean => {
     if (
-      !projection ||
       event.metaKey ||
       event.ctrlKey ||
       event.altKey ||
       event.target !== event.currentTarget
-    ) {
-      interaction.handleKeyDown(event);
-      return;
-    }
+    )
+      return false;
     const initial =
       viewerKnownTokenPosition(selectedToken ?? undefined) ?? ORIGIN;
     const from = active ?? initial;
-    const direction = directionFor(event, from, projection.rotationStep);
+    const direction = directionFor(event, from, step);
     if (direction !== null) {
       event.preventDefault();
       event.stopPropagation();
-      const next =
-        hexNeighbors(from)[(direction - projection.rotationStep + 6) % 6];
-      const dest = projection.contains(next) ? next : from;
+      const next = hexNeighbors(from)[(direction - step + 6) % 6];
+      const dest = contains(next) ? next : from;
       setHex(dest);
       setPicked(null);
       handleHexHover(dest);
-      // Only scroll when the cursor leaves the visible padded frame.
-      const { pan, zoom, viewportSize, viewBox } = interaction;
-      if (viewportSize) {
-        const at = projection.screen(dest);
-        const k = Math.min(
-          viewportSize.width / viewBox.width,
-          viewportSize.height / viewBox.height,
-        );
-        if (
-          Math.abs((at.x * zoom + pan.x) * k) > viewportSize.width / 2 - 64 ||
-          Math.abs((at.y * zoom + pan.y) * k) > viewportSize.height / 2 - 56
-        ) {
-          interaction.centerOn(dest, { animate: false, bumpLowZoom: false });
-        }
-      }
-    } else if (active && event.key === 'Enter') {
+      reveal(dest);
+      return true;
+    }
+    if (active && event.key === 'Enter') {
       const selectUnit = unit && !event.shiftKey && actions.onTokenClick;
-      if (!selectUnit && !actions.onHexClick) return;
+      // The keys of the map take it where nothing can be chosen.
+      if (!selectUnit && !actions.onHexClick) return true;
       event.preventDefault();
       event.stopPropagation();
-      if (event.repeat) return;
+      if (event.repeat) return true;
       if (unit && selectUnit) {
         setPicked(unit.unitId);
         handleTokenClick(unit.unitId);
       } else handleHexClick(active);
-    } else if (active && event.key === 'Escape') {
+      return true;
+    }
+    if (active && event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
       reset();
-    } else interaction.handleKeyDown(event);
+      return true;
+    }
+    return false;
   };
-  const center = active && projection?.center(active);
+  // Only scroll when the cursor leaves the visible padded frame.
+  const reveal = (dest: IHexCoordinate) => {
+    const { pan, zoom, viewportSize, viewBox } = interaction;
+    if (!viewportSize || !projection) return;
+    const at = projection.screen(dest);
+    const k = Math.min(
+      viewportSize.width / viewBox.width,
+      viewportSize.height / viewBox.height,
+    );
+    if (
+      Math.abs((at.x * zoom + pan.x) * k) > viewportSize.width / 2 - 64 ||
+      Math.abs((at.y * zoom + pan.y) * k) > viewportSize.height / 2 - 56
+    )
+      interaction.centerOn(dest, { animate: false, bumpLowZoom: false });
+  };
+  const handleKeyDown = (event: React.KeyboardEvent<SVGSVGElement>) => {
+    if (!projection || !press(event, { step: projection.rotationStep, reveal }))
+      interaction.handleKeyDown(event);
+  };
   const key = active && coordToKey(active);
   return {
+    help: (step) => cursorHelp(actions, step),
+    press,
+    reset,
     gridProps: {
       'aria-description': projection
         ? cursorHelp(actions, projection.rotationStep)
@@ -206,19 +263,7 @@ export function useTabletopCursor(
       onPointerDownCapture: reset,
     },
     hex: active ?? viewerKnownTokenPosition(selectedToken ?? undefined),
-    mark: center && (
-      <path
-        data-testid="tabletop-keyboard-cursor"
-        d={hexPath(center.x, center.y)}
-        fill="none"
-        stroke="var(--tactical-primary)"
-        strokeWidth={4}
-        vectorEffect="non-scaling-stroke"
-        paintOrder="stroke"
-        pointerEvents="none"
-        aria-hidden="true"
-      />
-    ),
+    mark: active && <CursorMark hex={active} />,
     announcement: key
       ? `Hex ${key}. Elevation ${terrainLookup.get(key)?.elevation ?? 0}.${unitLabel ? ' ' + unitLabel : ''}`
       : '',

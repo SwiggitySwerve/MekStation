@@ -12,11 +12,12 @@ import type {
 
 import {
   OverlayUpright,
+  overlayGroundPoint,
   overlayHexCenter,
+  overlayHexPath,
   useOverlayTabletopProjection,
 } from '@/components/gameplay/HexMapDisplay/Overlays.tabletopAnchor';
 import { rotateMapPoint } from '@/components/gameplay/HexMapDisplay/projection';
-import { hexPath } from '@/components/gameplay/HexMapDisplay/renderHelpers';
 import {
   useTabletopOccupied,
   useTabletopScale,
@@ -358,7 +359,7 @@ function FiringArcOverlayComponent({
             <title>{title}</title>
             {!subdued && (
               <path
-                d={hexPath(center.x, center.y)}
+                d={overlayHexPath(projection, hex)}
                 fill={MAP_ARC_PAINT[style.paint].fill}
                 fillOpacity={
                   style.paint === 'side' ? strengths.arcSide : strengths.arcEnd
@@ -376,10 +377,7 @@ function FiringArcOverlayComponent({
                   arc={typedArc}
                   center={
                     markerOffset
-                      ? {
-                          x: center.x + markerOffset.x,
-                          y: center.y + markerOffset.y,
-                        }
+                      ? overlayGroundPoint(projection, hex, markerOffset)
                       : center
                   }
                   testId={`firing-arc-shape-${typedArc}-${key}`}

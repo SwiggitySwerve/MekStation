@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 
 import type { ICombatRangeHex } from '@/types/gameplay';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
@@ -401,6 +401,17 @@ export function useHexMapDisplayState({
     attackRange,
     hexes,
   });
+  const overrideRef = useRef<HTMLDivElement>(null);
+  const { svgRef } = interaction;
+  // The board on screen takes the taps.
+  const losMapRef = useMemo(
+    () => ({
+      get current() {
+        return overrideRef.current ?? svgRef.current;
+      },
+    }),
+    [svgRef],
+  );
   const visibleFiringArcs = useSelectedWeaponVisibleFiringArcs({
     hasConfiguredWeaponList,
     operationalWeapons,
@@ -435,7 +446,7 @@ export function useHexMapDisplayState({
     projectionMode: interaction.projectionMode,
     showLOSOverlay: interaction.showLOSOverlay && !planningMovement,
     losActorId: selectedToken?.unitId ?? null,
-    losMapRef: interaction.svgRef,
+    losMapRef,
   });
 
   return {
@@ -467,6 +478,7 @@ export function useHexMapDisplayState({
     selectedWeaponMaxRange,
     visibleFiringArcs,
     ...cellInteractions,
+    overrideRef,
     tacticalProjectionFrameSource: tacticalMapProjectionFrame.source,
     tacticalProjectionFrameHexCount: tacticalMapProjectionLookup.size,
     tacticalProjectionMissingHexKeys,

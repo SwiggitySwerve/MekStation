@@ -4,6 +4,8 @@
  * @spec docs/features/playing-a-battle.md
  */
 import { HEX_SIZE } from '@/constants/hexMap';
+import { TERRAIN_COLORS } from '@/constants/terrain';
+import { TerrainType } from '@/types/gameplay';
 import { hexNeighbors } from '@/utils/gameplay/hexMath';
 
 import {
@@ -27,8 +29,23 @@ import {
   SCENERY_WALLS,
   shadeColor,
 } from '../tabletop/sceneryPalette';
+import {
+  hasRampart,
+  RAMPART_BANK,
+  RAMPART_EDGE,
+  RAMPART_HATCHES,
+} from '../terrain/RampartBank';
 import { roadHalfWidth } from '../terrain/TerrainRoadNetwork.model';
-import { hexToWorld, type IBoardHex3D } from './battleView3d.model';
+import {
+  hasTrench,
+  TRENCH_POINTS,
+  TRENCH_STROKES,
+} from '../terrain/TrenchLine';
+import {
+  hexToWorld,
+  renderedTop,
+  type IBoardHex3D,
+} from './battleView3d.model';
 
 export enum OrbitShape {
   Trunk = 'trunk',
@@ -40,6 +57,7 @@ export enum OrbitShape {
   Gable = 'gable',
   Hip = 'hip',
   Shed = 'shed',
+  Bank = 'bank',
 }
 
 export interface ISceneryInstance {
@@ -107,6 +125,100 @@ function besideRoad(
   return kept;
 }
 
+function add(
+  batches: Batches,
+  shape: OrbitShape,
+  instance: ISceneryInstance,
+): void {
+  const items = batches.get(shape) ?? [];
+  items.push(instance);
+  batches.set(shape, items);
+}
+
+/** How far each layer of the works stands out of the ground. */
+const TRENCH_RISES = [1.4, 3];
+const BANK_RISE = 6;
+const BANK_RIM = 4;
+
+/**
+ * The trench and the rampart, in the shapes and colours of the other maps. They
+ * lie on the ground as there, and stand a little out of it, so that they are
+ * seen at a low camera too.
+ */
+function addWorks(batches: Batches, hex: IBoardHex3D): void {
+  const features = hex.terrain?.features;
+  const ground = renderedTop(hex);
+  const put = (
+    shape: OrbitShape,
+    colour: string,
+    rise: number,
+    x: number,
+    y: number,
+    width: number,
+    depth: number,
+    yaw = 0,
+  ) =>
+    add(batches, shape, {
+      x: hex.world.x + x / HEX_SIZE,
+      y: ground + rise / 2 / HEX_SIZE,
+      z: hex.world.z + y / HEX_SIZE,
+      yaw,
+      width: width / HEX_SIZE,
+      height: rise / HEX_SIZE,
+      depth: depth / HEX_SIZE,
+      colour,
+    });
+  const stretch = (
+    [x, y]: readonly [number, number],
+    [toX, toY]: readonly [number, number],
+    colour: string,
+    rise: number,
+    thickness: number,
+  ) =>
+    put(
+      OrbitShape.Box,
+      colour,
+      rise,
+      (x + toX) / 2,
+      (y + toY) / 2,
+      // Each end reaches half a thickness on, which closes the corners.
+      Math.hypot(toX - x, toY - y) + thickness,
+      thickness,
+      -Math.atan2(toY - y, toX - x),
+    );
+  if (hasTrench(features))
+    TRENCH_STROKES.forEach(({ color, width }, layer) => {
+      for (let i = 1; i < TRENCH_POINTS.length; i++)
+        stretch(
+          TRENCH_POINTS[i - 1],
+          TRENCH_POINTS[i],
+          color,
+          TRENCH_RISES[layer],
+          width,
+        );
+    });
+  if (hasRampart(features)) {
+    const ys = RAMPART_BANK.map(([, y]) => y);
+    const top = Math.min(...ys);
+    const depth = Math.max(...ys) - top;
+    const width = RAMPART_BANK[3][0] - RAMPART_BANK[0][0];
+    const bank = (colour: string, rise: number, rim: number) =>
+      put(
+        OrbitShape.Bank,
+        colour,
+        rise,
+        0,
+        top + depth / 2,
+        width + rim,
+        depth + rim,
+      );
+    bank(RAMPART_EDGE, BANK_RISE * 0.6, BANK_RIM);
+    bank(TERRAIN_COLORS[TerrainType.Rampart], BANK_RISE, 0);
+    for (const [from, to] of RAMPART_HATCHES)
+      stretch(from, to, RAMPART_EDGE, BANK_RISE + 0.8, 3);
+  }
+}
+
 function addProp(
   batches: Batches,
   hex: IBoardHex3D,
@@ -123,9 +235,8 @@ function addProp(
     rise: number,
     width: number,
     depth = width,
-  ) => {
-    const items = batches.get(shape) ?? [];
-    items.push({
+  ) =>
+    add(batches, shape, {
       x,
       z,
       y: hex.topY + (base + rise / 2) / HEX_SIZE,
@@ -135,8 +246,6 @@ function addProp(
       depth: depth / HEX_SIZE,
       colour,
     });
-    batches.set(shape, items);
-  };
   // A low, soft contact patch anchors each silhouette without a shadow pass.
   part(OrbitShape.Shade, SCENERY_SHADOW, 0.34, 0, 2 * radius, 1.65 * radius);
   switch (prop.kind) {
@@ -279,6 +388,7 @@ export function sceneryBatches(
 ): ReadonlyMap<OrbitShape, readonly ISceneryInstance[]> {
   const batches: Batches = new Map();
   for (const hex of hexes) {
+    addWorks(batches, hex);
     if (!hex.terrain || hex.surface.water) continue;
     const compact = occupied.has(hex.key) || hex.links.length > 0;
     const plan = buildSceneryPlan({

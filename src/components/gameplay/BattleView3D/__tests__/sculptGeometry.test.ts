@@ -582,7 +582,7 @@ describe('Orbit sculpt selection', () => {
         expect(first.object).toBe(obj);
         return { unit: tokens[first.instanceId]!.unitId, z: first.point.z };
       }
-      return { hit, obj };
+      return { hit };
     }
 
     it.each([false, true])(
@@ -609,9 +609,45 @@ describe('Orbit sculpt selection', () => {
     });
 
     it('keeps the normal forgiving target when there are only markers', () => {
-      const { hit, obj } = scene(0.45, false, false);
-      expect(obj.raycast).toBe(THREE.InstancedMesh.prototype.raycast);
-      expect(hit(0, 0.5)?.unit).toBe('front');
+      expect(scene(0.45, false, false).hit(0, 0.5)?.unit).toBe('front');
+    });
+
+    it('picks the marker that is seen past the air round the one in front', () => {
+      const places = [
+        { unitId: 'rear', x: 0, z: 0 },
+        { unitId: 'front', x: 0.45, z: 1 },
+      ];
+      const tokens = places.map(({ unitId, x, z }) => ({
+        ...token(unitId, 'mech'),
+        world: { x, z },
+      }));
+      const obj = new THREE.InstancedMesh(
+        new THREE.CylinderGeometry(0.8, 0.8, 1, 12),
+        new THREE.MeshBasicMaterial(),
+        tokens.length,
+      );
+      places.forEach(({ x, z }, i) =>
+        obj.setMatrixAt(i, new THREE.Matrix4().setPosition(x, 0.5, z)),
+      );
+      const matrices = places.map(({ x, z }) =>
+        new THREE.Matrix4().makeScale(0.2, 1, 0.2).setPosition(x, 0.5, z),
+      );
+      obj.raycast = sculptPicker(
+        tokens,
+        new Map(),
+        [{ owners: places.map(({ unitId }) => unitId), matrices }],
+        new THREE.BoxGeometry(),
+      );
+      obj.updateMatrixWorld();
+      const at = (x: number) =>
+        new THREE.Raycaster(
+          new THREE.Vector3(x, 0.5, 4),
+          new THREE.Vector3(0, 0, -1),
+        ).intersectObject(obj, false)[0]?.instanceId;
+      expect(at(0)).toBe(0);
+      expect(at(0.45)).toBe(1);
+      // Air still counts for the unit it surrounds.
+      expect(at(0.2)).toBe(1);
     });
   });
 });

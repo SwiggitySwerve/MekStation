@@ -9,10 +9,11 @@ import {
   TOOLBAR_PANEL_CLASS,
 } from './HexMapDisplay.controlParts';
 
-const ORBIT_HINT = 'Orbit shows movement. Tabletop adds attack overlays.';
+const ORBIT_HINT =
+  'Orbit shows every order and mark. Tabletop adds terrain layers.';
 
 /**
- * The opt-in Orbit toggle: a free-camera WebGL inspection of the battle. It
+ * The opt-in Orbit toggle: the battle in WebGL with a free camera. It
  * keeps the `battle-view-3d-toggle` id; Tabletop is the 3D play view.
  */
 export function View3dToggleButton({
@@ -32,7 +33,7 @@ export function View3dToggleButton({
         tone,
         'px-1 text-xs leading-none font-semibold whitespace-nowrap',
       )}
-      title="Orbit with a free camera and movement routes"
+      title="Orbit: turn and slide the board freely"
       aria-label="Orbit 3D inspection"
       aria-pressed={toggle.pressed}
       data-testid="battle-view-3d-toggle"
@@ -89,10 +90,9 @@ export function OrbitReturnButton({
 }
 
 /**
- * Map controls while the Orbit inspection replaces the SVG board: zoom,
- * reset, projection and layer toggles all act on the hidden SVG board, so
- * only the Orbit toggle, a hint about attack overlays and a way back to
- * the Tabletop play view render.
+ * The View group while Orbit replaces the SVG board: reset and projection act
+ * on the hidden SVG board, so only the Orbit toggle, a hint about the terrain
+ * layers and a way back to the Tabletop render.
  */
 export function OverriddenBoardControls({
   view3dToggle,

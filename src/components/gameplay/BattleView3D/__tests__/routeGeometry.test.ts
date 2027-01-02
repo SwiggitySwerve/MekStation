@@ -174,6 +174,38 @@ describe('buildRouteGeometry', () => {
     },
   );
 
+  it('breaks the shaft where a unit walks backwards, and holds the route still', () => {
+    const walk = { mode: MovementType.Walk, draft: true };
+    const back = buildRouteGeometry(
+      board,
+      trace({ ...walk, backwardLegs: [1] }),
+    );
+    expect(back.flow).toEqual([]);
+    /** How much of a leg the shaft covers, a few steps across its middle. */
+    const covered = (solid: readonly number[], leg: number) => {
+      const [a, b] = [path[leg - 1], path[leg]].map(hexToWorld);
+      const along: number[][] = [];
+      for (let i = 0; i < solid.length; i += 9)
+        along.push(
+          [0, 3, 6].map(
+            (n) =>
+              ((solid[i + n] - a.x) * (b.x - a.x) +
+                (solid[i + n + 2] - a.z) * (b.z - a.z)) /
+              3,
+          ),
+        );
+      const samples = Array.from({ length: 60 }, (_, n) => 0.25 + n * 0.005);
+      return (
+        samples.filter((at) =>
+          along.some((t) => Math.min(...t) <= at && Math.max(...t) >= at),
+        ).length / samples.length
+      );
+    };
+    expect(covered(back.solid, 1)).toBeLessThan(0.8);
+    expect(covered(back.solid, 1)).toBeGreaterThan(0.3);
+    expect(covered(back.solid, 2)).toBe(1);
+  });
+
   it('draws nothing for an off-board or stationary path', () => {
     expect(buildRouteGeometry(board, trace({ path: [path[0]] })).solid).toEqual(
       [],
@@ -204,6 +236,8 @@ describe('routeSignature', () => {
       { draft: true, mode: MovementType.Walk, jumping: true },
       { draft: true, mode: MovementType.Walk, path: path.slice(0, 2) },
       { draft: true, mode: MovementType.Walk, id: 'other' },
+      { draft: true, mode: MovementType.Walk, backwardLegs: [1] },
+      { draft: true, mode: MovementType.Walk, backwardLegs: [2] },
     ];
     const signatures = new Set([
       routeSignature(base),

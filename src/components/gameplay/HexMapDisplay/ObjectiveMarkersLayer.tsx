@@ -15,9 +15,9 @@ import { CONTROL_RADIUS } from '@/utils/gameplay/objectives/battleMission';
 import {
   OverlayUpright,
   overlayHexCenter,
+  overlayHexPath,
   useOverlayTabletopProjection,
 } from './Overlays.tabletopAnchor';
-import { hexPath } from './renderHelpers';
 
 /**
  * Control-state styling for objective markers. `contested` is the
@@ -127,12 +127,11 @@ export function ObjectiveMarkersLayer({
             pointerEvents="none"
           >
             {reach.map((hex) => {
-              const at = overlayHexCenter(projection, hex);
               return (
                 <path
                   key={`${hex.q},${hex.r}`}
                   data-testid={`objective-reach-${marker.id}`}
-                  d={hexPath(at.x, at.y, HEX_SIZE * 0.92)}
+                  d={overlayHexPath(projection, hex, HEX_SIZE * 0.92)}
                   fill={style.fill}
                   fillOpacity={0.12}
                   stroke={style.edge}

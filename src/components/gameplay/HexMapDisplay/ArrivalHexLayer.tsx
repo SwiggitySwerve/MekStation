@@ -8,10 +8,9 @@ import type { IArrivalPick } from '../ArrivalOrders';
 
 import { MapHexTab } from './MapHexTab';
 import {
-  overlayHexCenter,
+  overlayHexPath,
   useOverlayTabletopProjection,
 } from './Overlays.tabletopAnchor';
-import { hexPath } from './renderHelpers';
 
 export function ArrivalHexLayer({
   arrival,
@@ -25,7 +24,6 @@ export function ArrivalHexLayer({
   return (
     <g data-testid="arrival-hex-layer" pointerEvents="none">
       {picking?.hexes.map((hex) => {
-        const { x, y } = overlayHexCenter(projection, hex);
         return (
           <path
             key={`${hex.q},${hex.r}`}
@@ -33,7 +31,11 @@ export function ArrivalHexLayer({
             data-map-key="arrival-hex"
             // Almost every hex may take a pick from outside: it is outlined,
             // and its ground stays as it is.
-            d={hexPath(x, y, HEX_SIZE * (picking.outside ? 0.8 : 0.92))}
+            d={overlayHexPath(
+              projection,
+              hex,
+              HEX_SIZE * (picking.outside ? 0.8 : 0.92),
+            )}
             fill={picking.outside ? 'none' : MAP_ARRIVAL_PAINT.fill}
             fillOpacity={0.35}
             stroke={

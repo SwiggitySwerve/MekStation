@@ -3,7 +3,12 @@
  * width. Wide screens add only the full unit name and a reachable Pass.
  */
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  within as insideOf,
+} from '@testing-library/react';
 import React from 'react';
 
 import { createDemoSession } from '@/__fixtures__/gameplay';
@@ -16,12 +21,15 @@ import {
   TokenUnitType,
 } from '@/types/gameplay';
 import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
+import { hexagonOf } from '@/utils/gameplay/boardShape';
 import { createAttackResolvedEvent } from '@/utils/gameplay/gameEvents';
 
 import type { IGameplayLayoutViewProps } from '../../GameplayLayout.render';
 import type { IBattleSurface } from '../BattleSurface';
 import type { IBattlePanels } from '../useBattlePanels';
 
+import { makeToken } from '../../HexMapDisplay/__tests__/mapFixtures.test-helpers';
+import { HexMapDisplay } from '../../HexMapDisplay/HexMapDisplay';
 import { movementDecision } from '../../MovementIntentComposer/movementDecision';
 import { visibleVolley } from '../../turnSequence/TurnReadout';
 import { BattleControls, RoundRoster } from '../BattleControls';
@@ -158,6 +166,48 @@ it.each([false])(
     expect(show).toHaveBeenCalledWith('roster', status);
   },
 );
+
+it('offers the targeting layers in 3D, which has no terrain layers', () => {
+  const base = view();
+  const battle = {
+    ...base,
+    controls: {
+      ...base.controls,
+      view3d: { ...base.controls.view3d, active: true },
+    },
+  };
+  within(
+    false,
+    <BattleTopControls view={battle} panel={null} show={jest.fn()} />,
+  );
+  expect(screen.getByTestId('compact-map')).toBeInTheDocument();
+  expect(screen.getByTestId('compact-targeting')).toBeInTheDocument();
+  expect(screen.queryByTestId('compact-terrain')).toBeNull();
+});
+
+it('puts the targeting layers that 3D draws in their group', () => {
+  const map = render(<div />).container;
+  render(
+    <BattleSurface.Provider
+      value={{ ...surface(false), map, mapSection: 'Targeting' }}
+    >
+      <HexMapDisplay
+        size={hexagonOf(2)}
+        tokens={[makeToken({ unitId: 'seen', sensorRange: 6 })]}
+        selectedHex={null}
+        view3dToggle={{ pressed: true, onToggle: jest.fn() }}
+        boardOverride={() => <div />}
+      />
+    </BattleSurface.Provider>,
+  );
+  const arcs = insideOf(map).getByTestId('overlay-toggle-arcs');
+  expect(arcs).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(arcs);
+  expect(arcs).toHaveAttribute('aria-pressed', 'false');
+  expect(insideOf(map).getByTestId('overlay-toggle-los')).toBeInTheDocument();
+  expect(insideOf(map).queryByTestId('overlay-toggle-sensors')).toBeNull();
+  expect(insideOf(map).queryByTestId('overlay-toggle-cover')).toBeNull();
+});
 
 it('keeps the map focus target on the board when layer controls move into the menu', () => {
   const tools = render(<div />).container;

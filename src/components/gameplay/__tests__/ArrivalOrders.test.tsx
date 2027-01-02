@@ -96,7 +96,7 @@ function Battle({
   return (
     <>
       <ArrivalOrders arrival={arrival} onPick={onPick} />
-      <ArrivalPickPrompt arrival={arrival} marked />
+      <ArrivalPickPrompt arrival={arrival} />
       <button onClick={() => onHexClick?.(OWN)}>own edge</button>
       <button onClick={() => onHexClick?.(FAR)}>middle</button>
       <svg>

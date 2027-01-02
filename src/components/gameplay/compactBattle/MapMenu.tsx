@@ -269,14 +269,13 @@ export function MapMenuProvider({
   } | null>(null);
   const [orders, setOrders] = useState<HTMLDivElement | null>(null);
   const root = useRef<HTMLDivElement | null>(null);
-  // The menu belongs to one activation, and to a board that can be seen.
+  // The menu belongs to one activation.
   const moment = [session.id, turn, phase, queue.activeUnitId].join('/');
   const request =
     shown &&
     // A name being typed outlasts another unit's turn.
     (shown.moment === moment || shown.naming) &&
-    !view.serverBattle?.paused &&
-    !view.controls.view3d.active
+    !view.serverBattle?.paused
       ? shown.request
       : null;
   const naming = request !== null && shown?.naming === true;
@@ -306,7 +305,9 @@ export function MapMenuProvider({
       const held = document.activeElement;
       if (!held || held === document.body)
         document
-          .querySelector<SVGSVGElement>('[data-testid="hex-grid"]')
+          .querySelector<HTMLElement | SVGSVGElement>(
+            '[data-testid="battle-view-3d"], [data-testid="hex-grid"]:not([aria-hidden])',
+          )
           ?.focus({ preventScroll: true });
     });
   }, []);

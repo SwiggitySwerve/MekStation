@@ -11,7 +11,11 @@ import {
   type IUnitToken,
 } from '@/types/gameplay';
 
-import { LONG_PRESS_MS, useMapMenuTrigger } from '../useMapMenuTrigger';
+import {
+  LONG_PRESS_MS,
+  type MapPick,
+  useMapMenuTrigger,
+} from '../useMapMenuTrigger';
 import { installTestPointerEvent } from './pointerEvent.test-helpers';
 
 installTestPointerEvent();
@@ -225,5 +229,94 @@ describe('keyboard', () => {
     const { open, hex } = setup();
     expect(fireEvent.keyDown(hex('0,0'), { key: 'ContextMenu' })).toBe(true);
     expect(open).not.toHaveBeenCalled();
+  });
+});
+
+describe('on the one canvas of the 3D view', () => {
+  function canvas() {
+    const open = jest.fn();
+    const pickRef: React.RefObject<MapPick | null> = {
+      current: (x) => (x < 100 ? { hex: B, unitId: 'friend' } : null),
+    };
+    const tokens = [token('friend', B), token('foe', B)];
+    function Host(): React.ReactElement {
+      const trigger = useMapMenuTrigger({
+        tokens,
+        cursorHex: null,
+        onMapMenu: open,
+        pick: pickRef,
+      });
+      return (
+        <div {...trigger}>
+          <canvas data-testid="canvas" />
+          <button>Rotate</button>
+        </div>
+      );
+    }
+    render(<Host />);
+    return { open, at: screen.getByTestId('canvas') };
+  }
+  const mouse = { button: 2, pointerType: 'mouse' };
+
+  // Linux and macOS send the menu event as the button goes down, Windows as it
+  // comes up.
+  it.each(['down', 'up'] as const)(
+    'opens once for the unit under a right click, with the menu event at %s',
+    (when) => {
+      const { open, at } = canvas();
+      const place = { clientX: 40, clientY: 50 };
+      fireEvent.pointerDown(at, { ...mouse, ...place });
+      if (when === 'down') {
+        expect(fireEvent.contextMenu(at, place)).toBe(false);
+        expect(open).not.toHaveBeenCalled();
+      }
+      fireEvent.pointerUp(at, { ...mouse, ...place });
+      if (when === 'up') expect(fireEvent.contextMenu(at, place)).toBe(false);
+      expect(open.mock.calls).toEqual([
+        [
+          {
+            hex: B,
+            unitId: 'friend',
+            unitIds: ['foe', 'friend'],
+            x: 40,
+            y: 50,
+          },
+        ],
+      ]);
+    },
+  );
+
+  it('stays shut after the right button slid the board', () => {
+    const { open, at } = canvas();
+    fireEvent.pointerDown(at, { ...mouse, clientX: 40, clientY: 50 });
+    fireEvent.pointerMove(at, { ...mouse, clientX: 60, clientY: 50 });
+    fireEvent.pointerUp(at, { ...mouse, clientX: 40, clientY: 50 });
+    fireEvent.contextMenu(at, { clientX: 40, clientY: 50 });
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('opens by a long press on the board, not beside it or on a button', () => {
+    jest.useFakeTimers();
+    const { open, at } = canvas();
+    const press = (on: Element, clientX: number) => {
+      fireEvent.pointerDown(on, {
+        pointerType: 'touch',
+        isPrimary: true,
+        clientX,
+        clientY: 9,
+      });
+      act(() => void jest.advanceTimersByTime(LONG_PRESS_MS));
+      fireEvent.pointerUp(on, {
+        pointerType: 'touch',
+        isPrimary: true,
+        clientX,
+        clientY: 9,
+      });
+    };
+    press(at, 200);
+    press(screen.getByRole('button', { name: 'Rotate' }), 40);
+    expect(open).not.toHaveBeenCalled();
+    press(at, 40);
+    expect(reported(open)).toEqual(['friend']);
   });
 });
