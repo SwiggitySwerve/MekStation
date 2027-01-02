@@ -1249,21 +1249,40 @@
   }
 }
 
-/* When the preview is docked below the editor, put notices just inside
-   the scrolling workspace, clear of the section bar and model controls. */
+/* The docked model leaves no safe corner for a notification. Reserve the
+   top of the split only while a notice is present, outside the scroll area. */
 @media (max-width: 1023px) {
-  .workspaceScroll {
-    anchor-name: --unit-workspace;
+  :global(body):has(
+    .workbench :global([data-testid='customizer-model-panel'])
+  ) {
+    --model-notice-height: min(4.25rem, 18dvh);
+  }
+
+  :global(body):has(:global([data-testid='toast-container']))
+    .workbench:has(:global([data-testid='customizer-model-panel']))
+    .workspaceScroll {
+    margin-top: var(--model-notice-height);
+  }
+
+  @media (min-width: 35rem) and (max-height: 31.25rem) {
+    :global(body):has(:global([data-testid='toast-container']))
+      .workbench
+      :global([data-testid='customizer-model-panel']) {
+      margin-top: var(--model-notice-height);
+    }
   }
 
   :global(body):has(.workbench :global([data-testid='customizer-model-panel']))
     :global([data-testid='toast-container']) {
     position-anchor: --unit-workspace;
     top: calc(10rem + env(safe-area-inset-top, 0px));
-    top: calc(anchor(top, 10rem) + 8px);
+    top: anchor(top, 10rem);
     bottom: auto;
-    max-height: 25dvh;
+    max-height: var(--model-notice-height);
+    width: calc(100vw - 24px);
+    max-width: 26rem;
     overflow-y: auto;
+    pointer-events: auto;
   }
 }
 /* Every occupied slot shows its category or system-family hue twice: a 4px

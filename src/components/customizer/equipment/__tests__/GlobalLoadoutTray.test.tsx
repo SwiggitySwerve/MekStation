@@ -15,6 +15,7 @@ import {
   LoadoutEquipmentItem,
 } from '@/components/customizer/equipment/GlobalLoadoutTray';
 import { GlobalLoadoutTrayContextMenu } from '@/components/customizer/equipment/GlobalLoadoutTrayContextMenu';
+import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
 import { MechLocation } from '@/types/construction';
 import { EquipmentCategory } from '@/types/equipment';
 
@@ -233,7 +234,8 @@ describe('GlobalLoadoutTray', () => {
     );
   });
 
-  it('should accept onUnassignEquipment prop', () => {
+  // @spec src/components/ui/UI.RULES.md
+  it('shows the selected equipment and sizes its placement controls for mouse and touch', () => {
     const allocated = createEquipment({
       instanceId: 'allocated-1',
       name: 'Allocated Laser',
@@ -254,6 +256,14 @@ describe('GlobalLoadoutTray', () => {
     expect(
       screen.getAllByText('Allocated Laser').length,
     ).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('Allocated Laser', { exact: true })).toHaveClass(
+      'text-sm',
+    );
+    for (const name of ['Cancel selection', 'Unassign Selected Equipment']) {
+      expect(screen.getByRole('button', { name })).toHaveClass(
+        ...CONTROL_HEIGHT.split(' '),
+      );
+    }
   });
 
   it('should group equipment by category', () => {

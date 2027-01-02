@@ -1,12 +1,13 @@
-/* Live model panel. Below 1024px it docks under the workspace and can be
-   collapsed to its header; at 1024px and up it is a column beside the
-   workspace. It never overlays editor controls. */
+/* Live model panel. In portrait it docks below the workspace. Wide windows
+   and short landscape phones use two independently scrolling columns so a
+   44px input and the rotation controls both have room. */
 
 .closed {
   display: contents;
 }
 
 .split {
+  anchor-name: --unit-workspace;
   display: flex;
   min-height: 0;
   min-width: 0;
@@ -131,7 +132,7 @@
 .stage {
   position: relative;
   display: flex;
-  height: clamp(7.75rem, 19dvh, 12rem);
+  height: clamp(7.75rem, 17dvh, 12rem);
   min-width: 0;
   align-items: center;
   justify-content: center;
@@ -203,7 +204,7 @@
   display: none;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1024px), (min-width: 35rem) and (max-height: 31.25rem) {
   .creditToggle,
   .creditDock {
     display: none;
@@ -303,7 +304,7 @@
 /* Short phones need the last row even when the draft name wraps. */
 @media (max-width: 1023px) and (max-height: 700px) {
   .panel {
-    max-height: 62%;
+    max-height: 68%;
   }
 }
 
@@ -311,13 +312,13 @@
   max-height: none;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 1024px), (min-width: 35rem) and (max-height: 31.25rem) {
   .split {
     flex-direction: row;
   }
 
   .panel {
-    width: 20rem;
+    width: min(20rem, 50vw);
     max-height: none;
     border-top: 0;
     border-left: 1px solid var(--edge-box);
@@ -339,6 +340,6 @@
   }
 
   .stage {
-    height: 320px;
+    height: min(20rem, 60dvh);
   }
 }

@@ -67,10 +67,11 @@ function WeightDot({ id }: { id: TonnageSegmentId }): React.ReactElement {
 /**
  * One weight in the summary strip. Phones set the weights in a two-column
  * grid with each value pushed to its cell's right edge, so the values line up
- * instead of wrapping into ragged pairs; wider screens keep one inline row.
+ * instead of wrapping into ragged pairs. Use the space left beside a model
+ * or Loadout rail to decide when the subtotal can sit alongside them.
  */
-const WEIGHT_ITEM = `${cs.layout.statRow} flex-shrink-0 max-sm:min-w-0`;
-const WEIGHT_VALUE = `${cs.text.value} tabular-nums max-sm:ml-auto`;
+const WEIGHT_ITEM = `${cs.layout.statRow} min-w-0 shrink-0`;
+const WEIGHT_VALUE = `${cs.text.value} ml-auto tabular-nums`;
 
 // =============================================================================
 // Types
@@ -328,9 +329,9 @@ export function StructureTab({
 
   return (
     <div className={`${cs.layout.tabContent} ${className}`}>
-      <div className={cs.panel.summary}>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-          <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:flex sm:flex-wrap sm:items-center">
+      <div className={`${cs.panel.summary} @container`}>
+        <div className="flex flex-col gap-2 @[36rem]:flex-row @[36rem]:items-center @[36rem]:justify-between @[36rem]:gap-6">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm @[28rem]:flex @[28rem]:flex-wrap @[28rem]:items-center @[28rem]:gap-x-6">
             {weightRows.map(([id, label, tons]) => (
               <div key={id} className={WEIGHT_ITEM}>
                 <WeightDot id={id} />
@@ -340,7 +341,7 @@ export function StructureTab({
             ))}
           </div>
           <div
-            className={`${cs.layout.statRow} border-edge-box border-t pt-2 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4`}
+            className={`${cs.layout.statRow} border-edge-box flex-wrap gap-y-0 border-t pt-2 @[36rem]:shrink-0 @[36rem]:flex-col @[36rem]:items-end @[36rem]:border-t-0 @[36rem]:border-l @[36rem]:pt-0 @[36rem]:pl-4`}
             data-testid="structure-subtotal"
             title="Chassis, systems and armor only. Equipment weight is counted in the header total."
           >

@@ -3,6 +3,7 @@ import React from 'react';
 
 import { StructureTab } from '@/components/customizer/tabs/StructureTab';
 import { disabledButtonClasses } from '@/components/ui/Button';
+import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
 import { useUnitStore } from '@/stores/useUnitStore';
 
 // Mock dependencies
@@ -110,6 +111,19 @@ describe('StructureTab', () => {
     expect(subtotal).not.toHaveTextContent(/ of /);
   });
 
+  // @spec src/components/ui/UI.RULES.md
+  it('sizes the OmniMech automatic heat sink button for mouse and touch', () => {
+    (useUnitStore as jest.Mock).mockImplementation((selector) =>
+      selector({ ...mockStoreValues, isOmni: true, baseChassisHeatSinks: -1 }),
+    );
+    render(<StructureTab />);
+    const auto = screen.getByRole('button', {
+      name: 'Use automatic base chassis heat sinks',
+    });
+    expect(auto).toHaveClass(...CONTROL_HEIGHT.split(' '));
+    expect(auto).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('marks each strip weight with its Overview tonnage-bar colour', () => {
     const { container } = render(<StructureTab />);
 
@@ -149,7 +163,7 @@ describe('StructureTab', () => {
     const heading = screen.getByRole('heading', { name: 'Cooling' });
     const stats = screen.getByTestId('structure-heat-sink-stats');
     expect(heading.parentElement).toContainElement(stats);
-    expect(stats).toHaveTextContent(/22\s*dissipation/);
+    expect(stats).toHaveTextContent(/Dissipates\s*22\s*heat/);
     // Two lines: where the heat sinks sit, then what they weigh.
     const lines = Array.from(
       screen

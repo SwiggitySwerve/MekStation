@@ -89,40 +89,164 @@ test('the customizer model panel tracks rotation, edits, collapse and narrow scr
   expect(failures).toEqual([]);
 });
 
-// @spec docs/miniature-weapon-mounts.md
-test('a phone load notice leaves the open model and rotation accessible @customizer', async ({
+test.describe('touch model editing', () => {
+  test.use({ hasTouch: true, isMobile: true });
+  // @spec docs/miniature-weapon-mounts.md
+  test('a phone load notice leaves the open model and rotation accessible @customizer', async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => {
+      localStorage.setItem('mekstation:customizer-model-open', 'true');
+    });
+    await loadStock(page, 'Archangel C-ANG-OA', 'C-ANG-OA Dominus');
+    const panel = page.getByTestId('customizer-model-panel');
+    const notice = page.getByTestId('toast-container');
+    await expect(panel).toBeVisible();
+    await expect(notice).toContainText('Archangel C-ANG-OA Dominus');
+    const bounds = await panel.boundingBox();
+    const alert = await notice.boundingBox();
+    const bar = await page.getByTestId('customizer-section-bar').boundingBox();
+    if (!bounds || !alert || !bar)
+      throw new Error('Missing panel, alert or section bar');
+    await page.screenshot({ path: info.outputPath('phone-model-loading.png') });
+    expect(alert.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+    expect(alert.y + alert.height).toBeLessThanOrEqual(bounds.y);
+    const firstWeight = page.locator('[data-weight-dot="engine"]');
+    const weight = await firstWeight.boundingBox();
+    if (!weight) throw new Error('Missing engine weight');
+    expect(alert.y + alert.height).toBeLessThanOrEqual(weight.y);
+    const fix = page.getByRole('button', { name: 'Go to Cooling' });
+    const fixBox = await fix.boundingBox();
+    if (!fixBox) throw new Error('Missing Cooling shortcut');
+    expect(fixBox.y).toBeGreaterThanOrEqual(alert.y + alert.height);
+    expect(fixBox.height).toBeGreaterThanOrEqual(44);
+    await expect(notice).toBeHidden();
+    const tonnage = page.getByRole('spinbutton', {
+      name: 'Tonnage',
+      exact: true,
+    });
+    await expect(tonnage).toBeInViewport({ ratio: 1 });
+    await tonnage.focus();
+    const field = await tonnage.boundingBox();
+    const settled = await panel.boundingBox();
+    if (!field || !settled) throw new Error('Missing tonnage or panel');
+    expect(field.y + field.height).toBeLessThanOrEqual(settled.y);
+    await expect(
+      panel.getByRole('slider', { name: 'Model Angle' }),
+    ).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: info.outputPath('phone-model-editing.png') });
+    await expect(fix).toBeInViewport({ ratio: 1 });
+    await fix.tap();
+    const count = page.locator('#heat-sink-count');
+    await expect(count).toBeFocused();
+    await expect(count).toBeInViewport({ ratio: 1 });
+    await expect(panel).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: info.outputPath('phone-model-cooling.png') });
+  });
+
+  // @spec src/components/gameplay/miniatureWorkshop/RULES.md
+  test('landscape editing keeps the active field and model controls reachable @customizer', async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() =>
+      localStorage.setItem('mekstation:customizer-model-open', 'true'),
+    );
+    await loadStock(page);
+    const panel = page.getByTestId('customizer-model-panel');
+    const field = page.getByRole('spinbutton', {
+      name: 'Tonnage',
+      exact: true,
+    });
+    await page.setViewportSize({ width: 568, height: 320 });
+    const toast = page.getByTestId('toast-container');
+    await expect(toast).toContainText('Atlas AS7-D');
+    const alert = await toast.boundingBox();
+    if (!alert) throw new Error('Missing load message');
+    for (const column of [page.getByTestId('customizer-workspace'), panel]) {
+      const region = await column.boundingBox();
+      if (!region) throw new Error('Missing editor or model');
+      expect(region.y).toBeGreaterThanOrEqual(alert.y + alert.height);
+      expect(region.height).toBeGreaterThanOrEqual(44);
+    }
+    await expect(toast).toBeHidden();
+    await field.scrollIntoViewIfNeeded();
+    await field.focus();
+    await expect(field).toBeInViewport({ ratio: 1 });
+    const turn = panel.getByRole('button', { name: 'Rotate Right' });
+    await turn.scrollIntoViewIfNeeded();
+    await expect(turn).toBeInViewport({ ratio: 1 });
+    await turn.tap();
+    await expect(panel.getByRole('slider')).toHaveValue('173');
+    await expect(field).toBeInViewport({ ratio: 1 });
+    expect(
+      await panel.evaluate((el) => el.scrollWidth - el.clientWidth),
+    ).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: info.outputPath('landscape-live-edit.png') });
+  });
+});
+
+// @spec src/components/gameplay/miniatureWorkshop/RULES.md
+test('the model leaves weight labels legible across workspace widths @customizer', async ({
   page,
 }, info) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.addInitScript(() => {
-    localStorage.setItem('mekstation:customizer-model-open', 'true');
-  });
+  await page.setViewportSize({ width: 1440, height: 900 });
   await loadStock(page, 'Archangel C-ANG-OA', 'C-ANG-OA Dominus');
+  await page.getByTestId('customizer-model-toggle').click();
   const panel = page.getByTestId('customizer-model-panel');
-  const notice = page.getByTestId('toast-container');
-  await expect(panel).toBeVisible();
-  await expect(notice).toContainText('Archangel C-ANG-OA Dominus');
-  const bounds = await panel.boundingBox();
-  const alert = await notice.boundingBox();
-  const bar = await page.getByTestId('customizer-section-bar').boundingBox();
-  if (!bounds || !alert || !bar)
-    throw new Error('Missing panel, alert or section bar');
-  await page.screenshot({ path: info.outputPath('phone-model-loading.png') });
-  expect(alert.y).toBeGreaterThanOrEqual(bar.y + bar.height);
-  expect(alert.y + alert.height).toBeLessThanOrEqual(bounds.y);
-  await expect(notice).toBeHidden();
-  const tonnage = page.getByRole('spinbutton', {
-    name: 'Tonnage',
-    exact: true,
+  await expect(panel.locator('svg[data-miniature-asset]')).toBeVisible({
+    timeout: 30000,
   });
-  await expect(tonnage).toBeInViewport({ ratio: 1 });
-  await tonnage.focus();
-  const field = await tonnage.boundingBox();
-  const settled = await panel.boundingBox();
-  if (!field || !settled) throw new Error('Missing tonnage or panel');
-  expect(field.y + field.height).toBeLessThanOrEqual(settled.y);
+  const subtotal = page.getByTestId('structure-subtotal');
+  const caption = subtotal.getByText('Structure, Systems & Armor:');
+  const lines = await caption.evaluate(
+    (el) =>
+      el.getBoundingClientRect().height /
+      parseFloat(getComputedStyle(el).lineHeight),
+  );
+  expect(lines).toBeLessThanOrEqual(1.1);
+  const notice = page.getByTestId('tab-issue-notice');
   await expect(
-    panel.getByRole('slider', { name: 'Model Angle' }),
-  ).toBeInViewport({ ratio: 1 });
-  await page.screenshot({ path: info.outputPath('phone-model-editing.png') });
+    notice.getByRole('button', { name: 'Go to Cooling' }),
+  ).toBeVisible();
+  const summary = notice.getByTestId('tab-issue-notice-summary');
+  await expect(summary).toContainText('Runs Hot');
+  expect(
+    await summary.evaluate((el) => el.getBoundingClientRect().width),
+  ).toBeLessThanOrEqual(1);
+  const toggle = page.getByTestId('customizer-model-toggle');
+  await toggle.click();
+  await expect(panel).toHaveCount(0);
+  await expect(summary).toContainText('Runs Hot');
+  expect(
+    await summary.evaluate((el) => el.getBoundingClientRect().width),
+  ).toBeGreaterThan(1);
+  await toggle.click();
+  await expect(panel).toBeVisible();
+  for (const [width, height] of [
+    [1440, 900],
+    [1280, 800],
+    [1024, 768],
+    [820, 930],
+    [568, 320],
+    [320, 640],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const workspace = page.getByTestId('customizer-workspace');
+    await expect(workspace).toBeInViewport();
+    await expect
+      .poll(() => workspace.evaluate((el) => el.scrollWidth - el.clientWidth))
+      .toBeLessThanOrEqual(1);
+    const field = page.getByRole('spinbutton', {
+      name: 'Tonnage',
+      exact: true,
+    });
+    await field.scrollIntoViewIfNeeded();
+    await field.focus();
+    await expect(field).toBeInViewport({ ratio: 1 });
+    await page.screenshot({
+      path: info.outputPath('model-workspace-' + width + '.png'),
+    });
+  }
 });

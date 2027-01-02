@@ -16,6 +16,7 @@ import {
   BUILD_STATUS_KIND_TEXT_CLASS,
   BuildStateIcon,
 } from './BuildStatusLabel';
+import { buildStatusCountText } from './buildStatusSummary';
 import { focusIssueTarget, type IssueTarget } from './tabIssueTargets';
 
 /** A quiet in-sentence link: dotted underline, solid on hover or focus. */
@@ -54,8 +55,10 @@ interface TabIssueNoticeProps {
   /** Opens the build status panel. */
   readonly onShowAll: () => void;
   readonly className?: string;
-  /** Issue already named in full by the phone status row. */
+  /** Issue already named in full by the status row. */
   readonly statusRowIssue?: string;
+  /** Keep the remedy in reach while a live model shares the workspace. */
+  readonly compact?: boolean;
 }
 
 export function TabIssueNotice({
@@ -63,23 +66,33 @@ export function TabIssueNotice({
   onShowAll,
   className = '',
   statusRowIssue,
+  compact = false,
 }: TabIssueNoticeProps): React.ReactElement {
-  const repeatedOnPhone =
-    statusRowIssue && notice.summary === `1 warning: ${statusRowIssue}`;
+  const repeated =
+    statusRowIssue &&
+    notice.summary ===
+      `${buildStatusCountText('warning', 1)}: ${statusRowIssue}`;
+  const remedy = compact && repeated && notice.hint && notice.hintTarget;
   return (
     <section
       aria-label="Issues on this tab"
       data-testid="tab-issue-notice"
       data-severity={notice.severity}
-      className={`bg-surface-base border-edge-box flex shrink-0 flex-wrap items-center gap-x-3 border-b py-1 pr-1 pl-3 sm:pl-4 ${repeatedOnPhone ? 'max-sm:hidden' : ''} ${className}`}
+      className={`bg-surface-base border-edge-box flex shrink-0 flex-wrap items-center gap-x-3 border-b pr-1 pl-3 sm:pl-4 ${remedy ? '' : 'py-1'} ${repeated && !remedy ? 'max-sm:hidden' : ''} ${className}`}
     >
-      <p className="flex min-w-0 flex-1 basis-60 items-start gap-2 text-sm leading-5">
+      <p
+        className={`flex min-w-0 flex-1 gap-2 text-sm leading-5 ${remedy ? 'items-center' : 'basis-60 items-start'}`}
+      >
         <span className="mt-0.5 flex shrink-0">
           <BuildStateIcon state={notice.severity} />
         </span>
         <span className="min-w-0">
           <span
-            className={`${BUILD_STATUS_KIND_TEXT_CLASS[notice.severity]} font-normal max-sm:line-clamp-2`}
+            className={
+              remedy
+                ? 'sr-only'
+                : `${BUILD_STATUS_KIND_TEXT_CLASS[notice.severity]} font-normal max-sm:line-clamp-2`
+            }
             role="note"
             title={notice.summary}
             data-testid="tab-issue-notice-summary"
@@ -91,8 +104,15 @@ export function TabIssueNotice({
               className="text-text-theme-secondary"
               data-testid="tab-issue-notice-hint"
             >
-              {' \u2014 '}
-              <HintText hint={notice.hint} target={notice.hintTarget} />
+              {!remedy && ' \u2014 '}
+              <HintText
+                hint={
+                  remedy
+                    ? notice.hint.charAt(0).toUpperCase() + notice.hint.slice(1)
+                    : notice.hint
+                }
+                target={notice.hintTarget}
+              />
             </span>
           )}
         </span>
@@ -100,7 +120,7 @@ export function TabIssueNotice({
       <button
         type="button"
         onClick={onShowAll}
-        className="text-text-theme-primary hover:border-border-theme-strong hover:bg-surface-raised focus-visible:ring-accent rounded-control inline-flex min-h-11 shrink-0 items-center border border-transparent bg-transparent !px-2 text-sm font-normal underline underline-offset-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        className={`text-text-theme-primary hover:border-border-theme-strong hover:bg-surface-raised focus-visible:ring-accent rounded-control inline-flex min-h-11 shrink-0 items-center border border-transparent bg-transparent !px-2 text-sm font-normal underline underline-offset-2 transition-colors focus-visible:ring-2 focus-visible:outline-none ${remedy ? 'max-sm:hidden' : ''}`}
       >
         Show All Issues
       </button>

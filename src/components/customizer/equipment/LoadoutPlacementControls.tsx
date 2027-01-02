@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { CONTROL_HEIGHT } from '@/components/ui/controlSize';
 import { Select } from '@/components/ui/Input';
 import { MechLocation } from '@/types/construction';
 
@@ -65,7 +66,7 @@ export function LoadoutPlacementControls({
           type="button"
           aria-label="Cancel selection"
           onClick={onCancel}
-          className="text-text-theme-secondary hover:bg-surface-base focus-visible:outline-text-theme-primary rounded-control min-h-11 min-w-11 px-1 text-sm focus-visible:outline-2"
+          className={`${CONTROL_HEIGHT} text-text-theme-secondary hover:bg-surface-base focus-visible:outline-text-theme-primary rounded-control min-w-11 px-1 text-sm focus-visible:outline-2`}
         >
           Cancel
         </button>
@@ -75,7 +76,7 @@ export function LoadoutPlacementControls({
           type="button"
           disabled={fixed}
           onClick={() => onUnassign(item.instanceId)}
-          className="border-edge-press text-accent focus-visible:outline-text-theme-primary hover:bg-surface-base rounded-control mt-1 min-h-11 w-full border text-sm focus-visible:outline-2 disabled:opacity-40"
+          className={`${CONTROL_HEIGHT} border-edge-press text-accent focus-visible:outline-text-theme-primary hover:bg-surface-base rounded-control mt-1 w-full border text-sm focus-visible:outline-2 disabled:opacity-40`}
         >
           Unassign Selected Equipment
         </button>

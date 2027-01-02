@@ -92,6 +92,52 @@ describe('TabIssueNotice', () => {
     expect(screen.queryByTestId('tab-issue-notice-target')).toBeNull();
   });
 
+  // @spec src/components/gameplay/miniatureWorkshop/RULES.md
+  it('keeps the Cooling remedy without repeating the model editor status', () => {
+    const onShowAll = jest.fn();
+    render(
+      <TabIssueNotice
+        notice={{
+          severity: 'warning',
+          summary: '1 warning: Runs Hot',
+          hint: 'add heat sinks in Cooling',
+          hintTarget: { text: 'Cooling', id: COOLING_CARD_ID },
+        }}
+        statusRowIssue="Runs Hot"
+        onShowAll={onShowAll}
+        compact
+      />,
+    );
+    const notice = screen.getByTestId('tab-issue-notice');
+    expect(notice).not.toHaveClass('max-sm:hidden');
+    expect(screen.getByTestId('tab-issue-notice-summary')).toHaveClass(
+      'sr-only',
+    );
+    expect(screen.getByTestId('tab-issue-notice-hint')).toHaveTextContent(
+      /^Add heat sinks in Cooling$/,
+    );
+    expect(screen.getByRole('button', { name: 'Go to Cooling' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Show All Issues' }));
+    expect(onShowAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a different warning visible in the compact model editor', () => {
+    render(
+      <TabIssueNotice
+        notice={{
+          severity: 'warning',
+          summary: '1 warning: Unplaced equipment',
+        }}
+        statusRowIssue="Runs Hot"
+        onShowAll={jest.fn()}
+        compact
+      />,
+    );
+    const text = screen.getByTestId('tab-issue-notice-summary');
+    expect(text).not.toHaveClass('sr-only');
+    expect(text).toHaveTextContent('1 warning: Unplaced equipment');
+  });
+
   it('omits the fix when the tab has several issues', () => {
     render(
       <TabIssueNotice
