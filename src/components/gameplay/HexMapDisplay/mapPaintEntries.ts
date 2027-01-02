@@ -16,6 +16,7 @@ import {
   MAP_SIGHT_PAINT,
   MAP_SMOKE_PAINT,
   MAP_TOLD_PAINT,
+  MAP_TUNNEL_PAINT,
   type IMapPaint,
   type MapFillStrengths,
 } from '@/constants/mapOverlays';
@@ -169,6 +170,18 @@ export function mapKeyEntries(
       label: 'Minefield',
       fill: MAP_MINE_PAINT.fill,
       icon: 'mine',
+    },
+    {
+      id: 'tunnel',
+      label: 'Tunnel Entrance',
+      fill: MAP_TUNNEL_PAINT.edge,
+      icon: 'tunnel',
+    },
+    {
+      id: 'tunnel-exit',
+      label: 'Tunnel Exit, Round a Unit Comes Up',
+      fill: MAP_TUNNEL_PAINT.edge,
+      icon: 'tunnel-out',
     },
     {
       id: 'artillery',

@@ -33,6 +33,10 @@ export interface IOutsidePick {
   readonly unitId: string;
   readonly name: string;
   readonly hexes: readonly IHexCoordinate[];
+  /** What to say over the map, in place of the plain request. */
+  readonly prompt?: string;
+  /** The hex to bring into view, anew with each new object. */
+  readonly show?: IHexCoordinate;
   readonly place: (hex: IHexCoordinate) => void;
   readonly cancel: () => void;
 }
@@ -48,6 +52,8 @@ export interface IArrivalPick {
     readonly hexes: readonly IHexCoordinate[];
     /** The hex is not asked for an arriving unit (`IOutsidePick`). */
     readonly outside?: true;
+    readonly prompt?: string;
+    readonly show?: IHexCoordinate;
   };
   readonly pick: (unitId: string | null) => void;
   readonly clear: (unitId: string) => void;
@@ -125,6 +131,8 @@ export function useArrivalPick({
             name: outside.name,
             hexes: outside.hexes,
             outside: true as const,
+            ...(outside.prompt && { prompt: outside.prompt }),
+            ...(outside.show && { show: outside.show }),
           }
         : order &&
           grid && {
@@ -245,7 +253,7 @@ export function ArrivalPickPrompt({
         {picking.hexes.length === 0
           ? `No hex at your edge suits ${picking.name}.`
           : picking.outside
-            ? `Choose a hex for ${picking.name}. ${marked ? 'Outlined hexes can take it.' : 'The flat map marks them.'}`
+            ? `${picking.prompt ?? `Choose a hex for ${picking.name}.`} ${marked ? 'Outlined hexes can take it.' : 'The flat map marks them.'}`
             : marked
               ? `Choose a marked hex for ${picking.name}.`
               : `Choose a hex at your edge for ${picking.name}. The flat map marks them.`}

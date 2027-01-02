@@ -376,7 +376,8 @@ export function BattleTopControls({
           data-battle-panel={expanded ? panel : undefined}
           data-map-label-inset
         >
-          {view.controls.arrival && (
+          {/* The phone's order menu covers it, and asks for the hex itself. */}
+          {view.controls.arrival && panel !== 'equipment' && (
             <ArrivalPickPrompt
               arrival={view.controls.arrival}
               marked={!view.controls.view3d.active}

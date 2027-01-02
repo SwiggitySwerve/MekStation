@@ -129,7 +129,10 @@ export function GameplayActionDockSlot({
         aria-label="Tactical action dock"
       >
         {composerDockContext?.active && (
-          <MovementIntentComposer context={composerDockContext} />
+          <MovementIntentComposer
+            context={composerDockContext}
+            onAction={onAction}
+          />
         )}
         {flightOrders}
         {takeOffOrder}

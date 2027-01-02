@@ -16,6 +16,7 @@ import type { IForce } from '@/types/campaign/Force';
 import type { IContract } from '@/types/campaign/Mission';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { IMapConfiguration } from '@/types/encounter';
+import type { MissionHostChoices } from '@/types/multiplayer/Protocol';
 
 import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
 import {
@@ -964,8 +965,11 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     const shown = () =>
       jest.mocked(DeploymentZonePreview).mock.lastCall?.[0].board;
     const drawn = () =>
-      waitFor(() =>
-        expect(screen.queryByText('Drawing the map')).not.toBeInTheDocument(),
+      waitFor(
+        () =>
+          expect(screen.queryByText('Drawing the map')).not.toBeInTheDocument(),
+        // The largest map, with a town, takes over a second on a busy machine.
+        { timeout: 10_000 },
       );
     const open = async () => {
       let page!: ReturnType<typeof render>;
@@ -1001,15 +1005,18 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
       const campaign = await host(battle);
       mockGetCampaign.mockReturnValue({ ...campaign, coopSession: undefined });
     };
-    const guest = async (battle: Partial<IContractBattle> = {}) => {
-      const campaign = await host(battle);
+    const guest = async (
+      battle: Partial<IContractBattle> = {},
+      systemId?: string,
+    ) => {
+      const campaign = await host(battle, systemId);
       mockGetCampaign.mockReturnValue({
         ...campaign,
         coopSession: createGuestCoopSession('match-launch-1', 'ABC234'),
       });
     };
     /** What the page of the host tells the guest's. */
-    const hostPicks = (ground?: string) =>
+    const hostPicks = (ground?: string, more: MissionHostChoices = {}) =>
       act(async () =>
         publishCoopParticipation({
           matchId: 'match-launch-1',
@@ -1019,6 +1026,7 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
           choice: 'deploy',
           forceId: 'force-host',
           ground,
+          ...more,
         }),
       );
     /** The value of each locked row, which has no control. */
@@ -1118,7 +1126,9 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
       const site = shown();
       const terrain = screen.getByLabelText('Terrain');
       expect(
-        within(terrain).getByText('From the Mission (Tropical Plain, River)'),
+        within(terrain).getByText(
+          'From the Mission (Tropical Plain, River, Town)',
+        ),
       ).toBeInTheDocument();
       fireEvent.change(terrain, { target: { value: 'heavy_woods' } });
       const panel = screen.getByTestId('coop-mission-ground');
@@ -1269,7 +1279,7 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
       await drawn();
       const panel = screen.getByTestId('mission-site');
       expect(panel).toHaveTextContent(
-        'Tropical Plain, River, Unless the Host Changes It or Hides Forces',
+        'Tropical Plain, River, Town, Unless the Host Changes It or Hides Forces',
       );
       // The host can change the climate, so it has no padlock.
       const { Climate, ...fixed } = GALATEA;
@@ -1291,6 +1301,134 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
       await hostPicks();
       await drawn();
       expect(within(panel).getByTestId('map-size')).toBeInTheDocument();
+    });
+
+    it('gives a guest the map, air and start rows the host chose', async () => {
+      const disk = getNodeCanonicalUnitService();
+      const read = jest
+        .spyOn(getCanonicalUnitService(), 'getById')
+        .mockImplementation((id, options) => disk.getById(id, options));
+      const profile = profileOn(
+        { systemId: 'arluna' },
+        new Date('3025-01-03T00:00:00.000Z'),
+        1,
+        {
+          climate: 'temperate',
+          landform: 'hills',
+          water: 'none',
+          settlement: 'none',
+        },
+      )!;
+      const battle = {
+        offeredOn: '3025-01-03',
+        site: { ...(await galateaSite()), profile },
+        conditions: { temperature: profile.celsius },
+      };
+      mockCanonicalUnitRefs = ['atlas-as7-d', 'infantry:foot-platoon-rifle'];
+      try {
+        // The host's own page, for the board a guest has to see.
+        await host(battle, 'arluna');
+        const page = await open();
+        await drawn();
+        fireEvent.click(screen.getByRole('combobox', { name: /^Climate/ }));
+        await act(async () =>
+          fireEvent.click(screen.getByRole('option', { name: /^Frozen/ })),
+        );
+        fireEvent.change(screen.getByLabelText('Hidden Information'), {
+          target: { value: 'contact' },
+        });
+        await drawn();
+        const hosts = shown();
+        page.unmount();
+        window.sessionStorage.clear();
+
+        await guest(battle, 'arluna');
+        Object.assign(
+          mockRosterUnits.find(({ unitId }) => unitId === 'u-guest-1')!,
+          { unitRef: 'infantry:foot-platoon-rifle', unitName: 'Foot Platoon' },
+        );
+        await open();
+        await drawn();
+        const panel = screen.getByTestId('mission-site');
+        const offered = shown();
+        expect(offered).not.toEqual(hosts);
+        expect(screen.getByTestId('coop-launch-battle')).not.toHaveTextContent(
+          'Extreme Cold',
+        );
+        expect(screen.queryByTestId('coop-guest-hidden')).toBeNull();
+        expect(screen.getByTestId('mission-forces')).not.toHaveTextContent(
+          'Cannot fight',
+        );
+
+        const { id: battleId } =
+          mockGetCampaign().missions.get('mission-alpha')!.battles![0]!;
+        const chosen = { climate: 'frozen', hidden: 'contact' } as const;
+        // A contract can have several battles: this is about the one shown.
+        mockBattleKey = battleId;
+        await hostPicks('Frozen Hills, -32 °C', { ...chosen, battleId: 'x' });
+        await drawn();
+        expect(shown()).toEqual(offered);
+        expect(panel).toHaveTextContent('Temperate Hills, Unless');
+        expect(screen.queryByTestId('coop-guest-hidden')).toBeNull();
+
+        await hostPicks('Frozen Hills, -32 °C', { ...chosen, battleId });
+        await drawn();
+        expect(shown()).toEqual(hosts);
+        expect(panel).toHaveTextContent(
+          /Frozen Hills, Unless the Host Changes It(?! or)/,
+        );
+        expect(panel).toHaveTextContent('ClimateFrozen, -32 °C');
+        expect(panel).toHaveTextContent('The climate is Frozen now.');
+        expect(panel).not.toHaveTextContent('another ground');
+        expect(screen.getByTestId('coop-launch-battle')).toHaveTextContent(
+          'Extreme Cold',
+        );
+        expect(screen.getByTestId('mission-forces')).toHaveTextContent(
+          /Foot Platoon: Cannot fight in extreme cold/,
+        );
+        expect(screen.getByTestId('coop-guest-hidden')).toHaveTextContent(
+          'Hidden Information · Each side sees the positions of enemies it spots.',
+        );
+        expect(panel).toHaveTextContent(
+          'Hidden Information starts both sides near the edge.',
+        );
+        expect(panel).toHaveTextContent('Enemy Start Row');
+
+        // Another ground has no climate to tell, and an older app tells none.
+        await hostPicks('Heavy Woods', { hidden: 'contact' });
+        expect(panel).toHaveTextContent('The host chose another ground');
+        await hostPicks();
+        await drawn();
+        expect(shown()).toEqual(offered);
+      } finally {
+        mockBattleKey = undefined;
+        read.mockRestore();
+      }
+    });
+
+    it('shows a guest who picked no battle the one the host sets up', async () => {
+      await guest();
+      const campaign = mockGetCampaign();
+      const contract = campaign.missions.get('mission-alpha')!;
+      const first = { ...contract.battles[0], strengthPercent: 51 };
+      const later = {
+        ...first,
+        id: 'scn-later',
+        strengthPercent: 77,
+        dueOn: '3999-01-01',
+      };
+      campaign.missions.set(contract.id, {
+        ...contract,
+        battles: [first, later],
+      });
+      await open();
+      const briefing = screen.getByTestId('coop-launch-battle');
+      expect(briefing).toHaveTextContent('51%');
+      await hostPicks('Heavy Woods', { battleId: 'scn-later' });
+      expect(briefing).toHaveTextContent('77%');
+      // Back on the offer the host still sets up the same battle.
+      await hostPicks(undefined, { battleId: 'scn-later' });
+      expect(briefing).toHaveTextContent('77%');
     });
 
     it('draws the map for the start rows of Hidden Information', async () => {
@@ -1384,7 +1522,12 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
       const campaign = await host({
         site: {
           ...(await galateaSite()),
-          profile: { ...(await galateaSite()).profile, water: 'none' },
+          // Scorched country has neither a river nor a town.
+          profile: {
+            ...(await galateaSite()).profile,
+            water: 'none',
+            settlement: 'none',
+          },
         },
       });
       window.sessionStorage.setItem(
@@ -2690,14 +2833,35 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     fireEvent.change(screen.getByLabelText('Terrain'), {
       target: { value: 'heavy_woods' },
     });
+    fireEvent.change(screen.getByLabelText('Hidden Information'), {
+      target: { value: 'identified' },
+    });
     await act(async () => socket.inject(ownPick(rootForce.id, 'deploy')));
     await act(async () => socket.close());
     await waitFor(() => expect(sockets).toHaveLength(2), { timeout: 5_000 });
     await act(async () => sockets[1].open());
     // As a default, so a pick the server still holds stays.
     expect(participations(sockets[1])).toEqual([
-      expect.objectContaining({ asDefault: true, ground: 'Heavy Woods' }),
+      expect.objectContaining({
+        asDefault: true,
+        ground: 'Heavy Woods',
+        hidden: 'identified',
+      }),
     ]);
+  });
+
+  it('names the battle the host sets up, though nothing is chosen for it', async () => {
+    mockGetCampaign.mockReturnValue({
+      ...makeTravelCampaign({}, false),
+      id: CAMPAIGN,
+      coopSession: createHostCoopSession('ABC234', MATCH),
+    });
+    await act(async () => render(<CoopMissionLaunchPage />));
+    await act(async () => sockets[0].open());
+    await settle();
+    expect(participations(sockets[0]).at(-1)).toMatchObject({
+      battleId: 'scn-1',
+    });
   });
 
   it('sends nothing again after a drop when the server has answered', async () => {
@@ -2958,12 +3122,31 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
       sockets[0].inject({ ...hostPick, ground: 'MegaMek Board Twin Lakes' }),
     );
     expect(facts()).toHaveTextContent('MegaMek Board Twin Lakes');
+    // A newer app can send words this one does not know; the rest still counts.
+    await act(async () =>
+      sockets[0].inject({
+        ...hostPick,
+        ground: 'Glass Plain',
+        climate: 'glass',
+        hidden: 'contact',
+      }),
+    );
+    expect(facts()).toHaveTextContent('Glass Plain');
+    expect(screen.getByTestId('coop-guest-hidden')).toBeInTheDocument();
     expect(screen.getByTestId('mission-forces')).toHaveTextContent(
       'Host: Command HQ',
     );
     expect(facts()).not.toHaveTextContent('Unless');
     await act(async () => sockets[0].inject(hostPick));
     expect(facts()).toHaveTextContent('Clear, Unless the Host Changes It');
+
+    // The host can choose while the guest is away, so the guest asks again.
+    await act(async () => sockets[0].close());
+    await waitFor(() => expect(sockets).toHaveLength(2), { timeout: 5_000 });
+    await act(async () => sockets[1].open());
+    expect(participations(sockets[1])).toEqual([
+      expect.objectContaining({ asDefault: true }),
+    ]);
   });
 
   it('tells a guest that forces arrive later, and reads the results once', async () => {

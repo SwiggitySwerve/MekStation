@@ -89,6 +89,13 @@ tell that the other side has entries.
 - Artillery that lands on a later turn is ordered in secret, and the turn it
   lands is not told. Where the shell comes down is told to everyone, without
   who fired it unless that unit is in sight.
+- A unit that goes into a tunnel: who sees the entrance is told the unit, the
+  tunnel and the entrance. Where and when it comes up is an order of its side
+  (`TunnelExitChosen`) and stays one until the battle is over, also that it
+  waits at an exit that is full or has fallen. Who did not see it go in keeps
+  the old mark, and only who sees the hex learns that it came up. A game master
+  without a side reads the order, as with the hex a reinforcement arrives in;
+  watchers do not.
 - Work on demolition charges is a secret of its side. Where they go off is told
   to everyone, without who set them off unless that unit is in sight.
 - Watchers are told what every side but the unit's own found out, and a place

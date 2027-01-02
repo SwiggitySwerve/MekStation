@@ -47,6 +47,8 @@ export interface IBattleSurface extends IBattleShots {
   readonly phone?: boolean;
   readonly tools?: HTMLElement | null;
   readonly equipment?: HTMLElement | null;
+  /** On a phone: an order of the moment beside the unit, outside the menu. */
+  readonly shortcut?: HTMLElement | null;
   readonly shotDetails?: HTMLElement | null;
   readonly dismissPanel?: () => void;
   /** A dialog replacing the panel returns focus to the original trigger. */
@@ -144,6 +146,7 @@ export function BattleOutlet({
     | 'map'
     | 'tools'
     | 'equipment'
+    | 'shortcut'
     | 'shotDetails'
     | 'facing'
     | 'menu'

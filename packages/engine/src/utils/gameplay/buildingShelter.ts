@@ -145,10 +145,50 @@ export function floorOf(unit: IUnitGameState): number {
  * is shielded only by cover (WeaponHandler.java:1798-1807).
  */
 export function isInside(unit: IUnitGameState, level: number): boolean {
-  if (unit.isAirborne || unit.combatState?.kind === 'aero') return false;
   // A standing 'Mech fills a level more than a prone one or any other unit.
   const height = unit.combatState || unit.prone ? 0 : (unit.unitHeight ?? 1);
-  return floorOf(unit) + height < level;
+  return standsInside(unit, level - height);
+}
+
+/** Whether the unit's feet are below the roof of a building of `level` floors. */
+function standsInside(unit: IUnitGameState, level: number): boolean {
+  if (unit.isAirborne || unit.combatState?.kind === 'aero') return false;
+  return floorOf(unit) < level;
+}
+
+/** Two hexes of one building; those without a building id count as one. */
+export function isSameBuilding(
+  one: ITerrainFeature | undefined,
+  other: ITerrainFeature | undefined,
+): boolean {
+  if (!one || !other) return false;
+  return (
+    one.buildingId === undefined ||
+    other.buildingId === undefined ||
+    one.buildingId === other.buildingId
+  );
+}
+
+/**
+ * Whether a building keeps melee from `target`: 'closed' to an attacker that
+ * does not stand in it, 'shared' with one that does. Melee asks where the feet
+ * are, not the head (PhysicalAttackAction.java:147-158, Compute.java:6450-6490).
+ */
+export function shelterFromMelee(
+  board: IHexGrid,
+  attacker: IUnitGameState,
+  target: IUnitGameState,
+): 'closed' | 'shared' | undefined {
+  const [from, to] = [attacker, target].map((unit) => {
+    const building = standingBuildingOf(
+      board.hexes.get(coordToKey(unit.position))?.terrain,
+    );
+    return building && standsInside(unit, building.level)
+      ? building
+      : undefined;
+  });
+  if (!to) return undefined;
+  return isSameBuilding(from, to) ? 'shared' : 'closed';
 }
 
 /** Whether every hex of `line`, from the attacker's on, is in one building. */

@@ -206,7 +206,7 @@ const worksOf = ({ recipe, works }: SiteMap): IWorksRequest | undefined =>
 export function withWorks(map: IMapChoice, works?: IWorksRequest): IMapChoice {
   const { works: _old, ...bare } = map.recipe;
   return choiceOf(
-    works && !worksRefusal(bare.site.landform, sizeOf(bare))
+    works && !worksRefusal(bare.site, sizeOf(bare))
       ? { ...map, recipe: { ...bare, works }, works: undefined }
       : { ...map, recipe: bare, works },
   );
@@ -335,7 +335,10 @@ export function changeSite(
     !change.choices &&
     !change.levels &&
     !change.world &&
-    !choicesRefusal({ landform: site.landform }, size)
+    !choicesRefusal(
+      { landform: site.landform, settlement: site.settlement },
+      size,
+    )
   )
     return {
       ...withWorks({ recipe: withSize(recipe, size) }, worksOf(map)),

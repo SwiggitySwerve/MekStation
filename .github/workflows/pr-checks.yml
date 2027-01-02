@@ -143,12 +143,20 @@ jobs:
           path: jest-results
           merge-multiple: true
 
-      - name: Keep the engine results
+      - name: Keep the first engine results
         if: steps.repeat.outputs.repeat == 'true'
         continue-on-error: true
         uses: ./.github/actions/keep-jest-results
         with:
           name: engine-1
+          path: .jest-result-cache
+
+      - name: Keep the second engine results
+        if: steps.repeat.outputs.repeat == 'true'
+        continue-on-error: true
+        uses: ./.github/actions/keep-jest-results
+        with:
+          name: engine-2
           path: .jest-result-cache
 
       - name: Keep the server results
@@ -533,18 +541,18 @@ jobs:
   # UTC day: main pushes and the daily run save one snapshot per shard per
   # day, not one per commit (per-commit keys were 3 GB of the 10 GB cache).
   engine-tests:
-    name: Engine Tests (${{ matrix.shard }}/1)
+    name: Engine Tests (${{ matrix.shard }}/2)
     needs: detect-changes
     if: needs.detect-changes.outputs.engine == 'true' && needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
       TEST_PACKAGE: engine
-      SHARDS: 1
+      SHARDS: 2
     strategy:
       fail-fast: false
       matrix:
-        shard: [1]
+        shard: [1, 2]
     steps: &package-test-steps
       - name: Checkout code
         uses: actions/checkout@v6

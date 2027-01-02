@@ -4,10 +4,11 @@
  */
 import type {
   ISandboxSetup,
-  SandboxMap,
+  SandboxGround,
 } from '@/types/battlefield/SandboxSetup';
 import type { IHexGrid } from '@/types/gameplay';
 
+import { MEKSTATION_TUNNELS } from '@/types/battlefield/Tunnel';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { UnitDesignError } from '@/types/unit/CombatUnitFamily';
 import { AI_FINISHES_CRIPPLED } from '@/utils/gameplay/aiFinishesCrippledId';
@@ -37,6 +38,7 @@ import type { IAdaptedUnit } from './types';
 
 import { adaptUnit } from './adapters/CompendiumAdapter';
 import { createLiveBattleEngine } from './createLiveBattleEngine';
+import { RIVER_TUNNEL_MISSION, riverTunnelGround } from './riverTunnel';
 
 /**
  * The design of every unit under the unit's battle id, or an error naming all
@@ -71,10 +73,11 @@ export async function loadSandboxUnits(
 }
 
 /** The grid the battle is fought on. */
-export function sandboxGround(map: SandboxMap): IHexGrid {
+export function sandboxGround(map: SandboxGround): IHexGrid {
   if (map.kind === 'board') {
     return createEncounterGrid({ ...storedSize(map.board), board: map.board });
   }
+  if (map.kind === 'river-tunnel') return riverTunnelGround();
   if (map.kind === 'preset') {
     const { radius, terrain, mapNumber } = map;
     return createEncounterGrid({ radius, terrain, mapNumber });
@@ -146,12 +149,17 @@ export function sandboxSession(
   gameUnits: readonly IGameUnit[],
   designs: readonly IAdaptedUnit[],
 ): InteractiveSession {
+  const tunnel = setup.map.kind === 'river-tunnel';
   const engine = createLiveBattleEngine({
     seed: setup.seed,
     turnLimit: 0,
     grid: sandboxGround(setup.map),
-    // On unless the setup says not to.
-    optionalRules: setup.finishCrippled === false ? [] : [AI_FINISHES_CRIPPLED],
+    optionalRules: [
+      // On unless the setup says not to.
+      ...(setup.finishCrippled === false ? [] : [AI_FINISHES_CRIPPLED]),
+      ...(tunnel ? [MEKSTATION_TUNNELS] : []),
+    ],
+    ...(tunnel && { mission: RIVER_TUNNEL_MISSION }),
     // A generated map has water and woods on its start rows as anywhere else.
     preferOpenStarts: setup.map.kind === 'generated',
   });

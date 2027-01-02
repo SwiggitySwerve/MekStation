@@ -92,7 +92,11 @@ export function useSandboxUnits(): ISandboxUnits | null {
     const { standing } = getUnitLifecycle(
       battleUnit(session.currentState, slot.unitId)!,
     );
-    const aboard = !!session.currentState.passengers?.[slot.unitId];
+    const aboard = session.currentState.passengers?.[slot.unitId]
+      ? 'Aboard another unit.'
+      : session.currentState.below?.[slot.unitId]
+        ? 'In a tunnel.'
+        : undefined;
     const gone = standing.kind !== 'onField';
     const taken = removed.has(slot.slot);
     const state = !gone
@@ -109,7 +113,7 @@ export function useSandboxUnits(): ISandboxUnits | null {
     const noHex =
       gone && slot.spares.length > 0 && !hasRoom(battle, slot.spares[0]!);
     const reason = aboard
-      ? 'Aboard another unit.'
+      ? aboard
       : alone
         ? 'Linked by C3, no spares. Use Reset Battle.'
         : noHex

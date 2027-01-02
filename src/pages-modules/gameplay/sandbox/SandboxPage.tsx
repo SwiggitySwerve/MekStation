@@ -19,6 +19,7 @@ import type { IBattlefieldRecipe } from '@/types/battlefield/Battlefield';
 import type { IMapChoice } from '@/types/battlefield/MapChoice';
 import type {
   ISandboxSetup,
+  SandboxGround,
   SandboxMap,
 } from '@/types/battlefield/SandboxSetup';
 import type { ISkirmishUnitSelection } from '@/utils/gameplay/preBattleSessionBuilder';
@@ -49,6 +50,7 @@ import {
   TabPanel,
   Tabs,
 } from '@/components/ui';
+import { RIVER_TUNNEL_UNITS, riverTunnelGround } from '@/engine/riverTunnel';
 import {
   FIRST_PRESET,
   FIRST_RECIPE,
@@ -65,7 +67,7 @@ import { TerrainPreset } from '@/types/encounter';
 import { newMapNumber } from '@/types/gameplay/BattleLimits';
 import { recipeText } from '@/utils/gameplay/battlefield/recipe';
 import { choiceOf } from '@/utils/gameplay/battlefield/siteChoice';
-import { hexagonOf } from '@/utils/gameplay/boardShape';
+import { hexagonOf, sizeOfGrid } from '@/utils/gameplay/boardShape';
 import { hasBothSides } from '@/utils/gameplay/sandboxSetup';
 
 import type { IKeptSheet } from './useSheet';
@@ -90,6 +92,13 @@ const MAP_KINDS = [
   { id: 'generated', label: 'Generated Maps' },
 ] as const;
 type MapKind = (typeof MAP_KINDS)[number]['id'];
+
+/** The ready-made battle offered among the terrains, with its own units. */
+const RIVER_TUNNEL = 'river-tunnel';
+const PRESET_OPTIONS = [
+  ...TERRAIN_PRESET_OPTIONS,
+  { value: RIVER_TUNNEL, label: 'River Tunnel' },
+];
 
 /** A first visit can fight at once: these two, yours and the enemy's. */
 const FIRST_PAIR = ['hunchback-hbk-4g', 'centurion-cn9-a'] as const;
@@ -136,6 +145,8 @@ export default function SandboxPage(): React.ReactElement {
   // Each kind keeps its own map while the other is shown.
   const [kind, setKind] = useState<MapKind>('preset');
   const [preset, setPreset] = useState<PresetMap>(FIRST_PRESET);
+  /** River Tunnel is chosen in place of a terrain. */
+  const [tunnel, setTunnel] = useState(false);
   const [generated, setGenerated] = useState<IAskedMap>({
     recipe: FIRST_RECIPE,
   });
@@ -164,12 +175,14 @@ export default function SandboxPage(): React.ReactElement {
   const { result, drawing } = battlefield;
   const { recipe, place, levels, works } = generated;
   const planets = usePlanets(kind === 'generated' ? place : undefined);
-  const map: SandboxMap = useMemo(
+  const map: SandboxGround = useMemo(
     () =>
       kind === 'preset'
-        ? preset
+        ? tunnel
+          ? { kind: RIVER_TUNNEL }
+          : preset
         : { kind: 'generated', ...choiceOf({ recipe, place, levels, works }) },
-    [kind, preset, recipe, place, levels, works],
+    [kind, tunnel, preset, recipe, place, levels, works],
   );
   const { setUnits: setPlayer } = player;
   const { setUnits: setOpponent } = opponent;
@@ -203,6 +216,7 @@ export default function SandboxPage(): React.ReactElement {
     setFinishCrippled(last.finishCrippled !== false);
     setRecent(last.recent);
     if (last.map.kind === 'preset') setPreset(last.map);
+    setTunnel(last.map.kind === RIVER_TUNNEL);
     if (last.map.kind === 'generated') {
       setKind('generated');
       setGenerated(choiceOf(last.map));
@@ -211,7 +225,7 @@ export default function SandboxPage(): React.ReactElement {
 
   /** The setup as chosen here, on `on`, with what others keep in it. */
   const setupOn = useCallback(
-    (on: SandboxMap): ISandboxSetup => {
+    (on: SandboxGround): ISandboxSetup => {
       const kept = readSandboxDraft();
       return {
         version: 1,
@@ -248,8 +262,34 @@ export default function SandboxPage(): React.ReactElement {
   };
   const changeMap = (change: Partial<PresetMap>) => {
     mapChosen();
+    setTunnel(false);
     setPreset((now) => ({ ...now, ...change }));
   };
+  /** The map, and both sides with the units it is made for. */
+  const chooseRiverTunnel = () => {
+    mapChosen();
+    setTunnel(true);
+    const service = getCanonicalUnitService();
+    void Promise.all([
+      service.getIndex(),
+      service.getIndex({ family: 'infantry' }),
+    ])
+      .then((indexes) => {
+        const all = indexes.flat().map(toSelection);
+        const sideOf = (wanted: readonly string[]) =>
+          wanted.flatMap(
+            (unitId) => all.find((unit) => unit.unitId === unitId) ?? [],
+          );
+        setPlayer(sideOf(RIVER_TUNNEL_UNITS.player));
+        setOpponent(sideOf(RIVER_TUNNEL_UNITS.opponent));
+      })
+      // The picker reports a catalog that cannot be read.
+      .catch(() => {});
+  };
+  const tunnelGround = useMemo(
+    () => (tunnel ? riverTunnelGround() : undefined),
+    [tunnel],
+  );
 
   const mine = sideBattleValue(player.units, battleValues);
   const theirs = sideBattleValue(opponent.units, battleValues);
@@ -278,7 +318,7 @@ export default function SandboxPage(): React.ReactElement {
   const reason = !manned
     ? UNMANNED
     : (mapReason ?? (starts.checking ? CHECKING_STARTS : starts.reason));
-  const fight = (on: SandboxMap) => {
+  const fight = (on: SandboxGround) => {
     const setup = setupOn(on);
     const used = [
       ...new Set([
@@ -453,28 +493,32 @@ export default function SandboxPage(): React.ReactElement {
                   <Select
                     label="Terrain"
                     id="sandbox-terrain"
-                    value={preset.terrain}
+                    value={tunnel ? RIVER_TUNNEL : preset.terrain}
                     onChange={(event) => {
+                      if (event.target.value === RIVER_TUNNEL)
+                        return chooseRiverTunnel();
                       const terrain = Object.values(TerrainPreset).find(
                         (preset) => preset === event.target.value,
                       );
                       if (terrain) changeMap({ terrain });
                     }}
-                    options={TERRAIN_PRESET_OPTIONS}
+                    options={PRESET_OPTIONS}
                   />
-                  <Select
-                    label="Size"
-                    id="sandbox-size"
-                    value={String(preset.radius)}
-                    onChange={(event) => {
-                      const radius = MAP_RADIUS_OPTIONS.find(
-                        (size) => String(size) === event.target.value,
-                      );
-                      if (radius) changeMap({ radius });
-                    }}
-                    options={MAP_RADIUS_SELECT_OPTIONS}
-                  />
-                  {preset.terrain !== TerrainPreset.Clear && (
+                  {!tunnel && (
+                    <Select
+                      label="Size"
+                      id="sandbox-size"
+                      value={String(preset.radius)}
+                      onChange={(event) => {
+                        const radius = MAP_RADIUS_OPTIONS.find(
+                          (size) => String(size) === event.target.value,
+                        );
+                        if (radius) changeMap({ radius });
+                      }}
+                      options={MAP_RADIUS_SELECT_OPTIONS}
+                    />
+                  )}
+                  {!tunnel && preset.terrain !== TerrainPreset.Clear && (
                     <Button
                       type="button"
                       variant="secondary"
@@ -486,7 +530,17 @@ export default function SandboxPage(): React.ReactElement {
                 </div>
                 <div className="max-w-4xl">
                   <DeploymentZonePreview
-                    size={hexagonOf(preset.radius)}
+                    size={
+                      tunnelGround
+                        ? sizeOfGrid(tunnelGround)
+                        : hexagonOf(preset.radius)
+                    }
+                    made={tunnelGround}
+                    note={
+                      tunnel
+                        ? 'Hold the enemy base beyond the river for two rounds to win.'
+                        : undefined
+                    }
                     preset={preset.terrain}
                     mapNumber={preset.mapNumber}
                     sandbox

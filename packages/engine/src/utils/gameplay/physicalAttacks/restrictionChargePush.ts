@@ -190,6 +190,7 @@ function pushElevationAndBuildingRestriction(
     );
   }
 
+  // For buildings without a construction factor, which bar no other attack.
   const terrainContext = input.terrainContext;
   const differentKnownBuilding =
     terrainContext?.attackerBuildingId !== undefined &&

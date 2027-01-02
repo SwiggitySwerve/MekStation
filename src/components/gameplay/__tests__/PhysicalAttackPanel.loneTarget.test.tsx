@@ -8,12 +8,15 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import type { InteractiveSession } from '@/engine/GameEngine';
-import type { IGameSession, IUnitGameState } from '@/types/gameplay';
+import type { IGameSession, IHexGrid, IUnitGameState } from '@/types/gameplay';
 
 import { buildPhysicalAttackOptionsByTargetId } from '@/lib/battle-session/planning/physicalAttackOptions';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.physicalAttackPlan';
 import { GamePhase, GameSide, LockState } from '@/types/gameplay';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { createHexGrid, setTerrain } from '@/utils/gameplay/hexGrid';
+import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
 import { PhysicalAttackPanel } from '../PhysicalAttackPanel';
 import { useServerMelee } from '../serverBattle/useServerMelee';
@@ -72,12 +75,12 @@ describe('a lone melee target in the local panel', () => {
   const originalCommit =
     usePhysicalAttackPlanStore.getState().commitPhysicalAttack;
 
-  function show(session: IGameSession): void {
+  function show(session: IGameSession, grid: IHexGrid | null = null): void {
     useGameplayStore.setState({
       session,
       interactiveSession: {
         getSession: () => session,
-        getGrid: () => null,
+        getGrid: () => grid,
         getUnitWeapons: () => [],
         getUnitTonnage: () => 50,
       } as unknown as InteractiveSession,
@@ -128,6 +131,25 @@ describe('a lone melee target in the local panel', () => {
     expect(commit).toHaveBeenCalledWith(
       expect.objectContaining({ attackerId: ATTACKER }),
     );
+  });
+
+  it('says why none reaches a target inside a building', () => {
+    const grid = setTerrain(
+      createHexGrid({ radius: 5 }),
+      { q: 0, r: -1 },
+      terrainStringFromFeatures([
+        { type: TerrainType.Building, level: 2, constructionFactor: 40 },
+      ]),
+    );
+    show(buildSession([AHEAD]), grid);
+
+    expect(screen.getAllByText('Target is inside a building')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: /not possible/ }));
+    expect(
+      screen.getAllByText('Target is inside a building').length,
+    ).toBeGreaterThan(1);
+    fireEvent.click(screen.getByTestId(PUNCH));
+    expect(screen.queryByTestId(CONFIRM)).toBeNull();
   });
 
   it('leaves the choice to the player between two targets', () => {

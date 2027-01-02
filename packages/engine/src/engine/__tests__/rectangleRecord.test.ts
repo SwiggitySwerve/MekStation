@@ -21,18 +21,33 @@ import { SeededRandom } from '@/simulation/core';
 import { runnerCombatLog } from '@/simulation/runner/phases/runnerUnitFall';
 import { TerrainPreset } from '@/types/encounter';
 import { Facing, GameEventType, GameSide } from '@/types/gameplay';
+import {
+  LIVE_TURN_RELEASE,
+  readReplayFidelityVersion,
+} from '@/types/gameplay/ReplayFidelityVersion';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { readBattleOpening } from '@/utils/gameplay/battleOpening';
+import {
+  sequencedConfig,
+  turnUnit,
+} from '@/utils/gameplay/__tests__/sequencedRoster';
+import {
+  isPublishedBattleHistory,
+  readBattleOpening,
+} from '@/utils/gameplay/battleOpening';
 import {
   boardOfBattle,
   hexagonOf,
   isOnBoard,
   stepsToEdge,
+  type IBoardSize,
 } from '@/utils/gameplay/boardShape';
 import { deployPlacementsFor } from '@/utils/gameplay/deployPlacement';
 import { startRowOf } from '@/utils/gameplay/deployRows';
 import { recordedBattlefield } from '@/utils/gameplay/ejection';
-import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
+import {
+  createGameSession,
+  hydrateGameSessionFromEvents,
+} from '@/utils/gameplay/gameSessionCore';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { applyTerrainChanged } from '@/utils/gameplay/gameState/terrainReducer';
 import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
@@ -308,6 +323,59 @@ describe('the record of the shape', () => {
     );
   });
 
+  it.each([
+    ['alternating', true, 4],
+    ['six-phase', false, 3],
+  ] as const)(
+    'is version 5 in an %s battle, and a hexagon stays at the usual one',
+    (turnSequence, sequencedTurns, usual) => {
+      const opening = (size: IBoardSize) =>
+        openingOf(
+          createGameSession(
+            {
+              ...sequencedConfig(5),
+              mapRadius: size.radius,
+              ...(size.halfWidth && { mapHalfWidth: size.halfWidth }),
+            },
+            [turnUnit('p1'), turnUnit('o1')],
+            { id: 'shape', sequencedTurns },
+          ),
+        );
+      const long = opening(RECTANGLE_SIZES.long);
+
+      expect(long).toMatchObject({ replayFidelityVersion: 5, turnSequence });
+      expect(readBattleOpening(long)).toEqual(long);
+      expect(() =>
+        readReplayFidelityVersion(long, LIVE_TURN_RELEASE.writer),
+      ).toThrow('reload-required');
+      expect(opening(hexagonOf(17)).replayFidelityVersion).toBe(usual);
+    },
+  );
+
+  // Sandbox battles on a long map were recorded so before the rule had a name.
+  it.each([3, 4] as const)(
+    'still opens on its board from a record of version %i',
+    (version) => {
+      const session = battleOn(groundOn(RECTANGLE_SIZES.long), 1).getSession();
+      const { turnSequence: _order, ...opening } = openingOf(session);
+      const old = {
+        ...opening,
+        replayFidelityVersion: version,
+        ...(version === 4 && { turnSequence: 'alternating' as const }),
+      };
+      const events = [
+        { ...session.events[0]!, payload: old },
+        ...session.events.slice(1),
+      ];
+
+      expect(readBattleOpening(old)).toEqual(old);
+      const again = hydrateGameSessionFromEvents(session.id, events);
+      const board = InteractiveSession.fromSession(again, die).getGrid();
+      expect(ground(board)).toEqual(ground(groundOn(RECTANGLE_SIZES.long)));
+      expect(openingOf(again).replayFidelityVersion).toBe(version);
+    },
+  );
+
   it('adds nothing to a battle on a hexagon', () => {
     const { config: hexagon } = battleOn(
       groundOn({ radius: 8 }),
@@ -317,6 +385,46 @@ describe('the record of the shape', () => {
     expect(Object.keys(hexagon)).not.toContain('mapHalfWidth');
     expect(Object.keys(hexagon)).not.toContain('deployRow');
     expect(boardOfBattle(hexagon)).toEqual({ radius: 8, halfWidth: undefined });
+  });
+});
+
+// The trench makes the record producer 5; the shape is read from it all the same.
+describe('a trench on a board of any shape', () => {
+  const TRENCH = terrainStringFromFeatures([
+    { type: TerrainType.Trench, level: 1 },
+  ]);
+  const dug = (size: Parameters<typeof groundOn>[0]) => {
+    const grid = groundOn(size, 'plain');
+    const hexes = new Map(grid.hexes);
+    for (const q of [-1, 0, 1]) {
+      const at = coordToKey({ q, r: 0 });
+      hexes.set(at, { ...hexes.get(at)!, terrain: TRENCH });
+    }
+    return battleOn({ ...grid, hexes }, 2);
+  };
+
+  it.each(BOARDS)('is recorded and rebuilt on $name', ({ size }) => {
+    const battle = dug(size);
+    for (let turn = 0; turn < 2; turn++) runSpectatorTurn(battle);
+
+    const opening = openingOf(battle.getSession());
+    expect(opening).toMatchObject({
+      replayFidelityVersion: 5,
+      turnSequence: 'alternating',
+      config: { mapRadius: size.radius, mapHalfWidth: size.halfWidth },
+    });
+    expect(boardOfBattle(readBattleOpening(opening).config)).toEqual(size);
+    expect(battle.getGrid().hexes.get('0,0')!.terrain).toBe(TRENCH);
+    expectSameBoards(battle);
+  });
+
+  it('is published from a hexagon only', () => {
+    const published = (size: Parameters<typeof groundOn>[0]) => {
+      const { id, events } = dug(size).getSession();
+      return isPublishedBattleHistory(id, events);
+    };
+    expect(published({ radius: 8 })).toBe(true);
+    for (const { size } of BOARDS) expect(published(size)).toBe(false);
   });
 });
 

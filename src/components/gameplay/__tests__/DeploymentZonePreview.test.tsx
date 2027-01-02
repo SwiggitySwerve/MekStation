@@ -1118,7 +1118,12 @@ describe('the words round the map', () => {
 });
 
 describe('the slot beside the map and the folded key', () => {
-  const extra = (props: { beside?: React.ReactNode; foldKey?: boolean }) =>
+  const extra = (
+    props: Pick<
+      React.ComponentProps<typeof DeploymentZonePreview>,
+      'beside' | 'foldKey'
+    >,
+  ) =>
     render(
       <DeploymentZonePreview
         size={hexagonOf(2)}
@@ -1138,6 +1143,14 @@ describe('the slot beside the map and the folded key', () => {
     expect(follows(at, screen.getByTestId('deployment-zone-legend'))).toBe(
       true,
     );
+  });
+
+  it('can have the button of the key right under the map', () => {
+    extra({ beside: <p>marking</p>, foldKey: 'first' });
+    const legend = screen.getByTestId('deployment-zone-legend');
+    expect(legend.nextElementSibling).toHaveTextContent('marking');
+    // Beside the map the key stays below.
+    expect(legend).toHaveClass('@2xl:order-last');
   });
 
   it('has no button for the key unless asked to fold it', () => {
@@ -1199,6 +1212,11 @@ it('draws the ramparts and the bunkers, and has both in the key', () => {
     hexes: [
       ...board.hexes,
       {
+        coordinate: { q: 0, r: 1 },
+        elevation: 1,
+        features: [{ type: TerrainType.Rampart, level: 1 }],
+      },
+      {
         coordinate: { q: -1, r: 0 },
         elevation: 0,
         features: [
@@ -1217,7 +1235,6 @@ it('draws the ramparts and the bunkers, and has both in the key', () => {
       size={hexagonOf(2)}
       preset={TerrainPreset.Clear}
       board={works}
-      ramparts={[{ q: 0, r: 1 }]}
     />,
   );
   const map = within(screen.getByTestId('deployment-zone-svg'));

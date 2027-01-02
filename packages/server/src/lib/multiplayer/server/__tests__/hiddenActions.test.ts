@@ -10,7 +10,6 @@ import {
   createViewerHistoryService,
   readMatchHistoryLineage,
 } from '@/api-routes/matchHistoryViewerChain';
-import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import {
   GamePhase,
@@ -18,18 +17,22 @@ import {
   MovementType,
   type IHexGrid,
 } from '@/types/gameplay';
-import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import {
+  comparable,
+  openPage,
+  quoteHeads,
+  ridge,
+  watching,
+} from './comparedBattles.test-helpers';
+import {
   CREW_MATCH,
   CrewBattle,
-  crewSocket,
   refusals,
   type ICrewOptions,
 } from './coopUnitControl.test-helpers';
 import { publicCatalogFetch } from './publicCatalogFetch.test-helpers';
-import { quotingHead } from './viewerHead.test-helpers';
 
 const SQUAD = 'battlearmor:fa-shih-battle-armor-[mg]sqd4';
 /** The player who must learn nothing, and a watcher. */
@@ -54,20 +57,6 @@ afterEach(async () => {
   jest.restoreAllMocks();
 });
 
-/**
- * The text without what differs between any two battles: random ids, numbered
- * as they first appear, and the time of day.
- */
-function comparable(value: unknown): string {
-  const ids = new Map<string, number>();
-  return JSON.stringify(value, null, 1)
-    .replace(/[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}/g, (id) => {
-      if (!ids.has(id)) ids.set(id, ids.size);
-      return `id-${ids.get(id)}`;
-    })
-    .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z/g, 'time');
-}
-
 interface IHiddenAction {
   readonly unit?: string;
   readonly fog?: boolean;
@@ -80,16 +69,6 @@ interface IHiddenAction {
   /** Nobody learns of it later in the battle either. */
   readonly staysHidden?: true;
 }
-
-const watching = (
-  seats: IMatchMeta['seats'],
-  ...players: readonly string[]
-): IMatchMeta['seats'] =>
-  players.reduce(
-    (all, playerId) =>
-      addSpectatorSeat(all, { playerId, displayName: playerId }),
-    seats ?? [],
-  );
 
 const optionsFor = ({ unit, fog, terrain }: IHiddenAction): ICrewOptions => ({
   versus: true,
@@ -114,45 +93,6 @@ const REFUSED: readonly IIntent['intent'][] = [
   { kind: 'Eject', unitId: 'unit-guest' },
   { kind: 'GmCorrection', correction: {} } as unknown as IIntent['intent'],
 ];
-
-/** Opens the page of `playerId` anew, with the line on which orders are answered. */
-async function open(running: CrewBattle, playerId: string): Promise<void> {
-  // A watcher gives up the seat with the page and asks for one again.
-  if (playerId === 'eyes') {
-    const { seats } = await running.store.getMatchMeta(CREW_MATCH);
-    await running.store.updateMatchMeta(CREW_MATCH, {
-      seats: watching(seats, playerId),
-    });
-  }
-  const page = crewSocket();
-  running.sockets.set(playerId, page);
-  expect(
-    await running.host.admitSocket(page, playerId, `${playerId}-connection`),
-  ).not.toBeNull();
-  await running.host.handleSessionJoin(
-    page,
-    playerId,
-    undefined,
-    undefined,
-    undefined,
-    REPLAY_FIDELITY_READER_MAX_VERSION,
-  );
-}
-
-/** Orders name what their page has seen, as those of the real page do. */
-function quoteHeads({ host, sockets }: CrewBattle): void {
-  const handle = host.handleIntent;
-  jest
-    .spyOn(host, 'handleIntent')
-    .mockImplementation((order, key, playerId, source) =>
-      handle(
-        quotingHead(order, sockets.get(playerId ?? '')?.frames ?? []),
-        key,
-        playerId,
-        source,
-      ),
-    );
-}
 
 async function advance(
   running: CrewBattle,
@@ -204,7 +144,7 @@ async function toldOf(
     for (const id of EYES) {
       if (running.sockets.has(id)) await running.drop(id);
       read.set(id, 0);
-      await open(running, id);
+      await openPage(running, id);
     }
     note(moment);
   };
@@ -252,12 +192,6 @@ async function toldOf(
   await comeBack('after a restart');
   return told;
 }
-
-/** A ridge between the two sides, higher than anything that stands. */
-const ridge = ({ hexes }: IHexGrid): void => {
-  for (const [key, hex] of Array.from(hexes))
-    if (hex.coord.r === 0) hexes.set(key, { ...hex, elevation: 9 });
-};
 
 const attackWith =
   (weapon: string): IHiddenAction['order'] =>

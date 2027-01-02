@@ -21,14 +21,16 @@ const BESIDE = 1.1;
  * Up to `wanted` hexes on the line, at its ends or directly behind it, taken one after the
  * other. Each sees the most ground ahead, where ground one bunker already sees
  * counts half and ground two see nothing; lanes, fords and the ground before the
- * ramparts count double. Places behind a rampart are left to 'Mechs. The draft
- * has its ramparts already.
+ * ramparts count double. Places behind a rampart are left to 'Mechs. `close` is
+ * asked once for a hex about to be taken, and may refuse it. The draft has its
+ * ramparts already.
  */
 export function placeBunkers(
   front: IFront,
   { way, gaps }: ILine,
   ramparts: readonly number[],
   wanted: number,
+  close: (i: number) => boolean,
 ): readonly number[] {
   const { draft, out, ahead, behind } = front;
   const { board, level } = draft;
@@ -83,11 +85,13 @@ export function placeBunkers(
     });
 
   const chosen: (typeof places)[number][] = [];
+  const refused = new Set<number>();
   const times = new Uint8Array(board.count);
   while (chosen.length < wanted) {
     let best: (typeof places)[number] | undefined;
     let most = 0;
     for (const place of places) {
+      if (refused.has(place.i)) continue;
       if (chosen.some(({ i }) => hexGap(board, i, place.i) < APART)) continue;
       const ground = place.seen.reduce(
         (sum, j) =>
@@ -102,6 +106,10 @@ export function placeBunkers(
       }
     }
     if (!best) break;
+    if (!close(best.i)) {
+      refused.add(best.i);
+      continue;
+    }
     chosen.push(best);
     for (const j of best.seen) times[j]!++;
   }

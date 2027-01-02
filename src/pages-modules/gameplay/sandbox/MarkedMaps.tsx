@@ -12,6 +12,7 @@ import { useLaidOutSize } from '@/components/gameplay/battlefieldPicture.starts'
 import {
   canyonNames,
   rectangleName,
+  WORKS_LABELS,
 } from '@/components/gameplay/mapPicker/MapSiteForm';
 import { heightWarningOf } from '@/components/gameplay/mapPicker/openingWords';
 import { Button, Disclosure, Select } from '@/components/ui';
@@ -54,7 +55,7 @@ const nameOf = ({
       ? `Radius ${radius}`
       : rectangleName({ radius, halfWidth }),
     ...canyonNames(site),
-    ...(works ? ['Ramparts'] : []),
+    ...(works ? [WORKS_LABELS[works.kind]] : []),
   ].join(', ');
 };
 

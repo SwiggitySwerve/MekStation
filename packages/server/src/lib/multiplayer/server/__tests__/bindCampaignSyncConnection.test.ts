@@ -2515,6 +2515,7 @@ describe('bindCampaignSyncConnection', () => {
         const choose = (
           { host }: World,
           participation: Record<string, unknown> = { choice: 'command-hq' },
+          more: Record<string, unknown> = {},
         ) =>
           host.inbound({
             kind: 'CampaignParticipation',
@@ -2522,6 +2523,7 @@ describe('bindCampaignSyncConnection', () => {
             ts: nowIso(),
             playerId: 'pid_host',
             ground: GROUND,
+            ...more,
             participation: { missionId: 'mission-alpha', ...participation },
           });
         const groundOf = ({ entry }: World) =>
@@ -2584,6 +2586,53 @@ describe('bindCampaignSyncConnection', () => {
           await flushAsyncHandlers();
           expect(groundOf(world)).toBe(GROUND);
           expect(heard(world)).toEqual([GROUND]);
+        });
+
+        it.each([
+          ['climate', 'frozen'],
+          ['hidden', 'contact'],
+          ['battleId', 'battle-2'],
+        ] as const)('tells the players a new %s alone', async (word, value) => {
+          const world = await standing();
+          choose(world);
+          await flushAsyncHandlers();
+          world.guest.sent.length = 0;
+          const told = { [word]: value };
+          choose(world, undefined, told);
+          await flushAsyncHandlers();
+          expect(world.guest.sent).toContainEqual(
+            expect.objectContaining({ role: 'host', ground: GROUND, ...told }),
+          );
+        });
+
+        it('tells the players after a launch that the host chose nothing', async () => {
+          const world = await standing();
+          choose(world);
+          await flushAsyncHandlers();
+          world.guest.sent.length = 0;
+          world.entry.forgetHostChoices('mission-alpha');
+          choose(world, undefined, { ground: undefined });
+          await flushAsyncHandlers();
+          expect(heard(world)).toStrictEqual([undefined]);
+        });
+
+        it('takes none of the words from a guest', async () => {
+          const world = await standing();
+          world.guest.inbound({
+            kind: 'CampaignParticipation',
+            matchId: 'match-campaign',
+            ts: nowIso(),
+            playerId: 'pid_guest',
+            climate: 'arid',
+            hidden: 'exact',
+            battleId: 'battle-2',
+            participation: { missionId: 'mission-alpha', choice: 'command-hq' },
+          });
+          await flushAsyncHandlers();
+          expect(heard(world).length).toBeGreaterThan(0);
+          const { climate, hidden, battleId } =
+            world.entry.getHostChoices('mission-alpha');
+          expect([climate, hidden, battleId]).toEqual(Array(3).fill(undefined));
         });
 
         it.each([

@@ -78,6 +78,7 @@ const STATE_KEYS = {
   mission: 'cut',
   reinforcements: 'cut',
   passengers: 'cut',
+  below: 'cut',
   // Both name every unit of the battle and what it opened with.
   pointsAtOpening: 'never',
   crippleVictory: 'never',
@@ -119,6 +120,7 @@ const OPENING_KEYS = {
   flightSight: 'open',
   directResolution: 'open',
   hexTerrain: 'open',
+  tunnels: 'open',
   objectives: 'open',
   // Rebuilt in the view, for this audience.
   config: 'cut',
@@ -368,8 +370,12 @@ export function buildFogView(
       : unitOnBoard(unit, entries.get(id), contacts[id], source.flightInSight);
     if (shown) units[id] = withKnownMarks(shown, audience, sides);
   }
-  // One that boarded out of sight leaves its mark: without it, all would know.
-  for (const [id, { unit }] of Object.entries(state.passengers ?? {})) {
+  // One that boarded or went below out of sight leaves its mark: without it, all
+  // would know.
+  for (const [id, { unit }] of Object.entries({
+    ...state.passengers,
+    ...state.below,
+  })) {
     const contact = contacts[id];
     if (!own.has(id) && contact?.lastKnown && !contact.seen)
       units[id] = lostUnitState(unit, contact.lastKnown);
@@ -424,6 +430,11 @@ export function buildFogView(
         ),
       ),
       passengers: knownPassengers(source, own, entries, sides),
+      below: orLeftOut(
+        Object.fromEntries(
+          Object.entries(state.below ?? {}).filter(([id]) => own.has(id)),
+        ),
+      ),
       demolitionCharges: orLeftOut(
         (state.demolitionCharges ?? []).filter(({ side }) => side === audience),
       ),

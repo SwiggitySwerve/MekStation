@@ -36,12 +36,13 @@ export const LOST = 'Everything since the start is lost.';
 /**
  * The setup as it stands with another map number and other dice; the number of
  * a generated map is its place too, on a planet a place of that planet. A
- * loaded board is one map and stays.
+ * loaded board and River Tunnel are one map each and stay.
  */
 function onNewMap(facts?: IClimateFacts): void {
   const setup = readSandboxSetup();
   const map = setup?.map;
-  if (!setup || !map || map.kind === 'board') return;
+  if (!setup || !map || map.kind === 'board' || map.kind === 'river-tunnel')
+    return;
   const number = newMapNumber();
   saveSandboxSetup({
     ...setup,
@@ -81,7 +82,7 @@ export function useSandboxActions(
   if (id !== SANDBOX_BATTLE_ID) return null;
 
   const map = readSandboxSetup()?.map;
-  // Open ground and a loaded board have one map only.
+  // Open ground, a loaded board and River Tunnel have one map only.
   const otherMaps =
     map?.kind === 'generated' ||
     (map?.kind === 'preset' && map.terrain !== TerrainPreset.Clear);

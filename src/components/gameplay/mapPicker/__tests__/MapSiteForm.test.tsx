@@ -573,9 +573,14 @@ it('puts Any first, and leaves the value to the map number with it', () => {
   expect(landforms.size).toBeGreaterThan(2);
 });
 
-it('offers no settlement while none can be made', () => {
+it('offers a town where one can stand, and names it in the folded line', () => {
   render(<Form />);
-  expect(screen.queryByLabelText('Settlement')).toBeNull();
+  pick('Settlement', 'Town');
+  expect(last().site.settlement).toBe('town');
+  expect(screen.getByRole('button', { name: /, Town, / })).toBeVisible();
+  pick('Landform', 'Mountains');
+  expect(last().site.settlement).toBe('none');
+  expect(screen.getByText(/^Town dropped: /)).toBeVisible();
 });
 
 const MOON: IClimateFacts = {
@@ -1066,7 +1071,7 @@ describe('Works', () => {
         field('Works').querySelectorAll('option'),
         (o) => o.textContent,
       ),
-    ).toEqual(['None', 'Ramparts']);
+    ).toEqual(['None', 'Ramparts', 'Ramparts and Trenches']);
     expect(field('Works')).not.toHaveAccessibleDescription();
 
     choose('Works', 'ramparts');
@@ -1075,6 +1080,25 @@ describe('Works', () => {
 
     choose('Works', 'none');
     expect(last()).toStrictEqual(FIRST);
+  });
+
+  it('lays trenches with the ramparts, and names both', () => {
+    const both = { kind: 'ramparts_and_trenches', holder: 'south' } as const;
+    render(<Form offersWorks />);
+    choose('Works', 'ramparts_and_trenches');
+    expect(last()).toEqual({ ...FIRST, works: both });
+    expect(field('Works')).toHaveAccessibleDescription(
+      "Earth banks that cover 'Mechs, with bunkers and trenches for troops.",
+    );
+    expect(
+      screen.getByRole('button', { name: /, Ramparts and Trenches$/ }),
+    ).toBeInTheDocument();
+    choose('Works', 'ramparts');
+    expect(last()).toEqual({ ...FIRST, works });
+
+    openCodeDialog();
+    useCode(recipeText({ ...FIRST, works: both }));
+    expect(field('Works')).toHaveDisplayValue('Ramparts and Trenches');
   });
 
   it('has none where they find no room, says why, and gives them back', () => {
@@ -1115,6 +1139,7 @@ describe('Works', () => {
     render(<Form offersWorks />);
     choose('Works', 'ramparts');
     pick('Landform', 'Plain');
+    pick('Settlement', 'None');
     choose('Woods', 'more');
     choose('Size', '12');
     choose('Map Number', '9');

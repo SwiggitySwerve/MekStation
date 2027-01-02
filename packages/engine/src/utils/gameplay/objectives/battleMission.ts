@@ -43,7 +43,7 @@ import { startRowOf } from '../deployRows';
 import { hasReinforcementsComing } from '../gameState/reinforcementState';
 import { coordToKey, hexDistance, keyToCoord } from '../hexMath';
 import { hasReachedEdge } from '../mapEdge';
-import { unitsPresent } from '../transport/passengers';
+import { unitsLeftTo } from '../transport/passengers';
 import { hasReachedTurnLimit } from '../turnLimitOutcome';
 import { isRepresentedUnitImmobile } from '../unitImmobility';
 import { getUnitOperability } from '../unitOperability';
@@ -274,7 +274,7 @@ export function missionExitHexes(
 
 /** How a way out stands: who is through, who still can be, how many it takes. */
 export function exitProgress(
-  state: Pick<IGameState, 'mission' | 'units' | 'passengers'>,
+  state: Pick<IGameState, 'mission' | 'units' | 'passengers' | 'below'>,
 ): {
   readonly through: number;
   readonly possible: number;
@@ -283,7 +283,8 @@ export function exitProgress(
   const { mission } = state;
   const exit = mission?.exit;
   if (!exit) return { through: 0, possible: 0, needed: 0 };
-  const present = unitsPresent(state);
+  // One in a tunnel can still get through, and has not.
+  const present = unitsLeftTo(state);
   const units = exit.unitIds.flatMap((id) => present[id] ?? []);
   // MekHQ counts crippled units out for a breakthrough only.
   const counts = (unit: IUnitGameState) =>

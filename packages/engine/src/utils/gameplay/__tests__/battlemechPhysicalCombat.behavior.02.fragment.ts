@@ -204,12 +204,6 @@ describe('BattleMech physical combat behavior validation lane', () => {
       'TargetMakingDFA',
     ],
     [
-      'projects targets inside another building as restricted physical options',
-      {},
-      { occupiedBuildingId: 'building-east' },
-      'TargetInsideBuilding',
-    ],
-    [
       'projects airborne targets as restricted physical options',
       {},
       { isAirborne: true },

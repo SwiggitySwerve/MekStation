@@ -2,9 +2,9 @@ import type { IHexTerrain } from '@/types/gameplay';
 
 import { HEX6_LABELS } from '@/lib/battle-session/facingRules';
 import { Facing, TerrainType } from '@/types/gameplay';
+import { isBunker } from '@/types/gameplay/Bunker';
 import { isFacing } from '@/utils/gameplay/hexMath';
 import { getFacingName } from '@/utils/gameplay/unitPosition';
-import { isBunker } from '@/utils/terrain/bunker';
 
 type TerrainFeature = IHexTerrain['features'][number];
 

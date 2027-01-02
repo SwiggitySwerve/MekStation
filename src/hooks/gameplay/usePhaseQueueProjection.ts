@@ -120,9 +120,11 @@ export function usePhaseQueueProjection(
     if (!session) return EMPTY_PROJECTION;
 
     const { currentState } = session;
-    // A reinforcement still on its way has no place in the order.
+    // A reinforcement still on its way has no place in the order, nor has a
+    // unit in a tunnel.
     const gameUnits = session.units.filter(
-      ({ id }) => !currentState.reinforcements?.[id],
+      ({ id }) =>
+        !currentState.reinforcements?.[id] && !currentState.below?.[id],
     );
     const { phase, turn, units: unitStates } = currentState;
 

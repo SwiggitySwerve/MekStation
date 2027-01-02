@@ -62,6 +62,7 @@ export const sandboxDraftSchema: z.ZodType<ISandboxSetup> = z.strictObject({
       mapNumber: mapNumberSchema.optional(),
     }),
     z.strictObject({ kind: z.literal('board'), board: importedBoardSchema }),
+    z.strictObject({ kind: z.literal('river-tunnel') }),
     z.strictObject({
       kind: z.literal('generated'),
       recipe: battlefieldRecipeSchema,

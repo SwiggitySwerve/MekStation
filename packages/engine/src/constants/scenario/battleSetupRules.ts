@@ -1,3 +1,4 @@
+import { MEKSTATION_TUNNELS } from '@/types/battlefield/Tunnel';
 /**
  * Optional rules a player can switch on for a battle, as ids in
  * `config.optionalRules`. Quick Game and encounters offer the same ones.
@@ -341,6 +342,18 @@ export const FUEL_COUNTS: IBattleSetupRule = {
     'Each point of thrust burns 1 fuel, above safe thrust 2. An aircraft without fuel can only glide until it falls.',
 };
 
+/**
+ * Only for a battle between two sides, on a map that has tunnels, and in a
+ * hosted match only where every unit has its own player. No setup page offers
+ * it yet, because no map one can pick there has tunnels.
+ */
+export const INFANTRY_TUNNELS: IBattleSetupRule = {
+  id: MEKSTATION_TUNNELS,
+  label: 'Infantry Tunnels',
+  description:
+    "MekStation's own rule. Battle armor and foot, jump and motorized platoons may enter a tunnel and come up at another entrance two or more turns later.",
+};
+
 /** What a hosted match offers besides the Core rules. */
 export const HOSTED_BATTLE_RULES: readonly IBattleSetupRule[] = [
   SPRINTING,
@@ -391,7 +404,7 @@ export function withSetupRule(
 export function changedRuleLabels(
   stored: readonly string[] | undefined,
 ): readonly string[] {
-  return [...BATTLE_SETUP_RULES, ...CORE_RULES]
+  return [...BATTLE_SETUP_RULES, ...CORE_RULES, INFANTRY_TUNNELS]
     .filter(({ id }) => stored?.includes(id))
     .map(({ label, listedWhenOff }) =>
       listedWhenOff ? `${label}: Off` : label,

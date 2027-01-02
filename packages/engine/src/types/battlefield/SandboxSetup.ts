@@ -18,12 +18,15 @@ export type SandboxMap =
   | { readonly kind: 'board'; readonly board: IImportedBoard }
   | ({ readonly kind: 'generated' } & IMapChoice);
 
+/** What a sandbox battle is fought on: a map, or River Tunnel, made by hand. */
+export type SandboxGround = SandboxMap | { readonly kind: 'river-tunnel' };
+
 /** Everything a sandbox battle starts from. Reset loads it again. */
 export interface ISandboxSetup {
   readonly version: 1;
   readonly player: readonly ISkirmishUnitSelection[];
   readonly opponent: readonly ISkirmishUnitSelection[];
-  readonly map: SandboxMap;
+  readonly map: SandboxGround;
   /** Dice of the battle. */
   readonly seed: number;
   /** Absent: nothing happens by itself. */

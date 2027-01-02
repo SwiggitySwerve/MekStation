@@ -625,6 +625,14 @@ describe('a unit and its moves', () => {
     });
   });
 
+  it('keeps the exit of a tunnel to the owner, even with the unit in sight', () => {
+    const order = { unitId: 'own-1', exit: { q: 1, r: 2 }, due: 3 };
+    expect(shown(GameEventType.TunnelExitChosen, order)).toEqual(order);
+    expect(
+      shown(GameEventType.TunnelExitChosen, { ...order, unitId: 'foe-seen' }),
+    ).toBeNull();
+  });
+
   it('keeps orders to the owner', () => {
     const order = { unitId: 'own-1', order: 'dodge' };
     expect(shown(GameEventType.UnitOrderGiven, order)).toEqual(order);
