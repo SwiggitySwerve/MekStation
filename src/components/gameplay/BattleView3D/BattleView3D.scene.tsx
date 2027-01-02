@@ -49,6 +49,7 @@ import { OrbitLabels, orbitLabels } from '../overlays/OrbitLabels';
 import { OrbitMarks } from '../overlays/OrbitMarks';
 import { useLabelTextMeasure } from '../tabletop/labelTextMeasure';
 import { TagFeedback } from '../tabletop/TagFeedback';
+import { CLIMATE_SKY } from '../terrain/climateSky';
 import { LAND_MESH_NAME, LandBeyond } from './BattleView3D.beyond';
 import { CameraRig } from './BattleView3D.camera';
 import { useHoverDispatch } from './BattleView3D.hover';
@@ -64,10 +65,12 @@ import { BattlefieldRoads } from './BattleView3D.roads';
 import { MovementBandLayer, MovementRouteLayer } from './BattleView3D.routes';
 import { BattlefieldScenery } from './BattleView3D.scenery';
 import { renderedMiniatureId } from './BattleView3D.sculpts';
+import { horizonOf, Sky } from './BattleView3D.sky';
 import { GROUND_MESH_NAME, Terrain } from './BattleView3D.terrain';
 import { ToldContactLayer3D } from './BattleView3D.told';
 import { TrackOrbitLabels } from './BattleView3D.trackLabels';
 import { Units } from './BattleView3D.units';
+import { landEnd } from './boardGeometry';
 
 /**
  * Lights for an untone-mapped scene. three's Lambert term divides both lights
@@ -259,6 +262,7 @@ export default function BattleView3DScene({
   firstWaypoint,
   movementBands,
   fogView,
+  climate = 'temperate',
   validTargetUnitIds,
   headingStep,
   reducedMotion,
@@ -275,6 +279,8 @@ export default function BattleView3DScene({
     () => buildBoard3D(radius, hexTerrain),
     [radius, hexTerrain],
   );
+  const horizon = useMemo(() => horizonOf(climate), [climate]);
+  const skyFloor = useMemo(() => landEnd(board), [board]);
   const viewer = useBattleViewer(viewerSide);
   const tokens3d = useMemo(
     () => buildTokens3D(tokens, board, validTargetUnitIds, viewer),
@@ -337,11 +343,10 @@ export default function BattleView3DScene({
         onPointerMissed={() => hover(null)}
         data-testid="battle-view-3d-canvas"
       >
-        <color attach="background" args={[board.beyond.haze]} />
         <hemisphereLight args={['#ffffff', '#4b4636', HEMISPHERE_INTENSITY]} />
         <directionalLight position={[18, 30, 12]} intensity={SUN_INTENSITY} />
         <Terrain board={board} hover={hover} onHexClick={onHexClick} />
-        <LandBeyond board={board} hover={hover} />
+        <LandBeyond board={board} hover={hover} horizon={horizon} />
         <BattlefieldRoads board={board} />
         <BattlefieldScenery board={board} tokens={tokens3d} />
         <MapPinLayer3D board={board} />
@@ -377,6 +382,13 @@ export default function BattleView3DScene({
           onView={onView}
           board={board}
           onHeadingChange={onHeadingChange}
+        />
+        {/* After the camera, whose place it reads in each frame. */}
+        <Sky
+          sky={CLIMATE_SKY[climate]}
+          beyond={board.beyond}
+          floorY={skyFloor}
+          horizon={horizon}
         />
         <TrackOrbitLabels
           labels={labels}

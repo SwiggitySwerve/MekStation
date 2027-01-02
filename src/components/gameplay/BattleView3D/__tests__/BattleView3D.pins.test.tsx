@@ -196,13 +196,13 @@ it('keeps the facing arrow in the inset name and masks rings at the miniature', 
   const direction = tag.style.getPropertyValue('--orbit-facing');
   expect(direction).toMatch(/rad$/);
   expect(mockDrawn.stencil).toBe(true);
-  const backdrop = mockDrawn.scene!.background;
-  expect(backdrop).toBeInstanceOf(THREE.Color);
-  if (backdrop instanceof THREE.Color) {
-    // The muted olive surround of the normal board, never the navy void.
-    expect(backdrop.g).toBeGreaterThan(backdrop.b);
-    expect(backdrop.r).toBeGreaterThan(backdrop.b);
-  }
+  const backdrop = mockDrawn.scene!.getObjectByName(
+    'battle-view-3d-sky',
+  ) as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  // The muted olive surround of the normal board, never the navy void.
+  const [red, green, blue] = backdrop.material.uniforms.beyondHaze.value;
+  expect(green).toBeGreaterThan(blue);
+  expect(red).toBeGreaterThan(blue);
   const meshes = mockDrawn.scene!.getObjectsByProperty('isInstancedMesh', true);
   const ring = meshes.find(
     (mesh) =>
@@ -445,15 +445,17 @@ describe('the land past the edge', () => {
     );
   });
 
-  it('fades into the colour behind it', async () => {
+  it('fades into the ground and the sky behind it', async () => {
     await openScene();
-    const { beyondHaze } = (
-      (land() as THREE.InstancedMesh).material as THREE.ShaderMaterial
-    ).uniforms;
-    const behind = mockDrawn.scene!.background as THREE.Color;
-    const [r, g, b] = (beyondHaze.value as number[]).map((c) =>
-      Math.round(c * 255),
+    const uniforms = (object: THREE.Object3D) =>
+      ((object as THREE.Mesh).material as THREE.ShaderMaterial).uniforms;
+    const sky = uniforms(
+      mockDrawn.scene!.getObjectByName('battle-view-3d-sky')!,
     );
-    expect(behind.getHex()).toBe((r << 16) + (g << 8) + b);
+    const ground = uniforms(land()!);
+    expect(ground.beyondHaze.value).toEqual(sky.beyondHaze.value);
+    // One uniform for both, so that they turn with the camera together.
+    expect(ground.horizonAhead).toBe(sky.horizonAhead);
+    expect(ground.horizonColour).toBe(sky.horizonColour);
   });
 });

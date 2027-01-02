@@ -12,6 +12,7 @@ import { isHeldAboveWater } from '@/utils/gameplay/waterDepth';
 
 import {
   groundWithLand,
+  LAND_RINGS,
   landBeyond,
   type ILandBeyond,
 } from '../HexMapDisplay/HexMapDisplay.boardSurroundLand';
@@ -210,4 +211,14 @@ export function landBoard3D(board: IBoard3D): IBoard3D {
   const land = { ...board, hexes, byKey, floorY };
   landBoards.set(beyond, land);
   return land;
+}
+
+/** The mean height of the last ring of land, where the sky begins. */
+export function landEnd(board: IBoard3D): number {
+  const last = board.beyond.cells.filter(({ ring }) => ring === LAND_RINGS);
+  return last.length
+    ? (last.reduce((sum, { terrain }) => sum + terrain.elevation, 0) /
+        last.length) *
+        LEVEL_HEIGHT
+    : 0;
 }

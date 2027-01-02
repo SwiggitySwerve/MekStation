@@ -1,4 +1,5 @@
 import type { IMovementBandCell } from '@/lib/battle-session/planning/movementBands';
+import type { SiteClimate } from '@/types/battlefield/SiteProfile';
 import type {
   GameSide,
   IHexCoordinate,
@@ -62,6 +63,8 @@ export interface BattleView3DBoardProps {
   readonly pickRef?: React.Ref<MapPick>;
   /** What the player knows in a battle with hidden information. */
   readonly fogView?: IFogViewState;
+  /** Gives the sky. Absent: temperate. */
+  readonly climate?: SiteClimate;
 }
 
 /** Props of the lazily loaded WebGL scene. */

@@ -25,6 +25,7 @@ import {
   selectSameHexTurn,
   turnsWhileProne,
 } from '@/lib/battle-session/planning/movementIntent.composition';
+import { readSandboxSetup } from '@/lib/sandbox/sandboxSetup';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { GamePhase } from '@/types/gameplay';
 import { boardOfBattle } from '@/utils/gameplay/boardShape';
@@ -73,6 +74,7 @@ import { FacingPickerOverlay } from './overlays/FacingPickerOverlay';
 import { PhysicalAttackIntentArrow } from './overlays/PhysicalAttackIntentArrow';
 import { PhaseChangeAnnouncer } from './PhaseChangeAnnouncer';
 import { RevealNotice } from './RevealNotice';
+import { skyClimate } from './terrain/climateSky';
 import { MovementBands } from './turnSequence/MovementBandsLayer';
 import { MovementCheckMarkers } from './turnSequence/MovementCheckMarkers';
 import {
@@ -385,6 +387,13 @@ export function GameplayMapPanel({
     });
   }, []);
   // The 3D board reads the same effective terrain HexMapDisplay derives.
+  // The sandbox records no climate, but its map in this tab has one.
+  const map =
+    session.id === SANDBOX_BATTLE_ID ? readSandboxSetup()?.map : undefined;
+  const climate = skyClimate(
+    session.config.environmentalConditions,
+    map?.kind === 'generated' ? map.recipe.site.climate : undefined,
+  );
   const boardTerrain = useMemo(
     () =>
       buildEffectiveHexTerrainFromProjectionFrame(
@@ -463,6 +472,7 @@ export function GameplayMapPanel({
                     tokens={shownTokens}
                     movementBands={bands}
                     fogView={session.currentState.fogView}
+                    climate={climate}
                     routeTotal={waypoints?.routeTotal}
                     firstWaypoint={waypoints?.legs[0]?.to.hex}
                     traces={traces}
